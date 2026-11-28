@@ -66,34 +66,30 @@ namespace agv {
         static ByteVec SerializeToBytes(list_const_reference list)
         {
             ByteVec payload;
-            detail::writeU32(payload, static_cast<uint32_t>(list.size()));
+            detail::WriteU32(payload, static_cast<uint32_t>(list.size()));
             if constexpr(std::is_arithmetic_v<element_type>){
                 for(const auto& element : list){
-                    detail::writeScalar(payload, element);
+                    detail::WriteScalar(payload, element);
                 }
-            }else
-            {
+            }else{
                 for(const auto& v : list){
                     if constexpr(std::is_same_v<element_type, std::string>){
                         if constexpr(kIsPointer){
-                            detail::appendBytes(payload, StringProxy(*v).serializeToBytes());
-                        }else
-                        {
-                            detail::appendBytes(payload, StringProxy(v).serializeToBytes());
+                            detail::AppendBytes(payload, StringProxy(*v).serializeToBytes());
+                        }else{
+                            detail::AppendBytes(payload, StringProxy(v).serializeToBytes());
                         }
-                    }else
-                    {
+                    }else{
                         if constexpr(kIsPointer){
-                            detail::appendBytes(payload, v->serializeToBytes());
-                        }else
-                        {
-                            detail::appendBytes(payload, v.serializeToBytes());
+                            detail::AppendBytes(payload, v->serializeToBytes());
+                        }else{
+                            detail::AppendBytes(payload, v.serializeToBytes());
                         }
                     }
                 }
             }
             ByteVec framed;
-            detail::writeFramedBytes(framed, detail::kVecProxyMagic, payload);
+            detail::WriteFramedBytes(framed, detail::kVecProxyMagic, payload);
             return framed;
         }
 
@@ -106,13 +102,13 @@ namespace agv {
         {
             ConsBytePtr payload = nullptr;
             size_t payload_size = 0;
-            if(!detail::readFramedBytes(byte_data, size, detail::kVecProxyMagic, payload, payload_size)){
+            if(!detail::ReadFramedBytes(byte_data, size, detail::kVecProxyMagic, payload, payload_size)){
                 return 0;
             }
             ConsBytePtr cur = payload;
             size_t left = payload_size;
             uint32_t element_count = 0;
-            if(!detail::readU32(cur, left, element_count)){
+            if(!detail::ReadU32(cur, left, element_count)){
                 return 0;
             }
             list.clear();
@@ -122,12 +118,11 @@ namespace agv {
                 }
                 list.resize(element_count);
                 for(size_t i = 0; i < element_count; ++i){
-                    if(!detail::readScalar(cur, left, list[i])){
+                    if(!detail::ReadScalar(cur, left, list[i])){
                         return 0;
                     }
                 }
-            }else
-            {
+            }else{
                 for(uint32_t i = 0; i < element_count; ++i){
                     E e = default_creator::Create();
                     size_t finish_size = 0;
@@ -136,16 +131,13 @@ namespace agv {
                         finish_size = strp.loadBytes(cur, left);
                         if constexpr(kIsPointer){
                             *e = strp.stdStr();
-                        }else
-                        {
+                        }else{
                             e = strp.stdStr();
                         }
-                    }else
-                    {
+                    }else{
                         if constexpr(kIsPointer){
                             finish_size = e->loadBytes(cur, left);
-                        }else
-                        {
+                        }else{
                             finish_size = e.loadBytes(cur, left);
                         }
                     }
@@ -156,8 +148,7 @@ namespace agv {
                     left -= finish_size;
                     if constexpr(kIsPointer){
                         list.push_back(e);
-                    }else
-                    {
+                    }else{
                         list.push_back(std::move(e));
                     }
                 }

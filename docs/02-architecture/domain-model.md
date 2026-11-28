@@ -58,7 +58,7 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `shared_ptr<Process> root_`、`RunContext run_context_`、`string iid_`、`AgvString alias_`、`bool active_run_ = true` |
+| 关键成员 | `shared_ptr<Process> root_`、`RunContext run_context_`、`string iid_`、`String alias_`、`bool active_run_ = true` |
 | 根过程 | 构造时创建，iid 与 Procedure 相同；`mutableRoot()` / `root()` |
 | 执行 | `run()`：异步模式 `engine->commit(root_.get(), finish_cb)` 并记录 work_id；同步模式 `engine->syncRunProcess(root_.get())` |
 | 持久化 | `serializeToBytes/loadBytes`：组合 iid、alias 与 root 的字节流 |
@@ -69,7 +69,7 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`AgvString alias_`、`RunContext run_context_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessManager* manager_` |
+| 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`String alias_`、`RunContext run_context_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessManager* manager_` |
 | 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `joined_process_` |
 | 执行 | `run()`：`run_mutex_` 串行化，置 `is_running=true`，按序调用 `Tool::run()`，以 `s = s && t->run()` 聚合结果；每轮检查 `interrupt_` 支持协作式中断 |
 | 层级寻址 | `findChildProcess`（递归）、`getRootProcess` 沿 `manager_->owner()->joinedProcess()` 回溯根 |
@@ -86,7 +86,7 @@ Solution  ──unique_ptr──> Engine
 | 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
 | 公共接口 | `run()`、`setPinConnection(consume_key, ProduceInfo)`、`getOutputPin/getInputPin/getPropPin/getToolPin`、`setName/name/iid`、`joinedProcess` |
 | 保护接口 | `addPin`、`autoCreateProcesManager`、`checkPinDataCompatible` |
-| 关键成员 | `string iid_`、`AgvString name_`、`ToolPinDict tool_pin_dict_`、`unique_ptr<ProcessManager> child_process_manager_`、`ProcessPtr joined_process_` |
+| 关键成员 | `string iid_`、`String name_`、`ToolPinDict tool_pin_dict_`、`unique_ptr<ProcessManager> child_process_manager_`、`ProcessPtr joined_process_` |
 
 `run()` 流程：Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData()`（失败置 2）→ 返回成功。
 
@@ -94,7 +94,7 @@ Solution  ──unique_ptr──> Engine
 
 | 类型 | getPinType | 关键成员 | 角色 |
 | --- | --- | --- | --- |
-| `ToolPin`（抽象） | 纯虚 | `DataSpec ds_`、`AgvString alias_`、`bool deprecated_` | 引脚基类，提供规格与别名访问 |
+| `ToolPin`（抽象） | 纯虚 | `DataSpec ds_`、`String alias_`、`bool deprecated_` | 引脚基类，提供规格与别名访问 |
 | `InputPin` | `kInput` | `bool optional_`、`ProduceInfo produce_info_` | 数据输入，通过 ProduceInfo 引用上游 OutputPin |
 | `OutputPin` | `kOutput` | `DataBuffer data_buffer_`、`vector<ConsumeInfo> consume_info_list_` | 数据输出，是数据的实际存储点 |
 | `PropPin` | `kProp` | `DataBuffer data_buffer_`、`ProduceInfo produce_info_` | 属性引脚，兼具缓冲与上游引用；唯一实现序列化的 Pin |
@@ -104,8 +104,8 @@ Solution  ──unique_ptr──> Engine
 **DataSpec**（`struct`）：`DataType major_type`（`kUnk/kInt/kFloat/kString/kBytes/kImage`）、`unsigned int subtype`、`unsigned int arry_size`（0 表示动态长度）。静态工厂 `Single* / StaticArray / DynamicArray`；`compatibleWith()` 要求三个字段**完全相等**。
 
 **DataBuffer**：按 DataSpec 存储实际数据。
-- `AgvBytes fundamental_bytes_`：连续存储 `kInt/kFloat/kImage`。
-- `AgvMultiBytes bytes_table_`：逐元素存储 `kString/kBytes`。
+- `Bytes fundamental_bytes_`：连续存储 `kInt/kFloat/kImage`。
+- `MultiBytes bytes_table_`：逐元素存储 `kString/kBytes`。
 - 类型化 API：`setIntValue/getIntValue/getIntPointer`、`setFloatValue/...`、`setImageValue/...`、`setStringValue/...`、`setBytesValue/...`、`resize`（仅动态数组）、`erase`、`valueSize`。
 - 所有读写先校验类型与索引，失败记 `AGV_LOG_ERROR` 并返回空/`nullopt`。
 

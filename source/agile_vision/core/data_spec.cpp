@@ -35,13 +35,13 @@ namespace agv::core {
         using Arry3u = agv::ArrayX<unsigned int, 3>;
     }
 
-    AgvBytes DataSpec::serializeToBytes() const
+    Bytes DataSpec::serializeToBytes() const
     {
         Arry3u arry_d = {(unsigned int)major_type, subtype, arry_size};
         return arry_d.serializeToBytes();
     }
 
-    size_t DataSpec::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t DataSpec::loadBytes(ConsBytePtr buffer, size_t size)
     {
         Arry3u arry_d;
         const auto finish_bytes = arry_d.loadBytes(buffer, size);

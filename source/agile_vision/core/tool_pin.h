@@ -36,11 +36,11 @@ namespace agv::core {
     class AGV_CORE_API ToolPin
     {
     public:
-        // virtual AgvBytes serializeToBytes()const;
-        // virtual size_t loadBytes(ConsAgvBytePtr buffer, size_t size);
+        // virtual Bytes serializeToBytes()const;
+        // virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
         const auto& dataSpec()const{ return ds_; }
         const auto& alias()const{ return alias_; }
-        void setAlias(const AgvString& s){ alias_ = s; }
+        void setAlias(const String& s){ alias_ = s; }
         void setDeprecated(bool s){ deprecated_ = s; }
         bool deprecated()const{ return deprecated_; }
         Tool* ownerTool()const{ return owner_; }
@@ -51,7 +51,7 @@ namespace agv::core {
 
     private:
         DataSpec ds_;
-        AgvString alias_{"null"};
+        String alias_{"null"};
         bool deprecated_ = false;
         Tool* owner_ = nullptr; // 非拥有，指向所属 Tool
     };

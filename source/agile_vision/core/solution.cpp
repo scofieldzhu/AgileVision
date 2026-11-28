@@ -61,26 +61,26 @@ namespace agv::core {
     {
     }
 
-    AgvBytes Solution::serializeToBytes() const
+    Bytes Solution::serializeToBytes() const
     {
-        AgvBytes payload;
-        detail::writeU32(payload, static_cast<uint32_t>(procedure_list_.size()));
+        Bytes payload;
+        detail::WriteU32(payload, static_cast<uint32_t>(procedure_list_.size()));
         for(const auto& procedure : procedure_list_){
             const auto bytes = procedure->serializeToBytes();
-            detail::writeBytes(payload, bytes.data(), bytes.size());
+            detail::WriteBytes(payload, bytes.data(), bytes.size());
         }
-        AgvBytes out;
-        detail::writeFrameHeader(out, detail::kSolutionFrameMagic, static_cast<uint32_t>(payload.size()));
+        Bytes out;
+        detail::WriteFrameHeader(out, detail::kSolutionFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
     }
 
-    size_t Solution::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t Solution::loadBytes(ConsBytePtr buffer, size_t size)
     {
         return loadBytes(buffer, size, nullptr);
     }
 
-    size_t Solution::loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory)
+    size_t Solution::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory)
     {
         if(buffer == nullptr || size < 12){
             return 0;
@@ -88,11 +88,11 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        if(!detail::readFrameHeader(cur, left, detail::kSolutionFrameMagic, payload_size)){
+        if(!detail::ReadFrameHeader(cur, left, detail::kSolutionFrameMagic, payload_size)){
             return 0;
         }
         uint32_t procedure_count = 0;
-        if(!detail::readU32(cur, left, procedure_count)){
+        if(!detail::ReadU32(cur, left, procedure_count)){
             return 0;
         }
         std::vector<ProcedureUPtr> restored;
@@ -100,7 +100,7 @@ namespace agv::core {
         for(uint32_t i = 0; i < procedure_count; ++i){
             const char* data = nullptr;
             size_t data_size = 0;
-            if(!detail::readBytes(cur, left, data, data_size)){
+            if(!detail::ReadBytes(cur, left, data, data_size)){
                 return 0;
             }
             auto procedure = std::make_unique<Procedure>("");

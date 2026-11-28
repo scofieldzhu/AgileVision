@@ -46,11 +46,11 @@ namespace agv {
         ByteVec serializeToBytes()const
         {
             ByteVec payload;
-            detail::appendBytes(payload, lt_.serializeToBytes());
-            detail::appendBytes(payload, size_.serializeToBytes());
-            detail::writeScalar(payload, angle_);
+            detail::AppendBytes(payload, lt_.serializeToBytes());
+            detail::AppendBytes(payload, size_.serializeToBytes());
+            detail::WriteScalar(payload, angle_);
             ByteVec framed;
-            detail::writeFramedBytes(framed, detail::kRectMagic, payload);
+            detail::WriteFramedBytes(framed, detail::kRectMagic, payload);
             return framed;
         }
 
@@ -58,7 +58,7 @@ namespace agv {
         {
             ConsBytePtr payload = nullptr;
             size_t payload_size = 0;
-            if(!detail::readFramedBytes(buffer, size, detail::kRectMagic, payload, payload_size)){
+            if(!detail::ReadFramedBytes(buffer, size, detail::kRectMagic, payload, payload_size)){
                 return 0;
             }
             ConsBytePtr cur = payload;
@@ -78,7 +78,7 @@ namespace agv {
             cur += used;
             left -= used;
             float angle = 0.0f;
-            if(!detail::readScalar(cur, left, angle) || left != 0){
+            if(!detail::ReadScalar(cur, left, angle) || left != 0){
                 return 0;
             }
             lt_ = lt;

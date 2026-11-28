@@ -53,27 +53,27 @@ namespace agv::core {
         manager_ = t;
     }
 
-    void Process::setAlias(const AgvString& s)
+    void Process::setAlias(const String& s)
     {
         alias_ = s;
     }
 
-    AgvBytes Process::serializeToBytes() const
+    Bytes Process::serializeToBytes() const
     {
         detail::TopologyContext ctx;
         return serializeToBytes(ctx);
     }
 
-    AgvBytes Process::serializeToBytes(detail::TopologyContext& ctx) const
+    Bytes Process::serializeToBytes(detail::TopologyContext& ctx) const
     {
         if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
             AGV_LOG_ERROR("Process tree depth/node limit exceeded at iid:{}", iid_);
-            return AgvBytes();
+            return Bytes();
         }
         ++ctx.node_count;
-        AgvBytes payload;
-        detail::writeString(payload, iid_);
-        detail::writeString(payload, alias_);
+        Bytes payload;
+        detail::WriteString(payload, iid_);
+        detail::WriteString(payload, alias_);
         std::vector<ToolSPtr> valid_tools;
         valid_tools.reserve(tools_.size());
         for(const auto& tool : tools_){
@@ -81,32 +81,32 @@ namespace agv::core {
                 valid_tools.push_back(tool);
             }
         }
-        detail::writeU32(payload, static_cast<uint32_t>(valid_tools.size()));
+        detail::WriteU32(payload, static_cast<uint32_t>(valid_tools.size()));
         for(const auto& tool : valid_tools){
             const auto bytes = tool->serializeTree(ctx);
             if(bytes.empty()){
-                return AgvBytes();
+                return Bytes();
             }
-            detail::writeBytes(payload, bytes.data(), bytes.size());
+            detail::WriteBytes(payload, bytes.data(), bytes.size());
         }
-        AgvBytes out;
-        detail::writeFrameHeader(out, detail::kProcessFrameMagic, static_cast<uint32_t>(payload.size()));
+        Bytes out;
+        detail::WriteFrameHeader(out, detail::kProcessFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
     }
 
-    size_t Process::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t Process::loadBytes(ConsBytePtr buffer, size_t size)
     {
         return loadBytes(buffer, size, nullptr);
     }
 
-    size_t Process::loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory)
+    size_t Process::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory)
     {
         detail::TopologyContext ctx;
         return loadBytes(buffer, size, factory, ctx);
     }
 
-    size_t Process::loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory, detail::TopologyContext& ctx)
+    size_t Process::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory, detail::TopologyContext& ctx)
     {
         if(buffer == nullptr || size < 12){
             return 0;
@@ -118,24 +118,24 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        if(!detail::readFrameHeader(cur, left, detail::kProcessFrameMagic, payload_size)){
+        if(!detail::ReadFrameHeader(cur, left, detail::kProcessFrameMagic, payload_size)){
             return 0;
         }
         std::string loaded_iid;
         std::string loaded_alias;
-        if(!detail::readString(cur, left, loaded_iid) || !detail::readString(cur, left, loaded_alias)){
+        if(!detail::ReadString(cur, left, loaded_iid) || !detail::ReadString(cur, left, loaded_alias)){
             return 0;
         }
         uint32_t tool_count = 0;
-        if(!detail::readU32(cur, left, tool_count)){
+        if(!detail::ReadU32(cur, left, tool_count)){
             return 0;
         }
-        std::vector<AgvBytes> tool_frames;
+        std::vector<Bytes> tool_frames;
         tool_frames.reserve(tool_count);
         for(uint32_t i = 0; i < tool_count; ++i){
             const char* data = nullptr;
             size_t data_size = 0;
-            if(!detail::readBytes(cur, left, data, data_size)){
+            if(!detail::ReadBytes(cur, left, data, data_size)){
                 return 0;
             }
             tool_frames.emplace_back(data, data + data_size);
@@ -153,7 +153,7 @@ namespace agv::core {
             size_t meta_left = frame.size() - 12;
             std::string clsid;
             std::string tool_iid;
-            if(!detail::readString(meta_cur, meta_left, clsid) || !detail::readString(meta_cur, meta_left, tool_iid)){
+            if(!detail::ReadString(meta_cur, meta_left, clsid) || !detail::ReadString(meta_cur, meta_left, tool_iid)){
                 return 0;
             }
             ToolSPtr tool = nullptr;
@@ -358,7 +358,7 @@ namespace agv::core {
         }
     }
 
-    ToolPtr Process::findTool(const AgvString& name, bool recursive) const
+    ToolPtr Process::findTool(const String& name, bool recursive) const
     {
         if(!tools_.empty()){
             auto it = std::find_if(tools_.begin(), tools_.end(), [name](const auto& item){ return item->name() == name; });

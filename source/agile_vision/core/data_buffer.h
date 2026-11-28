@@ -1,22 +1,22 @@
-/* 
+/*
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
- *  
- *   File: data_buffer.h  
+ *
+ *   File: data_buffer.h
  *   Copyright (c) 2023-2024 scofieldzhu
- *  
+ *
  *   MIT License
- *  
+ *
  *   Permission is hereby granted, free of charge, to any person obtaining a copy
  *   of this software and associated documentation files (the "Software"), to deal
  *   in the Software without restriction, including without limitation the rights
  *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
  *   copies of the Software, and to permit persons to whom the Software is
  *   furnished to do so, subject to the following conditions:
- *  
+ *
  *   The above copyright notice and this permission notice shall be included in all
  *   copies or substantial portions of the Software.
- *  
+ *
  *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
  *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
  *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -52,12 +52,12 @@ namespace agv::core {
         std::optional<float> getFloatValue(size_t idx = 0)const;
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
         std::optional<std::string> getStringValue(size_t idx = 0)const;
-        std::optional<AgvBytes> getBytesValue(size_t idx = 0)const;
+        std::optional<Bytes> getBytesValue(size_t idx = 0)const;
         explicit DataBufferSnapshot(const DataBuffer& src);
     private:
         DataSpec ds_;
-        AgvBytes fundamental_bytes_;
-        AgvMultiBytes bytes_table_;
+        Bytes fundamental_bytes_;
+        MultiBytes bytes_table_;
         size_t value_size_ = 0;
         uint64_t version_ = 0;
     };
@@ -65,8 +65,8 @@ namespace agv::core {
     class AGV_CORE_API DataBuffer
     {
     public:
-        AgvBytes serializeToBytes()const;
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size);
+        Bytes serializeToBytes()const;
+        size_t loadBytes(ConsBytePtr buffer, size_t size);
         DataSpec dataSpec()const;
         size_t valueSize()const;
         bool isFixedSize()const{ return ds_.isStaticArray(); }
@@ -88,14 +88,14 @@ namespace agv::core {
         ImageData* getImagePointer();
         const ImageData* getImagePointer()const;
         void setStringValue(const char* s, size_t idx = 0);
-        void setStringValue(const AgvMultiString& strs);
-        const char* getStringValue(size_t idx = 0)const;    
-        AgvMultiString getAllStringValues()const;    
-        void setBytesValue(const agile_vision_byte* bytes, size_t byte_size, size_t idx = 0);
-        std::optional<AgvBytes> getBytesValue(size_t idx = 0)const;
-        const AgvMultiBytes& getAllBytesValues()const;
-        void updateModifyTime(agile_vision_time_t t);
-        agile_vision_time_t lastModifyTime()const;
+        void setStringValue(const MultiString& strs);
+        const char* getStringValue(size_t idx = 0)const;
+        MultiString getAllStringValues()const;
+        void setBytesValue(const Byte* bytes, size_t byte_size, size_t idx = 0);
+        std::optional<Bytes> getBytesValue(size_t idx = 0)const;
+        const MultiBytes& getAllBytesValues()const;
+        void updateModifyTime(Time t);
+        Time lastModifyTime()const;
         /// @brief 当前数据版本；每次成功写入递增，可用于判断上游是否已更新。
         uint64_t version()const{ return version_.load(std::memory_order_relaxed); }
         /// @brief 在锁内取一份值语义快照；适合跨阶段持有。
@@ -108,10 +108,10 @@ namespace agv::core {
         // 内部辅助，调用方须已持有 io_mutex_。
         size_t getSize()const;
         DataSpec ds_;
-        AgvBytes fundamental_bytes_;
-        AgvMultiBytes bytes_table_;
+        Bytes fundamental_bytes_;
+        MultiBytes bytes_table_;
         size_t value_size_ = 0;
-        agile_vision_time_t last_modify_time_ = 0;
+        Time last_modify_time_ = 0;
         std::atomic_uint64_t version_{0};
         mutable std::shared_mutex io_mutex_;
     };

@@ -36,7 +36,7 @@
 namespace agv::core {
 
     namespace{
-        using VecByteProxy = agv::VecProxy<agile_vision_byte>;
+        using VecByteProxy = agv::VecProxy<Byte>;
         using VecVBPProxy = agv::VecProxy<VecByteProxy>;
     }
 
@@ -44,8 +44,8 @@ namespace agv::core {
         :ds_(spec)
     {
         if(isFixedSize()){
-            if(isFundamentalType(ds_.major_type)){
-                fundamental_bytes_.resize(ds_.arry_size * getFundamentalTypeSize(ds_.major_type), 0);
+            if(IsFundamentalType(ds_.major_type)){
+                fundamental_bytes_.resize(ds_.arry_size * GetFundamentalTypeSize(ds_.major_type), 0);
             }else{
                 bytes_table_.resize(ds_.arry_size);
             }        
@@ -57,43 +57,41 @@ namespace agv::core {
     {
     }
 
-    AgvBytes DataBuffer::serializeToBytes() const
+    Bytes DataBuffer::serializeToBytes() const
     {
         std::shared_lock lk(io_mutex_);
-        AgvBytes payload;
-        agv::detail::appendBytes(payload, ds_.serializeToBytes());
+        Bytes payload;
+        agv::detail::AppendBytes(payload, ds_.serializeToBytes());
 
         // 基础类型数组按小端逐元素编码；图像仅写入元数据，不写入进程内指针。
-        AgvBytes fundamental_payload;
-        if(isFundamentalType(ds_.major_type)){
-            const auto item_size = getFundamentalTypeSize(ds_.major_type);
+        Bytes fundamental_payload;
+        if(IsFundamentalType(ds_.major_type)){
+            const auto item_size = GetFundamentalTypeSize(ds_.major_type);
             const size_t count = item_size == 0 ? 0 : fundamental_bytes_.size() / item_size;
             for(size_t i = 0; i < count; ++i){
                 const auto* raw = fundamental_bytes_.data() + i * item_size;
                 if(ds_.major_type == DataType::kInt){
                     int v = 0;
                     std::memcpy(&v, raw, sizeof(v));
-                    agv::detail::writeScalar(fundamental_payload, v);
-                }else if(ds_.major_type == DataType::kFloat)
-                {
+                    agv::detail::WriteScalar(fundamental_payload, v);
+                }else if(ds_.major_type == DataType::kFloat){
                     float v = 0.0f;
                     std::memcpy(&v, raw, sizeof(v));
-                    agv::detail::writeScalar(fundamental_payload, v);
-                }else
-                {
+                    agv::detail::WriteScalar(fundamental_payload, v);
+                }else{
                     ImageData img{};
                     std::memcpy(&img, raw, sizeof(img));
-                    agv::detail::writeU8(fundamental_payload, img.type);
-                    agv::detail::writeU8(fundamental_payload, img.channel);
-                    agv::detail::writeU8(fundamental_payload, img.bits);
-                    agv::detail::writeU32(fundamental_payload, img.width);
-                    agv::detail::writeU32(fundamental_payload, img.height);
-                    agv::detail::writeU32(fundamental_payload, img.size);
+                    agv::detail::WriteU8(fundamental_payload, img.type);
+                    agv::detail::WriteU8(fundamental_payload, img.channel);
+                    agv::detail::WriteU8(fundamental_payload, img.bits);
+                    agv::detail::WriteU32(fundamental_payload, img.width);
+                    agv::detail::WriteU32(fundamental_payload, img.height);
+                    agv::detail::WriteU32(fundamental_payload, img.size);
                 }
             }
         }
-        agv::detail::writeU32(payload, static_cast<uint32_t>(fundamental_payload.size()));
-        agv::detail::appendBytes(payload, fundamental_payload);
+        agv::detail::WriteU32(payload, static_cast<uint32_t>(fundamental_payload.size()));
+        agv::detail::AppendBytes(payload, fundamental_payload);
 
         VecVBPProxy vvpp;
         if(!bytes_table_.empty()){
@@ -103,23 +101,23 @@ namespace agv::core {
                 values[i].mutableData() = bytes_table_[i];
             }
         }
-        agv::detail::appendBytes(payload, vvpp.serializeToBytes());
-        agv::detail::writeU32(payload, static_cast<uint32_t>(value_size_));
+        agv::detail::AppendBytes(payload, vvpp.serializeToBytes());
+        agv::detail::WriteU32(payload, static_cast<uint32_t>(value_size_));
 
-        AgvBytes framed;
-        agv::detail::writeFramedBytes(framed, agv::detail::kDataBufferMagic, payload);
+        Bytes framed;
+        agv::detail::WriteFramedBytes(framed, agv::detail::kDataBufferMagic, payload);
         return framed;
     }
 
-    size_t DataBuffer::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t DataBuffer::loadBytes(ConsBytePtr buffer, size_t size)
     {
         std::unique_lock lk(io_mutex_);
-        ConsAgvBytePtr payload = nullptr;
+        ConsBytePtr payload = nullptr;
         size_t payload_size = 0;
-        if(!agv::detail::readFramedBytes(buffer, size, agv::detail::kDataBufferMagic, payload, payload_size)){
+        if(!agv::detail::ReadFramedBytes(buffer, size, agv::detail::kDataBufferMagic, payload, payload_size)){
             return 0;
         }
-        ConsAgvBytePtr cur = payload;
+        ConsBytePtr cur = payload;
         size_t left = payload_size;
         auto finish_bytes = ds_.loadBytes(cur, left);
         if(finish_bytes == 0 || finish_bytes > left){
@@ -129,16 +127,15 @@ namespace agv::core {
         left -= finish_bytes;
 
         uint32_t fundamental_size = 0;
-        if(!agv::detail::readU32(cur, left, fundamental_size) || fundamental_size > left){
+        if(!agv::detail::ReadU32(cur, left, fundamental_size) || fundamental_size > left){
             return 0;
         }
-        ConsAgvBytePtr fund_cur = cur;
+        ConsBytePtr fund_cur = cur;
         size_t fund_left = fundamental_size;
         size_t encoded_item_size = 0;
         if(ds_.major_type == DataType::kInt || ds_.major_type == DataType::kFloat){
             encoded_item_size = 4;
-        }else if(ds_.major_type == DataType::kImage)
-        {
+        }else if(ds_.major_type == DataType::kImage){
             encoded_item_size = 15;
         }
         if(encoded_item_size != 0 && fundamental_size % encoded_item_size != 0){
@@ -150,23 +147,21 @@ namespace agv::core {
             fundamental_bytes_.resize(count * sizeof(int), 0);
             for(size_t i = 0; i < count; ++i){
                 int v = 0;
-                if(!agv::detail::readScalar(fund_cur, fund_left, v)){
+                if(!agv::detail::ReadScalar(fund_cur, fund_left, v)){
                     return 0;
                 }
                 std::memcpy(fundamental_bytes_.data() + i * sizeof(v), &v, sizeof(v));
             }
-        }else if(ds_.major_type == DataType::kFloat)
-        {
+        }else if(ds_.major_type == DataType::kFloat){
             fundamental_bytes_.resize(count * sizeof(float), 0);
             for(size_t i = 0; i < count; ++i){
                 float v = 0.0f;
-                if(!agv::detail::readScalar(fund_cur, fund_left, v)){
+                if(!agv::detail::ReadScalar(fund_cur, fund_left, v)){
                     return 0;
                 }
                 std::memcpy(fundamental_bytes_.data() + i * sizeof(v), &v, sizeof(v));
             }
-        }else if(ds_.major_type == DataType::kImage)
-        {
+        }else if(ds_.major_type == DataType::kImage){
             fundamental_bytes_.resize(count * sizeof(ImageData), 0);
             for(size_t i = 0; i < count; ++i){
                 uint8_t type = 0;
@@ -175,22 +170,22 @@ namespace agv::core {
                 uint32_t width = 0;
                 uint32_t height = 0;
                 uint32_t image_size = 0;
-                if(!agv::detail::readU8(fund_cur, fund_left, type)){
+                if(!agv::detail::ReadU8(fund_cur, fund_left, type)){
                     return 0;
                 }
-                if(!agv::detail::readU8(fund_cur, fund_left, channel)){
+                if(!agv::detail::ReadU8(fund_cur, fund_left, channel)){
                     return 0;
                 }
-                if(!agv::detail::readU8(fund_cur, fund_left, bits)){
+                if(!agv::detail::ReadU8(fund_cur, fund_left, bits)){
                     return 0;
                 }
-                if(!agv::detail::readU32(fund_cur, fund_left, width)){
+                if(!agv::detail::ReadU32(fund_cur, fund_left, width)){
                     return 0;
                 }
-                if(!agv::detail::readU32(fund_cur, fund_left, height)){
+                if(!agv::detail::ReadU32(fund_cur, fund_left, height)){
                     return 0;
                 }
-                if(!agv::detail::readU32(fund_cur, fund_left, image_size)){
+                if(!agv::detail::ReadU32(fund_cur, fund_left, image_size)){
                     return 0;
                 }
                 ImageData img{};
@@ -222,7 +217,7 @@ namespace agv::core {
         left -= finish_bytes;
 
         uint32_t value_size = 0;
-        if(!agv::detail::readU32(cur, left, value_size)){
+        if(!agv::detail::ReadU32(cur, left, value_size)){
             AGV_LOG_ERROR("Serialized data buffer lacks value size field!");
             return 0;
         }
@@ -241,7 +236,7 @@ namespace agv::core {
         return ds_;
     }
 
-    agile_vision_time_t DataBuffer::lastModifyTime() const
+    Time DataBuffer::lastModifyTime() const
     {
         std::shared_lock lk(io_mutex_);
         return last_modify_time_;
@@ -260,7 +255,7 @@ namespace agv::core {
 
     size_t DataBuffer::getSize() const
     {
-        return isFundamentalType(ds_.major_type) ? fundamental_bytes_.size() : bytes_table_.size();
+        return IsFundamentalType(ds_.major_type) ? fundamental_bytes_.size() : bytes_table_.size();
     }
 
     bool DataBuffer::resize(size_t number)
@@ -270,8 +265,8 @@ namespace agv::core {
             return false;
         }
         value_size_ = number;
-        if(isFundamentalType(ds_.major_type)){
-            fundamental_bytes_.resize(value_size_ * getFundamentalTypeSize(ds_.major_type), 0);
+        if(IsFundamentalType(ds_.major_type)){
+            fundamental_bytes_.resize(value_size_ * GetFundamentalTypeSize(ds_.major_type), 0);
         }else{
             bytes_table_.resize(value_size_);
         }
@@ -290,8 +285,8 @@ namespace agv::core {
             AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
             return;
         }
-        if(isFundamentalType(ds_.major_type)){
-            const size_t type_size = getFundamentalTypeSize(ds_.major_type);
+        if(IsFundamentalType(ds_.major_type)){
+            const size_t type_size = GetFundamentalTypeSize(ds_.major_type);
             auto start_iter = fundamental_bytes_.begin() + type_size * idx;
             auto last_iter = start_iter + type_size;
             fundamental_bytes_.erase(start_iter, last_iter);
@@ -504,7 +499,7 @@ namespace agv::core {
         version_.fetch_add(1, std::memory_order_relaxed);
     }
 
-    void DataBuffer::setStringValue(const AgvMultiString& strs)
+    void DataBuffer::setStringValue(const MultiString& strs)
     {
         std::unique_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kString){
@@ -521,7 +516,7 @@ namespace agv::core {
             bytes_table_.resize(safe_size);
         }
         std::transform(strs.begin(), strs.begin() + safe_size, bytes_table_.begin(), [](const auto& s){
-            AgvBytes bytes(s.size() + 1, 0);
+            Bytes bytes(s.size() + 1, 0);
             memcpy(bytes.data(), s.c_str(), s.size());
             bytes[s.size()] = '\0';
             return bytes;
@@ -542,21 +537,21 @@ namespace agv::core {
         return (const char*)bytes_table_[idx].data();
     }
 
-    AgvMultiString DataBuffer::getAllStringValues() const
+    MultiString DataBuffer::getAllStringValues() const
     {
         std::shared_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kString){
             AGV_LOG_ERROR("Data buffer is not 'string' type!");
             return {};
         }
-        AgvMultiString strs;
+        MultiString strs;
         std::for_each(bytes_table_.begin(), bytes_table_.end(), [&strs](const auto& it){
             strs.push_back((const char*)it.data());
         });
         return strs;
     }
 
-    void DataBuffer::setBytesValue(const agile_vision_byte* source, size_t byte_size, size_t idx)
+    void DataBuffer::setBytesValue(const Byte* source, size_t byte_size, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kBytes){
@@ -578,7 +573,7 @@ namespace agv::core {
         version_.fetch_add(1, std::memory_order_relaxed);
     }
 
-    std::optional<AgvBytes> DataBuffer::getBytesValue(size_t idx) const
+    std::optional<Bytes> DataBuffer::getBytesValue(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kBytes){
@@ -589,15 +584,15 @@ namespace agv::core {
             AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
             return std::nullopt;
         }
-        return std::optional<AgvBytes>(bytes_table_[idx]);
+        return std::optional<Bytes>(bytes_table_[idx]);
     }
 
-    const AgvMultiBytes& DataBuffer::getAllBytesValues() const
+    const MultiBytes& DataBuffer::getAllBytesValues() const
     {
         return bytes_table_;
     }
 
-    void DataBuffer::updateModifyTime(agile_vision_time_t t)
+    void DataBuffer::updateModifyTime(Time t)
     {
         std::unique_lock lk(io_mutex_);
         last_modify_time_ = t;
@@ -606,9 +601,9 @@ namespace agv::core {
 
     namespace
     {
-        AgvBytes::const_iterator findTerminator(const AgvBytes& bytes)
+        Bytes::const_iterator findTerminator(const Bytes& bytes)
         {
-            return std::find(bytes.begin(), bytes.end(), static_cast<agile_vision_byte>(0));
+            return std::find(bytes.begin(), bytes.end(), static_cast<Byte>(0));
         }
     }
 
@@ -665,12 +660,12 @@ namespace agv::core {
         return std::string(reinterpret_cast<const char*>(bytes.data()), static_cast<size_t>(terminator - bytes.begin()));
     }
 
-    std::optional<AgvBytes> DataBufferSnapshot::getBytesValue(size_t idx) const
+    std::optional<Bytes> DataBufferSnapshot::getBytesValue(size_t idx) const
     {
         if(ds_.major_type != DataType::kBytes || idx >= value_size_ || idx >= bytes_table_.size()){
             return std::nullopt;
         }
-        return std::optional<AgvBytes>(bytes_table_[idx]);
+        return std::optional<Bytes>(bytes_table_[idx]);
     }
 
 }

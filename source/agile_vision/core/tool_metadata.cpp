@@ -30,17 +30,17 @@
 
 namespace agv::core {
 
-    bool isToolAbiVersionSupported(int version)
+    bool IsToolAbiVersionSupported(int version)
     {
         return version >= kToolAbiV1 && version <= kToolAbiCurrent;
     }
 
-    bool copyToolMetadata(const AgvToolMetaC* c_meta, ToolMetadata* out)
+    bool CopyToolMetadata(const ToolMetaC* c_meta, ToolMetadata* out)
     {
         if(c_meta == nullptr || out == nullptr){
             return false;
         }
-        if(!isToolAbiVersionSupported(c_meta->abi_version)){
+        if(!IsToolAbiVersionSupported(c_meta->abi_version)){
             return false;
         }
         // clsid 是工具身份，缺失即拒绝；pin_count 必须有上限，防止畸形插件导致超大分配。

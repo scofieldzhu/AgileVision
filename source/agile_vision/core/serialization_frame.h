@@ -56,7 +56,7 @@ namespace agv::core::detail {
     constexpr size_t kMaxFieldBytes = 64u * 1024u * 1024u;
 
     // 以下编码统一使用小端，避免宿主端序影响方案文件。
-    inline void writeU32(AgvBytes& out, uint32_t v)
+    inline void WriteU32(Bytes& out, uint32_t v)
     {
         out.push_back(static_cast<char>(v & 0xFFu));
         out.push_back(static_cast<char>((v >> 8) & 0xFFu));
@@ -64,7 +64,7 @@ namespace agv::core::detail {
         out.push_back(static_cast<char>((v >> 24) & 0xFFu));
     }
 
-    inline bool readU32(ConsAgvBytePtr& cur, size_t& left, uint32_t& v)
+    inline bool ReadU32(ConsBytePtr& cur, size_t& left, uint32_t& v)
     {
         if(left < 4){
             return false;
@@ -79,12 +79,12 @@ namespace agv::core::detail {
         return true;
     }
 
-    inline void writeU8(AgvBytes& out, uint8_t v)
+    inline void WriteU8(Bytes& out, uint8_t v)
     {
         out.push_back(static_cast<char>(v));
     }
 
-    inline bool readU8(ConsAgvBytePtr& cur, size_t& left, uint8_t& v)
+    inline bool ReadU8(ConsBytePtr& cur, size_t& left, uint8_t& v)
     {
         if(left < 1){
             return false;
@@ -95,17 +95,17 @@ namespace agv::core::detail {
         return true;
     }
 
-    inline void writeBytes(AgvBytes& out, const void* data, size_t size)
+    inline void WriteBytes(Bytes& out, const void* data, size_t size)
     {
-        writeU32(out, static_cast<uint32_t>(size));
+        WriteU32(out, static_cast<uint32_t>(size));
         const auto* p = static_cast<const char*>(data);
         out.insert(out.end(), p, p + size);
     }
 
-    inline bool readBytes(ConsAgvBytePtr& cur, size_t& left, const char*& data, size_t& size)
+    inline bool ReadBytes(ConsBytePtr& cur, size_t& left, const char*& data, size_t& size)
     {
         uint32_t len = 0;
-        if(!readU32(cur, left, len) || len > kMaxFieldBytes || len > left){
+        if(!ReadU32(cur, left, len) || len > kMaxFieldBytes || len > left){
             return false;
         }
         data = cur;
@@ -115,34 +115,34 @@ namespace agv::core::detail {
         return true;
     }
 
-    inline void writeString(AgvBytes& out, const std::string& s)
+    inline void WriteString(Bytes& out, const std::string& s)
     {
-        writeBytes(out, s.data(), s.size());
+        WriteBytes(out, s.data(), s.size());
     }
 
-    inline bool readString(ConsAgvBytePtr& cur, size_t& left, std::string& s)
+    inline bool ReadString(ConsBytePtr& cur, size_t& left, std::string& s)
     {
         const char* data = nullptr;
         size_t len = 0;
-        if(!readBytes(cur, left, data, len)){
+        if(!ReadBytes(cur, left, data, len)){
             return false;
         }
         s.assign(data, len);
         return true;
     }
 
-    inline void writeFrameHeader(AgvBytes& out, uint32_t magic, uint32_t payload_size)
+    inline void WriteFrameHeader(Bytes& out, uint32_t magic, uint32_t payload_size)
     {
-        writeU32(out, magic);
-        writeU32(out, kTopologyVersion);
-        writeU32(out, payload_size);
+        WriteU32(out, magic);
+        WriteU32(out, kTopologyVersion);
+        WriteU32(out, payload_size);
     }
 
-    inline bool readFrameHeader(ConsAgvBytePtr& cur, size_t& left, uint32_t expected_magic, uint32_t& payload_size)
+    inline bool ReadFrameHeader(ConsBytePtr& cur, size_t& left, uint32_t expected_magic, uint32_t& payload_size)
     {
         uint32_t magic = 0;
         uint32_t version = 0;
-        if(!readU32(cur, left, magic) || !readU32(cur, left, version) || !readU32(cur, left, payload_size)){
+        if(!ReadU32(cur, left, magic) || !ReadU32(cur, left, version) || !ReadU32(cur, left, payload_size)){
             return false;
         }
         if(magic != expected_magic || version != kTopologyVersion){

@@ -6,9 +6,9 @@
 |---|---|
 | 审查依据 | 仓库根目录 `CODING_STANDARD.md`（项目编码规范权威来源） |
 | 审查范围 | `source/agile_vision/` 下全部源码：105 个文件（`.h` 57、`.hpp` 12、`.cpp` 36），约 11,580 行；根 `CMakeLists.txt`、`CMakePresets.json`、`cmake/`、`tools/` |
-| 审查方式 | ① 机械门禁 `python tools/style_check.py source/agile_vision`；② 补充脚本扫描 guard / MIT 头 / 参数列表 / 日志上下文 / 注释语言 / 访问域；③ 三路人工逐文件语义复核（basic/geometry/package/system、core 前段、core 后段/stdtool/test/smoke/CMake） |
-| 机械门禁结果 | **0 处违规**（工具覆盖 §3.1 pragma、§5 命名空间缩进、§8.1/§8.2、§8.4、§8.6、§8.7 部分形态、§10、§12 日志中文） |
-| 补充说明 | 工作树存在大量未提交改动，本报告基于**当前工作树快照**；审查全程只读，未修改任何源码 |
+| 审查方式 | ① 机械门禁 `python tools/style_check.py source/agile_vision`；② 补充脚本扫描 guard / MIT 头 / 参数列表 / 日志上下文 / 注释语言 / 访问域；③ 三路人工逐文件语义复核（basic/geometry/package/system、core 前段、core 后段/stdtool/test/smoke/CMake）；④ 第 7 节为同日二次全盘复核（类型改名后） |
+| 机械门禁结果 | **0 处违规**（工具覆盖 §3.1 pragma、§5 命名空间缩进、§8.1/§8.2、§8.4、§8.6、§8.7 部分形态、§10、§12 日志中文）；注意门禁仍有盲区，见第 7.2 节 |
+| 补充说明 | 报告主体基于第 6 节整改后的工作树快照；第 7 节基于类型改名后未提交的工作树（35 个文件改动）。审查全程只读，未修改任何源码 |
 
 机械门禁通过不等于符合规范：`style_check.py` 不检查 §3.2 包含顺序、§3.1 guard 宏名正确性、§4 文件头、§6 命名、§8.3 类结构、§8.5 参数列表、§9 内存、§12 日志上下文等，本次问题主要集中在这些盲区。
 
@@ -78,7 +78,7 @@
 
 #### §8.5 参数列表（约 50 处，均为确定违规）
 
-- **短参数折行 30 处**：`smoke_test/smoke_test.cpp` 的 `check(...)` 等两参数调用折成两行；已逐条计算，合并后全部 ≤160 列，按规范必须写在同一行。代表行：`238, 310, 353, 380, 383, 387, 389, 403, 415, 417, 456, 463, 475, 504, 528, 532, 549, 554, 584, 588, 611, 650, 655, 659, 668, 696, 725, 740, 765, 779`。
+- **短参数折行 30 处**：`smoke_test/smoke_test.cpp` 的 `Check(...)` 等两参数调用折成两行；已逐条计算，合并后全部 ≤160 列，按规范必须写在同一行。代表行：`238, 310, 353, 380, 383, 387, 389, 403, 415, 417, 456, 463, 475, 504, 528, 532, 549, 554, 584, 588, 611, 650, 655, 659, 668, 696, 725, 740, 765, 779`。
 - **含 lambda 未按一参一行展开 15 处（脚本确认的典型形态）**：`basic/thread_pool.cpp:44`、`core/data_buffer.cpp:555,585`、`core/engine.cpp:144`、`core/output_pin.cpp:52,62`、`core/process.cpp:339,408,421,428`、`core/process_manager.cpp:78,123`、`core/solution.cpp:215`、`core/tool_factory.cpp:244`、`stdtool/string_process_tool.cpp` 等；另有 `smoke_test.cpp:376,545,580,854,499` 等嵌套/多行形态。
 - **其他折行形态**：`basic/string_proxy.cpp:172`（`std::sprintf` 多参数挤行）、`system/dynamic_library_loader.cpp:47`（`FormatMessageA` 首参数未另起行、续行对齐左括号）、`core/tool.cpp:241-242`（5 参数无 lambda，合并约 149 列仍折行）、`stdtool/string_process_tool.cpp:71-72`（4 参数日志折行）。
 
@@ -121,7 +121,7 @@
 ## 4. 整改建议（按优先级）
 
 1. **先补工具门禁**：`style_check.py` 增加 §8.5 参数列表形态（含 lambda 展开、短参数合并 ≤160 判定）、§8.7 裸 `|` / `&` 行尾、§3.2 包含顺序、§3.1 guard 宏名与后缀、§4 MIT 模板字段、§6 命名/别名后缀、§12 日志上下文。检查器与改写器继续共用同一判定逻辑。
-2. **一轮批量整改**（可安全自动化）：30 处 `check(...)` 折行合并、12 个 `.hpp` guard 后缀、69 个 guard 前缀（需先决策）、105 个文件头 `Creator`（需先决策）、9 处包含顺序、§6 别名与常量改名。
+2. **一轮批量整改**（可安全自动化）：30 处 `Check(...)` 折行合并、12 个 `.hpp` guard 后缀、69 个 guard 前缀（需先决策）、105 个文件头 `Creator`（需先决策）、9 处包含顺序、§6 别名与常量改名。
 3. **人工改写**：`serialization_frame.h:74-77` 表达式、`data_buffer.cpp` 无锁读、4 处裸 `new/delete`、异常流程控制、含 lambda 的参数列表、日志上下文补全。
 4. **规范对齐**：明确 guard 前缀是否豁免、历史文件 MIT 头是否豁免、非 Qt 项目是否适用 `QtConcurrent` 条款，避免“全库一致但全库违规”的长期状态。
 
@@ -151,3 +151,154 @@
 - 批量修复只增删空白与 `{}`；已比对修复前后 token：除 `core/tool.cpp:470` 一处行尾注释与新增 `{` 的相对位置调整外，其余文件仅空白差异，注释内容未丢失。
 - 修复后验证：`cmake --build --preset build-debug-local` 成功（basic/core/package/stdtool/demo/smoke_test 全部目标）；`agv_smoke_test_d.exe` 通过，0 个 `[FAIL]` 用例。
 - 第 3 节的 §8.2 条目（含 `smoke_test.cpp:306-308`）已随本轮整改全部解决。
+
+## 7. 二次全盘审查（类型改名后，同日复核）
+
+### 7.1 范围与基线
+
+| 项 | 内容 |
+|---|---|
+| 触发 | 类型改名（9 组旧名 removal）后用户要求立即全盘审查 |
+| 代码基线 | `7e1a82b` + 未提交改名（35 文件：25 源码、10 文档；174 增 / 174 删） |
+| 规模 | `source/agile_vision/` 105 个文件（`.h` 57、`.hpp` 12、`.cpp` 36），11,173 行 |
+| 方式 | 机械门禁 + 补充脚本扫描 + 三路逐文件人工复核 + 与第 3/6 节问题存留比对 |
+| 门禁 | `style_check.py` 0 违规（与上一轮一致） |
+
+### 7.2 门禁盲区的新发现（须优先修）
+
+上一轮 §8.2 专项整改把 414 处清零，但 `control_headers()` 的正则只匹配**行首**为 `else` 的写法，漏掉了 `}else` 同行形态。本轮逐文件复核 + 脚本确认 **`}else` + 下一行单独 `{` 共 33 处**（含 `}else if constexpr`），分布在：
+
+```
+basic/portable_stream.h:147,151,154,157,161,166,187,196,206（9）
+geometry/vec_proxy.hpp:74,80,84,88,129,139,143,147,159（9）
+core/data_buffer.cpp:77,82,140,158,168（5）
+core/global_variable.cpp:59,63,67,100,107,114（6）
+core/directed_graph.hpp:253,285（2）
+basic/string_proxy.cpp:344（1）
+smoke_test/smoke_test.cpp:66（1）
+```
+
+这与 §8.2「左大括号与关键词同一行」直接冲突，且 `}else` 形态正例在规范 §8.2 中明确给出，属**确定违规**。建议把 `style_check.control_headers()` 的正则从「行首匹配」改为「匹配行内最后的关键字」，并在改写器中同步；`portable_stream.h` 的 `}else if constexpr` 需一起覆盖。
+
+其余门禁盲区：`core/directed_graph.hpp:335,347` 的 `) {` 多余空格 2 处（§8.1）；`core/serialization_frame.h:73-75` 的裸 `|` 行尾跨行 3 处（§8.7，上一轮提到但仍在）。
+
+### 7.3 类型改名专项结论
+
+| 检查项 | 结论 |
+|---|---|
+| 源码旧名残留 | `agile_vision_byte`/`agile_vision_time_t`/`AgvBytes`/`AgvString`/`AgvPinMetaC`/`ConsAgvBytePtr`/`AgvMultiBytes`/`AgvMultiString` 在源码中 **0 命中** |
+| 新名冲突 | `Byte`/`Time`/`Bytes`/`String`/`MultiBytes`/`MultiString`/`ConsBytePtr`/`PinMetaC` 定义唯一，均在 `agv` 命名空间；未与标准库/第三方冲突 |
+| C ABI 布局 | `PinMetaC`/`ToolMetaC` 字段类型与顺序未变，仅类型名变化，布局不受影响；导出函数为 C++ 链接，符号名不变 |
+| **install 产物滞后** | `install/include/` 下 **11 个头文件仍是旧名**（`basic/basic_typedef.h`、`core/data_buffer.h`、`core/data_spec.h`、`core/global_variable.h`、`core/procedure.h`、`core/process.h`、`core/prop_pin.h`、`core/relationship_network.h`、`core/solution.h`、`core/tool.h`、`core/tool_pin.h`）。外部消费者引用已安装头时仍能看到旧名，需重新 `cmake --install` 同步 |
+| 命名遗留 | `Bytes`/`MultiBytes`/`MultiString` 容器别名缺 `List` 后缀（§6.3）；建议连同 `ByteVec` 一并决策是否以领域名豁免 |
+
+### 7.4 本轮问题汇总（相对第 3 节的变化）
+
+| 类别 | 本轮状态 | 说明 |
+|---|---|---|
+| §8.2 常见形态（409 + 3 + 2） | **已修复，0** | 第 6 节整改有效；Debug 构建与冒烟测试通过 |
+| §8.2 `}else` + 换行 `{` | **新发现 33 处** | 见 7.2，须扩门禁后二次修复 |
+| §3.1 `.hpp` guard `_h__` | **仍在，12 个** | 三路复核一致；上一轮报告写「全部 12 个」准确 |
+| §3.1 guard 路径前缀 | **仍在，约 69 个** | 全库一致但与规范文本冲突，需决策豁免或批量改 |
+| §4 MIT 头缺 `Creator` | **仍在，全部 105 文件** | 其中 `core/directed_graph.hpp:2` 仍写 `Ratel is a application framework`，`core/*.h` 多处拼 `AgileVison` |
+| §6 命名 | **仍在，约 35 处** | `core_typedef.h:81` `wkid_list`、`engine.h:88-89` `*TableType`、`directed_graph.hpp:75-78`、`stdtool/*.h` 与 `test/test_solution.cpp` 的 `PK_*` PinKey 常量、`test_solution.cpp:44-49` 匈牙利变量、`Test_Solution()` 下划线 |
+| §6.1 普通函数口径变更 | **新增冲突** | 工作树 `CODING_STANDARD.md:120` 已把「普通函数」从 camelCase 改为 PascalCase，但全库自由函数（`WriteU8`/`ReadU8`、`findTerminator`、`Check`、`ObtainPinObject`、`HostEngine` 等）仍 camelCase；**需先确认规范口径再批量改**，否则会与上一轮「函数 camelCase」结论矛盾 |
+| §7 枚举 | **仍在，1 处** | `core/global_variable.h:43-49` `GlobalVariable::DataType` 朴素枚举 `DT_*`（不跨 C 边界） |
+| §8.5 参数列表 | **仍在，约 48 处** | `smoke_test.cpp` 31 处短参数折行；其余含 lambda 未展开（engine/data_buffer/tool_factory/process/output_pin/solution/process_manager/thread_pool/string_proxy 等） |
+| §8.7 二元操作符 | **仍在 3 处** | `serialization_frame.h:73-75` |
+| §9 裸 new/delete | **仍在 4 处** | `solution.cpp:47`、`directed_graph.hpp:152,171`、`geometry/default_creator.hpp:51`（另有 `vec_proxy.hpp:132` 疑似） |
+| §12 日志上下文 | **仍在约 40 处** | `data_buffer.cpp` 最多（20+），另 `core/tool.cpp`、`process.cpp`、`process_runner.cpp`、`procedure.cpp`、`stdtool/*` 等 |
+| §12 异常流程控制 | **仍在 4 处** | `dynamic_library_loader.cpp:34,84,118`、`geometry/array_x.hpp:95` |
+| §13 并发 | **仍在 6 处** | `data_buffer.cpp` 5 个 const getter 无锁读 + `getAllBytesValues()` 返回内部容器引用；`log_service.cpp:45-53` 全局 logger 无锁 |
+| §1 注释语言 | **仍在约 12 处** | `core_typedef.h:79-80`、`data_spec.h:58`、`engine.cpp:40,167`、`procedure.cpp:43`、`tool.cpp:412,561`、`string_proxy.h:94`、`wait_process_tool.h:37` 等英文注释 |
+| §3.2 包含顺序 | **仍在 12 处** | `data_buffer.cpp`、`engine.cpp`、`global_variable.cpp`、`process.cpp`、`solution.cpp`、`relationship_network.cpp`、`procedure.cpp`、`stdtool/*`、`smoke_test.cpp` 等 |
+
+### 7.5 整改建议（本轮补充，按优先级）
+
+1. **先补门禁再修代码**：把 `}else` 同行形态纳入 `control_headers()` 判定，改写器同步复用；再加上 §8.1 `) {` 与 §8.7 裸 `|` 行尾，避免「0 违规但仍有同类违规」再次出现。
+2. **同步 install 产物**：改名后重新 `cmake --install build/vs2022-local --config Debug|Release`，确认已安装头不再含旧名。
+3. **确认 §6.1 普通函数口径**：工作树已改为 PascalCase，需明确是否豁免测试/内部自由函数；未决策前不要批量改名。
+4. **决策系统性问题**：guard 前缀（69）与 `.hpp` 后缀（12）、MIT 头 `Creator`（105）三选一——批量改、声明历史豁免、或更新规范文本。
+5. 其余人工改写项（无锁读、裸 `new/delete`、异常流程控制、日志上下文、含 lambda 参数列表）沿用第 4 节优先级。
+
+### 7.6 本轮验证
+
+- 本轮全程只读，**未修改任何源码**；三路复核 + 脚本验证结论一致。
+- 上一轮改名后的构建与冒烟测试结果（`cmake --build --preset build-debug-local` 成功、`agv_smoke_test_d.exe` 0 失败）仍有效；本轮 §7.2 的 33 处为格式问题，已于第 9 节修复并重跑门禁、构建与冒烟测试。
+
+## 8. §6.1 普通函数命名专项补查与修复（同日追加）
+
+### 8.1 漏检原因
+
+用户指出 `readU8` 一类函数违反 §6.1「普通函数 PascalCase」。核查确认违规成立，漏检有三个叠加原因：
+
+1. **规范刚变更**：§6.1 的「成员函数 camelCase / 普通函数 PascalCase」拆分是工作树未提交改动；上一轮审查时规范仍为「成员函数/普通函数均 camelCase」，`writeU8`/`readU8` 当时合规。
+2. **检查器无此规则**：`style_check.py` 命名检查只覆盖禁 `typedef`、`enum class` 成员 `k` 前缀、`constexpr` 常量 `k` 前缀三类，**没有普通函数名检查**。
+3. **审查口径沿用旧规范**：三路复核提示词沿用「函数 camelCase」，复核者发现规范文本已变但只标为「口径冲突/需确认」，未作为确定违规报出。
+
+### 8.2 检查器补丁
+
+`tools/style_check.py` 新增：
+
+- `free_function_names(lines)`：以 class/struct 体深度追踪区分**命名空间/全局作用域的自由函数**与成员函数；排除 `if constexpr(...)`、`return f(...)` 等误报形态（`_FUNC_SKIP_NAMES`）。
+- 规则 `FREE_FUNC_NAME`：自由函数名首字母未大写即报违规。
+- 检查器与改写器共用同一判定函数，避免判定漂移。
+
+### 8.3 修复结果
+
+- 全盘检出 **68 处**违规、63 个唯一函数名；用户确认按 §6.1 全量修复（含 2 个 `AGV_CORE_API` 导出函数）。
+- 批量替换覆盖 **26 个文件、447 处引用**（含声明、调用点、文档与 `install/include` 已安装头）；`writeU8 → WriteU8`、`check → Check`、`testLineRoundTrip → TestLineRoundTrip`、`isToolAbiVersionSupported → IsToolAbiVersionSupported` 等。
+- 替换采用 `\b` 词边界且先确认全部出现在代码中（无字符串/注释冲突），未误改成员函数。
+- **破坏性提醒**：`IsToolAbiVersionSupported` / `CopyToolMetadata` 两个导出函数链接符号已变化，外部调用方需同步改新名；`install/include` 已同步，重新执行 `cmake --install` 会覆盖为源码新名。
+
+### 8.4 验证
+
+- `python tools/style_check.py source/agile_vision`：**0 违规**（`FREE_FUNC_NAME` 0 残留）。
+- 旧函数名源码与 install 产物：**0 残留**。
+- `cmake --build --preset build-debug-local`：**成功**（basic/core/package/stdtool/demo/smoke_test 全部目标）。
+- `agv_smoke_test_d.exe`：**SMOKE TEST PASSED**，0 个 `[FAIL]`。
+
+## 9. §8.2 漏检根因与二次修复（同日追加）
+
+### 9.1 问题与根因
+
+用户指出 §8.2 仍大量违规（尤其 `else if`）。复核确认：第 7.2 节虽已列出 33 处，但**未实际修复**，且检查器在扩展 `FREE_FUNC_NAME` 后仍报 0 违规，属门禁假阴性。
+
+根因定位在 `style_check.control_headers()`：三处 `re.match` 均从**行首**匹配控制关键字（`\s*else\s+if`、`\s*(if|for|while|switch)`、`\s*else`），而 §8.2 正例形态 `}else if(...){` / `}else{` 的行首是 `}`，导致这类控制头**完全不被识别**。第 6 节的 414 处修复只覆盖了行首形态，`}else` 同类违规全部漏网。
+
+### 9.2 全形态独立扫描结果
+
+| 形态 | 数量 | 判定 |
+|---|---:|---|
+| `}else if(...)` / `}else` 后 `{` 另起一行 | 33（`else if` 13 + `else` 20） | **确定违规**，已修 |
+| `) {` 多余空格（§8.1） | 2（`directed_graph.hpp:335,347`） | **确定违规**，已修 |
+| 单行语句体无 `{}` | 1（`output_pin.cpp:42`） | **误报**：`find_if` 多行 lambda 被正则截断，实际有 `{}` |
+
+33 处分布：
+
+```
+basic/portable_stream.h:147,151,154,157,161,166,187,196,206（9）
+geometry/vec_proxy.hpp:74,80,84,88,129,139,143,147,159（9）
+core/global_variable.cpp:59,63,67,100,107,114（6）
+core/data_buffer.cpp:77,82,140,158,168（5）
+core/directed_graph.hpp:253,285（2）
+basic/string_proxy.cpp:344（1）
+smoke_test/smoke_test.cpp:66（1）
+```
+
+### 9.3 检查器修复（与改写器共用判定）
+
+- `control_headers()` 三处正则改为 `re.match(r'\s*\}?\s*...')`，允许行首为 `}`，覆盖 `}else` 与 `}else if` 形态。
+- 修改后检查器从「33 处漏报」变为准确报出 33 处 `BRACE_SAME_LINE`；`style_fix_braces.py` 因共用 `control_headers()` 判定，无需改动即自动获得修复能力。
+- 副本试跑 → token 比对：`portable_stream.h`/`vec_proxy.hpp`/`data_buffer.cpp` 去大括号后 token 完全一致、大括号数量不变，确认仅上提 `{`、无语义变化。
+
+### 9.4 修复与验证
+
+| 项 | 修复前 | 修复后 |
+|---|---:|---:|
+| `}else` / `}else if` 左大括号换行 | 33（7 文件） | 0 |
+| `) {` 多余空格 | 2 | 0 |
+| 门禁总计 | 33 | **0** |
+
+- Debug 构建：**成功**（全部目标）；`agv_smoke_test_d.exe`：**SMOKE TEST PASSED**，0 个 `[FAIL]`。
+- 教训：检查器正则从「行首」匹配控制关键字时，凡是 `}` 与关键词同行的合规正例形态都会成为盲区；审查必须覆盖规范中的**正例与反例两种形态**，不能只跑门禁看 0 违规就下结论。

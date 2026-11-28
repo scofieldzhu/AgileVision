@@ -57,9 +57,9 @@ namespace agv::core {
             ConstToolPtr t = nullptr;
         };
         struct ArcData{
-            AgvString produce_pin_key;
+            String produce_pin_key;
             unsigned int data_location = 0;
-            AgvString consume_pin_key;
+            String consume_pin_key;
         };
         using DGType = agv::DirectedGraph<VertexData, ArcData, std::string>;
         DGType dg_;

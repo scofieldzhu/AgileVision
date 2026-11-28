@@ -117,7 +117,8 @@ namespace {
 | 对象 | 风格 | 示例 |
 |---|---|---|
 | 类 / 结构体 / 枚举类型 / 概念 | PascalCase | `DataBuffer`、`ImageData`、`RunContext` |
-| 成员函数 / 普通函数 | camelCase，动词开头 | `getIntValue`、`serializeToBytes`、`createBuffer` |
+| 成员函数 | camelCase，动词开头 | `getIntValue`、`serializeToBytes`、`createBuffer` |
+| 普通函数 | PascalCase，动词开头 | `LookUpTable`、`SerializeToBytes`、`CreateBuffer` |
 | 类成员变量 | snake_case + 尾下划线 `_` | `id_`、`buffer_dict_`、`context_` |
 | 结构体成员变量 | snake_case（无尾下划线） | `use_timer`、`on_complete`、`count` |
 | 全局/局部变量 | snake_case | `file_path`、`total_size` |
@@ -550,6 +551,7 @@ bool SampleConfig::validate()const
 - [ ] 文件头 MIT 注释与作者、年份正确
 - [ ] include guard 唯一且与文件名一致
 - [ ] 头文件无 `using namespace`；.cpp 包含顺序正确（自身头文件优先）
+- [ ] 命名规范所有约定必须严格遵守（§6）
 - [ ] 命名空间（含匿名）体内每行缩进 4 个空格字符，内部层级继续 +4；**全库不出现真实 `\t`**（§5 / §8.1，由项目约定的检查脚本执行）
 - [ ] 命名符合 §6 风格（成员尾下划线、`k` 前缀常量、`SPtr/Ptr` 别名），注意空格问题
 - [ ] 一行一条语句：禁止用分号在同一行拼接多条语句；单条语句体不得与 `if` 等条件写在同一行（§8.2）

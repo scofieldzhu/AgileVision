@@ -16,7 +16,7 @@
 | 函数 | 签名 | 语义 |
 | --- | --- | --- |
 | 序列化 | `ByteVec serializeToBytes() const` | 返回完整字节流 |
-| 反序列化 | `size_t loadBytes(ConsAgvBytePtr buffer, size_t size)` | 返回**已消费字节数**，失败返回 0 |
+| 反序列化 | `size_t loadBytes(ConsBytePtr buffer, size_t size)` | 返回**已消费字节数**，失败返回 0 |
 
 `loadBytes` 返回消费字节数是整套协议可组合的关键：外层按顺序调用各成员的 `loadBytes` 并用返回值推进缓冲区指针。
 
@@ -36,7 +36,7 @@
 | `Rect<T>` | `RECT` | 左上点帧 + 尺寸帧 + `float` 小端角度 |
 | `ProxyCombine<A,B,Ref>` | 无 | A、B 字节流顺序拼接；`Ref=true` 时持成员引用，用于直接读写宿主字段 |
 
-编码工具集中在 `basic/portable_stream.h`（`agv::detail::writeScalar/readScalar/writeFramedBytes/readFramedBytes`），所有 Proxy 复用同一套判定逻辑；`loadBytes` 只消费自身帧并返回消费字节数，因此可安全用于组合帧。
+编码工具集中在 `basic/portable_stream.h`（`agv::detail::WriteScalar/ReadScalar/WriteFramedBytes/ReadFramedBytes`），所有 Proxy 复用同一套判定逻辑；`loadBytes` 只消费自身帧并返回消费字节数，因此可安全用于组合帧。
 
 设计核心是**存储与序列化职责分离**：每个 Proxy 模板带 `bool Ref` 参数，在“拥有数据（false）”与“引用现有数据（true）”两种特化间切换。`Ref=true` 特化把实现委托给静态 `SerializeToBytes/LoadBytes`，让实体类在序列化时把成员“喂”给临时代理对象。约束由 C++20 concept（`is_serializable.hpp`）表达。
 

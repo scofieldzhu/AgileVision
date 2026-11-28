@@ -50,12 +50,12 @@ namespace agv::detail {
     constexpr uint32_t kDataBufferMagic = 0x42544144;      // "DATB"
     constexpr uint32_t kGlobalVariableMagic = 0x56424C47;  // "GLBV"
 
-    inline void writeU8(ByteVec& out, uint8_t v)
+    inline void WriteU8(ByteVec& out, uint8_t v)
     {
         out.push_back(static_cast<Byte>(v));
     }
 
-    inline bool readU8(ConsBytePtr& cur, size_t& left, uint8_t& v)
+    inline bool ReadU8(ConsBytePtr& cur, size_t& left, uint8_t& v)
     {
         if(left < 1){
             return false;
@@ -66,14 +66,14 @@ namespace agv::detail {
         return true;
     }
 
-    inline void writeU16(ByteVec& out, uint16_t v)
+    inline void WriteU16(ByteVec& out, uint16_t v)
     {
         for(size_t i = 0; i < 2; ++i){
             out.push_back(static_cast<Byte>((v >> (8 * i)) & 0xFFu));
         }
     }
 
-    inline bool readU16(ConsBytePtr& cur, size_t& left, uint16_t& v)
+    inline bool ReadU16(ConsBytePtr& cur, size_t& left, uint16_t& v)
     {
         if(left < 2){
             return false;
@@ -89,14 +89,14 @@ namespace agv::detail {
         return true;
     }
 
-    inline void writeU32(ByteVec& out, uint32_t v)
+    inline void WriteU32(ByteVec& out, uint32_t v)
     {
         for(size_t i = 0; i < 4; ++i){
             out.push_back(static_cast<Byte>((v >> (8 * i)) & 0xFFu));
         }
     }
 
-    inline bool readU32(ConsBytePtr& cur, size_t& left, uint32_t& v)
+    inline bool ReadU32(ConsBytePtr& cur, size_t& left, uint32_t& v)
     {
         if(left < 4){
             return false;
@@ -112,14 +112,14 @@ namespace agv::detail {
         return true;
     }
 
-    inline void writeU64(ByteVec& out, uint64_t v)
+    inline void WriteU64(ByteVec& out, uint64_t v)
     {
         for(size_t i = 0; i < 8; ++i){
             out.push_back(static_cast<Byte>((v >> (8 * i)) & 0xFFu));
         }
     }
 
-    inline bool readU64(ConsBytePtr& cur, size_t& left, uint64_t& v)
+    inline bool ReadU64(ConsBytePtr& cur, size_t& left, uint64_t& v)
     {
         if(left < 8){
             return false;
@@ -137,41 +137,35 @@ namespace agv::detail {
 
     // 标量统一按固定字节数小端写出；浮点通过 bit_cast 保持位模式一致。
     template <typename T>
-    void writeScalar(ByteVec& out, T v)
+    void WriteScalar(ByteVec& out, T v)
     {
         static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
         static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8,
             "Unsupported scalar size");
         if constexpr(std::is_same_v<T, bool>){
-            writeU8(out, v ? 1u : 0u);
-        }else if constexpr(std::is_integral_v<T>)
-        {
+            WriteU8(out, v ? 1u : 0u);
+        }else if constexpr(std::is_integral_v<T>){
             if constexpr(sizeof(T) == 1){
-                writeU8(out, static_cast<uint8_t>(v));
-            }else if constexpr(sizeof(T) == 2)
-            {
-                writeU16(out, static_cast<uint16_t>(v));
-            }else if constexpr(sizeof(T) == 4)
-            {
-                writeU32(out, static_cast<uint32_t>(v));
-            }else
-            {
-                writeU64(out, static_cast<uint64_t>(v));
+                WriteU8(out, static_cast<uint8_t>(v));
+            }else if constexpr(sizeof(T) == 2){
+                WriteU16(out, static_cast<uint16_t>(v));
+            }else if constexpr(sizeof(T) == 4){
+                WriteU32(out, static_cast<uint32_t>(v));
+            }else{
+                WriteU64(out, static_cast<uint64_t>(v));
             }
-        }else
-        {
+        }else{
             static_assert(sizeof(T) == 4 || sizeof(T) == 8, "Unsupported floating point size");
             if constexpr(sizeof(T) == 4){
-                writeU32(out, std::bit_cast<uint32_t>(v));
-            }else
-            {
-                writeU64(out, std::bit_cast<uint64_t>(v));
+                WriteU32(out, std::bit_cast<uint32_t>(v));
+            }else{
+                WriteU64(out, std::bit_cast<uint64_t>(v));
             }
         }
     }
 
     template <typename T>
-    bool readScalar(ConsBytePtr& cur, size_t& left, T& v)
+    bool ReadScalar(ConsBytePtr& cur, size_t& left, T& v)
     {
         static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
         static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8,
@@ -184,8 +178,7 @@ namespace agv::detail {
             ++cur;
             --left;
             return true;
-        }else if constexpr(std::is_integral_v<T>)
-        {
+        }else if constexpr(std::is_integral_v<T>){
             using U = std::make_unsigned_t<T>;
             U raw = 0;
             for(size_t i = 0; i < sizeof(T); ++i){
@@ -193,8 +186,7 @@ namespace agv::detail {
                 raw |= static_cast<U>(byte << (8 * i));
             }
             v = static_cast<T>(raw);
-        }else
-        {
+        }else{
             static_assert(sizeof(T) == 4 || sizeof(T) == 8, "Unsupported floating point size");
             if constexpr(sizeof(T) == 4){
                 uint32_t raw = 0;
@@ -203,8 +195,7 @@ namespace agv::detail {
                     raw |= byte << (8 * i);
                 }
                 v = std::bit_cast<T>(raw);
-            }else
-            {
+            }else{
                 uint64_t raw = 0;
                 for(size_t i = 0; i < 8; ++i){
                     const auto byte = static_cast<uint64_t>(static_cast<unsigned char>(cur[i]));
@@ -218,26 +209,26 @@ namespace agv::detail {
         return true;
     }
 
-    inline void appendBytes(ByteVec& out, const ByteVec& in)
+    inline void AppendBytes(ByteVec& out, const ByteVec& in)
     {
         out.insert(out.end(), in.begin(), in.end());
     }
 
-    inline void appendBytes(ByteVec& out, ConsBytePtr data, size_t size)
+    inline void AppendBytes(ByteVec& out, ConsBytePtr data, size_t size)
     {
         out.insert(out.end(), data, data + size);
     }
 
     // 统一帧头：[magic:u32][version:u32][payload_size:u32]，字段均为小端。
-    inline void writeFramedBytes(ByteVec& out, uint32_t magic, const ByteVec& payload)
+    inline void WriteFramedBytes(ByteVec& out, uint32_t magic, const ByteVec& payload)
     {
-        writeU32(out, magic);
-        writeU32(out, kPortableStreamVersion);
-        writeU32(out, static_cast<uint32_t>(payload.size()));
-        appendBytes(out, payload);
+        WriteU32(out, magic);
+        WriteU32(out, kPortableStreamVersion);
+        WriteU32(out, static_cast<uint32_t>(payload.size()));
+        AppendBytes(out, payload);
     }
 
-    inline bool readFramedBytes(ConsBytePtr buffer, size_t size, uint32_t magic, ConsBytePtr& payload, size_t& payload_size)
+    inline bool ReadFramedBytes(ConsBytePtr buffer, size_t size, uint32_t magic, ConsBytePtr& payload, size_t& payload_size)
     {
         if(buffer == nullptr || size < kPortableHeaderSize){
             return false;
@@ -247,7 +238,7 @@ namespace agv::detail {
         uint32_t frame_magic = 0;
         uint32_t version = 0;
         uint32_t length = 0;
-        if(!readU32(cur, left, frame_magic) || !readU32(cur, left, version) || !readU32(cur, left, length)){
+        if(!ReadU32(cur, left, frame_magic) || !ReadU32(cur, left, version) || !ReadU32(cur, left, length)){
             return false;
         }
         if(frame_magic != magic || version != kPortableStreamVersion || length > left){

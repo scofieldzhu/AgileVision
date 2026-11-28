@@ -44,7 +44,7 @@ namespace agv::core {
     ToolPin::~ToolPin()
     {}
 
-    // AgvBytes ToolPin::serializeToBytes() const
+    // Bytes ToolPin::serializeToBytes() const
     // {
     //     auto bv_ds = ds_.serializeToBytes();
     //     StringProxy sp(alias_);
@@ -52,7 +52,7 @@ namespace agv::core {
     //     auto bv_s = str_ep.serializeToBytes();
     //     IntEP i_ep((int)deprecated_);
     //     auto bv_i = i_ep.serializeToBytes();
-    //     AgvBytes bv(bv_ds.size() + bv_s.size() + bv_i.size(), 0);
+    //     Bytes bv(bv_ds.size() + bv_s.size() + bv_i.size(), 0);
     //     auto cur_data = bv.data();
     //     memcpy(cur_data, bv_ds.data(), bv_ds.size());
     //     cur_data += bv_ds.size();
@@ -63,7 +63,7 @@ namespace agv::core {
     //     return bv;
     // }
 
-    // size_t ToolPin::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    // size_t ToolPin::loadBytes(ConsBytePtr buffer, size_t size)
     // {
     //     if(buffer == nullptr)
     //         return 0;

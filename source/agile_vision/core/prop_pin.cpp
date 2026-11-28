@@ -40,12 +40,12 @@ namespace agv::core {
     {
     }
 
-    AgvBytes PropPin::serializeToBytes() const
+    Bytes PropPin::serializeToBytes() const
     {
         return data_buffer_.serializeToBytes();
     }
 
-    size_t PropPin::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t PropPin::loadBytes(ConsBytePtr buffer, size_t size)
     {
         return data_buffer_.loadBytes(buffer, size);
     }

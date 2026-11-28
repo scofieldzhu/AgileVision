@@ -180,17 +180,19 @@ def control_headers(lines):
     pending = None
     for idx, code in enumerate(clean):
         if pending is None:
-            m = re.match(r'\s*else\s+if\b', code)
+            # 允许行首为 '}'（§8.2 正例形态 `}else if(...) {`）：此前用纯行首匹配，
+            # 导致 `}else` 同行的控制头完全漏检。
+            m = re.match(r'\s*\}?\s*else\s+if\b', code)
             if m:
                 kind = 'else if'
                 start = m.end()
             else:
-                m = re.match(r'\s*(if|for|while|switch)\b', code)
+                m = re.match(r'\s*\}?\s*(if|for|while|switch)\b', code)
                 if m:
                     kind = m.group(1)
                     start = m.end()
                 else:
-                    m = re.match(r'\s*else\b', code)
+                    m = re.match(r'\s*\}?\s*else\b', code)
                     if m:
                         headers[idx] = ('else', m.end() - 1)
                     continue
@@ -248,6 +250,57 @@ def statement_count(code):
 
 
 # ---------------------------------------------------------------------------
+# §6.1 自由函数命名判定（供检查器与改写器共用）
+# ---------------------------------------------------------------------------
+_FUNC_DEF_RE = re.compile(
+    r'^(?:(?:inline|static|constexpr|extern)\s+|template\s*<[^>]*>\s+)*'
+    r'(?:const\s+)?[\w:<>,\s\*&]+?\s+([a-zA-Z_]\w*)\s*\([^;]*\)\s*'
+    r'(?:const\s*)?(?:noexcept\s*)?(?:\{|\s*$)'
+)
+_CLASS_DEF_RE = re.compile(r'^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct)\s+(?:AGV_\w+\s+)?(\w+)\b')
+_FUNC_SKIP_NAMES = {
+    'if', 'for', 'while', 'switch', 'return', 'catch', 'sizeof', 'decltype',
+    'main', 'else', 'do', 'constexpr', 'noexcept', 'static_assert', 'using',
+}
+
+
+def free_function_names(lines):
+    """返回 {行号(1-based): 函数名}，仅含命名空间/全局作用域的自由函数定义。
+
+    通过追踪 class/struct 体深度排除成员函数（成员函数遵循 camelCase，不是本规则对象）。
+    lambda / 构造函数初始化列表 / 控制关键字行一并排除。
+    """
+    result = {}
+    depth = 0
+    class_stack = []
+    pending_class = None
+    for i, raw in enumerate(lines):
+        # 去掉行尾注释，避免注释文本干扰括号计数
+        code = raw.split('//')[0].rstrip('\n\r')
+        s = code.strip()
+        if not s.startswith('#'):
+            cm = _CLASS_DEF_RE.match(s)
+            if cm and not s.endswith(';'):
+                pending_class = cm.group(1)
+            if not class_stack:
+                fm = _FUNC_DEF_RE.match(s)
+                if (fm and fm.group(1) not in _FUNC_SKIP_NAMES
+                        and ':' not in s.split('(')[0] and '[' not in s):
+                    result[i + 1] = fm.group(1)
+        for ch in code:
+            if ch == '{':
+                depth += 1
+                if pending_class:
+                    class_stack.append(depth)
+                    pending_class = None
+            elif ch == '}':
+                if class_stack and class_stack[-1] == depth:
+                    class_stack.pop()
+                depth -= 1
+    return result
+
+
+# ---------------------------------------------------------------------------
 # 检查规则（规则 ID 保持稳定，供改写器复用）
 # ---------------------------------------------------------------------------
 def check_lines(lines, path=''):
@@ -255,6 +308,7 @@ def check_lines(lines, path=''):
     issues = []
     ns_violations = namespace_violation_lines(lines)
     headers, clean_lines = control_headers(lines)
+    free_funcs = free_function_names(lines)
     is_header = path.endswith(('.h', '.hpp'))
 
     in_block_comment = False
@@ -374,6 +428,13 @@ def check_lines(lines, path=''):
         mc = re.search(r'\bconstexpr\s+(?:auto|int|size_t|std::size_t|unsigned|long|float|double)\s+(\w+)', line)
         if mc and not mc.group(1).startswith('k'):
             issues.append((n, 'CONSTEXPR_NAME', '编译期常量应以 k 开头（§6.1）'))
+
+        # §6.1 普通函数 PascalCase（成员函数为 camelCase，由 free_function_names 排除）
+        if n in free_funcs:
+            fname = free_funcs[n]
+            if not fname[0].isupper():
+                issues.append((n, 'FREE_FUNC_NAME',
+                               f'普通函数 {fname} 应使用 PascalCase（§6.1）'))
 
         # §8.1 else 独占一行
         if re.match(r'^\s*else\s*$', line):

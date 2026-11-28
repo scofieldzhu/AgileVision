@@ -38,13 +38,13 @@ namespace agv::core {
     class AGV_CORE_API Procedure
     {
     public:
-        AgvBytes serializeToBytes()const;
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size);
+        Bytes serializeToBytes()const;
+        size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从拓扑帧重建流程及其根过程工具。
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory);
+        size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
         ProcessPtr mutableRoot(){ return root_.get(); }
         ConstProcessPtr root()const{ return root_.get(); }
-        void setAlias(const AgvString& str);
+        void setAlias(const String& str);
         const auto& alias()const{ return alias_; }
         const auto& iid()const{ return iid_; }
         void run();
@@ -60,7 +60,7 @@ namespace agv::core {
         bool active_run_ = true;
         RunContext run_context_;
         std::string iid_;
-        AgvString alias_{"unnamed"};
+        String alias_{"unnamed"};
         std::shared_ptr<Process> root_;
     };
 

@@ -47,8 +47,8 @@ namespace agv::core {
             DT_FLOAT,
             DT_STRING
         };
-        AgvBytes serializeToBytes()const;
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size);
+        Bytes serializeToBytes()const;
+        size_t loadBytes(ConsBytePtr buffer, size_t size);
         void setBool(bool s);
         std::optional<bool> getBoolValue()const;
         void setInt(int a);

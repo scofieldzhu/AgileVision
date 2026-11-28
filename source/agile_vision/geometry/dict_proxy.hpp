@@ -67,11 +67,11 @@ namespace agv {
                 values.mutableData().push_back(kv.second);
             }
             ByteVec payload;
-            detail::writeU32(payload, static_cast<uint32_t>(map.size()));
-            detail::appendBytes(payload, keys.serializeToBytes());
-            detail::appendBytes(payload, values.serializeToBytes());
+            detail::WriteU32(payload, static_cast<uint32_t>(map.size()));
+            detail::AppendBytes(payload, keys.serializeToBytes());
+            detail::AppendBytes(payload, values.serializeToBytes());
             ByteVec framed;
-            detail::writeFramedBytes(framed, detail::kDictProxyMagic, payload);
+            detail::WriteFramedBytes(framed, detail::kDictProxyMagic, payload);
             return framed;
         }
 
@@ -84,13 +84,13 @@ namespace agv {
         {
             ConsBytePtr payload = nullptr;
             size_t payload_size = 0;
-            if(!detail::readFramedBytes(byte_data, size, detail::kDictProxyMagic, payload, payload_size)){
+            if(!detail::ReadFramedBytes(byte_data, size, detail::kDictProxyMagic, payload, payload_size)){
                 return 0;
             }
             ConsBytePtr cur = payload;
             size_t left = payload_size;
             uint32_t number = 0;
-            if(!detail::readU32(cur, left, number)){
+            if(!detail::ReadU32(cur, left, number)){
                 return 0;
             }
             key_vec_proxy_type keys;

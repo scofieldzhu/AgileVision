@@ -37,7 +37,7 @@ namespace agv::core {
 
     namespace
     {
-        void collectTools(ConstProcessPtr proc, bool recursive, std::vector<ConstToolPtr>& out)
+        void CollectTools(ConstProcessPtr proc, bool recursive, std::vector<ConstToolPtr>& out)
         {
             if(proc == nullptr){
                 return;
@@ -55,7 +55,7 @@ namespace agv::core {
                     continue;
                 }
                 for(const auto& child : *manager){
-                    collectTools(child.get(), true, out);
+                    CollectTools(child.get(), true, out);
                 }
             }
         }
@@ -71,7 +71,7 @@ namespace agv::core {
         dg_.clear();
         vertex_tools_.clear();
         std::vector<ConstToolPtr> tools;
-        collectTools(root, recursive, tools);
+        CollectTools(root, recursive, tools);
         for(const auto* tool : tools){
             addTool(tool);
         }

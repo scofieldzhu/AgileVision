@@ -6,7 +6,7 @@
 
 | 文件 | 核心类型 | 职责 |
 | --- | --- | --- |
-| `basic_typedef.h` | `Byte`、`ByteVec`、`AgvBytes`、`AgvString` 等 | 字节/字符串类型底座 |
+| `basic_typedef.h` | `Byte`、`ByteVec`、`Bytes`、`String` 等 | 字节/字符串类型底座 |
 | `image_data.h` | `ImageData`（`AGV_PACKED`） | 通用图像描述结构 |
 | `cross_platform.h` | 平台宏、打包宏 | 平台检测与字节对齐统一收口 |
 | `export_macro.h` | `AGV_WIN_DLL_*`、`AGV_EXTERN_C_*` | 基础导出/C 接口宏 |
@@ -25,7 +25,7 @@
 
 - 字节原语：`Byte = char`、`BytePtr`、`ConsBytePtr`、`ByteVec = std::vector<Byte>`。
 - 尺寸常量：`kIntSize`、`kUIntSize`、`kFloatSize`。
-- 业务别名：`agile_vision_byte`、`ConsAgvBytePtr`、`AgvBytes = ByteVec`、`AgvMultiBytes`、`AgvString = std::string`、`AgvMultiString`、`agile_vision_time_t = uint64_t`。
+- 业务别名：`Time = uint64_t`、`Bytes = ByteVec`、`MultiBytes`、`String = std::string`、`MultiString`。
 
 `ImageData`（`image_data.h`）：`DataType` 枚举（`DT_UNK/UCHAR/USHORT/INT/FLOAT`），成员 `type/channel/bits`（uint8）、`width/height/size`（uint32）、`data`（void*），结构体用 `AGV_PACKED` 修饰。
 

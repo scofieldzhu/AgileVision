@@ -72,7 +72,7 @@ namespace agv::stdtool {
                 process_iid_size, trigger_string_size, trigger_mode_size);
             return false;
         }
-        AgvString cur_trigger_string = referenced_string_pin->dataBuffer().getStringValue();
+        String cur_trigger_string = referenced_string_pin->dataBuffer().getStringValue();
         for(unsigned int i = 0; i < trigger_string_list_pin->dataBuffer().valueSize(); ++i){
             std::string cur_string = trigger_string_list_pin->dataBuffer().getStringValue(i);
             auto trigger_mode = trigger_mode_list_pin->dataBuffer().getIntValue(i).value();

@@ -23,7 +23,7 @@
 | `Engine` | 线程池调度，commit/syncRun/wait/cancel/exist | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `Tool` | 抽象工具基类，Status Pin 状态机，Pin 兼容校验 | [领域模型](../02-architecture/domain-model.md) |
 | `ToolFactory` | 动态加载工具 DLL 或注册进程内构造器，供反序列化重建工具；ABI 协商与元数据发现 | [序列化体系](../02-architecture/serialization.md) |
-| `ToolMetadata` / `PinMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `AgvToolMetaC` 立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
+| `ToolMetadata` / `PinMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC` 立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
 | `ProcessManager` | Tool 的子过程容器，实现递归树；支持递归拓扑帧的重建 | 同上 |
 | `ProcessRunner` | 子过程统一执行入口：同步/异步提交、等待、按 iid 查找 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `ToolPin` 及派生 | 数据输入/输出/属性端口 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
@@ -39,7 +39,7 @@
 - `enum class DataType`：`kUnk/kInt/kFloat/kString/kBytes/kImage`。
 - `enum class PinType`：`kInput/kOutput/kProp`。
 - `using PinKey = std::string_view`、`wkid_t = uint32_t`、`wkid_list`、`kNullId = 0`。
-- `isFundamentalType(DataType)`、`getFundamentalTypeSize(DataType)`。
+- `IsFundamentalType(DataType)`、`GetFundamentalTypeSize(DataType)`。
 - core 各类的前向声明与指针别名（`ToolSPtr/ToolPtr/ProcessPtr` 等）放在 `agv::core`。
 
 ## 值得关注的实现细节

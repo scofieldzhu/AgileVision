@@ -14,7 +14,7 @@
 
 `compatibleWith(other)` 要求 `major_type`、`subtype`、`arry_size` **三者完全相等**才兼容。这是 Pin 连接时的类型校验依据——注意定长数组长度不同也会判为不兼容。
 
-基础类型判定：`isFundamentalType(kInt/kFloat/kImage) == true`，它们用连续字节存储；`kString/kBytes` 走逐元素字节表。`getFundamentalTypeSize()` 分别返回 4/4/`sizeof(ImageData)`。
+基础类型判定：`IsFundamentalType(kInt/kFloat/kImage) == true`，它们用连续字节存储；`kString/kBytes` 走逐元素字节表。`GetFundamentalTypeSize()` 分别返回 4/4/`sizeof(ImageData)`。
 
 ## 5.2 数据缓冲 DataBuffer
 
@@ -23,14 +23,14 @@
 | 成员 | 用途 |
 | --- | --- |
 | `DataSpec ds_` | 规格 |
-| `AgvBytes fundamental_bytes_` | `kInt/kFloat/kImage` 的连续原始字节 |
-| `AgvMultiBytes bytes_table_` | `kString/kBytes` 的逐元素字节 |
+| `Bytes fundamental_bytes_` | `kInt/kFloat/kImage` 的连续原始字节 |
+| `MultiBytes bytes_table_` | `kString/kBytes` 的逐元素字节 |
 | `size_t value_size_` | 有效元素数 |
-| `agile_vision_time_t last_modify_time_` | 最后修改时间 |
+| `Time last_modify_time_` | 最后修改时间 |
 | `atomic_uint64_t version_` | 数据版本，每次成功写入递增 |
 | `mutable shared_mutex io_mutex_` | 保护值语义读写；写独占、读共享 |
 
-构造时若为定长数组，按 `arry_size * getFundamentalTypeSize` 预分配 `fundamental_bytes_`，或 `resize` `bytes_table_`。
+构造时若为定长数组，按 `arry_size * GetFundamentalTypeSize` 预分配 `fundamental_bytes_`，或 `resize` `bytes_table_`。
 
 **并发契约**：所有返回值的读接口（`getXxxValue`、`getAllXxxValues`、`valueSize`、`dataSpec`、`lastModifyTime`、`serializeToBytes`）持共享锁；所有写入接口持独占锁并在成功后递增版本。`DataBufferSnapshot` 在锁内一次性拷贝底层字节与版本，之后与源解耦，其取值接口全部返回值而非裸指针，适合跨阶段持有。`getXxxPointer`、`getStringValue`、`getAllBytesValues` 返回裸指针/引用，锁无法覆盖其生命周期，**仅可在阶段屏障内使用**（同一时刻只有一个生产者写该缓冲）。
 

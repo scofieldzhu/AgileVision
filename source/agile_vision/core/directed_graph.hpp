@@ -250,8 +250,7 @@ namespace agv {
             if(cur_arc->target_vertex == target_vertex){
                 if(cur_arc == node.head_out_arc){
                     node.head_out_arc = cur_arc->next_out_arc;
-                } else
-                {
+                } else{
                     last_arc->next_out_arc = cur_arc->next_out_arc;
                 }
                 cur_arc->next_out_arc = nullptr;
@@ -282,8 +281,7 @@ namespace agv {
             if(cur_arc->source_vertex == source_vertex){
                 if(cur_arc == node.head_in_arc){
                     node.head_in_arc = cur_arc->next_in_arc;
-                } else
-                {
+                } else{
                     last_arc->next_in_arc = cur_arc->next_in_arc;
                 }
                 cur_arc->next_in_arc = nullptr;
@@ -332,7 +330,7 @@ namespace agv {
             visited[kv.first] = false;
             visit_stack[kv.first] = false;
         }
-        for(const auto& kv : vertex_node_map_) {
+        for(const auto& kv : vertex_node_map_){
             const auto& source_vertex = kv.first;
             if(!visited[source_vertex] && checkCycleImpl(source_vertex, visited, visit_stack)){
                 return true;
@@ -344,7 +342,7 @@ namespace agv {
     template<class VDT, class ADT, class VKT>
     inline bool DirectedGraph<VDT, ADT, VKT>::checkCycleImpl(const_vertex_key_reference source_vertex, visit_map& visited, visit_map& visit_stack)const
     {
-        if(!visited[source_vertex]) {
+        if(!visited[source_vertex]){
             visited[source_vertex] = true;
             visit_stack[source_vertex] = true;
             for(auto out_arc = vertex_node_map_.at(source_vertex).head_out_arc; out_arc != nullptr; out_arc = out_arc->next_out_arc){

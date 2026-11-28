@@ -17,7 +17,7 @@
 
    如需 UI 自动生成配置界面，再导出 v2 元数据符号（旧 DLL 不导出也能按 v1 正常加载）：
    - `GetToolABIVersion()` — 返回 `agv::core::kToolAbiCurrent`（当前 2）
-   - `GetToolMeta()` — 返回静态 `AgvToolMetaC`，其中 `pins` 指向静态 `AgvPinMetaC` 数组。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 上限 256。
+   - `GetToolMeta()` — 返回静态 `ToolMetaC`，其中 `pins` 指向静态 `PinMetaC` 数组。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 上限 256。
 
    进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。
 6. **接入构建**：源文件由 `stdtool/CMakeLists.txt` 的 GLOB 自动收集；工具 DLL 按 `.agvt` 命名放在 `test` 可执行文件目录供 `loadToolFile` 加载。

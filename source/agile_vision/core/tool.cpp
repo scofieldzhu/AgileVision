@@ -116,23 +116,23 @@ namespace agv::core {
         return metadata_list;
     }
 
-    AgvBytes Tool::serializeToBytes() const
+    Bytes Tool::serializeToBytes() const
     {
         detail::TopologyContext ctx;
         return serializeTree(ctx);
     }
 
-    AgvBytes Tool::serializeTree(detail::TopologyContext& ctx) const
+    Bytes Tool::serializeTree(detail::TopologyContext& ctx) const
     {
         if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
             AGV_LOG_ERROR("Tool tree depth/node limit exceeded at iid:{}", iid_);
-            return AgvBytes();
+            return Bytes();
         }
         ++ctx.node_count;
-        AgvBytes payload;
-        detail::writeString(payload, getClsGuid());
-        detail::writeString(payload, iid_);
-        detail::writeString(payload, name_);
+        Bytes payload;
+        detail::WriteString(payload, getClsGuid());
+        detail::WriteString(payload, iid_);
+        detail::WriteString(payload, name_);
         std::vector<const ToolPin*> pins;
         pins.reserve(tool_pin_dict_.size());
         for(const auto& kv : tool_pin_dict_){
@@ -140,65 +140,65 @@ namespace agv::core {
                 pins.push_back(kv.second.get());
             }
         }
-        detail::writeU32(payload, static_cast<uint32_t>(pins.size()));
+        detail::WriteU32(payload, static_cast<uint32_t>(pins.size()));
         for(const auto* pin : pins){
-            AgvString key;
+            String key;
             for(const auto& kv : tool_pin_dict_){
                 if(kv.second.get() == pin){
-                    key = AgvString(kv.first);
+                    key = String(kv.first);
                     break;
                 }
             }
-            detail::writeString(payload, key);
-            detail::writeU8(payload, static_cast<uint8_t>(pin->getPinType()));
+            detail::WriteString(payload, key);
+            detail::WriteU8(payload, static_cast<uint8_t>(pin->getPinType()));
             const auto spec_bytes = pin->dataSpec().serializeToBytes();
-            detail::writeBytes(payload, spec_bytes.data(), spec_bytes.size());
-            detail::writeString(payload, pin->alias());
-            detail::writeU8(payload, pin->deprecated() ? 1 : 0);
+            detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
+            detail::WriteString(payload, pin->alias());
+            detail::WriteU8(payload, pin->deprecated() ? 1 : 0);
             const auto* input = dynamic_cast<const InputPin*>(pin);
-            detail::writeU8(payload, input != nullptr && input->optional() ? 1 : 0);
+            detail::WriteU8(payload, input != nullptr && input->optional() ? 1 : 0);
             const auto* prop = dynamic_cast<const PropPin*>(pin);
-            const auto prop_bytes = prop != nullptr ? prop->serializeToBytes() : AgvBytes();
-            detail::writeBytes(payload, prop_bytes.data(), prop_bytes.size());
+            const auto prop_bytes = prop != nullptr ? prop->serializeToBytes() : Bytes();
+            detail::WriteBytes(payload, prop_bytes.data(), prop_bytes.size());
         }
         const auto linkages = collectPinLinkages();
-        detail::writeU32(payload, static_cast<uint32_t>(linkages.size()));
+        detail::WriteU32(payload, static_cast<uint32_t>(linkages.size()));
         for(const auto& linkage : linkages){
-            detail::writeString(payload, std::string(linkage.consume_pin_key));
-            detail::writeString(payload, linkage.producer != nullptr ? linkage.producer->iid() : std::string());
-            detail::writeString(payload, std::string(linkage.produce_pin_key));
-            detail::writeU32(payload, linkage.data_location);
+            detail::WriteString(payload, std::string(linkage.consume_pin_key));
+            detail::WriteString(payload, linkage.producer != nullptr ? linkage.producer->iid() : std::string());
+            detail::WriteString(payload, std::string(linkage.produce_pin_key));
+            detail::WriteU32(payload, linkage.data_location);
         }
         // 可选子过程段：带独立 magic，旧帧无此段也能按原有字段解析。
         const auto* manager = getProcessManager();
         const bool has_children = manager != nullptr && manager->size() > 0;
-        detail::writeU32(payload, detail::kChildProcessSegmentMagic);
-        detail::writeU8(payload, has_children ? 1 : 0);
+        detail::WriteU32(payload, detail::kChildProcessSegmentMagic);
+        detail::WriteU8(payload, has_children ? 1 : 0);
         if(has_children){
-            detail::writeString(payload, manager->activeProcessIid());
-            detail::writeU32(payload, static_cast<uint32_t>(manager->size()));
+            detail::WriteString(payload, manager->activeProcessIid());
+            detail::WriteU32(payload, static_cast<uint32_t>(manager->size()));
             ++ctx.depth;
             for(const auto& child : *manager){
-                const auto child_bytes = child == nullptr ? AgvBytes() : child->serializeToBytes(ctx);
+                const auto child_bytes = child == nullptr ? Bytes() : child->serializeToBytes(ctx);
                 if(child_bytes.empty()){
-                    return AgvBytes();
+                    return Bytes();
                 }
-                detail::writeBytes(payload, child_bytes.data(), child_bytes.size());
+                detail::WriteBytes(payload, child_bytes.data(), child_bytes.size());
             }
             --ctx.depth;
         }
-        AgvBytes out;
-        detail::writeFrameHeader(out, detail::kToolFrameMagic, static_cast<uint32_t>(payload.size()));
+        Bytes out;
+        detail::WriteFrameHeader(out, detail::kToolFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
     }
 
-    size_t Tool::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t Tool::loadBytes(ConsBytePtr buffer, size_t size)
     {
         return loadTopologyBytes(buffer, size, nullptr);
     }
 
-    size_t Tool::loadTopologyBytes(ConsAgvBytePtr buffer, size_t size, std::vector<PinBinding>* bindings)
+    size_t Tool::loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings)
     {
         detail::TopologyContext ctx;
         return loadTopologyBytes(buffer, size, bindings, nullptr, ctx);
@@ -224,7 +224,7 @@ namespace agv::core {
         return true;
     }
 
-    size_t Tool::loadTopologyBytes(ConsAgvBytePtr buffer, size_t size, std::vector<PinBinding>* bindings,
+    size_t Tool::loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings,
                                    ToolFactory* factory, detail::TopologyContext& ctx)
     {
         if(buffer == nullptr || size < 12){
@@ -233,19 +233,19 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        if(!detail::readFrameHeader(cur, left, detail::kToolFrameMagic, payload_size)){
+        if(!detail::ReadFrameHeader(cur, left, detail::kToolFrameMagic, payload_size)){
             return 0;
         }
         std::string clsid;
         std::string loaded_iid;
         std::string loaded_name;
-        if(!detail::readString(cur, left, clsid)){
+        if(!detail::ReadString(cur, left, clsid)){
             return 0;
         }
-        if(!detail::readString(cur, left, loaded_iid)){
+        if(!detail::ReadString(cur, left, loaded_iid)){
             return 0;
         }
-        if(!detail::readString(cur, left, loaded_name)){
+        if(!detail::ReadString(cur, left, loaded_name)){
             return 0;
         }
         if(clsid != getClsGuid()){
@@ -255,7 +255,7 @@ namespace agv::core {
         iid_ = loaded_iid;
         name_ = loaded_name;
         uint32_t pin_count = 0;
-        if(!detail::readU32(cur, left, pin_count)){
+        if(!detail::ReadU32(cur, left, pin_count)){
             return 0;
         }
         for(uint32_t i = 0; i < pin_count; ++i){
@@ -268,25 +268,25 @@ namespace agv::core {
             const char* prop_data = nullptr;
             size_t spec_size = 0;
             size_t prop_size = 0;
-            if(!detail::readString(cur, left, key)){
+            if(!detail::ReadString(cur, left, key)){
                 return 0;
             }
-            if(!detail::readU8(cur, left, type)){
+            if(!detail::ReadU8(cur, left, type)){
                 return 0;
             }
-            if(!detail::readBytes(cur, left, spec_data, spec_size)){
+            if(!detail::ReadBytes(cur, left, spec_data, spec_size)){
                 return 0;
             }
-            if(!detail::readString(cur, left, alias)){
+            if(!detail::ReadString(cur, left, alias)){
                 return 0;
             }
-            if(!detail::readU8(cur, left, deprecated)){
+            if(!detail::ReadU8(cur, left, deprecated)){
                 return 0;
             }
-            if(!detail::readU8(cur, left, optional)){
+            if(!detail::ReadU8(cur, left, optional)){
                 return 0;
             }
-            if(!detail::readBytes(cur, left, prop_data, prop_size)){
+            if(!detail::ReadBytes(cur, left, prop_data, prop_size)){
                 return 0;
             }
             DataSpec spec;
@@ -313,7 +313,7 @@ namespace agv::core {
             }
         }
         uint32_t link_count = 0;
-        if(!detail::readU32(cur, left, link_count)){
+        if(!detail::ReadU32(cur, left, link_count)){
             return 0;
         }
         if(bindings != nullptr){
@@ -322,16 +322,16 @@ namespace agv::core {
         }
         for(uint32_t i = 0; i < link_count; ++i){
             PinBinding binding;
-            if(!detail::readString(cur, left, binding.consume_pin_key)){
+            if(!detail::ReadString(cur, left, binding.consume_pin_key)){
                 return 0;
             }
-            if(!detail::readString(cur, left, binding.producer_iid)){
+            if(!detail::ReadString(cur, left, binding.producer_iid)){
                 return 0;
             }
-            if(!detail::readString(cur, left, binding.produce_pin_key)){
+            if(!detail::ReadString(cur, left, binding.produce_pin_key)){
                 return 0;
             }
-            if(!detail::readU32(cur, left, binding.data_location)){
+            if(!detail::ReadU32(cur, left, binding.data_location)){
                 return 0;
             }
             if(bindings != nullptr){
@@ -341,14 +341,14 @@ namespace agv::core {
         // 可选子过程段：旧帧读完 linkage 后 left 为 0，新帧则带 magic 前缀。
         if(left >= 5){
             uint32_t magic = 0;
-            if(!detail::readU32(cur, left, magic)){
+            if(!detail::ReadU32(cur, left, magic)){
                 return 0;
             }
             if(magic != detail::kChildProcessSegmentMagic){
                 return 0;
             }
             uint8_t has_children = 0;
-            if(!detail::readU8(cur, left, has_children)){
+            if(!detail::ReadU8(cur, left, has_children)){
                 return 0;
             }
             if(has_children != 0){
@@ -358,18 +358,18 @@ namespace agv::core {
                 }
                 std::string active_iid;
                 uint32_t child_count = 0;
-                if(!detail::readString(cur, left, active_iid) || !detail::readU32(cur, left, child_count)){
+                if(!detail::ReadString(cur, left, active_iid) || !detail::ReadU32(cur, left, child_count)){
                     return 0;
                 }
                 if(child_count > detail::kMaxTreeNodes){
                     return 0;
                 }
-                std::vector<AgvBytes> child_frames;
+                std::vector<Bytes> child_frames;
                 child_frames.reserve(child_count);
                 for(uint32_t i = 0; i < child_count; ++i){
                     const char* data = nullptr;
                     size_t data_size = 0;
-                    if(!detail::readBytes(cur, left, data, data_size)){
+                    if(!detail::ReadBytes(cur, left, data, data_size)){
                         return 0;
                     }
                     child_frames.emplace_back(data, data + data_size);
@@ -465,7 +465,7 @@ namespace agv::core {
     }
 
     template <class PinCls, PinType Type>
-    PinCls* obtainPinObject(const std::map<PinKey, std::shared_ptr<ToolPin>>& dict, const PinKey &key)
+    PinCls* ObtainPinObject(const std::map<PinKey, std::shared_ptr<ToolPin>>& dict, const PinKey &key)
     {
         for(const auto& kv : dict){
             auto& cur_pin = kv.second;
@@ -479,32 +479,32 @@ namespace agv::core {
 
     const OutputPin* Tool::getOutputPin(const PinKey &key) const
     {
-        return obtainPinObject<OutputPin, PinType::kOutput>(tool_pin_dict_, key);
+        return ObtainPinObject<OutputPin, PinType::kOutput>(tool_pin_dict_, key);
     }
 
     const InputPin* Tool::getInputPin(const PinKey &key) const
     {
-        return obtainPinObject<InputPin, PinType::kInput>(tool_pin_dict_, key);
+        return ObtainPinObject<InputPin, PinType::kInput>(tool_pin_dict_, key);
     }
 
     const PropPin* Tool::getPropPin(const PinKey &key) const
     {
-        return obtainPinObject<PropPin, PinType::kProp>(tool_pin_dict_, key);
+        return ObtainPinObject<PropPin, PinType::kProp>(tool_pin_dict_, key);
     }
 
     OutputPin* Tool::getOutputPin(const PinKey &key)
     {
-        return obtainPinObject<OutputPin, PinType::kOutput>(tool_pin_dict_, key);
+        return ObtainPinObject<OutputPin, PinType::kOutput>(tool_pin_dict_, key);
     }
 
     InputPin* Tool::getInputPin(const PinKey &key) 
     {
-        return obtainPinObject<InputPin, PinType::kInput>(tool_pin_dict_, key);
+        return ObtainPinObject<InputPin, PinType::kInput>(tool_pin_dict_, key);
     }
 
     PropPin* Tool::getPropPin(const PinKey &key) 
     {
-        return obtainPinObject<PropPin, PinType::kProp>(tool_pin_dict_, key);
+        return ObtainPinObject<PropPin, PinType::kProp>(tool_pin_dict_, key);
     }
 
     ToolPin* Tool::getToolPin(const PinKey& key) 

@@ -51,15 +51,13 @@ namespace agv {
     constexpr size_t kFloatSize = sizeof(float);
 
     // ---------------------------------------------------------------------------
-    // AgileVision 业务类型别名（合并自原 base_type_def.h）
+    // 业务类型别名（合并自原 base_type_def.h）
     // ---------------------------------------------------------------------------
-    using agile_vision_byte = Byte;
-    using ConsAgvBytePtr = const Byte*;
-    using AgvBytes = ByteVec;
-    using AgvMultiBytes = std::vector<AgvBytes>;
-    using AgvString = std::string;
-    using AgvMultiString = std::vector<AgvString>;
-    using agile_vision_time_t = uint64_t;
+    using Time = uint64_t;
+    using Bytes = ByteVec;
+    using MultiBytes = std::vector<Bytes>;
+    using String = std::string;
+    using MultiString = std::vector<String>;
 
 }
 

@@ -50,10 +50,10 @@ namespace agv::core {
         const_iterator begin()const{ return procedure_list_.begin(); }
         iterator end(){ return procedure_list_.end(); }
         const_iterator end()const{ return procedure_list_.end(); }
-        AgvBytes serializeToBytes()const;
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size);
+        Bytes serializeToBytes()const;
+        size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从拓扑帧重建全部流程；factory 提供工具类型的创建能力。
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory);
+        size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
         void run();
         /// @brief 按指定模式启动所有激活流程；默认 run() 保持异步行为。
         void run(bool async_run);

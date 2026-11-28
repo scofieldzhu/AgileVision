@@ -59,14 +59,14 @@ namespace agv::core {
     {
     public:
         static constexpr PinKey kStatusPinKey = "Status";
-        virtual AgvBytes serializeToBytes()const;
+        virtual Bytes serializeToBytes()const;
         /// @brief 递归序列化入口：附带子过程树，ctx 用于深度/节点防护。
-        AgvBytes serializeTree(detail::TopologyContext& ctx)const;
-        virtual size_t loadBytes(ConsAgvBytePtr buffer, size_t size);
+        Bytes serializeTree(detail::TopologyContext& ctx)const;
+        virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 加载完整拓扑帧；绑定关系输出到 bindings，由所属 Process 统一重连。
-        size_t loadTopologyBytes(ConsAgvBytePtr buffer, size_t size, std::vector<PinBinding>* bindings);
+        size_t loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings);
         /// @brief 递归加载入口：解析 Pin 与子过程段，子过程在此重建到本 Tool 的 ProcessManager。
-        size_t loadTopologyBytes(ConsAgvBytePtr buffer, size_t size, std::vector<PinBinding>* bindings, ToolFactory* factory, detail::TopologyContext& ctx);
+        size_t loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings, ToolFactory* factory, detail::TopologyContext& ctx);
         /// @brief 反序列化时按需补齐派生类构造阶段未创建的引脚。
         bool restorePin(const PinKey& key, PinType type, const DataSpec& spec);
         bool setPinConnection(const PinKey& consume_key, const ProduceInfo& pi);
@@ -80,7 +80,7 @@ namespace agv::core {
         const PropPin* getPropPin(const PinKey& key)const;
         const ToolPin* getToolPin(const PinKey& key)const;
         const std::string& iid()const{ return iid_; }
-        void setName(const AgvString& str);
+        void setName(const String& str);
         const auto& name()const{ return name_; }
         virtual std::string getClsGuid()const = 0;
         const ProcessManager* getProcessManager()const{ return child_process_manager_.get(); }
@@ -110,7 +110,7 @@ namespace agv::core {
         void setJoinedProcess(ProcessPtr p);
         std::unique_ptr<ProcessManager> child_process_manager_;
         std::string iid_;
-        AgvString name_ = "unnamed";
+        String name_ = "unnamed";
         ToolPinDict tool_pin_dict_;
         // 反序列化补建引脚时持有 key 字符串，保证字典中的 string_view 长期有效。
         std::list<std::string> owned_pin_keys_;

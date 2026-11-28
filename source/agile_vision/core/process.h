@@ -49,12 +49,12 @@ namespace agv::core {
         const_iterator begin()const{ return tools_.begin(); }
         iterator end(){ return tools_.end(); }
         const_iterator end()const{ return tools_.end(); }
-        AgvBytes serializeToBytes()const;
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size);
+        Bytes serializeToBytes()const;
+        size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory);
+        size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
         /// @brief 递归加载入口：同时重建工具内的嵌套子过程树。
-        size_t loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory, detail::TopologyContext& ctx);
+        size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory, detail::TopologyContext& ctx);
         bool run();
         bool runInTopologicalOrder();
         /// @brief 按依赖分层并行执行：同层工具并发，层间屏障等待全部完成。
@@ -64,7 +64,7 @@ namespace agv::core {
         const RunContext& runContext()const{ return run_context_; }    
         void appendTool(ToolSPtr t);
         void insertTool(const_iterator pos, ToolSPtr t);
-        ToolPtr findTool(const AgvString& name, bool recursive)const;
+        ToolPtr findTool(const String& name, bool recursive)const;
         const_iterator findTool(ToolPtr t)const;
         bool existsTool(ToolPtr t)const;
         void removeTool(ToolPtr t);
@@ -72,8 +72,8 @@ namespace agv::core {
         void removeTool(iterator pos);
         auto sizeOfTools()const{ return tools_.size(); }
         void setInterrupt(bool s);
-        void setAlias(const AgvString& s);
-        const AgvString& alias()const{ return alias_; }
+        void setAlias(const String& s);
+        const String& alias()const{ return alias_; }
         const std::string& iid()const{ return iid_; }
         ProcessManager* manager(){ return manager_; }
         const ProcessManager* manager()const{ return manager_; }
@@ -87,12 +87,12 @@ namespace agv::core {
     private:
         friend class ProcessManager;
         friend class Tool;
-        AgvBytes serializeToBytes(detail::TopologyContext& ctx)const;
+        Bytes serializeToBytes(detail::TopologyContext& ctx)const;
         void setManager(ProcessManager* t);
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
         ProcessManager* manager_ = nullptr;
         std::string iid_;
-        AgvString alias_{"null"};
+        String alias_{"null"};
         ToolList tools_;
         RunContext run_context_;
         agv::Timestamp timestamp_ = {0};

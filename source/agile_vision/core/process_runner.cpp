@@ -34,7 +34,7 @@ namespace agv::core {
 
     namespace
     {
-        Engine* hostEngine(ProcessPtr host)
+        Engine* HostEngine(ProcessPtr host)
         {
             return host != nullptr ? host->runContext().engine : nullptr;
         }
@@ -42,7 +42,7 @@ namespace agv::core {
 
     bool ProcessRunner::runSync(ProcessPtr host, ProcessPtr child)
     {
-        auto* engine = hostEngine(host);
+        auto* engine = HostEngine(host);
         if(engine == nullptr || child == nullptr){
             AGV_LOG_ERROR("Invalid host engine or child process for sync run!");
             return false;
@@ -52,7 +52,7 @@ namespace agv::core {
 
     wkid_t ProcessRunner::runAsync(ProcessPtr host, ProcessPtr child)
     {
-        auto* engine = hostEngine(host);
+        auto* engine = HostEngine(host);
         if(engine == nullptr || child == nullptr){
             AGV_LOG_ERROR("Invalid host engine or child process for async run!");
             return kNullId;
@@ -67,7 +67,7 @@ namespace agv::core {
 
     Engine::WaitResult ProcessRunner::wait(ProcessPtr host, ProcessPtr child, std::chrono::milliseconds timeout)
     {
-        auto* engine = hostEngine(host);
+        auto* engine = HostEngine(host);
         if(engine == nullptr || child == nullptr){
             AGV_LOG_ERROR("Invalid host engine or child process for wait!");
             return Engine::WaitResult::kUnk;

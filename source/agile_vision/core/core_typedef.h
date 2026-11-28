@@ -48,12 +48,12 @@ namespace agv {
         kImage
     };
 
-    inline bool isFundamentalType(DataType t)
+    inline bool IsFundamentalType(DataType t)
     {
         return t == DataType::kInt || t == DataType::kFloat || t == DataType::kImage;
     }
 
-    inline unsigned int getFundamentalTypeSize(DataType t)
+    inline unsigned int GetFundamentalTypeSize(DataType t)
     {
         if(t == DataType::kInt){
             return sizeof(int);

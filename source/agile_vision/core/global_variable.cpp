@@ -49,70 +49,64 @@ namespace agv::core {
     {
     }
 
-    AgvBytes GlobalVariable::serializeToBytes() const
+    Bytes GlobalVariable::serializeToBytes() const
     {
-        AgvBytes payload;
-        agv::detail::writeU32(payload, static_cast<uint32_t>(data_type_));
+        Bytes payload;
+        agv::detail::WriteU32(payload, static_cast<uint32_t>(data_type_));
         if(data_type_ == DT_BOOLEAN){
             const auto* val = std::any_cast<bool>(&value_);
-            agv::detail::writeU8(payload, val != nullptr && *val ? 1u : 0u);
-        }else if(data_type_ == DT_INT)
-        {
+            agv::detail::WriteU8(payload, val != nullptr && *val ? 1u : 0u);
+        }else if(data_type_ == DT_INT){
             const auto* val = std::any_cast<int>(&value_);
-            agv::detail::writeScalar(payload, val == nullptr ? 0 : *val);
-        }else if(data_type_ == DT_FLOAT)
-        {
+            agv::detail::WriteScalar(payload, val == nullptr ? 0 : *val);
+        }else if(data_type_ == DT_FLOAT){
             const auto* val = std::any_cast<float>(&value_);
-            agv::detail::writeScalar(payload, val == nullptr ? 0.0f : *val);
-        }else if(data_type_ == DT_STRING)
-        {
+            agv::detail::WriteScalar(payload, val == nullptr ? 0.0f : *val);
+        }else if(data_type_ == DT_STRING){
             const auto* val = std::any_cast<std::string>(&value_);
             const std::string str_value = val == nullptr ? std::string() : *val;
             StringProxy proxy;
             proxy = str_value;
-            agv::detail::appendBytes(payload, proxy.serializeToBytes());
+            agv::detail::AppendBytes(payload, proxy.serializeToBytes());
         }
-        AgvBytes framed;
-        agv::detail::writeFramedBytes(framed, agv::detail::kGlobalVariableMagic, payload);
+        Bytes framed;
+        agv::detail::WriteFramedBytes(framed, agv::detail::kGlobalVariableMagic, payload);
         return framed;
     }
 
-    size_t GlobalVariable::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t GlobalVariable::loadBytes(ConsBytePtr buffer, size_t size)
     {
-        ConsAgvBytePtr payload = nullptr;
+        ConsBytePtr payload = nullptr;
         size_t payload_size = 0;
-        if(!agv::detail::readFramedBytes(buffer, size, agv::detail::kGlobalVariableMagic, payload, payload_size)){
+        if(!agv::detail::ReadFramedBytes(buffer, size, agv::detail::kGlobalVariableMagic, payload, payload_size)){
             return 0;
         }
-        ConsAgvBytePtr cur = payload;
+        ConsBytePtr cur = payload;
         size_t left = payload_size;
         uint32_t type_value = 0;
-        if(!agv::detail::readU32(cur, left, type_value) || type_value > static_cast<uint32_t>(DT_STRING)){
+        if(!agv::detail::ReadU32(cur, left, type_value) || type_value > static_cast<uint32_t>(DT_STRING)){
             return 0;
         }
         const DataType loaded_type = static_cast<DataType>(type_value);
         if(loaded_type == DT_BOOLEAN){
             uint8_t bool_value = 0;
-            if(!agv::detail::readU8(cur, left, bool_value) || bool_value > 1u){
+            if(!agv::detail::ReadU8(cur, left, bool_value) || bool_value > 1u){
                 return 0;
             }
             value_ = std::make_any<bool>(bool_value != 0u);
-        }else if(loaded_type == DT_INT)
-        {
+        }else if(loaded_type == DT_INT){
             int int_value = 0;
-            if(!agv::detail::readScalar(cur, left, int_value)){
+            if(!agv::detail::ReadScalar(cur, left, int_value)){
                 return 0;
             }
             value_ = std::make_any<int>(int_value);
-        }else if(loaded_type == DT_FLOAT)
-        {
+        }else if(loaded_type == DT_FLOAT){
             float float_value = 0.0f;
-            if(!agv::detail::readScalar(cur, left, float_value)){
+            if(!agv::detail::ReadScalar(cur, left, float_value)){
                 return 0;
             }
             value_ = std::make_any<float>(float_value);
-        }else
-        {
+        }else{
             StringProxy proxy;
             const auto str_used = proxy.loadBytes(cur, left);
             if(str_used == 0 || str_used > left){

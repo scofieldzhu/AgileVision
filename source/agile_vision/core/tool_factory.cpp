@@ -170,14 +170,14 @@ namespace agv::core {
         // 旧 DLL 不导出版本符号，按 v1 兼容接入。
         if(get_abi_version != nullptr){
             di.abi_version = static_cast<int>(get_abi_version());
-            if(!isToolAbiVersionSupported(di.abi_version)){
+            if(!IsToolAbiVersionSupported(di.abi_version)){
                 AGV_LOG_ERROR("Unsupported tool ABI version:{} in file:{}", di.abi_version, filepath.string());
                 return false;
             }
         }
         if(di.abi_version >= kToolAbiV2){
             const auto* c_meta = get_meta != nullptr ? get_meta() : nullptr;
-            if(!copyToolMetadata(c_meta, &di.metadata) || di.metadata.clsid != di.cls_iid){
+            if(!CopyToolMetadata(c_meta, &di.metadata) || di.metadata.clsid != di.cls_iid){
                 AGV_LOG_ERROR("Invalid tool metadata in file:{}", filepath.string());
                 return false;
             }

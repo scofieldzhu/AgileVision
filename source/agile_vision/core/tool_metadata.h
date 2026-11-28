@@ -45,7 +45,7 @@ namespace agv::core {
     constexpr uint32_t kToolMetaMaxPins = 256;
 
     /// @brief 一个 Pin 的 C ABI 描述：纯 POD，字符串指针由插件持有，调用方需立即拷贝。
-    struct AgvPinMetaC
+    struct PinMetaC
     {
         const char* key = nullptr;
         int32_t pin_type = 0;
@@ -58,13 +58,13 @@ namespace agv::core {
     };
 
     /// @brief 一个工具的 C ABI 元数据；pins 数组由插件持有，长度受 kToolMetaMaxPins 限制。
-    struct AgvToolMetaC
+    struct ToolMetaC
     {
         int32_t abi_version = kToolAbiV1;
         const char* clsid = nullptr;
         const char* name = nullptr;
         uint32_t pin_count = 0;
-        const AgvPinMetaC* pins = nullptr;
+        const PinMetaC* pins = nullptr;
     };
 
     /// @brief C++ 侧值语义 Pin 元数据，供 UI 自动生成配置界面使用。
@@ -91,13 +91,13 @@ namespace agv::core {
 
     /// @brief 插件 DLL 可选导出：int32_t GetToolABIVersion(void)。缺失时视为 v1。
     using GetToolAbiVersionFunc = int32_t(*)();
-    /// @brief 插件 DLL 可选导出（v2 必需）：const AgvToolMetaC* GetToolMeta(void)。
-    using GetToolMetaFunc = const AgvToolMetaC*(*)();
+    /// @brief 插件 DLL 可选导出（v2 必需）：const ToolMetaC* GetToolMeta(void)。
+    using GetToolMetaFunc = const ToolMetaC*(*)();
 
     /// @brief 判断宿主是否支持插件声明的 ABI 版本。
-    AGV_CORE_API bool isToolAbiVersionSupported(int version);
+    AGV_CORE_API bool IsToolAbiVersionSupported(int version);
     /// @brief 将 C ABI 元数据立即拷贝为值语义结构；畸形输入返回 false。
-    AGV_CORE_API bool copyToolMetadata(const AgvToolMetaC* c_meta, ToolMetadata* out);
+    AGV_CORE_API bool CopyToolMetadata(const ToolMetaC* c_meta, ToolMetadata* out);
 
 }
 

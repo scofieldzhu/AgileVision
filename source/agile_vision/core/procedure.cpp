@@ -48,26 +48,26 @@ namespace agv::core {
     {
     }
 
-    AgvBytes Procedure::serializeToBytes() const
+    Bytes Procedure::serializeToBytes() const
     {
-        AgvBytes payload;
-        detail::writeString(payload, iid_);
-        detail::writeString(payload, alias_);
-        detail::writeU8(payload, active_run_ ? 1 : 0);
+        Bytes payload;
+        detail::WriteString(payload, iid_);
+        detail::WriteString(payload, alias_);
+        detail::WriteU8(payload, active_run_ ? 1 : 0);
         const auto process_bytes = root_->serializeToBytes();
-        detail::writeBytes(payload, process_bytes.data(), process_bytes.size());
-        AgvBytes out;
-        detail::writeFrameHeader(out, detail::kProcedureFrameMagic, static_cast<uint32_t>(payload.size()));
+        detail::WriteBytes(payload, process_bytes.data(), process_bytes.size());
+        Bytes out;
+        detail::WriteFrameHeader(out, detail::kProcedureFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
     }
 
-    size_t Procedure::loadBytes(ConsAgvBytePtr buffer, size_t size)
+    size_t Procedure::loadBytes(ConsBytePtr buffer, size_t size)
     {
         return loadBytes(buffer, size, nullptr);
     }
 
-    size_t Procedure::loadBytes(ConsAgvBytePtr buffer, size_t size, ToolFactory* factory)
+    size_t Procedure::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory)
     {
         if(buffer == nullptr || size < 12){
             return 0;
@@ -75,7 +75,7 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        if(!detail::readFrameHeader(cur, left, detail::kProcedureFrameMagic, payload_size)){
+        if(!detail::ReadFrameHeader(cur, left, detail::kProcedureFrameMagic, payload_size)){
             return 0;
         }
         std::string loaded_iid;
@@ -83,16 +83,16 @@ namespace agv::core {
         uint8_t active = 0;
         const char* process_data = nullptr;
         size_t process_size = 0;
-        if(!detail::readString(cur, left, loaded_iid)){
+        if(!detail::ReadString(cur, left, loaded_iid)){
             return 0;
         }
-        if(!detail::readString(cur, left, loaded_alias)){
+        if(!detail::ReadString(cur, left, loaded_alias)){
             return 0;
         }
-        if(!detail::readU8(cur, left, active)){
+        if(!detail::ReadU8(cur, left, active)){
             return 0;
         }
-        if(!detail::readBytes(cur, left, process_data, process_size)){
+        if(!detail::ReadBytes(cur, left, process_data, process_size)){
             return 0;
         }
         if(root_->loadBytes(process_data, process_size, factory) == 0){
@@ -104,7 +104,7 @@ namespace agv::core {
         return size - left;
     }
 
-    void Procedure::setAlias(const AgvString &str)
+    void Procedure::setAlias(const String &str)
     {
         alias_ = str;
     }

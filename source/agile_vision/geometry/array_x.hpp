@@ -58,10 +58,10 @@ namespace agv {
         {
             ByteVec payload;
             for(size_t i = 0; i < kN; ++i){
-                detail::writeScalar(payload, arry_[i]);
+                detail::WriteScalar(payload, arry_[i]);
             }
             ByteVec framed;
-            detail::writeFramedBytes(framed, detail::kArrayXMagic, payload);
+            detail::WriteFramedBytes(framed, detail::kArrayXMagic, payload);
             return framed;
         }
 
@@ -69,14 +69,14 @@ namespace agv {
         {
             ConsBytePtr payload = nullptr;
             size_t payload_size = 0;
-            if(!detail::readFramedBytes(buffer, size, detail::kArrayXMagic, payload, payload_size)){
+            if(!detail::ReadFramedBytes(buffer, size, detail::kArrayXMagic, payload, payload_size)){
                 return 0;
             }
             ConsBytePtr cur = payload;
             size_t left = payload_size;
             value_type loaded[kN] = {value_type(0)};
             for(size_t i = 0; i < kN; ++i){
-                if(!detail::readScalar(cur, left, loaded[i])){
+                if(!detail::ReadScalar(cur, left, loaded[i])){
                     return 0;
                 }
             }

@@ -201,7 +201,7 @@ namespace agv {
 
     namespace{
         template <typename RT> 
-        RT convertStrToNumber(const std::string& str)
+        RT ConvertStrToNumber(const std::string& str)
         {
             std::stringstream ss;
             ss << str;
@@ -219,27 +219,27 @@ namespace agv {
 
     int32_t StringProxy::toInt() const
     {
-        return convertStrToNumber<int32_t>(stdstr_);
+        return ConvertStrToNumber<int32_t>(stdstr_);
     }
 
     uint32_t StringProxy::toUInt() const
     {
-        return convertStrToNumber<uint32_t>(stdstr_);
+        return ConvertStrToNumber<uint32_t>(stdstr_);
     }
 
     int64_t StringProxy::toLargeInt() const
     {
-        return convertStrToNumber<int64_t>(stdstr_);
+        return ConvertStrToNumber<int64_t>(stdstr_);
     }
 
     uint64_t StringProxy::toLargeUInt() const
     {
-        return convertStrToNumber<uint64_t>(stdstr_);
+        return ConvertStrToNumber<uint64_t>(stdstr_);
     }
 
     double StringProxy::toDouble() const
     {
-        return convertStrToNumber<double>(stdstr_);
+        return ConvertStrToNumber<double>(stdstr_);
     }
 
     std::string StringProxy::decodeToLocale() const
@@ -319,10 +319,10 @@ namespace agv {
     ByteVec StringProxy::serializeToBytes()const
     {
         ByteVec payload;
-        detail::writeU32(payload, static_cast<uint32_t>(stdstr_.size()));
-        detail::appendBytes(payload, stdstr_.data(), stdstr_.size());
+        detail::WriteU32(payload, static_cast<uint32_t>(stdstr_.size()));
+        detail::AppendBytes(payload, stdstr_.data(), stdstr_.size());
         ByteVec framed;
-        detail::writeFramedBytes(framed, detail::kStringProxyMagic, payload);
+        detail::WriteFramedBytes(framed, detail::kStringProxyMagic, payload);
         return framed;
     }
 
@@ -330,19 +330,18 @@ namespace agv {
     {
         ConsBytePtr payload = nullptr;
         size_t payload_size = 0;
-        if(!detail::readFramedBytes(buffer, size, detail::kStringProxyMagic, payload, payload_size)){
+        if(!detail::ReadFramedBytes(buffer, size, detail::kStringProxyMagic, payload, payload_size)){
             return 0;
         }
         ConsBytePtr cur = payload;
         size_t left = payload_size;
         uint32_t required_size = 0;
-        if(!detail::readU32(cur, left, required_size) || required_size > left){
+        if(!detail::ReadU32(cur, left, required_size) || required_size > left){
             return 0;
         }
         if(required_size == 0){
             stdstr_.clear();
-        }else
-        {
+        }else{
             stdstr_.assign(cur, cur + required_size);
             cur += required_size;
             left -= required_size;
