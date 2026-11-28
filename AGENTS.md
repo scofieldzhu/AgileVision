@@ -50,6 +50,7 @@
 | `stdtool/` | 标准工具集（部分实现，部分占位） | `agile_vision.stdtool`（SHARED，依赖 basic + core） | `agv::stdtool` | `AGV_STDTOOL_API` |
 | `package/` | 打包模块（占位）+ 7 个 Protobuf 契约 | `agile_vision.package`（SHARED，占位无导出符号，`NO_EXPORT`） | `agv` | `AGV_PACKAGE_API` |
 | `test/`、`smoke_test/` | 演示程序 `agv_demo` 与冒烟测试 `agv_smoke_test` | 可执行程序，由 `AGV_BUILD_TESTS` 控制 | 全局（`using agv`、`agv::core`） | — |
+| `sample_tool/` | 示例插件（`.agvt`）：插件 ABI、静态元数据与加载链路的参考实现与测试夹具 | `agv_sample_tool`（SHARED，后缀 `.agvt`） | `agv::sample` | `AGV_SAMPLE_TOOL_API` |
 
 辅助目录：`tools/`（规范检查/修复脚本，见第 7 节）、`docs/`（知识库）、`cmake/`（包配置模板）、`build/` `install/`（产物，已 gitignore）。
 
@@ -65,19 +66,20 @@ Solution（方案）
  └─ Procedure*（流程，多个）
       └─ Process root（根过程）
            ├─ Tool*（工具，多个）
-           │    ├─ Pin 字典（InputPin / OutputPin / PropPin）
+           │    ├─ 两张类型化 Pin 字典（Input / Output）+ 属性表（Properties）
            │    └─ ProcessManager（子过程容器）→ Process*（递归）
            └─ RunContext
 ```
 
 - 工具之间**不直接互调**，只通过 Pin 引用上游 OutputPin 的 DataBuffer 交换数据；`ToolFactory` 负责从 `.agvt` 动态库创建工具实例。
 - 连接入口 `Tool::setPinConnection()`；类型校验 `Tool::checkPinDataCompatible()` 依赖 `DataSpec::compatibleWith()` 三字段全等。
+- 工具属性（Property）**不是引脚**：由 Tool 子类在构造时 `declareProperty()` 声明，框架负责持久化与反射（`propertyMetadata()`），运行期统一经 `propertyInt/Float/String/Strings()` 读写。
 - `RelationshipNetwork` 由 Pin 连接**即时派生**为只读依赖图；Pin 直连是唯一运行时真相源，不要维护第二份连接状态。
 
 ### 4.2 命名空间与导出
 
-- `agv` 根：基础类型（`DataType`、`PinType`、`PinKey`、`wkid_t`、`kNullId`）、basic/geometry/system 全部类型、core 类前向声明。**注意 `PinKey` 在 `agv` 根，不在 `agv::core`**。
-- `agv::core`：`Solution`、`Procedure`、`Process`、`Tool`、`ToolPin` 及派生 Pin、`DataSpec`、`DataBuffer`、`Engine` 等。
+- `agv` 根：basic/geometry/system 全部类型（`Bytes`/`String`/`Time`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE`。
+- `agv::core`：公共类型 `DataType`/`PinType`/`PinKey`/`WkId`/`kNullId`（见 `core/core_typedef.h`）与 `Solution`、`Procedure`、`Process`、`Tool`、`InputPin`/`OutputPin`（互不继承）、`PinDesc`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`Engine` 等。**`PinKey` 在 `agv::core`，不在 `agv` 根**。
 - `agv::stdtool`：`StringProcessTool`、`WaitProcessTool` 等标准工具。
 - 导出宏层级：`cross_platform.h`（平台宏）→ `export_macro.h`（`AGV_WIN_DLL_*` 基础宏）→ 各 `*_export.h`（`AGV_*_API`），全部 `AGV_` 前缀。
 
@@ -164,7 +166,8 @@ python tools/style_check.py source/agile_vision
 
 | 场景 | 关键步骤（详见 `docs/05-development/extension-guide.md`） |
 | --- | --- |
-| 新增标准工具 | 在 `stdtool/` 建 `xxx_tool.h/.cpp`，继承 `agv::core::Tool`，实现 `getClsGuid()` / `requestOutputData()`，构造函数中 `addPin()`；插件形态导出 `GetToolClsID` / `CreateToolInstance` / `DestroyToolInstance`（v2 再加 `GetToolABIVersion` / `GetToolMeta`）；源文件由 GLOB 自动收集 |
+| 新增标准工具 | 在 `stdtool/` 建 `xxx_tool.h/.cpp`，继承 `agv::core::Tool`，实现 `getClsGuid()` / `requestOutputData()`，构造函数中 `addInputPin/addOutputPin()` 建引脚、`declareProperty()` 声明属性；源文件由 GLOB 自动收集 |
+| 新增可加载插件 | 复制 `sample_tool/` 起步：改 clsid、引脚与属性，**同步 `plugin_entry.cpp` 的静态元数据**，导出五个 C 符号；产物后缀 `.agvt`；见 `docs/05-development/extension-guide.md` §10.1.1 |
 | 新增框架模块 | 新建目录 + `CMakeLists.txt`，用 `agv_add_module()`，定义 `AGV_<MODULE>_API` 导出头，在根 `CMakeLists.txt` 按依赖顺序 `add_subdirectory`，include 用 `agile_vision/<module>/...` |
 | 接入 Protobuf 后端 | `package/CMakeLists.txt` 加 `protobuf_generate()`，实现领域对象 ↔ pb 双向转换，`serialize_policy.h` 的 `AGV_SERIALIZER_PB` 分支补实现，移除回退告警 |
 | 调整 Pin 连接 | 只改 `Tool::setPinConnection()` 一处真相源；同步 `DataSpec::compatibleWith()` 校验与 `RelationshipNetwork::checkCycle()` 防环；不要维护第二份连接状态 |
@@ -176,8 +179,8 @@ python tools/style_check.py source/agile_vision
 | 陷阱 | 正确做法 |
 | --- | --- |
 | 头文件写 `using namespace` | 规范禁止，检查器拦截；改显式限定 |
-| `PinKey` 误限定为 `agv::core::PinKey` | 它在 `agv` 根命名空间 |
-| 导出宏与命名空间错配 | 业务类在 `agv::core`，公共类型在 `agv` 根；模板特化放在模板所在空间 |
+| 把 `PinKey` 当成 `agv` 根类型 | 它在 `agv::core`（`core/core_typedef.h`） |
+| 导出宏与命名空间错配 | core 的业务类与公共类型都在 `agv::core`；仅 basic/geometry/system 类型在 `agv` 根；模板特化放在模板所在空间 |
 | 直接调用 `spdlog::xxx` | 用 `AGV_LOG_*` 宏（级别配置例外） |
 | 多配置用 `CMAKE_BUILD_TYPE` | 用 `$<CONFIG>` 生成器表达式 |
 | vcpkg spdlog 与 `SPDLOG_USE_STD_FORMAT` 混用 | 会 LNK2001；vcpkg spdlog 用 fmt 后端，勿自定义该宏 |
@@ -192,6 +195,7 @@ python tools/style_check.py source/agile_vision
 - 机械门禁当前 0 违规；但存在已知盲区需人工覆盖：`}else` + 换行 `{` 形态（正则只匹配行首 `else`）、裸 `|`/`<<` 跨行（`OP_EOL` 未覆盖）、guard 带路径前缀、`.hpp` 用 `_h__`、缺 `Creator:` 头、错误日志缺上下文等。详见 `docs/06-reference/code-review-2026-11-28.md` 与 `known-issues.md`。
 - 已知技术债：`package` 为占位模块；`data_buffer.cpp` 部分 const 读路径无锁；`dynamic_library_loader.cpp` / `array_x.hpp` 用异常做流程控制；`CODING_STANDARD.md` 中普通函数命名口径与全库 camelCase 存在待确认冲突；`install/include` 头文件可能滞后于源码类型改名，需重新 `cmake --install` 同步。
 - 外部插件若引用旧 C ABI 类型名（`AgvBytes`→`Bytes` 等）需同步新名（C ABI 结构体仅改名，布局不变）。
+- 本轮已完成三次结构改造：第 14 组引脚去继承化（删 `ToolPin`/`ConsumeInfo`）、第 15 组属性体系（`PropPin` → `declareProperty` + `property*`，拓扑帧 v2/`PRPS` 段，ABI v3）、第 16 组键生命周期与插件闭环（`PinKey` 改 `std::string`、示例插件 `sample_tool` + 端到端测试）。详见 `docs/06-reference/known-issues.md` 第 14–16 组。
 
 ---
 

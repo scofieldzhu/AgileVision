@@ -38,11 +38,65 @@ using namespace agv;
 
 namespace agv::core {
 
+    namespace
+    {
+        /// @brief 写入一条引脚记录：key、类型、规格、别名、弃用/可选标记与类型私有载荷。
+        /// 私有载荷对 input/output 恒为空，但长度前缀必须保留，帧布局才与读取端一致。
+        void WritePinRecord(
+            Bytes& payload,
+            const PinKey& key,
+            PinType type,
+            const PinDesc& desc,
+            bool optional,
+            const Bytes& extra_bytes)
+        {
+            detail::WriteString(payload, String(key));
+            detail::WriteU8(payload, static_cast<uint8_t>(type));
+            const auto spec_bytes = desc.spec.serializeToBytes();
+            detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
+            detail::WriteString(payload, desc.alias);
+            detail::WriteU8(payload, desc.deprecated ? 1 : 0);
+            detail::WriteU8(payload, optional ? 1 : 0);
+            detail::WriteBytes(payload, extra_bytes.data(), extra_bytes.size());
+        }
+
+        /// @brief 写入一条属性记录：key、规格、别名与值载荷。属性不属于引脚表。
+        void WritePropertyRecord(Bytes& payload, const PinKey& key, const PropertyDesc& desc, const Bytes& value_bytes)
+        {
+            detail::WriteString(payload, String(key));
+            const auto spec_bytes = desc.spec.serializeToBytes();
+            detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
+            detail::WriteString(payload, desc.alias);
+            detail::WriteBytes(payload, value_bytes.data(), value_bytes.size());
+        }
+
+        PinMetadata MakePinMetadata(const PinKey& key, PinType type, const PinDesc& desc, bool optional)
+        {
+            PinMetadata meta;
+            meta.key = std::string(key);
+            meta.pin_type = type;
+            meta.data_type = desc.spec.major_type;
+            meta.subtype = desc.spec.subtype;
+            meta.array_size = desc.spec.arry_size;
+            meta.alias = desc.alias;
+            meta.deprecated = desc.deprecated;
+            meta.optional = optional;
+            return meta;
+        }
+
+        /// @brief 按 key 取引脚且不看弃用标记：反序列化回填帧内容时需要看到全部记录。
+        template <typename PinDict>
+        typename PinDict::mapped_type::element_type* FindRawPin(PinDict& dict, const PinKey& key)
+        {
+            const auto it = dict.find(key);
+            return it != dict.end() ? it->second.get() : nullptr;
+        }
+    }
+
     Tool::Tool(const std::string &iid)
         : iid_(iid)
     {
-        auto status_pin = std::make_shared<OutputPin>(DataSpec::SingleInt());
-        addPin(kStatusPinKey, status_pin);
+        addOutputPin(kStatusPinKey, std::make_shared<OutputPin>(DataSpec::SingleInt()));
     }
 
     Tool::~Tool()
@@ -59,58 +113,38 @@ namespace agv::core {
         joined_process_ = p;
     }
 
-    // bool Tool::setPinConnection(const PinKey& consume_key, ToolPtr producer, const PinKey& produce_key, unsigned int data_location)
-    // {
-    //     auto procedure = belongedProcedure();
-    //     if(procedure == nullptr){
-    //         AGV_LOG_WARN("Connection will break with consume key:{}", consume_key);
-    //         //??? how to do?
-    //         return true;
-    //     }       
-    //     auto consume_pin = this->getToolPin(consume_key);
-    //     if(consume_pin == nullptr){
-    //         AGV_LOG_ERROR("No such pin exists with name:{}!", consume_key);
-    //         return false;
-    //     }
-    //     if(consume_pin->canReferenceData()){
-    //         AGV_LOG_ERROR("This pin type:{} cannot consume any data!", (int)consume_pin->getPinType());
-    //         return false;
-    //     }
-    //     auto rsn = belongedProcedure()->tool_relationships_;
-    //     if(!rsn->existTool(this))
-    //         rsn->addTool(this);
-    //     if(producer && !rsn->existTool(producer))
-    //         rsn->addTool(producer);
-    //     ToolLinkage tl;
-    //     tl.producer = producer;
-    //     tl.produce_pin_key = produce_key;
-    //     tl.data_location = data_location;
-    //     tl.consumer = this;
-    //     tl.consume_pin_key = consume_key;
-    //     rsn->makeRelationship(tl);
-    //     return true;
-    // }
-
     std::vector<PinMetadata> Tool::pinMetadata() const
     {
         std::vector<PinMetadata> metadata_list;
-        metadata_list.reserve(tool_pin_dict_.size());
-        for(const auto& kv : tool_pin_dict_){
-            const auto* pin = kv.second.get();
-            if(pin == nullptr){
+        metadata_list.reserve(input_pins_.size() + output_pins_.size());
+        for(const auto& kv : input_pins_){
+            if(kv.second != nullptr){
+                metadata_list.push_back(MakePinMetadata(kv.first, PinType::kInput, kv.second->desc(), kv.second->optional()));
+            }
+        }
+        for(const auto& kv : output_pins_){
+            if(kv.second != nullptr){
+                metadata_list.push_back(MakePinMetadata(kv.first, PinType::kOutput, kv.second->desc(), false));
+            }
+        }
+        return metadata_list;
+    }
+
+    std::vector<PropertyMetadata> Tool::propertyMetadata() const
+    {
+        std::vector<PropertyMetadata> metadata_list;
+        metadata_list.reserve(properties_.size());
+        for(const auto& kv : properties_){
+            if(kv.second == nullptr){
                 continue;
             }
-            PinMetadata meta;
+            const auto& desc = kv.second->desc();
+            PropertyMetadata meta;
             meta.key = std::string(kv.first);
-            meta.pin_type = pin->getPinType();
-            const auto& spec = pin->dataSpec();
-            meta.data_type = spec.major_type;
-            meta.subtype = spec.subtype;
-            meta.array_size = spec.arry_size;
-            meta.alias = std::string(pin->alias());
-            meta.deprecated = pin->deprecated();
-            const auto* input = dynamic_cast<const InputPin*>(pin);
-            meta.optional = input != nullptr && input->optional();
+            meta.data_type = desc.spec.major_type;
+            meta.subtype = desc.spec.subtype;
+            meta.array_size = desc.spec.arry_size;
+            meta.alias = desc.alias;
             metadata_list.push_back(std::move(meta));
         }
         return metadata_list;
@@ -133,33 +167,17 @@ namespace agv::core {
         detail::WriteString(payload, getClsGuid());
         detail::WriteString(payload, iid_);
         detail::WriteString(payload, name_);
-        std::vector<const ToolPin*> pins;
-        pins.reserve(tool_pin_dict_.size());
-        for(const auto& kv : tool_pin_dict_){
+        const size_t pin_count = input_pins_.size() + output_pins_.size();
+        detail::WriteU32(payload, static_cast<uint32_t>(pin_count));
+        for(const auto& kv : input_pins_){
             if(kv.second != nullptr){
-                pins.push_back(kv.second.get());
+                WritePinRecord(payload, kv.first, PinType::kInput, kv.second->desc(), kv.second->optional(), Bytes());
             }
         }
-        detail::WriteU32(payload, static_cast<uint32_t>(pins.size()));
-        for(const auto* pin : pins){
-            String key;
-            for(const auto& kv : tool_pin_dict_){
-                if(kv.second.get() == pin){
-                    key = String(kv.first);
-                    break;
-                }
+        for(const auto& kv : output_pins_){
+            if(kv.second != nullptr){
+                WritePinRecord(payload, kv.first, PinType::kOutput, kv.second->desc(), false, Bytes());
             }
-            detail::WriteString(payload, key);
-            detail::WriteU8(payload, static_cast<uint8_t>(pin->getPinType()));
-            const auto spec_bytes = pin->dataSpec().serializeToBytes();
-            detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
-            detail::WriteString(payload, pin->alias());
-            detail::WriteU8(payload, pin->deprecated() ? 1 : 0);
-            const auto* input = dynamic_cast<const InputPin*>(pin);
-            detail::WriteU8(payload, input != nullptr && input->optional() ? 1 : 0);
-            const auto* prop = dynamic_cast<const PropPin*>(pin);
-            const auto prop_bytes = prop != nullptr ? prop->serializeToBytes() : Bytes();
-            detail::WriteBytes(payload, prop_bytes.data(), prop_bytes.size());
         }
         const auto linkages = collectPinLinkages();
         detail::WriteU32(payload, static_cast<uint32_t>(linkages.size()));
@@ -168,6 +186,14 @@ namespace agv::core {
             detail::WriteString(payload, linkage.producer != nullptr ? linkage.producer->iid() : std::string());
             detail::WriteString(payload, std::string(linkage.produce_pin_key));
             detail::WriteU32(payload, linkage.data_location);
+        }
+        // 属性段：v2 起属性与引脚分表；旧帧没有该段，属性写在 kProp 引脚记录里。
+        detail::WriteU32(payload, detail::kPropertySegmentMagic);
+        detail::WriteU32(payload, static_cast<uint32_t>(properties_.size()));
+        for(const auto& kv : properties_){
+            if(kv.second != nullptr){
+                WritePropertyRecord(payload, kv.first, kv.second->desc(), kv.second->serializeToBytes());
+            }
         }
         // 可选子过程段：带独立 magic，旧帧无此段也能按原有字段解析。
         const auto* manager = getProcessManager();
@@ -206,22 +232,20 @@ namespace agv::core {
 
     bool Tool::restorePin(const PinKey& key, PinType type, const DataSpec& spec)
     {
-        if(getToolPin(key) != nullptr){
+        // 这里不能走 getXxxPin：弃用引脚会被过滤掉，反序列化需要看到全部记录。
+        if(input_pins_.find(key) != input_pins_.end() || output_pins_.find(key) != output_pins_.end()){
             return true;
         }
-        std::shared_ptr<ToolPin> pin;
-        if(type == PinType::kInput){
-            pin = std::make_shared<InputPin>(spec);
-        }else if(type == PinType::kOutput){
-            pin = std::make_shared<OutputPin>(spec);
-        }else if(type == PinType::kProp){
-            pin = std::make_shared<PropPin>(spec);
-        }else{
-            return false;
+        switch(type){
+            case PinType::kInput:
+                addInputPin(key, std::make_shared<InputPin>(spec));
+                return true;
+            case PinType::kOutput:
+                addOutputPin(key, std::make_shared<OutputPin>(spec));
+                return true;
+            default:
+                return false;
         }
-        owned_pin_keys_.push_back(std::string(key));
-        addPin(std::string_view(owned_pin_keys_.back()), pin);
-        return true;
     }
 
     size_t Tool::loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings,
@@ -294,22 +318,44 @@ namespace agv::core {
                 return 0;
             }
             const auto pin_type = static_cast<PinType>(type);
-            if(!restorePin(key, pin_type, spec)){
-                return 0;
-            }
-            auto* pin = getToolPin(key);
-            if(pin == nullptr){
-                return 0;
-            }
-            pin->setAlias(alias);
-            pin->setDeprecated(deprecated != 0);
-            if(auto* input = dynamic_cast<InputPin*>(pin); input != nullptr){
-                input->setOptional(optional != 0);
-            }
-            if(auto* prop = dynamic_cast<PropPin*>(pin); prop != nullptr && prop_size > 0){
-                if(prop->loadBytes(prop_data, prop_size) == 0){
-                    return 0;
+            switch(pin_type){
+                case PinType::kInput:
+                {
+                    if(!restorePin(key, pin_type, spec)){
+                        return 0;
+                    }
+                    auto* input = FindRawPin(input_pins_, key);
+                    if(input == nullptr){
+                        return 0;
+                    }
+                    input->mutableDesc().alias = alias;
+                    input->mutableDesc().deprecated = deprecated != 0;
+                    input->setOptional(optional != 0);
+                    break;
                 }
+                case PinType::kOutput:
+                {
+                    if(!restorePin(key, pin_type, spec)){
+                        return 0;
+                    }
+                    auto* output = FindRawPin(output_pins_, key);
+                    if(output == nullptr){
+                        return 0;
+                    }
+                    output->mutableDesc().alias = alias;
+                    output->mutableDesc().deprecated = deprecated != 0;
+                    break;
+                }
+                case PinType::kProp:
+                {
+                    // v1 帧把属性塞在引脚记录里：这里迁入属性表，不再产生 kProp 引脚。
+                    if(!restoreProperty(key, spec, alias, prop_data, prop_size)){
+                        return 0;
+                    }
+                    break;
+                }
+                default:
+                    return 0;
             }
         }
         uint32_t link_count = 0;
@@ -338,61 +384,97 @@ namespace agv::core {
                 bindings->push_back(std::move(binding));
             }
         }
-        // 可选子过程段：旧帧读完 linkage 后 left 为 0，新帧则带 magic 前缀。
-        if(left >= 5){
+        // 尾部可选段：v1 只有 PCGM；v2 起先有 PRPS 再有 PCGM。按 magic 逐个解析，与先后顺序无关。
+        while(left > 0){
             uint32_t magic = 0;
             if(!detail::ReadU32(cur, left, magic)){
                 return 0;
             }
-            if(magic != detail::kChildProcessSegmentMagic){
-                return 0;
-            }
-            uint8_t has_children = 0;
-            if(!detail::ReadU8(cur, left, has_children)){
-                return 0;
-            }
-            if(has_children != 0){
-                if(ctx.depth >= detail::kMaxTreeDepth){
-                    AGV_LOG_ERROR("Child process tree depth limit exceeded at tool:{}", iid_);
+            if(magic == detail::kPropertySegmentMagic){
+                uint32_t property_count = 0;
+                if(!detail::ReadU32(cur, left, property_count) || property_count > kToolMetaMaxProperties){
                     return 0;
                 }
-                std::string active_iid;
-                uint32_t child_count = 0;
-                if(!detail::ReadString(cur, left, active_iid) || !detail::ReadU32(cur, left, child_count)){
-                    return 0;
-                }
-                if(child_count > detail::kMaxTreeNodes){
-                    return 0;
-                }
-                std::vector<Bytes> child_frames;
-                child_frames.reserve(child_count);
-                for(uint32_t i = 0; i < child_count; ++i){
-                    const char* data = nullptr;
-                    size_t data_size = 0;
-                    if(!detail::ReadBytes(cur, left, data, data_size)){
+                for(uint32_t i = 0; i < property_count; ++i){
+                    std::string prop_key;
+                    std::string prop_alias;
+                    const char* spec_data = nullptr;
+                    const char* value_data = nullptr;
+                    size_t spec_size = 0;
+                    size_t value_size = 0;
+                    if(!detail::ReadString(cur, left, prop_key)){
                         return 0;
                     }
-                    child_frames.emplace_back(data, data + data_size);
-                }
-                auto* manager = getMutableProcessManager();
-                if(manager == nullptr){
-                    autoCreateProcesManager();
-                    manager = getMutableProcessManager();
-                }
-                if(manager == nullptr){
-                    return 0;
-                }
-                manager->clear();
-                ctx.depth = ctx.depth + 1;
-                for(const auto& frame : child_frames){
-                    auto child = std::make_shared<Process>("");
-                    if(child->loadBytes(frame.data(), frame.size(), factory, ctx) == 0){
+                    if(!detail::ReadBytes(cur, left, spec_data, spec_size)){
                         return 0;
                     }
-                    manager->appendProcess(std::move(child));
+                    if(!detail::ReadString(cur, left, prop_alias)){
+                        return 0;
+                    }
+                    if(!detail::ReadBytes(cur, left, value_data, value_size)){
+                        return 0;
+                    }
+                    DataSpec prop_spec;
+                    if(spec_size == 0 || prop_spec.loadBytes(spec_data, spec_size) == 0){
+                        return 0;
+                    }
+                    if(!restoreProperty(prop_key, prop_spec, prop_alias, value_data, value_size)){
+                        return 0;
+                    }
                 }
-                manager->setActiveProcessIid(active_iid);
+                continue;
             }
+            if(magic == detail::kChildProcessSegmentMagic){
+                uint8_t has_children = 0;
+                if(!detail::ReadU8(cur, left, has_children)){
+                    return 0;
+                }
+                if(has_children != 0){
+                    if(ctx.depth >= detail::kMaxTreeDepth){
+                        AGV_LOG_ERROR("Child process tree depth limit exceeded at tool:{}", iid_);
+                        return 0;
+                    }
+                    std::string active_iid;
+                    uint32_t child_count = 0;
+                    if(!detail::ReadString(cur, left, active_iid) || !detail::ReadU32(cur, left, child_count)){
+                        return 0;
+                    }
+                    if(child_count > detail::kMaxTreeNodes){
+                        return 0;
+                    }
+                    std::vector<Bytes> child_frames;
+                    child_frames.reserve(child_count);
+                    for(uint32_t i = 0; i < child_count; ++i){
+                        const char* data = nullptr;
+                        size_t data_size = 0;
+                        if(!detail::ReadBytes(cur, left, data, data_size)){
+                            return 0;
+                        }
+                        child_frames.emplace_back(data, data + data_size);
+                    }
+                    auto* manager = getMutableProcessManager();
+                    if(manager == nullptr){
+                        autoCreateProcesManager();
+                        manager = getMutableProcessManager();
+                    }
+                    if(manager == nullptr){
+                        return 0;
+                    }
+                    manager->clear();
+                    ctx.depth = ctx.depth + 1;
+                    for(const auto& frame : child_frames){
+                        auto child = std::make_shared<Process>("");
+                        if(child->loadBytes(frame.data(), frame.size(), factory, ctx) == 0){
+                            return 0;
+                        }
+                        manager->appendProcess(std::move(child));
+                    }
+                    manager->setActiveProcessIid(active_iid);
+                }
+                continue;
+            }
+            AGV_LOG_ERROR("Unknown tool frame segment magic:{:#x}, tool:{}", magic, iid_);
+            return 0;
         }
         return size - left;
     }
@@ -406,28 +488,28 @@ namespace agv::core {
         }
         const auto& old_info = consume_pin->produceInfo();
         if(old_info){
-            old_info.pin->removeConsumePin(consume_pin);
+            old_info.pin->detach(consume_pin);
         }
         consume_pin->unbind();
         if(pi.isNull()){ //disconnect pin relationship.
             return true;
         }
-        consume_pin->bindProduceInfo(pi);
+        consume_pin->bind(pi);
         // 在生产者的输出引脚上登记消费者引脚，而非生产者自身
-        pi.pin->addConsumeInfo({consume_pin});
+        pi.pin->attach(consume_pin);
         return true;
     }
 
     ToolLinkageList Tool::collectPinLinkages() const
     {
         ToolLinkageList linkages;
-        for(const auto& kv : tool_pin_dict_){
-            const auto* input = dynamic_cast<const InputPin*>(kv.second.get());
-            if(input == nullptr || input->deprecated()){
+        for(const auto& kv : input_pins_){
+            const auto* input = kv.second.get();
+            if(input == nullptr || input->desc().deprecated){
                 continue;
             }
             const auto& produce = input->produceInfo();
-            ConstToolPtr producer = produce.isNull() ? nullptr : produce.pin->ownerTool();
+            ConstToolPtr producer = produce.isNull() ? nullptr : produce.pin->desc().owner;
             if(producer == nullptr){
                 continue;
             }
@@ -436,7 +518,7 @@ namespace agv::core {
             linkage.consume_pin_key = kv.first;
             linkage.data_location = produce.data_location;
             linkage.producer = producer;
-            for(const auto& producer_kv : producer->tool_pin_dict_){
+            for(const auto& producer_kv : producer->output_pins_){
                 if(producer_kv.second.get() == produce.pin){
                     linkage.produce_pin_key = producer_kv.first;
                     break;
@@ -449,7 +531,12 @@ namespace agv::core {
 
     bool Tool::run()
     {
-        auto status_pin = getOutputPin(kStatusPinKey);
+        auto* status_pin = getOutputPin(kStatusPinKey);
+        if(status_pin == nullptr){
+            // 帧里的弃用标记可以让 Status 引脚不可见，这里必须防御，否则解引用空指针。
+            AGV_LOG_ERROR("Status pin is missing or deprecated, tool:{}", name_);
+            return false;
+        }
         status_pin->mutableDataBuffer().setIntValue(0);
         if(!checkPinDataCompatible()){
             AGV_LOG_ERROR("CheckPinDataCompatible failed!");
@@ -464,112 +551,245 @@ namespace agv::core {
         return true;
     }
 
-    template <class PinCls, PinType Type>
-    PinCls* ObtainPinObject(const std::map<PinKey, std::shared_ptr<ToolPin>>& dict, const PinKey &key)
-    {
-        for(const auto& kv : dict){
-            auto& cur_pin = kv.second;
-            const auto& cur_key = kv.first;
-            if(key == kv.first && cur_pin->getPinType() == Type && !kv.second->deprecated()){
-                return dynamic_cast<PinCls*>(cur_pin.get());
-            }
-        }
-        return nullptr;
-    }
-
     const OutputPin* Tool::getOutputPin(const PinKey &key) const
     {
-        return ObtainPinObject<OutputPin, PinType::kOutput>(tool_pin_dict_, key);
+        const auto it = output_pins_.find(key);
+        if(it == output_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+            return nullptr;
+        }
+        return it->second.get();
     }
 
     const InputPin* Tool::getInputPin(const PinKey &key) const
     {
-        return ObtainPinObject<InputPin, PinType::kInput>(tool_pin_dict_, key);
-    }
-
-    const PropPin* Tool::getPropPin(const PinKey &key) const
-    {
-        return ObtainPinObject<PropPin, PinType::kProp>(tool_pin_dict_, key);
+        const auto it = input_pins_.find(key);
+        if(it == input_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+            return nullptr;
+        }
+        return it->second.get();
     }
 
     OutputPin* Tool::getOutputPin(const PinKey &key)
     {
-        return ObtainPinObject<OutputPin, PinType::kOutput>(tool_pin_dict_, key);
+        const auto it = output_pins_.find(key);
+        if(it == output_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+            return nullptr;
+        }
+        return it->second.get();
     }
 
     InputPin* Tool::getInputPin(const PinKey &key) 
     {
-        return ObtainPinObject<InputPin, PinType::kInput>(tool_pin_dict_, key);
+        const auto it = input_pins_.find(key);
+        if(it == input_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+            return nullptr;
+        }
+        return it->second.get();
     }
-
-    PropPin* Tool::getPropPin(const PinKey &key) 
-    {
-        return ObtainPinObject<PropPin, PinType::kProp>(tool_pin_dict_, key);
-    }
-
-    ToolPin* Tool::getToolPin(const PinKey& key) 
-    {
-        ToolPinDict::iterator cit = tool_pin_dict_.find(key);
-        return cit != tool_pin_dict_.end() ? (*cit).second.get() : nullptr;
-    }
-
-    // bool Tool::checkPinDataCompatible() const
-    // {
-    //     auto rsn = belongedProcedure()->tool_relationships_;
-    //     ToolLinkageList produce_linkages;
-    //     rsn->getToolRelationships(this, &produce_linkages, nullptr);
-    //     for(const auto& tl : produce_linkages){
-    //         auto producer = tl.producer;
-    //         auto output_pin = producer->getOutputPin(tl.produce_pin_key);
-    //         auto input_pin = tl.consumer->getInputPin(tl.consume_pin_key);
-    //         if(output_pin == nullptr || input_pin == nullptr){
-    //             AGV_LOG_ERROR("Invalid pin with key:{}", tl.produce_pin_key);
-    //             return false;
-    //         }
-    //         if(!output_pin->dataSpec().compatibleWith(input_pin->dataSpec())){
-    //             AGV_LOG_ERROR("Output pin:{} data spec is not compatile with input pin:{} data spec!", tl.produce_pin_key, tl.consume_pin_key);
-    //             return false;
-    //         }
-    //         if(input_pin->optional() || input_pin->deprecated()){
-    //             continue;
-    //         }
-    //         // other stuffs:
-    //         //...
-    //     }
-    //     return true;
-    // }
 
     bool Tool::checkPinDataCompatible() const
     {
-        for(auto& kv : tool_pin_dict_){
-            auto pin = kv.second;
-            if(pin->getPinType() != PinType::kInput || dynamic_cast<InputPin*>(pin.get())->optional()){
+        for(const auto& kv : input_pins_){
+            const auto* input_pin = kv.second.get();
+            if(input_pin == nullptr || input_pin->optional() || input_pin->desc().deprecated){
                 continue;
             }
-            auto input_pin = dynamic_cast<InputPin*>(pin.get());
-            auto produce_info = input_pin->produceInfo();
+            const auto& produce_info = input_pin->produceInfo();
             if(produce_info.isNull()){
                 AGV_LOG_WARN("No producer bind at input pin:{}", kv.first);
                 return false;
             }
-            const auto& output_spec = produce_info.pin->dataSpec();
-            const auto& input_spec = input_pin->dataSpec();
-            if(!input_spec.compatibleWith(output_spec)){
+            const auto& output_spec = produce_info.pin->desc().spec;
+            if(!input_pin->desc().spec.compatibleWith(output_spec)){
                 AGV_LOG_WARN("Producer pin's data spec is not compatible with consumer pin's:{}", kv.first);
                 return false;
             }
-            //other stuffs
-            //...
         }
         return true;
     }
 
-    void Tool::addPin(const PinKey& key, ToolPinSPtr pin)
+    void Tool::addInputPin(const PinKey& key, InputPinSPtr pin)
     {
-        if(tool_pin_dict_.find(key) == tool_pin_dict_.end()){
-            pin->setOwnerTool(this);
-            tool_pin_dict_[key] = pin;
+        if(pin != nullptr && input_pins_.find(key) == input_pins_.end()){
+            pin->mutableDesc().owner = this;
+            input_pins_[key] = std::move(pin);
         }
+    }
+
+    void Tool::addOutputPin(const PinKey& key, OutputPinSPtr pin)
+    {
+        if(pin != nullptr && output_pins_.find(key) == output_pins_.end()){
+            pin->mutableDesc().owner = this;
+            output_pins_[key] = std::move(pin);
+        }
+    }
+
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias)
+    {
+        if(key.empty() || properties_.find(key) != properties_.end()){
+            AGV_LOG_WARN("Property:{} is empty or already declared, tool:{}", key, name_);
+            return false;
+        }
+        auto property = std::make_unique<ToolProperty>(spec);
+        property->mutableDesc().alias = alias;
+        properties_[key] = std::move(property);
+        return true;
+    }
+
+    ToolProperty* Tool::findProperty(const PinKey &key)
+    {
+        const auto it = properties_.find(key);
+        return it != properties_.end() ? it->second.get() : nullptr;
+    }
+
+    const ToolProperty* Tool::findProperty(const PinKey &key) const
+    {
+        const auto it = properties_.find(key);
+        return it != properties_.end() ? it->second.get() : nullptr;
+    }
+
+    bool Tool::restoreProperty(const PinKey &key, const DataSpec &spec, const String &alias, const ConsBytePtr payload, size_t payload_size)
+    {
+        auto it = properties_.find(key);
+        if(it == properties_.end()){
+            it = properties_.emplace(key, std::make_unique<ToolProperty>(spec)).first;
+        }else if(!it->second->desc().spec.compatibleWith(spec)){
+            AGV_LOG_ERROR("Property:{} spec mismatches declared spec, tool:{}", key, name_);
+            return false;
+        }
+        it->second->mutableDesc().alias = alias;
+        if(payload_size > 0 && it->second->loadBytes(payload, payload_size) == 0){
+            return false;
+        }
+        return true;
+    }
+
+    bool Tool::hasProperty(const PinKey &key) const
+    {
+        return properties_.find(key) != properties_.end();
+    }
+
+    const PropertyDesc* Tool::propertyDesc(const PinKey &key) const
+    {
+        const auto* property = findProperty(key);
+        return property != nullptr ? &property->desc() : nullptr;
+    }
+
+    size_t Tool::propertySize(const PinKey &key) const
+    {
+        const auto* property = findProperty(key);
+        return property != nullptr ? property->dataBuffer().valueSize() : 0;
+    }
+
+    std::optional<int> Tool::propertyInt(const PinKey &key, size_t idx) const
+    {
+        const auto* property = findProperty(key);
+        if(property == nullptr){
+            return std::nullopt;
+        }
+        return property->dataBuffer().getIntValue(idx);
+    }
+
+    std::optional<float> Tool::propertyFloat(const PinKey &key, size_t idx) const
+    {
+        const auto* property = findProperty(key);
+        if(property == nullptr){
+            return std::nullopt;
+        }
+        return property->dataBuffer().getFloatValue(idx);
+    }
+
+    std::optional<String> Tool::propertyString(const PinKey &key, size_t idx) const
+    {
+        const auto* property = findProperty(key);
+        if(property == nullptr){
+            return std::nullopt;
+        }
+        const char* value = property->dataBuffer().getStringValue(idx);
+        if(value == nullptr){
+            return std::nullopt;
+        }
+        return String(value);
+    }
+
+    MultiString Tool::propertyStrings(const PinKey &key) const
+    {
+        const auto* property = findProperty(key);
+        return property != nullptr ? property->dataBuffer().getAllStringValues() : MultiString();
+    }
+
+    bool Tool::setPropertyInt(const PinKey &key, int v, size_t idx)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr || property->desc().spec.major_type != DataType::kInt){
+            AGV_LOG_WARN("Property:{} is not declared as int, tool:{}", key, name_);
+            return false;
+        }
+        if(idx >= property->dataBuffer().valueSize()){
+            AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
+            return false;
+        }
+        property->mutableDataBuffer().setIntValue(v, idx);
+        return true;
+    }
+
+    bool Tool::setPropertyFloat(const PinKey &key, float v, size_t idx)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr || property->desc().spec.major_type != DataType::kFloat){
+            AGV_LOG_WARN("Property:{} is not declared as float, tool:{}", key, name_);
+            return false;
+        }
+        if(idx >= property->dataBuffer().valueSize()){
+            AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
+            return false;
+        }
+        property->mutableDataBuffer().setFloatValue(v, idx);
+        return true;
+    }
+
+    bool Tool::setPropertyString(const PinKey &key, const String &v, size_t idx)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr || property->desc().spec.major_type != DataType::kString){
+            AGV_LOG_WARN("Property:{} is not declared as string, tool:{}", key, name_);
+            return false;
+        }
+        if(idx >= property->dataBuffer().valueSize()){
+            AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
+            return false;
+        }
+        property->mutableDataBuffer().setStringValue(v.c_str(), idx);
+        return true;
+    }
+
+    bool Tool::setPropertyStrings(const PinKey &key, const MultiString &values)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr || property->desc().spec.major_type != DataType::kString){
+            AGV_LOG_WARN("Property:{} is not declared as string array, tool:{}", key, name_);
+            return false;
+        }
+        auto& buffer = property->mutableDataBuffer();
+        if(buffer.isDynamicSize() && !buffer.resize(values.size())){
+            return false;
+        }
+        if(values.size() > buffer.valueSize()){
+            AGV_LOG_ERROR("Property:{} holds {} value(s) but {} provided, tool:{}", key, buffer.valueSize(), values.size(), name_);
+            return false;
+        }
+        buffer.setStringValue(values);
+        return true;
+    }
+
+    bool Tool::resizeProperty(const PinKey &key, size_t size)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr){
+            AGV_LOG_WARN("Property:{} is not declared, tool:{}", key, name_);
+            return false;
+        }
+        return property->mutableDataBuffer().resize(size);
     }
 
     void Tool::autoCreateProcesManager()

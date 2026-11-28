@@ -9,20 +9,36 @@
 3. **实现纯虚函数**：
    - `std::string getClsGuid() const override` — 返回唯一 GUID（用于 `ToolFactory::createTool` 的 clsid）。
    - `bool requestOutputData() override` — 实现算法，经 InputPin 读上游数据、写 OutputPin。
-4. **构造函数中定义 Pin**：调用 `addPin(key, std::make_shared<...Pin>(...))`；若需子过程，调用 `autoCreateProcesManager()`。属性用 `PropPin`，输入用 `InputPin`，输出用 `OutputPin`。
+4. **构造函数中定义端口**：输入用 `addInputPin(key, std::make_shared<InputPin>(spec, optional))`，输出用 `addOutputPin(...)`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），再以 `setPropertyInt/Float/String/Strings` 赋初值；若需子过程，调用 `autoCreateProcesManager()`。
 5. **注册到 DLL**（插件形态）：在工具 DLL 中导出三个基础 C 符号供 `ToolFactory` 解析：
    - `GetToolClsID()` — 返回类 GUID 字符串
    - `CreateToolInstance(iid)` — `new XxxTool(iid)`
    - `DestroyToolInstance(tool*)` — `delete`
 
    如需 UI 自动生成配置界面，再导出 v2 元数据符号（旧 DLL 不导出也能按 v1 正常加载）：
-   - `GetToolABIVersion()` — 返回 `agv::core::kToolAbiCurrent`（当前 2）
-   - `GetToolMeta()` — 返回静态 `ToolMetaC`，其中 `pins` 指向静态 `PinMetaC` 数组。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 上限 256。
+   - `GetToolABIVersion()` — 返回 `agv::core::kToolAbiCurrent`（当前 3）
+   - `GetToolMeta()` — 返回静态 `ToolMetaC`：`pins`/`PinMetaC` 描述输入输出端口，`properties`/`PropertyMetaC`（v3 新增）描述属性。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 与 `property_count` 上限各 256。v1/v2 插件不提供属性数组，宿主按 `abi_version` 决定是否读取。
 
    进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。
-6. **接入构建**：源文件由 `stdtool/CMakeLists.txt` 的 GLOB 自动收集；工具 DLL 按 `.agvt` 命名放在 `test` 可执行文件目录供 `loadToolFile` 加载。
+6. **接入构建**：stdtool 内的工具由 GLOB 自动收集并编入 `agile_vision.stdtool`；可独立升级的算法应按 `sample_tool` 的方式做成独立插件 DLL，产物后缀 `.agvt`，由 `ToolFactory::loadToolFile` 加载。
 
 要点：Tool 基类构造时自动添加 `Status` OutputPin，`run()` 会先做 Pin 兼容校验再调 `requestOutputData()`，无需在派生类重复这些逻辑。
+
+### 10.1.1 参考实现：可加载插件（sample_tool）
+
+`source/agile_vision/sample_tool/` 是一个**可直接构建、加载、卸载**的最小插件，建议以此为起点复制改造：
+
+| 文件 | 作用 |
+| --- | --- |
+| `sample_tool_export.h` | 插件导出宏 `AGV_SAMPLE_TOOL_API`（与其他模块同构，非 Windows 为空定义） |
+| `constant_int_tool.h/.cpp` | 示例工具：声明 `Value` 整型属性与 `Out` 输出引脚，`requestOutputData()` 把属性写到输出 |
+| `plugin_entry.cpp` | 导出 5 个 C 符号 + 静态 `ToolMetaC`（含 `PropertyMetaC` 属性数组） |
+| `CMakeLists.txt` | 后缀改为 `.agvt`、Debug 加 `_d`、仅 `AGV_BUILD_TESTS` 下构建（测试夹具，不安装） |
+
+- 产物：`build/<preset>/bin/<Config>/agv_sample_tool[_d].agvt`。
+- 端到端用例 `TestPluginLoadEndToEnd` 覆盖：加载 → ABI 协商 → 元数据拷贝 → 建实例 → 属性读写 → 运行产出 → **卸载 DLL 后实例仍可用**（删除器持有 loader 的 `shared_ptr`）。
+- 起步步骤：复制目录改名 → 换 `kClsId` 与 `getClsGuid()` → 改引脚/属性 → **同步 `plugin_entry.cpp` 的静态元数据**（宿主按 clsid 与 ABI 校验，二者不一致会拒绝加载）。
+- 运行期注意：插件 DLL 依赖 `agile_vision.core.dll` 等宿主模块，Windows 按"exe 所在目录 → 系统目录 → PATH"解析，插件目录需在搜索路径内（或与宿主同目录）。
 
 ## 10.2 新增一个框架模块
 
@@ -46,7 +62,7 @@
 
 若需调整 Pin 连接机制：
 
-1. 连接入口是 `Tool::setPinConnection(consume_key, ProduceInfo)`，需保证 InputPin→OutputPin 引用与 OutputPin 侧 ConsumeInfo 双向一致。
+1. 连接入口是 `Tool::setPinConnection(consume_key, ProduceInfo)`，需保证 InputPin→OutputPin 引用与 OutputPin 侧 `consumers_` 登记双向一致。
 2. 类型校验在 `Tool::checkPinDataCompatible()`，依赖 `DataSpec::compatibleWith()` 的三字段全等规则。
 3. 若启用 `RelationshipNetwork` 图联动，需在连接建立/断开时同步 `makeRelationship/breakRelationship`，并用 `checkCycle()` 防止数据流成环。
 4. 图网络与 Pin 连接已联动：`RelationshipNetwork::buildFrom()` 在流程执行前从 Pin 连接即时派生依赖图，图仅作只读校验/调度分析，Pin 直连仍是唯一运行时真相源，不要维护第二份连接状态。
@@ -63,7 +79,7 @@
 | 陷阱 | 说明 |
 | --- | --- |
 | 头文件写 `using namespace` | 规范禁止，会被检查器拦截；改用显式限定 |
-| PinKey 误限定 | `PinKey` 在 `agv` 根，不在 `agv::core` |
+| PinKey 命名空间误判 | `PinKey` 在 `agv::core`（`core/core_typedef.h`），不在 `agv` 根 |
 | 导出宏与命名空间错配 | 类在 `agv::core` 但公共类型在 `agv` 根；特化需放在模板所在空间 |
 | 直接调用 spdlog | 应使用 `AGV_LOG_*` 宏（级别配置例外） |
 | 多配置用 `CMAKE_BUILD_TYPE` | 应使用 `$<CONFIG>` 生成器表达式 |

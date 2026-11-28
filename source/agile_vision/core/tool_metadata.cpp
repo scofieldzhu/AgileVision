@@ -71,6 +71,29 @@ namespace agv::core {
             pin.optional = c_pin.optional != 0;
             result.pins.push_back(std::move(pin));
         }
+        // v3 追加字段：v2 及更早插件的结构体不含这两个字段，读取前必须按版本做保护。
+        if(c_meta->abi_version >= kToolAbiV3){
+            if(c_meta->property_count > kToolMetaMaxProperties){
+                return false;
+            }
+            if(c_meta->property_count > 0 && c_meta->properties == nullptr){
+                return false;
+            }
+            result.properties.reserve(c_meta->property_count);
+            for(uint32_t i = 0; i < c_meta->property_count; ++i){
+                const auto& c_prop = c_meta->properties[i];
+                if(c_prop.key == nullptr){
+                    return false;
+                }
+                PropertyMetadata prop;
+                prop.key = c_prop.key;
+                prop.data_type = static_cast<DataType>(c_prop.data_type);
+                prop.subtype = c_prop.subtype;
+                prop.array_size = c_prop.array_size;
+                prop.alias = c_prop.alias != nullptr ? c_prop.alias : "";
+                result.properties.push_back(std::move(prop));
+            }
+        }
         *out = std::move(result);
         return true;
     }

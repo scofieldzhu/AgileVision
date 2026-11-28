@@ -25,7 +25,6 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-
 #ifndef __agile_vision_core_tool_metadata_h__
 #define __agile_vision_core_tool_metadata_h__
 
@@ -38,11 +37,13 @@
 
 namespace agv::core {
 
-    /// @brief 插件 ABI 主版本：1 为旧三函数（无元数据），2 增加版本协商与 Pin 清单。
+    /// @brief 插件 ABI 主版本：1 为旧三函数（无元数据），2 增加版本协商与 Pin 清单，3 增加属性清单。
     constexpr int kToolAbiV1 = 1;
     constexpr int kToolAbiV2 = 2;
-    constexpr int kToolAbiCurrent = kToolAbiV2;
+    constexpr int kToolAbiV3 = 3;
+    constexpr int kToolAbiCurrent = kToolAbiV3;
     constexpr uint32_t kToolMetaMaxPins = 256;
+    constexpr uint32_t kToolMetaMaxProperties = 256;
 
     /// @brief 一个 Pin 的 C ABI 描述：纯 POD，字符串指针由插件持有，调用方需立即拷贝。
     struct PinMetaC
@@ -57,7 +58,18 @@ namespace agv::core {
         int32_t optional = 0;
     };
 
-    /// @brief 一个工具的 C ABI 元数据；pins 数组由插件持有，长度受 kToolMetaMaxPins 限制。
+    /// @brief v3 新增：一个属性的 C ABI 描述：纯 POD，字符串指针由插件持有。
+    struct PropertyMetaC
+    {
+        const char* key = nullptr;
+        int32_t data_type = 0;
+        uint32_t subtype = 0;
+        uint32_t array_size = 0;
+        const char* alias = nullptr;
+    };
+
+    /// @brief 一个工具的 C ABI 元数据；pins/properties 数组由插件持有，长度受上限约束。
+    /// property_count/properties 是 v3 追加字段：宿主只在 abi_version >= kToolAbiV3 时读取。
     struct ToolMetaC
     {
         int32_t abi_version = kToolAbiV1;
@@ -65,19 +77,31 @@ namespace agv::core {
         const char* name = nullptr;
         uint32_t pin_count = 0;
         const PinMetaC* pins = nullptr;
+        uint32_t property_count = 0;
+        const PropertyMetaC* properties = nullptr;
     };
 
     /// @brief C++ 侧值语义 Pin 元数据，供 UI 自动生成配置界面使用。
     struct PinMetadata
     {
         std::string key;
-        PinType pin_type = PinType::kProp;
+        PinType pin_type = PinType::kInput;
         DataType data_type = DataType::kUnk;
         unsigned int subtype = 0;
         unsigned int array_size = 1;
         std::string alias;
         bool deprecated = false;
         bool optional = false;
+    };
+
+    /// @brief C++ 侧值语义属性元数据；属性不属于引脚，单独成表。
+    struct PropertyMetadata
+    {
+        std::string key;
+        DataType data_type = DataType::kUnk;
+        unsigned int subtype = 0;
+        unsigned int array_size = 1;
+        std::string alias;
     };
 
     /// @brief C++ 侧值语义工具元数据。
@@ -87,6 +111,7 @@ namespace agv::core {
         std::string clsid;
         std::string name;
         std::vector<PinMetadata> pins;
+        std::vector<PropertyMetadata> properties;
     };
 
     /// @brief 插件 DLL 可选导出：int32_t GetToolABIVersion(void)。缺失时视为 v1。

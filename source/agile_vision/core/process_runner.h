@@ -44,7 +44,7 @@ namespace agv::core {
 
         /// @brief 异步提交子过程，返回工作 ID；失败返回 kNullId。
         /// 成功时把工作 ID 写回 child 自身的 runContext，便于后续 wait/cancel。
-        static wkid_t runAsync(ProcessPtr host, ProcessPtr child);
+        static WkId runAsync(ProcessPtr host, ProcessPtr child);
 
         /// @brief 等待子过程完成。已完成返回 kOk，从未提交返回 kNotFound。
         static Engine::WaitResult wait(ProcessPtr host, ProcessPtr child, std::chrono::milliseconds timeout);

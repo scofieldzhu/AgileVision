@@ -43,7 +43,7 @@ namespace agv::core {
         uint32_t cpu_id = 0;
         Engine* engine = nullptr;
         bool async_run = false;
-        wkid_t work_id = kNullId;
+        WkId work_id = kNullId;
     };
 
 }

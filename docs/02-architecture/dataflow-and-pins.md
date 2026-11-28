@@ -46,35 +46,33 @@
 
 ## 5.3 三类引脚
 
-| Pin | PinType | 数据缓冲 | 上游引用 | 下游登记 | 序列化 |
-| --- | --- | --- | --- | --- | --- |
-| `InputPin` | `kInput` | 无 | `ProduceInfo produce_info_` | — | 无 |
-| `OutputPin` | `kOutput` | `DataBuffer data_buffer_` | — | `vector<ConsumeInfo>` | 无 |
-| `PropPin` | `kProp` | `DataBuffer data_buffer_` | `ProduceInfo produce_info_` | — | 有（转发 DataBuffer） |
+| Pin | 数据缓冲 | 上游引用 | 下游登记 | 序列化 |
+| --- | --- | --- | --- | --- |
+| `InputPin` | 无 | `ProduceInfo produce_info_` | — | 无 |
+| `OutputPin` | `DataBuffer data_buffer_` | — | `vector<InputPin*> consumers_` | 无 |
 
-- InputPin：`optional_` 标记可选；`bindProduceInfo/unbind` 管理上游绑定。
-- OutputPin：`addConsumeInfo`（去重追加）、`removeConsumePin`、`clear`、`mutableDataBuffer/dataBuffer`。
-- PropPin：属性端口，既可本地存值也可绑定上游，是唯一参与持久化的 Pin。
+- 两者**互不继承**，公共描述（`DataSpec`、别名、弃用标记、所属工具）由组合的 `PinDesc` 提供，统一经 `pin->desc()` 读取。
+- InputPin：`optional_` 标记可选；`bind/unbind` 管理上游绑定。
+- OutputPin：`attach`（去重追加）、`detach`、`detachAll`、`consumers`、`mutableDataBuffer/dataBuffer`。
+- 配置值不是引脚：见 `ToolProperty`（`property.h`），由 Tool 声明并独立成帧段，详见 [领域模型 3.7.1](domain-model.md)。
 
 ## 5.4 连接建立流程
 
 连接入口：`Tool::setPinConnection(const PinKey& consume_key, const ProduceInfo& pi)`。
 
 1. 通过 `getInputPin(consume_key)` 找到目标 InputPin（不存在则报错返回 false）。
-2. 若已绑定旧 producer，先从旧 OutputPin 的 `consume_info_list_` 摘除本 Pin。
+2. 若已绑定旧 producer，先 `detach` 从旧 OutputPin 的 `consumers_` 摘除本 Pin。
 3. `consume_pin->unbind()`；若 `pi.isNull()` 则完成断开并返回 true。
-4. 否则 `bindProduceInfo(pi)` 建立 InputPin → OutputPin 引用。
-5. 在 `pi.pin` 侧 `addConsumeInfo` 登记消费者。
+4. 否则 `bind(pi)` 建立 InputPin → OutputPin 引用。
+5. 在 `pi.pin` 侧 `attach(consume_pin)` 登记消费者。
 
 数据交换方式：下游工具在 `requestOutputData()` 中经 `getInputPin(key)->produceInfo().pin` **直接读取上游 OutputPin 的 DataBuffer**（共享引用、无拷贝），`ProduceInfo::data_location` 指明取输出数组第几个元素。写入侧由 `OutputPin::mutableDataBuffer()` 提供。
 
-> 待核实：`tool.cpp` 中登记消费者时写的是 `pi.pin->addConsumeInfo({pi.pin})`，按对称语义应为 `{consume_pin}`。详见 [已知问题](../06-reference/known-issues.md)。
-
 ## 5.5 类型兼容校验
 
-`Tool::checkPinDataCompatible()` 遍历 `tool_pin_dict_`：
+`Tool::checkPinDataCompatible()` 遍历 `input_pins_`：
 
-- 跳过非 Input 类型与 `optional()` 的 Pin。
+- 跳过 `optional()` 与 `deprecated()` 的输入 Pin。
 - 必选 InputPin 必须 `produceInfo()` 非空，否则 `AGV_LOG_WARN` 并返回 false。
 - 用 `inputSpec.compatibleWith(outputSpec)` 校验规格一致。
 
@@ -121,7 +119,7 @@
 Tool A                            Tool B
   OutputPin("Result")              InputPin("Source")
    ├─ DataBuffer[0..n]  <──produceInfo.pin──┐
-   └─ ConsumeInfo list ─────addConsumeInfo──┘
+   └─ consumers()  ─────────attach─────────┘
                           data_location = 元素下标
 ```
 

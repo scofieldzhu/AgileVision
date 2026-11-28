@@ -42,7 +42,11 @@ namespace agv::core::detail {
     constexpr uint32_t kToolFrameMagic = 0x54564741;
     // 工具帧尾部的可选子过程段标记（ASCII 小端 "PCGM"），旧帧无此段仍可解析。
     constexpr uint32_t kChildProcessSegmentMagic = 0x4D474350;
-    constexpr uint32_t kTopologyVersion = 1;
+    // 工具帧尾部的可选属性段标记（ASCII 小端 "PRPS"）：v2 起属性不再占用引脚记录。
+    constexpr uint32_t kPropertySegmentMagic = 0x53505250;
+    // 拓扑帧版本：v1 为属性写在引脚记录里的旧格式；v2 引脚只含 input/output，属性独立成段。
+    constexpr uint32_t kTopologyMinVersion = 1;
+    constexpr uint32_t kTopologyVersion = 2;
     constexpr int kMaxTreeDepth = 16;
     constexpr int kMaxTreeNodes = 256;
 
@@ -145,7 +149,7 @@ namespace agv::core::detail {
         if(!ReadU32(cur, left, magic) || !ReadU32(cur, left, version) || !ReadU32(cur, left, payload_size)){
             return false;
         }
-        if(magic != expected_magic || version != kTopologyVersion){
+        if(magic != expected_magic || version < kTopologyMinVersion || version > kTopologyVersion){
             return false;
         }
         return payload_size <= left && payload_size <= kMaxFrameBytes;

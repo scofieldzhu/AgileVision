@@ -100,6 +100,7 @@ namespace agv::core {
         meta.clsid = clsid;
         meta.name = probe->name();
         meta.pins = probe->pinMetadata();
+        meta.properties = probe->propertyMetadata();
         *out = std::move(meta);
         return true;
     }

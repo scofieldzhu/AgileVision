@@ -30,13 +30,11 @@
 #define __agile_vision_core_typedef_h__
 
 #include <memory>
-#include <string_view>
+#include <string>
 #include "agile_vision/basic/image_data.h"
 #include "agile_vision/core/core_export.h"
 
-namespace agv {
-
-    // ===== 公共基础类型：位于 agv 根，供各模块子空间直接访问 =====
+namespace agv::core {
 
     enum class DataType
     {
@@ -74,41 +72,36 @@ namespace agv {
         kProp
     };
 
-    using PinKey = std::string_view;
+    /// @brief 引脚/属性的键。字典键由 std::map 自己的节点持有，调用方不再需要额外保管字符串。
+    using PinKey = std::string;
 
     constexpr uint32_t kNullId = 0; // null id for wkid_t\wtid_t
-    using wkid_t = uint32_t; //work id for process in engine
-    using wkid_list = std::vector<wkid_t>;
+    using WkId = uint32_t; //work id for process in engine
+    using WkIdList = std::vector<WkId>;
 
-    // ===== core 模块类的前向声明：位于 agv::core 子空间 =====
+    class DataBuffer;
+    struct DataSpec;
 
-    namespace core {
+    class Tool;
+    using ToolSPtr = std::shared_ptr<Tool>;
+    using ToolPtr = Tool*;
+    using ConstToolPtr = const Tool*;
 
-        class DataBuffer;
-        struct DataSpec;
+    class Process;
+    using ProcessPtr = Process*;
+    using ConstProcessPtr = const Process*;
 
-        class Tool;
-        using ToolSPtr = std::shared_ptr<Tool>;
-        using ToolPtr = Tool*;
-        using ConstToolPtr = const Tool*;
+    class ProcessManager;
 
-        class Process;
-        using ProcessPtr = Process*;
-        using ConstProcessPtr = const Process*;
+    class Procedure;
+    using ProcedurePtr = Procedure*;
+    using ConstProcedurePtr = const Procedure*;
 
-        class ProcessManager;
+    class OutputPin;
+    class InputPin;
+    class ToolProperty;
+    class Engine;
 
-        class Procedure;
-        using ProcedurePtr = Procedure*;
-        using ConstProcedurePtr = const Procedure*;
-
-        class OutputPin;
-        class InputPin;
-        class PropPin;
-        class ToolPin;
-        class Engine;
-
-    } // namespace core
-} // namespace agv
+} // namespace agv::core
 
 #endif

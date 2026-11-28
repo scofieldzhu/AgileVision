@@ -43,7 +43,7 @@ namespace agv::core {
     /// @brief 一次工作执行的可观测结果，由 Engine 的回调与结果查询共同承载。
     struct WorkResult
     {
-        wkid_t work_id = kNullId;
+        WkId work_id = kNullId;
         bool success = false;
         bool cancelled = false;
         std::string error;
@@ -53,22 +53,22 @@ namespace agv::core {
     class AGV_CORE_API Engine 
     {
     public:        
-        using FinishCallback = std::function<void(wkid_t)>; // 旧回调签名，保留兼容
+        using FinishCallback = std::function<void(WkId)>; // 旧回调签名，保留兼容
         using ResultCallback = std::function<void(const WorkResult&)>;
-        wkid_t get(ProcessPtr p)const;
-        wkid_t commit(ProcessPtr p, FinishCallback cb);
-        wkid_t commit(ProcessPtr p, ResultCallback cb);
-        void cancel(wkid_t w, bool wait_infinite);
+        WkId get(ProcessPtr p)const;
+        WkId commit(ProcessPtr p, FinishCallback cb);
+        WkId commit(ProcessPtr p, ResultCallback cb);
+        void cancel(WkId w, bool wait_infinite);
         enum class WaitResult{
             kOk,        // 已完成（等待命中或提交后已结束）
             kTimeout,   // 仍在运行且超过等待时长
             kNotFound,  // 工作从未提交
             kUnk
         };
-        WaitResult wait(wkid_t w, std::chrono::milliseconds timeout);
+        WaitResult wait(WkId w, std::chrono::milliseconds timeout);
         /// @brief 查询已完成工作的结果；未找到时返回 false，不消费结果。
-        bool getResult(wkid_t w, WorkResult* out)const;
-        bool exist(wkid_t w)const;
+        bool getResult(WkId w, WorkResult* out)const;
+        bool exist(WkId w)const;
         bool syncRunProcess(ProcessPtr p);
         explicit Engine(size_t max_thread_number);
         ~Engine();
@@ -85,14 +85,14 @@ namespace agv::core {
             std::future<WorkResult> fut;
         };
         using WorkSPtr = std::shared_ptr<Work>;
-        using WorkTableType = std::map<wkid_t, WorkSPtr>;
-        using ResultTableType = std::map<wkid_t, WorkResult>;
-        void recordResult(wkid_t w, const WorkResult& result); // 调用方须持 running_work_table_mutex_
+        using WorkTableType = std::map<WkId, WorkSPtr>;
+        using ResultTableType = std::map<WkId, WorkResult>;
+        void recordResult(WkId w, const WorkResult& result); // 调用方须持 running_work_table_mutex_
         WorkTableType running_work_table_;
         ResultTableType completed_results_;
         static constexpr size_t kMaxCompletedResults = 4096;
         mutable std::mutex running_work_table_mutex_;
-        agv::IdSeed<wkid_t> work_id_seed_{0};
+        agv::IdSeed<WkId> work_id_seed_{0};
         // 线程池最后声明：析构时先 stop/join，确保在途任务结束前工作表与锁仍有效
         agv::ThreadPool thread_pool_;
     };

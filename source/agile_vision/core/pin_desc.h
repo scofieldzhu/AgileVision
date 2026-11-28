@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: tool_pin.h  
+ *   File: pin_desc.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,35 +25,23 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
+ 
+#ifndef __agile_vision_core_pin_desc_h__
+#define __agile_vision_core_pin_desc_h__
 
-#ifndef __agile_vision_core_tool_pin_h__
-#define __agile_vision_core_tool_pin_h__
-
+#include "agile_vision/core/core_typedef.h"
 #include "agile_vision/core/data_spec.h"
 
 namespace agv::core {
 
-    class AGV_CORE_API ToolPin
+    /// @brief 引脚的公共描述值对象：规格、别名、弃用标记与所属工具。
+    /// 三个引脚类通过组合持有它；它没有虚函数，也不定义任何引脚行为。
+    struct PinDesc
     {
-    public:
-        // virtual Bytes serializeToBytes()const;
-        // virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
-        const auto& dataSpec()const{ return ds_; }
-        const auto& alias()const{ return alias_; }
-        void setAlias(const String& s){ alias_ = s; }
-        void setDeprecated(bool s){ deprecated_ = s; }
-        bool deprecated()const{ return deprecated_; }
-        Tool* ownerTool()const{ return owner_; }
-        void setOwnerTool(Tool* t){ owner_ = t; }
-        virtual PinType getPinType()const = 0;
-        explicit ToolPin(const DataSpec& ds);
-        virtual ~ToolPin();
-
-    private:
-        DataSpec ds_;
-        String alias_{"null"};
-        bool deprecated_ = false;
-        Tool* owner_ = nullptr; // 非拥有，指向所属 Tool
+        DataSpec spec;
+        String alias{"null"};
+        bool deprecated = false;
+        Tool* owner = nullptr; // 非拥有，指向所属 Tool
     };
 
 }

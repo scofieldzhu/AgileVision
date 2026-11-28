@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: prop_pin.h  
+ *   File: sample_tool_export.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,35 +25,20 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
+ 
+#ifndef __agile_vision_sample_tool_export_h__
+#define __agile_vision_sample_tool_export_h__
 
-#ifndef __agile_vision_core_prop_pin_h__
-#define __agile_vision_core_prop_pin_h__
+#include "agile_vision/basic/export_macro.h"
 
-#include "agile_vision/core/tool_pin.h"
-#include "agile_vision/core/produce_info.h"
-#include "agile_vision/core/data_buffer.h"
-
-namespace agv::core {
-
-    class AGV_CORE_API PropPin : public ToolPin
-    {
-    public:
-        Bytes serializeToBytes()const;
-        size_t loadBytes(ConsBytePtr buffer, size_t size);
-        void bindProduceInfo(const ProduceInfo& pi);
-        void unbind();
-        const auto& produceInfo()const{ return produce_info_; }
-        DataBuffer& mutableDataBuffer(){ return data_buffer_; }
-        const DataBuffer& dataBuffer()const{ return data_buffer_; }
-        PinType getPinType()const override;
-        explicit PropPin(const DataSpec& ds);
-        ~PropPin();
-
-    private:
-        DataBuffer data_buffer_;
-        ProduceInfo produce_info_;
-    };
-
-}
+#ifdef PLATFORM_WIN
+    #ifdef AGV_SAMPLE_TOOL_EXPORT
+        #define AGV_SAMPLE_TOOL_API AGV_WIN_DLL_EXPORT
+    #else
+        #define AGV_SAMPLE_TOOL_API AGV_WIN_DLL_IMPORT
+    #endif
+#else
+    #define AGV_SAMPLE_TOOL_API
+#endif
 
 #endif

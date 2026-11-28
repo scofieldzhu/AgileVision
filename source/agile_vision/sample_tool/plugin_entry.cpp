@@ -1,0 +1,89 @@
+/* 
+ *   AgileVison is a generic vision framework, which provides some functional modules
+ *   to make you more easier to fast construct your project vison solution implementation.
+ *  
+ *   File: plugin_entry.cpp
+ *   Copyright (c) 2023-2024 scofieldzhu
+ *  
+ *   MIT License
+ *  
+ *   Permission is hereby granted, free of charge, to any person obtaining a copy
+ *   of this software and associated documentation files (the "Software"), to deal
+ *   in the Software without restriction, including without limitation the rights
+ *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ *   copies of the Software, and to permit persons to whom the Software is
+ *   furnished to do so, subject to the following conditions:
+ *  
+ *   The above copyright notice and this permission notice shall be included in all
+ *   copies or substantial portions of the Software.
+ *  
+ *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ *   SOFTWARE.
+ */
+ 
+#include "constant_int_tool.h"
+#include "sample_tool_export.h"
+
+/// @brief 插件 C ABI 入口与静态元数据。
+/// 宿主按符号名解析：GetToolClsID / CreateToolInstance / DestroyToolInstance，
+/// 以及 v2 起的 GetToolABIVersion / GetToolMeta（v3 的元数据额外带属性数组）。
+
+namespace {
+
+    constexpr int32_t kIntType = static_cast<int32_t>(agv::core::DataType::kInt);
+    constexpr int32_t kOutputPinType = static_cast<int32_t>(agv::core::PinType::kOutput);
+
+    const agv::core::PinMetaC kPluginPins[] = {
+        {.key = "Status", .pin_type = kOutputPinType, .data_type = kIntType, .array_size = 1, .alias = "Status"},
+        {.key = "Out", .pin_type = kOutputPinType, .data_type = kIntType, .array_size = 1, .alias = "Constant output"}
+    };
+
+    const agv::core::PropertyMetaC kPluginProperties[] = {
+        {.key = "Value", .data_type = kIntType, .array_size = 1, .alias = "Constant value"}
+    };
+
+    // 元数据由插件持有并保持静态；宿主会立即拷贝为值语义结构。
+    const agv::core::ToolMetaC kPluginMeta = {
+        .abi_version = agv::core::kToolAbiCurrent,
+        .clsid = agv::sample::ConstantIntTool::kClsId,
+        .name = "Constant Int Tool",
+        .pin_count = 2,
+        .pins = kPluginPins,
+        .property_count = 1,
+        .properties = kPluginProperties
+    };
+
+}
+
+AGV_EXTERN_C_BEGIN
+    AGV_SAMPLE_TOOL_API const char* GetToolClsID(void)
+    {
+        return agv::sample::ConstantIntTool::kClsId;
+    }
+
+    AGV_SAMPLE_TOOL_API agv::core::Tool* CreateToolInstance(const char* iid)
+    {
+        // 插件 ABI 要求由插件分配、由 DestroyToolInstance 释放，故此处使用裸 new（规范中的工厂例外）。
+        return new agv::sample::ConstantIntTool(iid != nullptr ? iid : "");
+    }
+
+    AGV_SAMPLE_TOOL_API void DestroyToolInstance(agv::core::Tool* tool)
+    {
+        delete tool;
+    }
+
+    AGV_SAMPLE_TOOL_API int32_t GetToolABIVersion(void)
+    {
+        return static_cast<int32_t>(agv::core::kToolAbiCurrent);
+    }
+
+    AGV_SAMPLE_TOOL_API const agv::core::ToolMetaC* GetToolMeta(void)
+    {
+        return &kPluginMeta;
+    }
+AGV_EXTERN_C_END

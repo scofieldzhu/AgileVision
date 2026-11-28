@@ -29,7 +29,8 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | `source/agile_vision/core/` | 领域对象与执行引擎（框架核心） |
 | `source/agile_vision/stdtool/` | 标准工具集（部分实现，部分占位） |
 | `source/agile_vision/package/` | 打包模块（占位）+ 7 个 Protobuf 消息契约 |
-| `source/agile_vision/test/` | 演示/冒烟测试可执行程序 |
+| `source/agile_vision/sample_tool/` | 示例插件（`.agvt`），插件 ABI 与加载链路的参考实现与测试夹具 |
+| `source/agile_vision/test/` | 演示程序与冒烟测试可执行程序 |
 | `tools/` | 编码规范机械检查与批量修复脚本 |
 | `docs/` | 本知识库 |
 | `CMakeLists.txt` | 根构建脚本，定义公共配置与 `agv_add_module()` |
@@ -44,6 +45,8 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | `agile_vision.stdtool` | SHARED | `agv::stdtool` | `AGV_STDTOOL_API` | 依赖 basic + core |
 | `agile_vision.package` | SHARED | `agv` | `AGV_PACKAGE_API` | 依赖 basic + core；实现占位 |
 | `agv_demo` | EXECUTABLE | 全局（using `agv`、`agv::core`） | — | 由 `AGV_BUILD_TESTS` 控制 |
+| `agv_smoke_test` | EXECUTABLE | 全局 | — | 冒烟测试，CTest 注册 |
+| `agv_sample_tool` | SHARED（`.agvt`） | `agv::sample` | `AGV_SAMPLE_TOOL_API` | 示例插件，仅 `AGV_BUILD_TESTS`，不安装 |
 
 ## 1.5 快速上手
 

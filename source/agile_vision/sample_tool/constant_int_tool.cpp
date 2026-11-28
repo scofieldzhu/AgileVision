@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: prop_pin.cpp  
+ *   File: constant_int_tool.cpp
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,44 +25,41 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
+ 
+#include "constant_int_tool.h"
+#include "agile_vision/basic/log_service.h"
 
-#include "prop_pin.h"
+namespace agv::sample {
 
-namespace agv::core {
+    using namespace agv::core;
 
-    PropPin::PropPin(const DataSpec &ds)
-        :ToolPin(ds),
-        data_buffer_(ds)
+    ConstantIntTool::ConstantIntTool(const std::string& iid)
+        : Tool(iid)
+    {
+        addOutputPin(kOutKey, std::make_shared<OutputPin>(DataSpec::SingleInt()));
+        declareProperty(kValueKey, DataSpec::SingleInt(), "Constant value");
+        setPropertyInt(kValueKey, 7);
+    }
+
+    ConstantIntTool::~ConstantIntTool()
     {
     }
 
-    PropPin::~PropPin()
+    std::string ConstantIntTool::getClsGuid() const
     {
+        return kClsId;
     }
 
-    Bytes PropPin::serializeToBytes() const
+    bool ConstantIntTool::requestOutputData()
     {
-        return data_buffer_.serializeToBytes();
-    }
-
-    size_t PropPin::loadBytes(ConsBytePtr buffer, size_t size)
-    {
-        return data_buffer_.loadBytes(buffer, size);
-    }
-
-    void PropPin::bindProduceInfo(const ProduceInfo &ci)
-    {
-        produce_info_ = ci;
-    }
-
-    void PropPin::unbind()
-    {
-        produce_info_.pin = nullptr;
-    }
-
-    PinType PropPin::getPinType() const
-    {
-        return PinType::kProp;
+        const int value = propertyInt(kValueKey).value_or(0);
+        auto* out_pin = getOutputPin(kOutKey);
+        if(out_pin == nullptr){
+            AGV_LOG_ERROR("Output pin:{} is missing, tool:{}", kOutKey, iid());
+            return false;
+        }
+        out_pin->mutableDataBuffer().setIntValue(value);
+        return true;
     }
 
 }

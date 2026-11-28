@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: input_pin.cpp  
+ *   File: input_pin.cpp
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,13 +25,14 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-
+ 
 #include "input_pin.h"
 
 namespace agv::core {
 
-    InputPin::InputPin(const DataSpec &ds)
-        :ToolPin(ds)
+    InputPin::InputPin(const DataSpec &ds, bool optional)
+        : desc_(ds),
+        optional_(optional)
     {
     }
 
@@ -39,7 +40,7 @@ namespace agv::core {
     {
     }
 
-    void InputPin::bindProduceInfo(const ProduceInfo& pi)
+    void InputPin::bind(const ProduceInfo& pi)
     {
         produce_info_ = pi;
     }
@@ -47,11 +48,6 @@ namespace agv::core {
     void InputPin::unbind()
     {
         produce_info_.pin = nullptr;
-    }
-
-    PinType InputPin::getPinType() const
-    {
-        return PinType::kInput;
     }
 
 }

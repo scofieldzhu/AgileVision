@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: output_pin.cpp  
+ *   File: output_pin.cpp
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,58 +25,44 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-
+ 
+#include <algorithm>
 #include "output_pin.h"
-#include "agile_vision/basic/log_service.h"
 
 namespace agv::core {
 
     OutputPin::OutputPin(const DataSpec& ds)
-        :ToolPin(ds),
+        : desc_(ds),
         data_buffer_(ds)
     {
     }
 
-    void OutputPin::addConsumeInfo(const ConsumeInfo& inf)
-    {
-        if(inf && std::find_if( consume_info_list_.begin(), 
-                                consume_info_list_.end(), 
-                                [&inf](const auto& it){ return inf == (it); }) == consume_info_list_.end()){
-            consume_info_list_.push_back(inf);
-        }
-    }
-
-    void OutputPin::removeConsumePin(ToolPin* consume_pin)
-    {
-        if(consume_pin){
-            auto it = std::remove_if(consume_info_list_.begin(), consume_info_list_.end(), [&consume_pin](const auto& it){ return consume_pin == it.pin; });
-            consume_info_list_.erase(it, consume_info_list_.end());
-        }
-    }
-
-    void OutputPin::removeConsumeTool(ToolPtr t)
-    {
-        if(t == nullptr){
-            return;
-        }
-        auto it = std::remove_if(consume_info_list_.begin(), consume_info_list_.end(), [t](const auto& info){
-            return info.pin != nullptr && info.pin->ownerTool() == t;
-        });
-        consume_info_list_.erase(it, consume_info_list_.end());
-    }
-
-    void OutputPin::clear()
-    {
-        consume_info_list_.clear();
-    }
-
-    PinType OutputPin::getPinType() const
-    {
-        return PinType::kOutput;
-    }
-
     OutputPin::~OutputPin()
     {
-
     }
+
+    void OutputPin::attach(InputPin* consumer)
+    {
+        if(consumer == nullptr){
+            return;
+        }
+        if(std::find(consumers_.begin(), consumers_.end(), consumer) == consumers_.end()){
+            consumers_.push_back(consumer);
+        }
+    }
+
+    void OutputPin::detach(InputPin* consumer)
+    {
+        if(consumer == nullptr){
+            return;
+        }
+        auto it = std::remove(consumers_.begin(), consumers_.end(), consumer);
+        consumers_.erase(it, consumers_.end());
+    }
+
+    void OutputPin::detachAll()
+    {
+        consumers_.clear();
+    }
+
 }

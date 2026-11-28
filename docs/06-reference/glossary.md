@@ -8,7 +8,8 @@
 | 流程 | `Procedure` | 一个可执行流程单元，持有一个根 Process |
 | 过程 | `Process` | 基本执行单元，持有 Tool 列表，可嵌套子 Process |
 | 工具 | `Tool` | 抽象算法单元，由插件 DLL 实现，持有 Pin 字典 |
-| 引脚 / Pin | `ToolPin` | 工具的数据端口，分 Input/Output/Prop 三类 |
+| 引脚 / Pin | `InputPin` / `OutputPin` | 工具的数据端口，两类互不继承，公共描述由 `PinDesc` 组合提供 |
+| 属性 / Property | `ToolProperty` | 工具自身的配置值，由 Tool 声明，独立于引脚表，随 `PRPS` 段持久化 |
 | 子过程管理器 | `ProcessManager` | Tool 持有的子 Process 容器，实现递归树 |
 | 工作 ID | `wkid_t` | Engine 分配的异步任务标识，`kNullId=0` 为空值 |
 | 运行上下文 | `RunContext` | 在各层间传递引擎、异步标志、工作 ID 等运行时信息 |
@@ -22,7 +23,6 @@
 | `DataSpec` | 引脚数据规格：主类型 + 子类型 + 数组长度（0=动态） |
 | `DataBuffer` | 按 DataSpec 存储实际数据的缓冲，Pin 间共享 |
 | `ProduceInfo` | 上游引用：`OutputPin* pin` + `data_location`（数组元素下标） |
-| `ConsumeInfo` | 下游登记：`ToolPin* pin` |
 | `ToolLinkage` | 高层连接三元组：producer → consumer + 各自 pin key + data_location |
 | Proxy | geometry 模块的序列化代理（Vec/Dict/Combine/Element/ArrayX） |
 | `Ref` 参数 | Proxy 模板的 bool 参数：false=拥有数据，true=引用宿主成员 |

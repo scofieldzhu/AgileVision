@@ -23,7 +23,7 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Tool` | `core/tool.h` | `run()`、`setPinConnection`、`getInputPin/getOutputPin/getPropPin`、`getClsGuid()=0`、`requestOutputData()=0`、`kStatusPinKey` |
+| `Tool` | `core/tool.h` | `run()`、`setPinConnection`、`getInputPin/getOutputPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`getClsGuid()=0`、`requestOutputData()=0`、`kStatusPinKey` |
 | `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`、`createTool(clsid, iid)`、`unloadToolFile`、`unloadAll` |
 | `StringProcessTool` | `stdtool/string_process_tool.h` | 继承 Tool，字符串触发器 |
 | `WaitProcessTool` | `stdtool/wait_process_tool.h` | 继承 Tool，等待异步过程 |
@@ -32,14 +32,13 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `ToolPin` | `core/tool_pin.h` | `getPinType()=0`、`dataSpec/alias/deprecated` |
-| `InputPin` | `core/input_pin.h` | `bindProduceInfo/unbind`、`produceInfo`、`optional` |
-| `OutputPin` | `core/output_pin.h` | `mutableDataBuffer/dataBuffer`、`addConsumeInfo`、`consumeInfoList` |
-| `PropPin` | `core/prop_pin.h` | 同时具备 DataBuffer 与 ProduceInfo；实现序列化 |
+| `PinDesc` | `core/pin_desc.h` | 值对象 `spec/alias/deprecated/owner`，由三类引脚组合持有（无继承、无虚函数） |
+| `InputPin` | `core/input_pin.h` | `bind/unbind`、`produceInfo`、`optional`、`desc` |
+| `OutputPin` | `core/output_pin.h` | `mutableDataBuffer/dataBuffer`、`attach/detach/consumers`、`desc` |
+| `PropertyDesc` / `ToolProperty` | `core/property.h` | 属性描述（spec/alias）与值容器；由 Tool 声明，不参与数据流连接 |
 | `DataSpec` | `core/data_spec.h` | `Single*/StaticArray/DynamicArray`、`compatibleWith`、`isStaticArray/isDynamicArray` |
 | `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`resize`、`valueSize`、`lastModifyTime` |
 | `ProduceInfo` | `core/produce_info.h` | `pin`、`data_location`、`isNull`、`operator bool` |
-| `ConsumeInfo` | `core/consume_info.h` | `pin`、`operator bool/==` |
 | `ToolLinkage` | `core/tool_linkage.h` | `producer`、`produce_pin_key`、`data_location`、`consumer`、`consume_pin_key`、`isValid` |
 
 ## 公共类型（`namespace agv`）
@@ -47,7 +46,7 @@
 | 类型 | 头文件 | 说明 |
 | --- | --- | --- |
 | `DataType` | `core/core_typedef.h` | `kUnk/kInt/kFloat/kString/kBytes/kImage` |
-| `PinType` | 同上 | `kInput/kOutput/kProp` |
+| `PinType` | 同上 | `kInput/kOutput`（`kProp` 仅用于 v1 帧兼容） |
 | `PinKey` | 同上 | `std::string_view` |
 | `wkid_t` / `kNullId` | 同上 | 工作 ID 类型与空值 |
 | `Bytes` / `String` | `basic/basic_typedef.h` | 字节向量 / 字符串 |
@@ -82,15 +81,14 @@ auto* proc = solution.createProcedure(uid);
 auto tool = factory.createTool(clsId, uid);
 process->appendTool(tool);
 
-// 设置属性 Pin 数据
-auto* prop = tool->getPropPin("ImagePath");
-prop->mutableDataBuffer().setStringValue(0, "ImageCalib.bmp");
+// 设置工具属性（属性由工具自身声明；未声明时返回 false）
+tool->setPropertyString("ImagePath", "ImageCalib.bmp");
 
 // 连接 Pin：下游 InputPin 绑定上游 OutputPin
 agv::core::ProduceInfo pi{upstreamOutputPin, 0};   // data_location = 0
 downstreamTool->setPinConnection("Source", pi);
 
 // 异步提交与等待
-auto wid = engine.commit(process, [](agv::wkid_t id){ /* done */ });
+auto wid = engine.commit(process, [](agv::core::wkid_t id){ /* done */ });
 auto result = engine.wait(wid, std::chrono::milliseconds(2000));
 ```

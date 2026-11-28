@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: consume_info.h  
+ *   File: property.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,20 +25,38 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-
-#ifndef __agile_vision_core_consume_info_h__
-#define __agile_vision_core_consume_info_h__
+#ifndef __agile_vision_core_property_h__
+#define __agile_vision_core_property_h__
 
 #include "agile_vision/core/core_typedef.h"
+#include "agile_vision/core/data_buffer.h"
 
 namespace agv::core {
 
-    struct ConsumeInfo 
+    /// @brief 属性的描述值：数据规格与显示别名。属性的语义由声明它的 Tool 子类负责。
+    struct PropertyDesc
     {
-        bool isNull()const{ return !(bool)(*this); }
-        operator bool()const{ return pin != nullptr; }
-        bool operator==(const ConsumeInfo& other)const{ return pin == other.pin; }
-        ToolPin* pin = nullptr;
+        DataSpec spec;
+        String alias;
+    };
+
+    /// @brief 一个属性的存储值：描述 + 按 DataSpec 存放的 DataBuffer。
+    /// 属性不是引脚，不参与数据流连接，也不出现在引脚表中。
+    class AGV_CORE_API ToolProperty
+    {
+    public:
+        Bytes serializeToBytes()const;
+        size_t loadBytes(ConsBytePtr buffer, size_t size);
+        const PropertyDesc& desc()const{ return desc_; }
+        PropertyDesc& mutableDesc(){ return desc_; }
+        DataBuffer& mutableDataBuffer(){ return data_buffer_; }
+        const DataBuffer& dataBuffer()const{ return data_buffer_; }
+        explicit ToolProperty(const DataSpec& ds);
+        ~ToolProperty();
+
+    private:
+        PropertyDesc desc_;
+        DataBuffer data_buffer_;
     };
 
 }

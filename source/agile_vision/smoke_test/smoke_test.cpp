@@ -66,6 +66,8 @@ namespace {
         } else{
             std::printf("[ OK ] %s\n", case_name);
         }
+        // 崩溃/断言退出时 stdout 可能未刷新，逐条刷新以便定位最后一个通过的用例。
+        std::fflush(stdout);
     }
 
     void TestLineRoundTrip()
@@ -94,20 +96,20 @@ namespace {
 
     void TestDataSpecRoundTrip()
     {
-        agv::core::DataSpec src = agv::core::DataSpec::StaticArray(agv::DataType::kFloat, 3);
+        agv::core::DataSpec src = agv::core::DataSpec::StaticArray(agv::core::DataType::kFloat, 3);
         src.subtype = 9;
         auto bytes = src.serializeToBytes();
         agv::core::DataSpec dst;
         auto used = dst.loadBytes(bytes.data(), bytes.size());
         const bool size_ok = used == bytes.size();
-        const bool fields_ok = dst.major_type == agv::DataType::kFloat && dst.subtype == 9 && dst.arry_size == 3;
+        const bool fields_ok = dst.major_type == agv::core::DataType::kFloat && dst.subtype == 9 && dst.arry_size == 3;
         Check(size_ok && fields_ok, "DataSpec loadBytes writes back members");
     }
 
     void TestDataBufferStringBound()
     {
         // 定长为 2 的字符串缓冲写入 5 个元素，必须截断而不越界。
-        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::DataType::kString, 2));
+        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kString, 2));
         agv::MultiString values = {"a", "b", "c", "d", "e"};
         buf.setStringValue(values);
         auto stored = buf.getAllStringValues();
@@ -193,9 +195,11 @@ namespace {
         }
         std::string getClsGuid()const override{ return "test-tool"; }
         int runCount()const{ return run_count_; }
-        void addTestPin(const agv::PinKey& key, std::shared_ptr<agv::core::ToolPin> pin){ addPin(key, pin); }
-        agv::core::OutputPin* outputPin(const agv::PinKey& key){ return getOutputPin(key); }
-        agv::core::InputPin* inputPin(const agv::PinKey& key){ return getInputPin(key); }
+        void addTestOutputPin(const agv::core::PinKey& key, std::shared_ptr<agv::core::OutputPin> pin){ addOutputPin(key, pin); }
+        void addTestInputPin(const agv::core::PinKey& key, std::shared_ptr<agv::core::InputPin> pin){ addInputPin(key, pin); }
+        void declareTestProperty(const agv::core::PinKey& key, const agv::core::DataSpec& spec){ declareProperty(key, spec); }
+        agv::core::OutputPin* outputPin(const agv::core::PinKey& key){ return getOutputPin(key); }
+        agv::core::InputPin* inputPin(const agv::core::PinKey& key){ return getInputPin(key); }
         agv::core::ProcessManager* ensureChildManager()
         {
             autoCreateProcesManager();
@@ -253,13 +257,13 @@ namespace {
         const auto spec = agv::core::DataSpec::SingleInt();
         auto tool_a = std::make_shared<TestTool>("a", true);
         auto tool_b = std::make_shared<TestTool>("b", true);
-        tool_a->addTestPin("out", std::make_shared<agv::core::OutputPin>(spec));
-        tool_b->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_a->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
         agv::core::Procedure procedure("cyc");
         procedure.mutableRoot()->appendTool(tool_a);
         procedure.mutableRoot()->appendTool(tool_b);
         // B 的输出回连 B 的输入形成自环，用于验证环检测。
-        tool_b->addTestPin("self_out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestOutputPin("self_out", std::make_shared<agv::core::OutputPin>(spec));
         agv::core::ProduceInfo self_pi;
         self_pi.pin = tool_b->outputPin("self_out");
         Check(tool_b->setPinConnection("in", self_pi), "Self loop connection established");
@@ -276,10 +280,10 @@ namespace {
         auto tool_b = std::make_shared<TestTool>("topo_b", true);
         auto tool_c = std::make_shared<TestTool>("topo_c", true);
         // A 作为链头只需输出引脚；B、C 各需输入引脚。避免未绑定的必选输入导致兼容校验失败。
-        tool_a->addTestPin("out", std::make_shared<agv::core::OutputPin>(spec));
-        tool_b->addTestPin("out", std::make_shared<agv::core::OutputPin>(spec));
-        tool_b->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
-        tool_c->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_a->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_c->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
         agv::core::ProduceInfo a_to_b;
         a_to_b.pin = tool_a->outputPin("out");
         Check(tool_b->setPinConnection("in", a_to_b), "A->B connection for topo test");
@@ -320,8 +324,8 @@ namespace {
         auto tool_a = std::make_shared<TestTool>("cyc_a", true);
         auto tool_b = std::make_shared<TestTool>("cyc_b", true);
         for(auto* tool : {tool_a.get(), tool_b.get()}){
-            tool->addTestPin("out", std::make_shared<agv::core::OutputPin>(spec));
-            tool->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
+            tool->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+            tool->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
         }
         agv::core::ProduceInfo a_to_b;
         a_to_b.pin = tool_a->outputPin("out");
@@ -351,7 +355,7 @@ namespace {
 
         Check(agv::core::ProcessRunner::runSync(&host, &child), "ProcessRunner sync run succeeds");
         Check(tool->runCount() == 1, "ProcessRunner sync run executes child tool");
-        Check(agv::core::ProcessRunner::runAsync(nullptr, &child) == agv::kNullId,
+        Check(agv::core::ProcessRunner::runAsync(nullptr, &child) == agv::core::kNullId,
               "ProcessRunner rejects null host");
     }
 
@@ -377,7 +381,7 @@ namespace {
         const auto wid = engine.commit(&proc, [&captured](const agv::core::WorkResult& result){
             captured.set_value(result);
         });
-        Check(wid != agv::kNullId, "Engine commit returns work id");
+        Check(wid != agv::core::kNullId, "Engine commit returns work id");
         Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk,
               "Engine wait reports completed work");
         const auto result = captured_future.get();
@@ -408,7 +412,7 @@ namespace {
 
     void TestDataBufferSnapshotIsolation()
     {
-        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::DataType::kInt, 2));
+        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kInt, 2));
         buf.setIntValue(7, 0);
         const auto old_version = buf.version();
         auto snap = buf.snapshot();
@@ -427,10 +431,10 @@ namespace {
         auto tool_c = std::make_shared<TestTool>("par_c", true);
         auto tool_d = std::make_shared<TestTool>("par_d", true);
         // A -> B -> C 构成依赖链；D 无依赖，应与 A 处于同一层。
-        tool_a->addTestPin("out", std::make_shared<agv::core::OutputPin>(spec));
-        tool_b->addTestPin("out", std::make_shared<agv::core::OutputPin>(spec));
-        tool_b->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
-        tool_c->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_a->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_c->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
         agv::core::ProduceInfo a_to_b;
         a_to_b.pin = tool_a->outputPin("out");
         tool_b->setPinConnection("in", a_to_b);
@@ -481,10 +485,10 @@ namespace {
         const auto spec = agv::core::DataSpec::SingleInt();
         auto tool_a = std::make_shared<TestTool>("ser_a", true);
         auto tool_b = std::make_shared<TestTool>("ser_b", true);
-        tool_a->addTestPin("out", std::make_shared<agv::core::OutputPin>(spec));
-        tool_a->addTestPin("count", std::make_shared<agv::core::PropPin>(spec));
-        tool_a->getPropPin("count")->mutableDataBuffer().setIntValue(42);
-        tool_b->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_a->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_a->declareTestProperty("count", spec);
+        tool_a->setPropertyInt("count", 42);
+        tool_b->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
         agv::core::ProduceInfo pi;
         pi.pin = tool_a->outputPin("out");
         Check(tool_b->setPinConnection("in", pi), "Pin connection before serialization");
@@ -520,14 +524,66 @@ namespace {
 
         auto* test_b = dynamic_cast<TestTool*>(rebuilt_b);
         const auto* rebound_pin = test_b != nullptr ? test_b->inputPin("in") : nullptr;
-        const bool rebound = rebound_pin != nullptr && rebound_pin->produceInfo().pin != nullptr;
-        Check(rebound, "Input pin rebound to producer after load");
-        Check(test_b != nullptr && test_b->inputPin("in")->produceInfo().pin->ownerTool()->iid() == "ser_a",
+        const auto* producer_pin = rebound_pin != nullptr ? rebound_pin->produceInfo().pin : nullptr;
+        Check(producer_pin != nullptr, "Input pin rebound to producer after load");
+        // 断言失败时不要解引用空指针，否则后续用例会被崩溃掩盖。
+        Check(producer_pin != nullptr && producer_pin->desc().owner != nullptr && producer_pin->desc().owner->iid() == "ser_a",
               "Connection points to rebuilt producer");
 
         const auto* test_a = dynamic_cast<TestTool*>(rebuilt_a);
-        Check(test_a != nullptr && test_a->getPropPin("count")->dataBuffer().getIntValue().value_or(-1) == 42,
-              "Prop pin value survives round-trip");
+        Check(test_a != nullptr && test_a->propertyInt("count").value_or(-1) == 42,
+              "Property value survives round-trip");
+    }
+
+    void TestLegacyPropPinFrameMigration()
+    {
+        // 手工构造 v1 工具帧：属性写在 kProp 引脚记录里（旧格式）。
+        agv::Bytes payload;
+        agv::core::detail::WriteString(payload, "test-tool");
+        agv::core::detail::WriteString(payload, "legacy");
+        agv::core::detail::WriteString(payload, "legacy");
+        agv::core::detail::WriteU32(payload, 1);
+        agv::core::detail::WriteString(payload, "gain");
+        agv::core::detail::WriteU8(payload, static_cast<uint8_t>(agv::core::PinType::kProp));
+        const auto spec_bytes = agv::core::DataSpec::SingleInt().serializeToBytes();
+        agv::core::detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
+        agv::core::detail::WriteString(payload, "gain-alias");
+        agv::core::detail::WriteU8(payload, 0);
+        agv::core::detail::WriteU8(payload, 0);
+        agv::core::DataBuffer value(agv::core::DataSpec::SingleInt());
+        value.setIntValue(7);
+        const auto value_bytes = value.serializeToBytes();
+        agv::core::detail::WriteBytes(payload, value_bytes.data(), value_bytes.size());
+        agv::core::detail::WriteU32(payload, 0);
+        agv::core::detail::WriteU32(payload, agv::core::detail::kChildProcessSegmentMagic);
+        agv::core::detail::WriteU8(payload, 0);
+
+        agv::Bytes frame;
+        agv::core::detail::WriteU32(frame, agv::core::detail::kToolFrameMagic);
+        agv::core::detail::WriteU32(frame, agv::core::detail::kTopologyMinVersion);
+        agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
+        frame.insert(frame.end(), payload.begin(), payload.end());
+
+        auto tool = std::make_shared<TestTool>("legacy", true);
+        Check(tool->loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v1 tool frame loads");
+        Check(tool->propertyInt("gain").value_or(-1) == 7, "Legacy kProp pin record migrates to property");
+        Check(tool->pinMetadata().size() == 1, "Legacy frame produces no kProp pin");
+        const auto* desc = tool->propertyDesc("gain");
+        Check(desc != nullptr && desc->alias == "gain-alias", "Legacy property alias survives migration");
+    }
+
+    void TestTopologyFrameAcceptsLegacyVersion()
+    {
+        auto tool = std::make_shared<TestTool>("ver1", true);
+        tool->declareTestProperty("gain", agv::core::DataSpec::SingleInt());
+        tool->setPropertyInt("gain", 11);
+        auto bytes = tool->serializeToBytes();
+        Check(bytes.size() > 12, "Serialized tool frame is non-empty");
+        // 版本字段低字节改回 v1：读取端应接受 [min, current] 区间内的帧。
+        bytes[4] = static_cast<char>(agv::core::detail::kTopologyMinVersion);
+        auto restored = std::make_shared<TestTool>("ver2", true);
+        Check(restored->loadBytes(bytes.data(), bytes.size()) == bytes.size(), "Frame with old version still loads");
+        Check(restored->propertyInt("gain").value_or(-1) == 11, "Version-tolerant load keeps property value");
     }
 
     void TestSolutionTopologyRoundTrip()
@@ -720,12 +776,12 @@ namespace {
     void TestDataBufferPortablePayload()
     {
         // DataBuffer 载荷布局：[DataSpec 帧][基础段长度][基础段][字节表帧][value_size]。
-        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::DataType::kInt, 1));
+        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kInt, 1));
         buf.setIntValue(0x01020304, 0);
         auto bytes = buf.serializeToBytes();
         const auto* p = reinterpret_cast<const unsigned char*>(bytes.data());
         const bool little_ok = p[40] == 0x04 && p[41] == 0x03 && p[42] == 0x02 && p[43] == 0x01;
-        agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::DataType::kInt, 1));
+        agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kInt, 1));
         const auto used = restored.loadBytes(bytes.data(), bytes.size());
         const int value = restored.getIntValue(0).value_or(0);
         Check(little_ok && used == bytes.size() && value == 0x01020304,
@@ -744,10 +800,10 @@ namespace {
         int local_pixel = 0;
         img.data = &local_pixel;
 
-        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::DataType::kImage, 1));
+        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         buf.setImageValue(img, 0);
         auto bytes = buf.serializeToBytes();
-        agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::DataType::kImage, 1));
+        agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         const auto used = restored.loadBytes(bytes.data(), bytes.size());
         const auto loaded = restored.getImageValue(0);
         const bool meta_ok = loaded.has_value() && loaded->type == img.type;
@@ -783,13 +839,13 @@ namespace {
     {
         agv::core::PinMetaC c_pins[2] = {};
         c_pins[0].key = "in";
-        c_pins[0].pin_type = static_cast<int32_t>(agv::PinType::kInput);
-        c_pins[0].data_type = static_cast<int32_t>(agv::DataType::kFloat);
+        c_pins[0].pin_type = static_cast<int32_t>(agv::core::PinType::kInput);
+        c_pins[0].data_type = static_cast<int32_t>(agv::core::DataType::kFloat);
         c_pins[0].array_size = 3;
         c_pins[0].alias = "source";
         c_pins[0].optional = 1;
-        c_pins[1].key = "gain";
-        c_pins[1].pin_type = static_cast<int32_t>(agv::PinType::kProp);
+        c_pins[1].key = "out";
+        c_pins[1].pin_type = static_cast<int32_t>(agv::core::PinType::kOutput);
 
         agv::core::ToolMetaC c_meta;
         c_meta.abi_version = agv::core::kToolAbiCurrent;
@@ -802,12 +858,37 @@ namespace {
         Check(meta.clsid == "meta-tool" && meta.name == "meta tool", "Metadata preserves identity");
         Check(meta.pins.size() == 2, "Metadata preserves pin count");
         const auto& first = meta.pins[0];
-        Check(first.key == "in" && first.pin_type == agv::PinType::kInput, "Pin key and type survive copy");
-        Check(first.data_type == agv::DataType::kFloat && first.array_size == 3, "Pin spec survives copy");
+        Check(first.key == "in" && first.pin_type == agv::core::PinType::kInput, "Pin key and type survive copy");
+        Check(first.data_type == agv::core::DataType::kFloat && first.array_size == 3, "Pin spec survives copy");
         Check(first.alias == "source" && first.optional && !first.deprecated, "Pin flags survive copy");
         // 立即拷贝语义：插件可复用 C 缓冲，已拷贝的 C++ 对象不受影响。
         c_pins[0].key = "mutated";
         Check(meta.pins[0].key == "in", "Copied metadata is detached from C buffer");
+
+        // v3：属性清单同样立即拷贝，并带独立上限与空指针校验。
+        agv::core::PropertyMetaC c_props[1] = {};
+        c_props[0].key = "gain";
+        c_props[0].data_type = static_cast<int32_t>(agv::core::DataType::kFloat);
+        c_props[0].array_size = 2;
+        c_props[0].alias = "gain alias";
+        c_meta.property_count = 1;
+        c_meta.properties = c_props;
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta), "C ABI property metadata copies");
+        Check(meta.properties.size() == 1 && meta.properties[0].key == "gain", "Property key survives copy");
+        Check(meta.properties[0].data_type == agv::core::DataType::kFloat && meta.properties[0].array_size == 2,
+              "Property spec survives copy");
+        Check(meta.properties[0].alias == "gain alias", "Property alias survives copy");
+        // v2 结构体不含属性字段：低版本必须忽略扩展区，不能越界读取。
+        c_meta.abi_version = agv::core::kToolAbiV2;
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties.empty(),
+              "v2 metadata ignores property fields");
+        c_meta.abi_version = agv::core::kToolAbiCurrent;
+        c_meta.property_count = agv::core::kToolMetaMaxProperties + 1;
+        Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects oversized property count");
+        c_meta.property_count = 1;
+        c_meta.properties = nullptr;
+        Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects null property array");
+        c_meta.properties = c_props;
 
         c_meta.pin_count = agv::core::kToolMetaMaxPins + 1;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects oversized pin count");
@@ -822,23 +903,58 @@ namespace {
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects missing clsid");
     }
 
+    void TestPluginLoadEndToEnd()
+    {
+        // 端到端覆盖插件链路：LoadLibrary → 符号解析 → ABI 协商 → 元数据拷贝 → 建实例 → 卸载。
+        const std::string plugin_path = AGV_SAMPLE_TOOL_FILE;
+        const std::string clsid = "3f5c9a41-6d2b-4e87-9a10-7c8d5e2f4b63";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Sample plugin .agvt loads");
+        Check(factory.getToolAbiVersion(clsid) == agv::core::kToolAbiCurrent, "Plugin negotiates current ABI");
+
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Plugin metadata is discoverable");
+        Check(meta.name == "Constant Int Tool", "Plugin metadata carries display name");
+        Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Plugin metadata lists pins and properties");
+        Check(!meta.properties.empty() && meta.properties[0].key == "Value", "Plugin property metadata survives copy");
+
+        auto tool = factory.createTool(clsid, "plugin-tool");
+        Check(tool != nullptr, "Plugin creates tool instance");
+        Check(tool != nullptr && tool->propertyInt("Value").value_or(-1) == 7, "Plugin declares default property value");
+        if(tool != nullptr){
+            Check(tool->setPropertyInt("Value", 42), "Plugin property accepts write");
+            Check(tool->run(), "Plugin tool runs");
+            // 非 const 的 getOutputPin 是 protected（只允许工具自己写输出），测试走 const 视图。
+            const agv::core::Tool& tool_ref = *tool;
+            const auto* out_pin = tool_ref.getOutputPin("Out");
+            Check(out_pin != nullptr && out_pin->dataBuffer().getIntValue().value_or(-1) == 42,
+                  "Plugin tool writes computed output");
+        }
+
+        // 卸载 DLL 后已创建的实例仍须可用：删除器捕获了 loader 的 shared_ptr。
+        factory.unloadToolFile(plugin_path);
+        Check(tool != nullptr && tool->run(), "Tool stays usable after plugin unload");
+        tool.reset();
+        factory.unloadAll();
+    }
+
     void TestToolFactoryMetadataDiscovery()
     {
         auto tool = std::make_shared<TestTool>("meta-probe", true);
-        const auto spec = agv::core::DataSpec::StaticArray(agv::DataType::kFloat, 2);
-        tool->addTestPin("in", std::make_shared<agv::core::InputPin>(spec));
-        tool->addTestPin("gain", std::make_shared<agv::core::PropPin>(spec));
+        const auto spec = agv::core::DataSpec::StaticArray(agv::core::DataType::kFloat, 2);
+        tool->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool->declareTestProperty("gain", spec);
         const auto reflected = tool->pinMetadata();
-        Check(reflected.size() == 3, "Tool reflects all pins including Status");
+        Check(reflected.size() == 2, "Pin reflection excludes properties");
         bool has_input = false;
-        bool has_prop = false;
         bool has_output = false;
         for(const auto& pin : reflected){
-            has_input = has_input || pin.pin_type == agv::PinType::kInput;
-            has_prop = has_prop || pin.pin_type == agv::PinType::kProp;
-            has_output = has_output || pin.pin_type == agv::PinType::kOutput;
+            has_input = has_input || pin.pin_type == agv::core::PinType::kInput;
+            has_output = has_output || pin.pin_type == agv::core::PinType::kOutput;
         }
-        Check(has_input && has_prop && has_output, "Reflected metadata covers input/prop/output");
+        const auto reflected_props = tool->propertyMetadata();
+        Check(has_input && has_output && reflected_props.size() == 1 && reflected_props.front().key == "gain",
+              "Reflected metadata covers pins and properties separately");
 
         agv::core::ToolFactory factory;
         factory.registerCreator("test-tool", [](const std::string& iid){
@@ -886,6 +1002,8 @@ int main()
     TestParallelLayersRespectDependencies();
     TestParallelLayersPropagateFailure();
     TestTopologySerializationRoundTrip();
+    TestLegacyPropPinFrameMigration();
+    TestTopologyFrameAcceptsLegacyVersion();
     TestSolutionTopologyRoundTrip();
     TestTopologyFrameRejectsMalformed();
     TestPortableFrameHeaderAndEndian();
@@ -900,6 +1018,7 @@ int main()
     TestAbiVersionNegotiation();
     TestToolMetadataCopy();
     TestToolFactoryMetadataDiscovery();
+    TestPluginLoadEndToEnd();
     if(g_failures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", g_failures);
         return 1;

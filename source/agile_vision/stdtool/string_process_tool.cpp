@@ -39,14 +39,10 @@ namespace agv::stdtool {
         :Tool(iid)
     {
         autoCreateProcesManager();
-        auto new_input_pin = std::make_shared<InputPin>(DataSpec::SingleString());
-        addPin("ReferenceString", new_input_pin);
-        auto prop_process_iid_list = std::make_shared<PropPin>(DataSpec::DynamicArray(DataType::kString));
-        addPin(PK_P_ProcessIIDList, prop_process_iid_list);
-        auto prop_trigger_string_list = std::make_shared<PropPin>(DataSpec::DynamicArray(DataType::kString));
-        addPin(PK_P_TriggerStringList, prop_trigger_string_list);
-        auto prop_trigger_mode_list = std::make_shared<PropPin>(DataSpec::DynamicArray(DataType::kInt));
-        addPin(PK_P_TriggerModeList, prop_trigger_mode_list);
+        addInputPin("ReferenceString", std::make_shared<InputPin>(DataSpec::SingleString()));
+        declareProperty(PK_P_ProcessIIDList, DataSpec::DynamicArray(DataType::kString));
+        declareProperty(PK_P_TriggerStringList, DataSpec::DynamicArray(DataType::kString));
+        declareProperty(PK_P_TriggerModeList, DataSpec::DynamicArray(DataType::kInt));
     }
 
     StringProcessTool::~StringProcessTool()
@@ -60,24 +56,26 @@ namespace agv::stdtool {
 
     bool StringProcessTool::requestOutputData()
     {
-        auto referenced_string_pin = getInputPin("ReferenceString")->produceInfo().pin;
-        auto process_iid_list_pin = getPropPin(PK_P_ProcessIIDList);
-        auto trigger_string_list_pin = getPropPin(PK_P_TriggerStringList);
-        auto trigger_mode_list_pin = getPropPin(PK_P_TriggerModeList);
-        const size_t process_iid_size = process_iid_list_pin->dataBuffer().valueSize();
-        const size_t trigger_string_size = trigger_string_list_pin->dataBuffer().valueSize();
-        const size_t trigger_mode_size = trigger_mode_list_pin->dataBuffer().valueSize();
-        if(process_iid_size != trigger_string_size && trigger_string_size != trigger_mode_size){
-            AGV_LOG_ERROR("The sizes of process iid list, trigger string list and trigger mode list are not equal:[{},{},{}]!",
-                process_iid_size, trigger_string_size, trigger_mode_size);
+        const auto* reference_pin = getInputPin("ReferenceString");
+        if(reference_pin == nullptr || reference_pin->produceInfo().isNull()){
+            AGV_LOG_ERROR("No producer bound at input pin:ReferenceString");
             return false;
         }
-        String cur_trigger_string = referenced_string_pin->dataBuffer().getStringValue();
-        for(unsigned int i = 0; i < trigger_string_list_pin->dataBuffer().valueSize(); ++i){
-            std::string cur_string = trigger_string_list_pin->dataBuffer().getStringValue(i);
-            auto trigger_mode = trigger_mode_list_pin->dataBuffer().getIntValue(i).value();
+        const auto process_iid_list = propertyStrings(PK_P_ProcessIIDList);
+        const auto trigger_string_list = propertyStrings(PK_P_TriggerStringList);
+        const size_t trigger_mode_size = propertySize(PK_P_TriggerModeList);
+        if(process_iid_list.size() != trigger_string_list.size() || trigger_string_list.size() != trigger_mode_size){
+            AGV_LOG_ERROR("The sizes of process iid list, trigger string list and trigger mode list are not equal:[{},{},{}]!",
+                process_iid_list.size(), trigger_string_list.size(), trigger_mode_size);
+            return false;
+        }
+        const char* trigger_value = reference_pin->produceInfo().pin->dataBuffer().getStringValue();
+        const String cur_trigger_string = trigger_value != nullptr ? trigger_value : "";
+        for(size_t i = 0; i < trigger_string_list.size(); ++i){
+            const String& cur_string = trigger_string_list[i];
             if(cur_string == cur_trigger_string){
-                const std::string process_iid =  process_iid_list_pin->dataBuffer().getStringValue(i);
+                const std::string process_iid = process_iid_list[i];
+                const int trigger_mode = propertyInt(PK_P_TriggerModeList, i).value_or(0);
                 auto process = getMutableProcessManager()->findProcess(process_iid, false);
                 if(process == nullptr){
                     AGV_LOG_ERROR("No process object exists with iid:{}", process_iid);

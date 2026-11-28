@@ -2,7 +2,7 @@
 
 ## 3.1 模型总览
 
-框架的核心领域概念自上而下为：**方案（Solution）→ 流程（Procedure）→ 过程（Process）→ 工具（Tool）→ 引脚（ToolPin）**。其中 Process 与 Tool 通过 ProcessManager 形成可递归的树结构，Tool 之间通过 Pin 形成数据流图。
+框架的核心领域概念自上而下为：**方案（Solution）→ 流程（Procedure）→ 过程（Process）→ 工具（Tool）→ 引脚（Pin）**。其中 Process 与 Tool 通过 ProcessManager 形成可递归的树结构，Tool 之间通过 Pin 形成数据流图。
 
 | 概念 | 类名 | 命名空间 | 语义 |
 | --- | --- | --- | --- |
@@ -10,12 +10,13 @@
 | 流程 | `Procedure` | `agv::core` | 一个可执行流程单元，持有一个根 Process |
 | 过程 | `Process` | `agv::core` | 基本执行单元，持有多个 Tool，可嵌套子 Process |
 | 工具 | `Tool` | `agv::core` | 抽象算法工具，由插件 DLL 实现，持有 Pin 字典与子过程管理器 |
-| 引脚 | `ToolPin` / `InputPin` / `OutputPin` / `PropPin` | `agv::core` | 工具的数据输入、输出与属性端口 |
+| 引脚 | `InputPin` / `OutputPin`（互不继承） | `agv::core` | 工具的数据输入/输出端口，公共描述由 `PinDesc` 组合持有 |
+| 属性 | `ToolProperty` / `PropertyDesc` | `agv::core` | 工具自身的可持久化配置值，不属于引脚、不参与数据流连接 |
 | 数据规格 | `DataSpec` | `agv::core` | 描述 Pin 的主类型、子类型、数组形态 |
 | 数据缓冲 | `DataBuffer` | `agv::core` | 按 DataSpec 存储实际数据，Pin 间共享的数据载体 |
 | 引擎 | `Engine` | `agv::core` | 基于线程池的同步/异步调度器 |
 | 子过程容器 | `ProcessManager` | `agv::core` | Tool 持有的子 Process 列表，实现树形嵌套 |
-| 连接描述 | `ProduceInfo` / `ConsumeInfo` / `ToolLinkage` | `agv::core` | Pin 连接关系的正向/反向引用与高层三元组 |
+| 连接描述 | `ProduceInfo` / `ToolLinkage` | `agv::core` | 输入引脚对上游输出引脚的单向引用（含元素下标）与高层三元组 |
 | 依赖图 | `RelationshipNetwork` | `agv::core` | 基于有向图的工具依赖关系，支持环检测 |
 | 运行上下文 | `RunContext` | `agv::core` | 在各层间下传引擎、工作 ID、异步标志等运行时信息 |
 | 全局变量 | `GlobalVariable` | `agv::core` | 基于 `std::any` 的类型安全全局变量容器 |
@@ -27,7 +28,9 @@ Solution  ──unique_ptr──> Engine
          └──vector<unique_ptr>──> Procedure*
                                    └──shared_ptr──> Process(root)
                                                       ├──vector<shared_ptr>──> Tool*
-                                                      │                         ├──map<PinKey, shared_ptr>──> ToolPin*
+                                                      │                         ├──map<PinKey, shared_ptr>──> InputPin*
+                                                      │                         ├──map<PinKey, shared_ptr>──> OutputPin*
+                                                      │                         └──map<PinKey, unique_ptr>──> ToolProperty*
                                                       │                         └──unique_ptr──> ProcessManager
                                                       │                                            └──vector<shared_ptr>──> Process*（递归）
                                                       └──ProcessManager*（非拥有，指回父管理器）
@@ -84,20 +87,30 @@ Solution  ──unique_ptr──> Engine
 | 内建引脚 | 构造时自动添加 `SingleInt()` 的 OutputPin，键为 `Tool::kStatusPinKey = "Status"`；取值 0=成功、1=Pin 兼容检查失败、2=`requestOutputData` 失败 |
 | 纯虚接口 | `getClsGuid()`（类 GUID）、`requestOutputData()`（派生类实现算法并产出数据） |
 | 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
-| 公共接口 | `run()`、`setPinConnection(consume_key, ProduceInfo)`、`getOutputPin/getInputPin/getPropPin/getToolPin`、`setName/name/iid`、`joinedProcess` |
-| 保护接口 | `addPin`、`autoCreateProcesManager`、`checkPinDataCompatible` |
-| 关键成员 | `string iid_`、`String name_`、`ToolPinDict tool_pin_dict_`、`unique_ptr<ProcessManager> child_process_manager_`、`ProcessPtr joined_process_` |
+| 公共接口 | `run()`、`setPinConnection(consume_key, ProduceInfo)`、`getOutputPin/getInputPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`joinedProcess` |
+| 保护接口 | `addInputPin/addOutputPin`、`declareProperty`、`autoCreateProcesManager`、`checkPinDataCompatible` |
+| 关键成员 | `string iid_`、`String name_`、`InputPinDict input_pins_`、`OutputPinDict output_pins_`、`PropertyDict properties_`、`unique_ptr<ProcessManager> child_process_manager_`、`ProcessPtr joined_process_` |
 
 `run()` 流程：Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData()`（失败置 2）→ 返回成功。
 
 ## 3.7 Pin 体系
 
-| 类型 | getPinType | 关键成员 | 角色 |
-| --- | --- | --- | --- |
-| `ToolPin`（抽象） | 纯虚 | `DataSpec ds_`、`String alias_`、`bool deprecated_` | 引脚基类，提供规格与别名访问 |
-| `InputPin` | `kInput` | `bool optional_`、`ProduceInfo produce_info_` | 数据输入，通过 ProduceInfo 引用上游 OutputPin |
-| `OutputPin` | `kOutput` | `DataBuffer data_buffer_`、`vector<ConsumeInfo> consume_info_list_` | 数据输出，是数据的实际存储点 |
-| `PropPin` | `kProp` | `DataBuffer data_buffer_`、`ProduceInfo produce_info_` | 属性引脚，兼具缓冲与上游引用；唯一实现序列化的 Pin |
+| 类型 | 关键成员 | 角色 |
+| --- | --- | --- |
+| `PinDesc`（值对象） | `DataSpec spec`、`String alias`、`bool deprecated`、`Tool* owner` | 三个引脚类**组合**持有的公共描述；无虚函数、无继承 |
+| `InputPin` | `bool optional_`、`ProduceInfo produce_info_` | 数据输入：只引用上游 OutputPin，本身不存数据 |
+| `OutputPin` | `DataBuffer data_buffer_`、`vector<InputPin*> consumers_` | 数据输出：数据的实际存储点，并登记下游输入引脚 |
+
+两个引脚类**互不继承**，接口按各自语义定义：只有 InputPin 有 `bind/unbind`，只有 OutputPin 有 `attach/detach/consumers`。`Tool` 用两张类型化字典（`map<PinKey, shared_ptr<T>>`）分别持有，查找是一次 `map::find`，不需要 `getPinType()` 判定，也不需要 `dynamic_cast`。帧内的 `PinType` 字节仅作为序列化判别值与元数据分类（`kProp` 只用于读取 v1 旧帧），不再是类型体系的一环。
+
+### 3.7.1 属性（Property）
+
+属性是**工具自己的配置**，不是引脚：没有 `PinDesc`、不进引脚表、不能连数据流。子类在构造时声明，框架负责持久化与反射：
+
+- 声明：`declareProperty(key, DataSpec, alias)` —— 仅子类可调用，重复 key 返回 false。
+- 读写：`propertyInt/Float/String(key, idx)` 与 `setPropertyInt/...`；数组型用 `propertyStrings` / `setPropertyStrings`；`propertySize/resizeProperty` 管理长度。
+- 反射：`propertyMetadata()` 返回 `PropertyMetadata`（key/类型/数组长度/别名），与 `pinMetadata()` 分表，供 UI 分别渲染「数据端口」与「参数面板」。
+- 持久化：工具帧的 `PRPS` 段携带全部属性；v1 旧帧里写在 `kProp` 引脚记录中的值在加载时自动迁入属性表。
 
 ## 3.8 数据规格与数据缓冲
 
@@ -109,14 +122,13 @@ Solution  ──unique_ptr──> Engine
 - 类型化 API：`setIntValue/getIntValue/getIntPointer`、`setFloatValue/...`、`setImageValue/...`、`setStringValue/...`、`setBytesValue/...`、`resize`（仅动态数组）、`erase`、`valueSize`。
 - 所有读写先校验类型与索引，失败记 `AGV_LOG_ERROR` 并返回空/`nullopt`。
 
-注意区分：`agv::DataType`（Pin 数据主类型）与 `GlobalVariable::DataType`（`DT_BOOLEAN/DT_INT/DT_FLOAT/DT_STRING`）是两个不同枚举。
+注意区分：`agv::core::DataType`（Pin 数据主类型）与 `GlobalVariable::DataType`（`DT_BOOLEAN/DT_INT/DT_FLOAT/DT_STRING`）是两个不同枚举。
 
 ## 3.9 连接与上下文结构
 
 | 结构 | 内容 |
 | --- | --- |
 | `ProduceInfo` | `OutputPin* pin` + `uint32_t data_location`（输出数组元素下标），提供 `operator bool`、`isNull`、`operator==` |
-| `ConsumeInfo` | `ToolPin* pin`，提供 `bool`/`==` 语义 |
 | `ToolLinkage` | 高层连接三元组：`producer`、`produce_pin_key`、`data_location`、`consumer`、`consume_pin_key`；`isValid()` 要求字段齐全 |
 | `RunContext` | `is_running`、`run_result`、`occur_time`、`elapsed_time`、`thread_priority`、`cpu_id`、`Engine* engine`、`async_run`、`wkid_t work_id` |
 | `VertexData` / `ArcData` | `RelationshipNetwork` 的有向图顶点/弧数据，弧携带 produce/consume pin key 与 data_location |

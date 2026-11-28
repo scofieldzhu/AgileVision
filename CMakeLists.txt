@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.21)
 
 project(AgileVision VERSION 1.0.0 LANGUAGES CXX)
 
@@ -116,6 +116,8 @@ add_subdirectory(source/agile_vision/package)
 
 if(AGV_BUILD_TESTS)
     add_subdirectory(source/agile_vision/test)
+    # 示例插件必须先于冒烟测试加入：测试需要 $<TARGET_FILE:agv_sample_tool> 与构建依赖。
+    add_subdirectory(source/agile_vision/sample_tool)
     add_subdirectory(source/agile_vision/smoke_test)
 endif()
 

@@ -50,7 +50,7 @@ namespace agv::core {
         return engine->syncRunProcess(child);
     }
 
-    wkid_t ProcessRunner::runAsync(ProcessPtr host, ProcessPtr child)
+    WkId ProcessRunner::runAsync(ProcessPtr host, ProcessPtr child)
     {
         auto* engine = HostEngine(host);
         if(engine == nullptr || child == nullptr){

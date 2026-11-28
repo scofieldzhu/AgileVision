@@ -111,10 +111,10 @@ namespace agv::core {
             this_engine->running_work_table_.erase(wk_id);
         }
         Engine* this_engine = nullptr;
-        wkid_t wk_id = kNullId;
+        WkId wk_id = kNullId;
     };
 
-    wkid_t Engine::get(ProcessPtr proc) const
+    WkId Engine::get(ProcessPtr proc) const
     {
         if(proc){
             std::lock_guard lk(running_work_table_mutex_);
@@ -130,7 +130,7 @@ namespace agv::core {
         return kNullId;
     }
 
-    wkid_t Engine::commit(ProcessPtr p, FinishCallback cb)
+    WkId Engine::commit(ProcessPtr p, FinishCallback cb)
     {
         // 旧签名适配为结果回调，保持既有调用方无需改动。
         if(!cb){
@@ -139,7 +139,7 @@ namespace agv::core {
         return commit(p, [cb](const WorkResult& result){ cb(result.work_id); });
     }
 
-    wkid_t Engine::commit(ProcessPtr p, ResultCallback cb)
+    WkId Engine::commit(ProcessPtr p, ResultCallback cb)
     {
         if(p == nullptr){
             AGV_LOG_ERROR("Null process pointer!");
@@ -171,7 +171,7 @@ namespace agv::core {
         return new_wid;
     }
 
-    void Engine::cancel(wkid_t w, bool wait_infinite)
+    void Engine::cancel(WkId w, bool wait_infinite)
     {
         // 在锁内一次性取出 Work 副本，避免 exist() 与 operator[] 之间的竞态
         Engine::WorkSPtr work;
@@ -191,7 +191,7 @@ namespace agv::core {
         }
     }
 
-    Engine::WaitResult Engine::wait(wkid_t w, std::chrono::milliseconds timeout)
+    Engine::WaitResult Engine::wait(WkId w, std::chrono::milliseconds timeout)
     {
         Engine::WorkSPtr work;
         {
@@ -213,7 +213,7 @@ namespace agv::core {
         return WaitResult::kUnk;
     }
 
-    bool Engine::getResult(wkid_t w, WorkResult* out) const
+    bool Engine::getResult(WkId w, WorkResult* out) const
     {
         if(out == nullptr){
             return false;
@@ -227,7 +227,7 @@ namespace agv::core {
         return true;
     }
 
-    void Engine::recordResult(wkid_t w, const WorkResult& result)
+    void Engine::recordResult(WkId w, const WorkResult& result)
     {
         completed_results_[w] = result;
         while(completed_results_.size() > kMaxCompletedResults){
@@ -235,7 +235,7 @@ namespace agv::core {
         }
     }
 
-    bool Engine::exist(wkid_t w) const
+    bool Engine::exist(WkId w) const
     {
         std::lock_guard lk(running_work_table_mutex_);
         return running_work_table_.find(w) != running_work_table_.end();

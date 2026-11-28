@@ -46,8 +46,8 @@
 - `getClsGuid()` — 返回类 GUID，供 `ToolFactory` 按 clsid 创建。
 - `requestOutputData()` — 实现算法，经 Pin 读写数据。
 
-基类提供的关键接口：`addPin`、`autoCreateProcesManager`、`checkPinDataCompatible`、`getInputPin/getOutputPin/getPropPin`、`getMutableProcessManager`。工具类依赖 core 的 `DataSpec/DataBuffer/InputPin/PropPin/ProcessManager/Process/Engine` 与 basic 的 `AGV_LOG_*` 日志。
+基类提供的关键接口：`addInputPin/addOutputPin`、`declareProperty`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`autoCreateProcesManager`、`checkPinDataCompatible`、`getInputPin/getOutputPin`、`getMutableProcessManager`。工具类依赖 core 的 `DataSpec/DataBuffer/InputPin/OutputPin/ToolProperty/ProcessManager/Process/Engine` 与 basic 的 `AGV_LOG_*` 日志。
 
 ## 扩展示例
 
-新增一个标准工具的步骤见 [扩展指南](../05-development/extension-guide.md)；`StringProcessTool` 是“属性 Pin 配置 + 子过程调度”的参考范例，`WaitProcessTool` 是“异步工作等待”的参考范例。
+新增一个标准工具的步骤见 [扩展指南](../05-development/extension-guide.md)；`StringProcessTool` 是“属性配置 + 子过程调度”的参考范例，`WaitProcessTool` 是“异步工作等待”的参考范例。

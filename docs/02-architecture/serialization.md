@@ -9,7 +9,7 @@
 
 `serialize_policy.h` 在两者都未定义时默认回退到 `AGV_SERIALIZER_PROXY`。旧宏名 `SERIALIZER_RATEL` 已统一改名，与外部 Ratel 库无关。
 
-**拓扑帧例外**：`Solution/Procedure/Process/Tool` 的整链序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/PropPin` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
+**拓扑帧例外**：`Solution/Procedure/Process/Tool` 的整链序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/ToolProperty` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
 
 ## 6.2 统一签名约定
 
@@ -49,20 +49,22 @@
 | `Solution` | 拓扑帧：流程数量 + 每个流程帧（带长度前缀） |
 | `Procedure` | 拓扑帧：iid、alias、`active_run` + 根 Process 帧 |
 | `Process` | 拓扑帧：iid、alias + 每个工具帧（带长度前缀） |
-| `Tool` | 拓扑帧：clsid、iid、name + 全部 Pin 规格（类型/DataSpec/alias/deprecated/optional/PropPin 值）+ 输入引脚绑定表 + 可选子过程段（递归 Process 帧） |
-| `PropPin` | 直接转发 `data_buffer_.serializeToBytes()` |
+| `Tool` | 拓扑帧：clsid、iid、name + 全部 Pin 规格（类型/DataSpec/alias/deprecated/optional）+ 输入引脚绑定表 + 属性段（`PRPS`）+ 可选子过程段（递归 Process 帧） |
+| `ToolProperty` | 直接转发 `data_buffer_.serializeToBytes()`，作为属性段的载荷 |
 | `DataBuffer` | `DATB` 帧：`[DataSpec 帧][uint32 基础段字节数][基础段][字节表帧][uint32 value_size]`；int/float 按小端逐元素编码，ImageData 仅存元数据（不写入进程内 `data` 指针） |
 | `DataSpec` | `ARRX` 帧打包 `{major_type, subtype, arry_size}` 三个 `uint32` 小端值 |
 | `GlobalVariable` | `GLBV` 帧：`[uint32 类型][值]`；bool 1 字节、int/float 小端标量、string 内嵌 `STRP` 帧 |
 
 ### 6.4.1 拓扑帧格式
 
-所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码，`version=1`。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
+所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=2`，读取端接受 `[1, 2]` 区间（v1 为属性写在引脚记录里的旧格式）。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
 
 - 字符串与字节段：`[uint32 长度][字节]`，长度超过 64 MiB 或超出剩余缓冲区即判为畸形。
-- 工具帧的 Pin 表：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8][prop 字节段]`；Prop 字节段只有 `kProp` 才有内容。
+- 工具帧的 Pin 表（v2 起只含 input/output）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8][载荷字节段]`；载荷段在 v2 恒为空，只为保持记录布局与 v1 一致（v1 的 `kProp` 记录在此携带属性值）。
 - 工具帧的绑定表：`[consume_key][producer_iid][produce_pin_key][data_location:uint32]`，由所属 Process 在全部工具重建后统一调用 `setPinConnection` 重连。
-- 工具帧尾部的可选子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`。旧帧读完绑定表后无剩余字节即跳过此段，保持向前兼容。
+- 工具帧尾部的可选属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。v2 恒写（可为 0 条），v1 旧帧没有此段。
+- 工具帧尾部的可选子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`。
+- 尾部段按 magic 循环解析：遇到 PRPS 读属性、遇到 PCGM 读子过程，未知 magic 判为畸形，因此段顺序无关且便于后续追加新段。
 - 递归防护：`TopologyContext` 限制子过程树深度 16 层、节点总数 256；超限在序列化与反序列化两端均拒绝，避免畸形帧导致栈溢出或超大分配。
 - 帧总大小上限 256 MiB；版本/魔数不匹配返回 0。
 
@@ -70,7 +72,7 @@
 
 ## 6.5 持久化边界与缺口
 
-当前覆盖链路：`Solution → Procedure → Process → Tool → PropPin → DataBuffer → DataSpec`，并递归覆盖 `Tool → ProcessManager → Process` 子过程树（任意层级）。
+当前覆盖链路：`Solution → Procedure → Process → Tool → {Pin | ToolProperty} → DataBuffer → DataSpec`，并递归覆盖 `Tool → ProcessManager → Process` 子过程树（任意层级）。
 
 未覆盖 / 需注意：
 

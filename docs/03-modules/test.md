@@ -23,7 +23,7 @@
 1. `GetModuleFileName` 获取可执行文件目录 `sExecDir`。
 2. `InitToolFactory()`：遍历目录下的 `.agvt` 工具文件，调用 `sToolFactory.loadToolFile()` 动态加载。
 3. `InitProcedure()`：`sln->createProcedure(uid)` 创建流程。
-4. `InitProcess()`：`sToolFactory.createTool(clsId, uid)` 创建工具，设置属性 Pin `ImagePath`（`ImageCalib.bmp`）、`DirType`（0），`p->appendTool(local_image)`。
+4. `InitProcess()`：`sToolFactory.createTool(clsId, uid)` 创建工具，用 `setPropertyString/setPropertyInt` 设置属性 `ImagePath`（`ImageCalib.bmp`）、`DirType`（0），`p->appendTool(local_image)`。属性由工具声明，插件未迁移时调用返回 false 并记录告警。
 5. `new Solution(3)` 创建解决方案（线程池 3），`InitProcedure(sln)`，`sln->run()` 运行。
 
 ## 演示的 API 用法
@@ -31,7 +31,7 @@
 - `ToolFactory::loadToolFile` / `createTool`
 - `Solution::createProcedure` / `run`
 - `Procedure` / `Process` / `Tool` 的层级操作
-- `PropPin::mutableDataBuffer().setStringValue` / `setIntValue`
+- `Tool::setPropertyString` / `setPropertyInt`（属性按 key 写入，由工具声明）
 - `StringProxy::NewUID()` 生成 UID（别名 `UIDGen`）
 - `_AUTO_FUNC_TRACK_` 与 `AGV_LOG_TRACE`
 

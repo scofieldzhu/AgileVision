@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: output_pin.h  
+ *   File: output_pin.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,33 +25,36 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-
+ 
 #ifndef __agile_vision_core_output_pin_h__
 #define __agile_vision_core_output_pin_h__
 
-#include "agile_vision/core/tool_pin.h"
-#include "agile_vision/core/consume_info.h"
+#include <vector>
+#include "agile_vision/core/pin_desc.h"
 #include "agile_vision/core/data_buffer.h"
 
 namespace agv::core {
 
-    class AGV_CORE_API OutputPin : public ToolPin
+    /// @brief 数据输出端口：持有数据缓冲，并登记引用自己的下游输入引脚。
+    class AGV_CORE_API OutputPin
     {
     public:
         DataBuffer& mutableDataBuffer(){ return data_buffer_; }
         const DataBuffer& dataBuffer()const{ return data_buffer_; }
-        void addConsumeInfo(const ConsumeInfo& inf);
-        void removeConsumePin(ToolPin* consume_pin);
-        void removeConsumeTool(ToolPtr t);
-        void clear();
-        const auto& consumeInfoList()const{ return consume_info_list_; }
-        PinType getPinType()const override;
+        /// @brief 登记消费者，重复登记被忽略；消费者生命周期由所属 Tool 保证。
+        void attach(InputPin* consumer);
+        void detach(InputPin* consumer);
+        void detachAll();
+        const std::vector<InputPin*>& consumers()const{ return consumers_; }
+        const PinDesc& desc()const{ return desc_; }
+        PinDesc& mutableDesc(){ return desc_; }
         explicit OutputPin(const DataSpec& ds);
         ~OutputPin();
 
     private:
+        PinDesc desc_;
         DataBuffer data_buffer_;
-        std::vector<ConsumeInfo> consume_info_list_;
+        std::vector<InputPin*> consumers_; // 非拥有，指向下游 InputPin
     };
 
 }

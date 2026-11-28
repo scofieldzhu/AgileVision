@@ -43,9 +43,9 @@ using UIDGen = StringProxy;
 namespace {
     ToolFactory sToolFactory;
     std::string sLocalImage2dClsId = "dbd43f17-8e6d-4776-b383-a73b75b20601";
-    constexpr PinKey PK_P_ImagePath = "ImagePath";
-    constexpr PinKey PK_P_DirType = "DirType";
-    constexpr PinKey PK_O_ImageData = "ImageData";
+    const PinKey PK_P_ImagePath{"ImagePath"};
+    const PinKey PK_P_DirType{"DirType"};
+    const PinKey PK_O_ImageData{"ImageData"};
     path sExecDir;
 }
 
@@ -69,8 +69,12 @@ void InitProcess(ProcessPtr p)
     img_path /= "ImageCalib.bmp";
     UIDGen iid_gen;
     ToolSPtr local_image = sToolFactory.createTool(sLocalImage2dClsId, iid_gen.NewUID().stdStr());
-    local_image->getPropPin(PK_P_ImagePath)->mutableDataBuffer().setStringValue(img_path.string().c_str());
-    local_image->getPropPin(PK_P_DirType)->mutableDataBuffer().setIntValue(0);
+    // 属性由工具自身声明；外部插件尚未迁移到属性 API 时这里返回 false，只记录不阻断演示。
+    const bool path_ok = local_image->setPropertyString(PK_P_ImagePath, img_path.string());
+    const bool dir_ok = local_image->setPropertyInt(PK_P_DirType, 0);
+    if(!path_ok || !dir_ok){
+        AGV_LOG_WARN("LocalImage2d doesn't declare ImagePath/DirType properties yet");
+    }
     p->appendTool(local_image);
 }
 

@@ -2,14 +2,14 @@
 
 框架核心层，命名空间 `agv::core`（公共类型在 `agv` 根），编译为 `agile_vision.core` SHARED 库，PUBLIC 依赖 basic。
 
-## 文件清单（40 个）
+## 文件清单（42 个，含 CMakeLists.txt）
 
 | 分类 | 文件 |
 | --- | --- |
-| 基础定义 | `core_typedef.h`、`core_export.h`、`serialize_policy.h`、`serialization_frame.h`、`run_context.h`、`consume_info.h`、`produce_info.h`、`tool_linkage.h` |
+| 基础定义 | `core_typedef.h`、`core_export.h`、`serialize_policy.h`、`serialization_frame.h`、`run_context.h`、`produce_info.h`、`tool_linkage.h` |
 | 数据层 | `data_spec.h/.cpp`、`data_buffer.h/.cpp`、`global_variable.h/.cpp` |
-| Pin 层 | `tool_pin.h/.cpp`、`input_pin.h/.cpp`、`output_pin.h/.cpp`、`prop_pin.h/.cpp` |
-| 工具层 | `tool.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
+| Pin 层 | `pin_desc.h`、`input_pin.h/.cpp`、`output_pin.h/.cpp` |
+| 工具层 | `tool.h/.cpp`、`property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
 | 流程层 | `process.h/.cpp`、`procedure.h/.cpp`、`solution.h/.cpp`、`process_manager.h/.cpp`、`process_runner.h/.cpp` |
 | 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp` |
 
@@ -23,10 +23,11 @@
 | `Engine` | 线程池调度，commit/syncRun/wait/cancel/exist | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `Tool` | 抽象工具基类，Status Pin 状态机，Pin 兼容校验 | [领域模型](../02-architecture/domain-model.md) |
 | `ToolFactory` | 动态加载工具 DLL 或注册进程内构造器，供反序列化重建工具；ABI 协商与元数据发现 | [序列化体系](../02-architecture/serialization.md) |
-| `ToolMetadata` / `PinMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC` 立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
+| `ToolMetadata` / `PinMetadata` / `PropertyMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC`（v3 含属性数组）立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
 | `ProcessManager` | Tool 的子过程容器，实现递归树；支持递归拓扑帧的重建 | 同上 |
 | `ProcessRunner` | 子过程统一执行入口：同步/异步提交、等待、按 iid 查找 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
-| `ToolPin` 及派生 | 数据输入/输出/属性端口 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
+| `PinDesc` / `InputPin` / `OutputPin` | 两类互不继承的端口 + 组合的描述值对象；Tool 以两张类型化字典持有 |
+| `ToolProperty` / `PropertyDesc` | 工具属性：值容器 + 描述，独立于引脚表，按 `PRPS` 段持久化 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
 | `DataSpec`/`DataBuffer`/`DataBufferSnapshot` | 数据规格、带版本与读写锁的存储、值语义快照 | 同上 |
 | `GlobalVariable` | `std::any` 全局变量（DT_BOOLEAN/INT/FLOAT/STRING） | — |
 | `RelationshipNetwork` | 工具依赖有向图，支持判环 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
@@ -37,7 +38,7 @@
 `core_typedef.h`（`namespace agv` 根）定义：
 
 - `enum class DataType`：`kUnk/kInt/kFloat/kString/kBytes/kImage`。
-- `enum class PinType`：`kInput/kOutput/kProp`。
+- `enum class PinType`：`kInput/kOutput`（`kProp` 仅用于读取 v1 旧帧，不再产生该类型引脚）。
 - `using PinKey = std::string_view`、`wkid_t = uint32_t`、`wkid_list`、`kNullId = 0`。
 - `IsFundamentalType(DataType)`、`GetFundamentalTypeSize(DataType)`。
 - core 各类的前向声明与指针别名（`ToolSPtr/ToolPtr/ProcessPtr` 等）放在 `agv::core`。

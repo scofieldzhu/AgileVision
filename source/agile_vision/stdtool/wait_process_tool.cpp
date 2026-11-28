@@ -38,11 +38,9 @@ namespace agv::stdtool {
     WaitProcessTool::WaitProcessTool(const std::string& iid)
         :Tool(iid)
     {
-        auto prop_process_iid_list = std::make_shared<PropPin>(DataSpec::DynamicArray(DataType::kString));
-        addPin(PK_P_ProcessIIDList, prop_process_iid_list);
-        auto max_wait_time_prop = std::make_shared<PropPin>(DataSpec::SingleFloat());
-        max_wait_time_prop->mutableDataBuffer().setFloatValue(2.0);
-        addPin(PK_P_MaxWaitTimeSeconds, max_wait_time_prop);
+        declareProperty(PK_P_ProcessIIDList, DataSpec::DynamicArray(DataType::kString));
+        declareProperty(PK_P_MaxWaitTimeSeconds, DataSpec::SingleFloat());
+        setPropertyFloat(PK_P_MaxWaitTimeSeconds, 2.0f);
     }
 
     WaitProcessTool::~WaitProcessTool()
@@ -51,7 +49,7 @@ namespace agv::stdtool {
 
     bool WaitProcessTool::requestOutputData()
     {
-        auto iid_str_list = getPropPin(PK_P_ProcessIIDList)->dataBuffer().getAllStringValues();
+        const auto iid_str_list = propertyStrings(PK_P_ProcessIIDList);
         if(iid_str_list.empty()){
             AGV_LOG_WARN("No any process iid list bind!");
             return true;
@@ -65,7 +63,7 @@ namespace agv::stdtool {
             AGV_LOG_ERROR("Process iid list contain self!");
             return false;
         }
-        float timeout = getPropPin(PK_P_MaxWaitTimeSeconds)->mutableDataBuffer().getFloatValue().value();
+        const float timeout = propertyFloat(PK_P_MaxWaitTimeSeconds).value_or(2.0f);
         const auto timeout_ms = std::chrono::milliseconds(static_cast<int>(timeout * 1000));
         for(const auto& iid_str : iid_str_list){
             auto cur_process = ProcessRunner::findChild(joined_process, iid_str);
