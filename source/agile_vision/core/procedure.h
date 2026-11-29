@@ -57,6 +57,7 @@ namespace agv::core {
         ~Procedure();
 
     private:
+        friend class TopologyCodec;
         bool active_run_ = true;
         RunContext run_context_;
         std::string iid_;

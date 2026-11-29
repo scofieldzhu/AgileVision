@@ -50,6 +50,8 @@
 #include "agile_vision/core/tool_metadata.h"
 #include "agile_vision/core/solution.h"
 #include "agile_vision/core/relationship_network.h"
+#include "agile_vision/core/serialization_frame.h"
+#include "agile_vision/core/topology_codec.h"
 #include "agile_vision/core/produce_info.h"
 #include "agile_vision/core/input_pin.h"
 #include "agile_vision/core/output_pin.h"
@@ -547,6 +549,24 @@ namespace {
               "Property value survives round-trip");
     }
 
+    void TestTopologyCodecDirectUse()
+    {
+        const auto spec = agv::core::DataSpec::SingleInt();
+        auto tool = std::make_shared<TestTool>("codec-tool", true);
+        tool->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool->declareTestProperty("gain", spec, 5);
+
+        const auto bytes = agv::core::TopologyCodec::Write(*tool);
+        TestTool restored("codec-restored", true);
+        const auto used = agv::core::TopologyCodec::Read(bytes.data(), bytes.size(), restored, nullptr);
+        Check(used == bytes.size(), "TopologyCodec writes and reads a tool directly");
+        const agv::core::Tool& restored_ref = restored;
+        Check(restored_ref.getOutputPin("out") != nullptr && restored.propertyInt("gain").value_or(-1) == 5,
+              "TopologyCodec restores pins and properties");
+        // 领域对象上的序列化接口只是门面，输出必须与编解码器逐字节一致。
+        Check(tool->serializeToBytes() == bytes, "Domain facade and codec produce identical frames");
+    }
+
     void TestLegacyPropPinFrameMigration()
     {
         // 手工构造 v1 工具帧：属性写在旧 kProp 引脚记录里（记录类型 2，带载荷）。
@@ -1015,6 +1035,8 @@ namespace {
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Sample plugin .agvt loads");
         Check(factory.getToolAbiVersion(clsid) == agv::core::kToolAbiCurrent, "Plugin negotiates current ABI");
+        Check(factory.getToolLayoutVersion(clsid) == agv::core::kToolLayoutVersion, "Plugin layout version matches host");
+        Check(factory.getToolLayoutVersion("missing") == 0, "Unknown tool reports zero layout version");
 
         agv::core::ToolMetadata meta;
         Check(factory.getToolMeta(clsid, &meta), "Plugin metadata is discoverable");
@@ -1037,6 +1059,10 @@ namespace {
             Check(out_pin != nullptr && out_pin->dataBuffer().getIntValue().value_or(-1) == 42,
                   "Plugin tool writes computed output");
         }
+
+        // 未导出布局版本的插件（旧 SDK 编译）必须在加载期被拒绝，而不是等到调用虚函数时崩溃。
+        agv::core::ToolFactory legacy_factory;
+        Check(!legacy_factory.loadToolFile(AGV_SAMPLE_TOOL_LEGACY_FILE), "Plugin without layout version is rejected");
 
         // 卸载 DLL 后已创建的实例仍须可用：删除器捕获了 loader 的 shared_ptr。
         factory.unloadToolFile(plugin_path);
@@ -1109,6 +1135,7 @@ int main()
     TestParallelLayersRespectDependencies();
     TestParallelLayersPropagateFailure();
     TestTopologySerializationRoundTrip();
+    TestTopologyCodecDirectUse();
     TestLegacyPropPinFrameMigration();
     TestTopologyFrameReadsV2Format();
     TestSolutionTopologyRoundTrip();

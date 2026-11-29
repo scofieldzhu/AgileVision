@@ -41,7 +41,6 @@
 #include "agile_vision/core/tool_metadata.h"
 #include "agile_vision/core/process_manager.h"
 #include "agile_vision/core/tool_linkage.h"
-#include "agile_vision/core/serialization_frame.h"
 
 namespace agv::core {
 
@@ -64,16 +63,9 @@ namespace agv::core {
         using PropertyValidator = std::function<bool(const PinKey& key, const PropertyValue& value)>;
         /// @brief 写入成功后的通知：子类在此失效缓存、触发重算等。
         using PropertyChangedHandler = std::function<void(const PinKey& key)>;
+        /// @brief 兼容门面：编解码实现位于 TopologyCodec，领域对象不再认识帧格式。
         virtual ByteBuffer serializeToBytes()const;
-        /// @brief 递归序列化入口：附带子过程树，ctx 用于深度/节点防护。
-        ByteBuffer serializeTree(detail::TopologyContext& ctx)const;
         virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
-        /// @brief 加载完整拓扑帧；绑定关系输出到 bindings，由所属 Process 统一重连。
-        size_t loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings);
-        /// @brief 递归加载入口：解析 Pin、属性与子过程段，子过程在此重建到本 Tool 的 ProcessManager。
-        size_t loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings, ToolFactory* factory, detail::TopologyContext& ctx);
-        /// @brief 反序列化时按需补齐派生类构造阶段未创建的引脚（仅输入/输出）。
-        bool restorePin(const PinKey& key, PinDirection direction, const DataSpec& spec);
         bool setPinConnection(const PinKey& consume_key, const ProduceInfo& pi);
         ToolLinkageList collectPinLinkages()const;
         /// @brief 反射本工具全部 Pin 规格，供 UI 自动生成配置界面。
@@ -142,13 +134,12 @@ namespace agv::core {
 
     private:
         friend class Process;
+        friend class TopologyCodec;
         using ToolPropertyUPtr = std::unique_ptr<ToolProperty>;
         using PropertyDict = std::map<PinKey, ToolPropertyUPtr>;
         void setJoinedProcess(ProcessPtr p);
         ToolProperty* findProperty(const PinKey& key);
         const ToolProperty* findProperty(const PinKey& key)const;
-        /// @brief 反序列化时补齐属性；也用于把 v1 帧里的旧属性记录（记录类型 2）迁入属性表。
-        bool restoreProperty(const PinKey& key, const DataSpec& spec, const String& alias, const ConsBytePtr payload, size_t payload_size);
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);
         bool validatePropertyValue(const PinKey& key, const PropertyValue& value)const;
         void notifyPropertyChanged(const PinKey& key);

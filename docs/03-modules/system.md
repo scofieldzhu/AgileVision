@@ -31,14 +31,15 @@
 
 ## 典型使用：ToolFactory
 
-`core/tool_factory.cpp` 使用本加载器解析工具 DLL 的三个导出符号：
+`core/tool_factory.cpp` 使用本加载器解析工具 DLL 的导出符号（三个基础符号 + 元数据与版本协商）：
 
 - `GetToolClsID` — 取工具类 ID
 - `CreateToolInstance` — 创建工具实例
 - `DestroyToolInstance` — 销毁工具实例（作为 shared_ptr 删除器）
-- `GetToolABIVersion`（可选）— 声明 ABI 版本；缺失视为 v1，当前宿主支持 v1/v2，未来版本拒绝加载
-- `GetToolMeta`（v2 必需）— 返回 `ToolMetaC`（clsid + Pin 清单），宿主立即拷贝为值语义结构
+- `GetToolLayoutVersion`（**必须**）— 声明类布局版本；宿主对 `kToolLayoutVersion` 做精确匹配，缺失或不一致直接拒绝加载
+- `GetToolABIVersion`（可选）— 声明元数据格式版本；缺失按 v1 解析，宿主支持 v1–v4
+- `GetToolMeta`（v2 必需）— 返回 `ToolMetaC`（clsid + Pin 清单 + 属性清单 + v4 默认值），宿主立即拷贝为值语义结构
 
-元数据查询接口：`ToolFactory::registerMetadata()` / `getToolMeta()` / `getAllToolMetas()` / `getToolAbiVersion()`，供 UI 发现工具与自动生成配置界面。详见 [领域模型](../02-architecture/domain-model.md) 的工厂与插件生命周期章节。
+元数据查询接口：`ToolFactory::registerMetadata()` / `getToolMeta()` / `getAllToolMetas()` / `getToolAbiVersion()` / `getToolLayoutVersion()`，供 UI 发现工具与自动生成配置界面。详见 [领域模型](../02-architecture/domain-model.md) 的工厂与插件生命周期章节。
 
 > 已修复：`dynamic_library_loader.h` 的 Linux 分支 `dlsym(handle_, func_name.c_str())` 曾缺少右括号，现编译通过。

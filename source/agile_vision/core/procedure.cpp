@@ -27,6 +27,7 @@
  */
 
 #include "procedure.h"
+#include "topology_codec.h"
 #include "engine.h"
 #include "tool_factory.h"
 #include "relationship_network.h"
@@ -50,58 +51,17 @@ namespace agv::core {
 
     ByteBuffer Procedure::serializeToBytes() const
     {
-        ByteBuffer payload;
-        detail::WriteString(payload, iid_);
-        detail::WriteString(payload, alias_);
-        detail::WriteU8(payload, active_run_ ? 1 : 0);
-        const auto process_bytes = root_->serializeToBytes();
-        detail::WriteBytes(payload, process_bytes.data(), process_bytes.size());
-        ByteBuffer out;
-        detail::WriteFrameHeader(out, detail::kProcedureFrameMagic, static_cast<uint32_t>(payload.size()));
-        out.insert(out.end(), payload.begin(), payload.end());
-        return out;
+        return TopologyCodec::Write(*this);
     }
 
     size_t Procedure::loadBytes(ConsBytePtr buffer, size_t size)
     {
-        return loadBytes(buffer, size, nullptr);
+        return TopologyCodec::Read(buffer, size, *this, nullptr);
     }
 
     size_t Procedure::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory)
     {
-        if(buffer == nullptr || size < 12){
-            return 0;
-        }
-        auto cur = buffer;
-        size_t left = size;
-        uint32_t payload_size = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kProcedureFrameMagic, payload_size)){
-            return 0;
-        }
-        std::string loaded_iid;
-        std::string loaded_alias;
-        uint8_t active = 0;
-        ConsBytePtr process_data = nullptr;
-        size_t process_size = 0;
-        if(!detail::ReadString(cur, left, loaded_iid)){
-            return 0;
-        }
-        if(!detail::ReadString(cur, left, loaded_alias)){
-            return 0;
-        }
-        if(!detail::ReadU8(cur, left, active)){
-            return 0;
-        }
-        if(!detail::ReadBytes(cur, left, process_data, process_size)){
-            return 0;
-        }
-        if(root_->loadBytes(process_data, process_size, factory) == 0){
-            return 0;
-        }
-        iid_ = loaded_iid;
-        alias_ = loaded_alias;
-        active_run_ = active != 0;
-        return size - left;
+        return TopologyCodec::Read(buffer, size, *this, factory);
     }
 
     void Procedure::setAlias(const String &str)
@@ -154,4 +114,3 @@ namespace agv::core {
     }
 
 }
-

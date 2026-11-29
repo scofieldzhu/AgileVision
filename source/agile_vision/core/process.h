@@ -32,7 +32,6 @@
 #include <atomic>
 #include <mutex>
 #include "agile_vision/core/run_context.h"
-#include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/basic/time_util.h"
 
 namespace agv::core {
@@ -53,8 +52,6 @@ namespace agv::core {
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
         size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
-        /// @brief 递归加载入口：同时重建工具内的嵌套子过程树。
-        size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory, detail::TopologyContext& ctx);
         bool run();
         bool runInTopologicalOrder();
         /// @brief 按依赖分层并行执行：同层工具并发，层间屏障等待全部完成。
@@ -87,7 +84,7 @@ namespace agv::core {
     private:
         friend class ProcessManager;
         friend class Tool;
-        ByteBuffer serializeToBytes(detail::TopologyContext& ctx)const;
+        friend class TopologyCodec;
         void setManager(ProcessManager* t);
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
         ProcessManager* manager_ = nullptr;

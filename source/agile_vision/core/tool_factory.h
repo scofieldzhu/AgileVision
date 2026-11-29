@@ -49,8 +49,10 @@ namespace agv::core {
         /// @brief 查询工具元数据：显式注册 > DLL v2 元数据 > 临时实例反射。
         bool getToolMeta(const std::string& clsid, ToolMetadata* out)const;
         std::vector<ToolMetadata> getAllToolMetas()const;
-        /// @brief 查询工具 ABI 版本；0 表示未注册或未加载。
+        /// @brief 查询工具 ABI 版本（元数据格式）；0 表示未注册或未加载。
         int getToolAbiVersion(const std::string& clsid)const;
+        /// @brief 查询插件声明类布局版本；0 表示未注册或未加载。
+        int getToolLayoutVersion(const std::string& clsid)const;
         bool loadToolFile(const std::filesystem::path& filepath);
         ToolSPtr createTool(const std::string& clsid, const std::string& iid)const;
         void unloadToolFile(const std::filesystem::path& filepath);
@@ -60,6 +62,7 @@ namespace agv::core {
 
     private:
         using GetToolClsIdFunc = const char*(*)();
+        using GetToolLayoutVersionFunc = int32_t(*)();
         using CreateToolInstanceFunc = ToolPtr(*)(const char*);
         using DestroyToolInstanceFunc = void(*)(ToolPtr);
         using DllLoaderPtr = std::shared_ptr<agv::DynamicLibraryLoader>;
@@ -68,6 +71,7 @@ namespace agv::core {
             DllLoaderPtr loader = nullptr;
             std::string cls_iid;
             int abi_version = kToolAbiV1;
+            int layout_version = 0;
             ToolMetadata metadata;
             GetToolClsIdFunc get_tool_clsid_func = nullptr;
             CreateToolInstanceFunc create_tool_func = nullptr;

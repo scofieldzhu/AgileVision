@@ -2,7 +2,7 @@
 
 框架核心层，命名空间 `agv::core`（公共类型在 `agv` 根），编译为 `agile_vision.core` SHARED 库，PUBLIC 依赖 basic。
 
-## 文件清单（42 个，含 CMakeLists.txt）
+## 文件清单（44 个，含 CMakeLists.txt）
 
 | 分类 | 文件 |
 | --- | --- |
@@ -12,6 +12,7 @@
 | 工具层 | `tool.h/.cpp`、`property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
 | 流程层 | `process.h/.cpp`、`procedure.h/.cpp`、`solution.h/.cpp`、`process_manager.h/.cpp`、`process_runner.h/.cpp` |
 | 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp` |
+| 持久化层 | `topology_codec.h/.cpp` |
 
 ## 核心类职责速查
 
@@ -22,7 +23,7 @@
 | `Process` | 持有 Tool 列表，`run()` 按序执行并支持中断 | 同上 |
 | `Engine` | 线程池调度，commit/syncRun/wait/cancel/exist | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `Tool` | 抽象工具基类，Status Pin 状态机，Pin 兼容校验 | [领域模型](../02-architecture/domain-model.md) |
-| `ToolFactory` | 动态加载工具 DLL 或注册进程内构造器，供反序列化重建工具；ABI 协商与元数据发现 | [序列化体系](../02-architecture/serialization.md) |
+| `ToolFactory` | 动态加载工具 DLL 或注册进程内构造器，供反序列化重建工具；类布局校验、ABI 协商与元数据发现 | [序列化体系](../02-architecture/serialization.md) |
 | `ToolMetadata` / `PinMetadata` / `PropertyMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC`（v3 含属性数组）立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
 | `ProcessManager` | Tool 的子过程容器，实现递归树；支持递归拓扑帧的重建 | 同上 |
 | `ProcessRunner` | 子过程统一执行入口：同步/异步提交、等待、按 iid 查找 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
@@ -32,6 +33,7 @@
 | `GlobalVariable` | `std::any` 全局变量（DT_BOOLEAN/INT/FLOAT/STRING） | — |
 | `RelationshipNetwork` | 工具依赖有向图，支持判环 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
 | `RunContext` | 运行时上下文下传 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
+| `TopologyCodec` | 拓扑帧编解码：魔数/版本/段/上限/兼容分支都在这里；领域对象只保留 `serializeToBytes/loadBytes` 门面 | [序列化体系](../02-architecture/serialization.md) |
 
 ## 复合结构与工具函数
 

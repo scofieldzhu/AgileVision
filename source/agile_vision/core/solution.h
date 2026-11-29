@@ -76,6 +76,7 @@ namespace agv::core {
         ~Solution();
 
     private:
+        friend class TopologyCodec;
         std::unique_ptr<Engine> engine_;
         RunContext run_context_;    
         std::vector<ProcedureUPtr> procedure_list_;

@@ -30,6 +30,8 @@
 
 // 序列化后端由构建脚本通过 AGV_SERIALIZER_PROXY / AGV_SERIALIZER_PB 选择；
 // 未显式指定时默认使用内嵌的几何代理方案（无外部依赖）。
+// 注：拓扑帧的读写已集中到 topology_codec，本头文件目前没有调用方，
+// 仅作为将来切换后端时的预留定义（见 docs/02-architecture/serialization.md）。
 #if !defined(AGV_SERIALIZER_PROXY) && !defined(AGV_SERIALIZER_PB)
     #define AGV_SERIALIZER_PROXY
 #endif

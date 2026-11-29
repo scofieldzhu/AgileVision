@@ -27,28 +27,13 @@
  */
 
 #include "solution.h"
+#include "topology_codec.h"
 #include <ranges>
 #include "procedure.h"
 #include "engine.h"
 #include "tool_factory.h"
-#include "serialize_policy.h"
 #include "serialization_frame.h"
 #include "agile_vision/basic/log_service.h"
-
-namespace agv {
-    using Procedure = agv::core::Procedure;
-
-    template <>
-    struct DefaultCreator<Procedure*>
-    {
-        static Procedure* Create()
-        {
-            // iid 为反序列化占位值，随后由 Procedure::loadBytes 覆盖。
-            return new Procedure("");
-        }
-    };
-
-}
 
 namespace agv::core {
 
@@ -63,55 +48,18 @@ namespace agv::core {
 
     ByteBuffer Solution::serializeToBytes() const
     {
-        ByteBuffer payload;
-        detail::WriteU32(payload, static_cast<uint32_t>(procedure_list_.size()));
-        for(const auto& procedure : procedure_list_){
-            const auto bytes = procedure->serializeToBytes();
-            detail::WriteBytes(payload, bytes.data(), bytes.size());
-        }
-        ByteBuffer out;
-        detail::WriteFrameHeader(out, detail::kSolutionFrameMagic, static_cast<uint32_t>(payload.size()));
-        out.insert(out.end(), payload.begin(), payload.end());
-        return out;
+        // 兼容门面：编解码实现已移入 TopologyCodec，领域对象不再认识帧格式。
+        return TopologyCodec::Write(*this);
     }
 
     size_t Solution::loadBytes(ConsBytePtr buffer, size_t size)
     {
-        return loadBytes(buffer, size, nullptr);
+        return TopologyCodec::Read(buffer, size, *this, nullptr);
     }
 
     size_t Solution::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory)
     {
-        if(buffer == nullptr || size < 12){
-            return 0;
-        }
-        auto cur = buffer;
-        size_t left = size;
-        uint32_t payload_size = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kSolutionFrameMagic, payload_size)){
-            return 0;
-        }
-        uint32_t procedure_count = 0;
-        if(!detail::ReadU32(cur, left, procedure_count)){
-            return 0;
-        }
-        std::vector<ProcedureUPtr> restored;
-        restored.reserve(procedure_count);
-        for(uint32_t i = 0; i < procedure_count; ++i){
-            ConsBytePtr data = nullptr;
-            size_t data_size = 0;
-            if(!detail::ReadBytes(cur, left, data, data_size)){
-                return 0;
-            }
-            auto procedure = std::make_unique<Procedure>("");
-            if(procedure->loadBytes(data, data_size, factory) == 0){
-                return 0;
-            }
-            restored.push_back(std::move(procedure));
-        }
-        removeAll();
-        procedure_list_ = std::move(restored);
-        return size - left;
+        return TopologyCodec::Read(buffer, size, *this, factory);
     }
 
     void Solution::run()

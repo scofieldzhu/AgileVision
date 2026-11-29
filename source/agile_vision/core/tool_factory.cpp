@@ -145,6 +145,16 @@ namespace agv::core {
         return 0;
     }
 
+    int ToolFactory::getToolLayoutVersion(const std::string &clsid) const
+    {
+        for(const auto& kv : loader_dict_){
+            if(kv.second.cls_iid == clsid){
+                return kv.second.layout_version;
+            }
+        }
+        return 0;
+    }
+
     bool ToolFactory::loadToolFile(const path& filepath)
     {
         if(loader_dict_.contains(filepath)){
@@ -162,13 +172,25 @@ namespace agv::core {
         di.destroy_tool_func = loader->getFunction<DestroyToolInstanceFunc>("DestroyToolInstance");
         auto get_abi_version = loader->getFunction<GetToolAbiVersionFunc>("GetToolABIVersion");
         auto get_meta = loader->getFunction<GetToolMetaFunc>("GetToolMeta");
+        auto get_layout_version = loader->getFunction<GetToolLayoutVersionFunc>("GetToolLayoutVersion");
         di.loader = std::move(loader);
         if(!di){
             AGV_LOG_ERROR("Invalid tool file:{} failed!", filepath.string());
             return false;
         }
         di.cls_iid = (di.get_tool_clsid_func)();
-        // 旧 DLL 不导出版本符号，按 v1 兼容接入。
+        // 类布局无法跨版本兼容：要求插件显式声明并与宿主精确匹配。
+        // 缺少该符号说明插件按旧 SDK 编译，直接拒绝，而不是等第一次虚函数调用时崩溃。
+        if(get_layout_version == nullptr){
+            AGV_LOG_ERROR("Tool file:{} doesn't export GetToolLayoutVersion, rebuild it against current SDK", filepath.string());
+            return false;
+        }
+        di.layout_version = get_layout_version();
+        if(di.layout_version != kToolLayoutVersion){
+            AGV_LOG_ERROR("Tool layout version:{} mismatches host:{}, file:{}", di.layout_version, kToolLayoutVersion, filepath.string());
+            return false;
+        }
+        // 元数据格式版本可缺省（按 v1 解析），但布局版本必须导出。
         if(get_abi_version != nullptr){
             di.abi_version = static_cast<int>(get_abi_version());
             if(!IsToolAbiVersionSupported(di.abi_version)){

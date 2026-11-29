@@ -28,10 +28,10 @@
 #include <future>
 #include <ranges>
 #include "process.h"
+#include "topology_codec.h"
 #include "tool.h"
 #include "tool_factory.h"
 #include "relationship_network.h"
-#include "serialize_policy.h"
 #include "serialization_frame.h"
 #include "agile_vision/geometry/geometry.h"
 #include "agile_vision/basic/dbg_tracker.h"
@@ -60,160 +60,17 @@ namespace agv::core {
 
     ByteBuffer Process::serializeToBytes() const
     {
-        detail::TopologyContext ctx;
-        return serializeToBytes(ctx);
-    }
-
-    ByteBuffer Process::serializeToBytes(detail::TopologyContext& ctx) const
-    {
-        if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
-            AGV_LOG_ERROR("Process tree depth/node limit exceeded at iid:{}", iid_);
-            return ByteBuffer();
-        }
-        ++ctx.node_count;
-        ByteBuffer payload;
-        detail::WriteString(payload, iid_);
-        detail::WriteString(payload, alias_);
-        std::vector<ToolSPtr> valid_tools;
-        valid_tools.reserve(tools_.size());
-        for(const auto& tool : tools_){
-            if(tool != nullptr){
-                valid_tools.push_back(tool);
-            }
-        }
-        detail::WriteU32(payload, static_cast<uint32_t>(valid_tools.size()));
-        for(const auto& tool : valid_tools){
-            const auto bytes = tool->serializeTree(ctx);
-            if(bytes.empty()){
-                return ByteBuffer();
-            }
-            detail::WriteBytes(payload, bytes.data(), bytes.size());
-        }
-        ByteBuffer out;
-        detail::WriteFrameHeader(out, detail::kProcessFrameMagic, static_cast<uint32_t>(payload.size()));
-        out.insert(out.end(), payload.begin(), payload.end());
-        return out;
+        return TopologyCodec::Write(*this);
     }
 
     size_t Process::loadBytes(ConsBytePtr buffer, size_t size)
     {
-        return loadBytes(buffer, size, nullptr);
+        return TopologyCodec::Read(buffer, size, *this, nullptr);
     }
 
     size_t Process::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory)
     {
-        detail::TopologyContext ctx;
-        return loadBytes(buffer, size, factory, ctx);
-    }
-
-    size_t Process::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory, detail::TopologyContext& ctx)
-    {
-        if(buffer == nullptr || size < 12){
-            return 0;
-        }
-        if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
-            return 0;
-        }
-        ++ctx.node_count;
-        auto cur = buffer;
-        size_t left = size;
-        uint32_t payload_size = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kProcessFrameMagic, payload_size)){
-            return 0;
-        }
-        std::string loaded_iid;
-        std::string loaded_alias;
-        if(!detail::ReadString(cur, left, loaded_iid) || !detail::ReadString(cur, left, loaded_alias)){
-            return 0;
-        }
-        uint32_t tool_count = 0;
-        if(!detail::ReadU32(cur, left, tool_count)){
-            return 0;
-        }
-        std::vector<ByteBuffer> tool_frames;
-        tool_frames.reserve(tool_count);
-        for(uint32_t i = 0; i < tool_count; ++i){
-            ConsBytePtr data = nullptr;
-            size_t data_size = 0;
-            if(!detail::ReadBytes(cur, left, data, data_size)){
-                return 0;
-            }
-            tool_frames.emplace_back(data, data + data_size);
-        }
-        std::vector<ToolSPtr> new_tools;
-        std::vector<std::vector<PinBinding>> all_bindings;
-        new_tools.reserve(tool_frames.size());
-        all_bindings.reserve(tool_frames.size());
-        for(const auto& frame : tool_frames){
-            if(frame.size() < 12 + 4){
-                return 0;
-            }
-            // 工具帧的 payload 前两个字段是 clsid 与 iid，先解析出来用于工厂重建。
-            auto meta_cur = frame.data() + 12;
-            size_t meta_left = frame.size() - 12;
-            std::string clsid;
-            std::string tool_iid;
-            if(!detail::ReadString(meta_cur, meta_left, clsid) || !detail::ReadString(meta_cur, meta_left, tool_iid)){
-                return 0;
-            }
-            ToolSPtr tool = nullptr;
-            if(factory != nullptr){
-                tool = factory->createTool(clsid, tool_iid);
-            }
-            if(tool == nullptr){
-                for(const auto& existing : tools_){
-                    if(existing != nullptr && existing->iid() == tool_iid){
-                        tool = existing;
-                        break;
-                    }
-                }
-            }
-            if(tool == nullptr){
-                AGV_LOG_ERROR("Rebuild tool:{} of clsid:{} failed!", tool_iid, clsid);
-                return 0;
-            }
-            std::vector<PinBinding> bindings;
-            if(tool->loadTopologyBytes(frame.data(), frame.size(), &bindings, factory, ctx) == 0){
-                return 0;
-            }
-            new_tools.push_back(std::move(tool));
-            all_bindings.push_back(std::move(bindings));
-        }
-        const auto find_tool = [&new_tools](const std::string& tool_iid) -> ToolPtr{
-            for(const auto& tool : new_tools){
-                if(tool->iid() == tool_iid){
-                    return tool.get();
-                }
-            }
-            return nullptr;
-        };
-        for(size_t i = 0; i < new_tools.size(); ++i){
-            for(const auto& binding : all_bindings[i]){
-                auto* producer = find_tool(binding.producer_iid);
-                if(producer == nullptr){
-                    AGV_LOG_ERROR("Producer:{} of pin:{} not found!", binding.producer_iid, binding.consume_pin_key);
-                    return 0;
-                }
-                const auto* output = producer->getOutputPin(binding.produce_pin_key);
-                if(output == nullptr){
-                    AGV_LOG_ERROR("Produce pin:{} of tool:{} not found!", binding.produce_pin_key, binding.producer_iid);
-                    return 0;
-                }
-                ProduceInfo pi;
-                pi.pin = const_cast<OutputPin*>(output);
-                pi.data_location = binding.data_location;
-                if(!new_tools[i]->setPinConnection(binding.consume_pin_key, pi)){
-                    return 0;
-                }
-            }
-        }
-        iid_ = loaded_iid;
-        alias_ = loaded_alias;
-        tools_ = std::move(new_tools);
-        for(auto& tool : tools_){
-            tool->setJoinedProcess(this);
-        }
-        return size - left;
+        return TopologyCodec::Read(buffer, size, *this, factory);
     }
 
     bool Process::runTools(const std::vector<ToolPtr>& ordered_tools)

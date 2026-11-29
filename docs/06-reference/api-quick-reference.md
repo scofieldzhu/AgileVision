@@ -24,7 +24,7 @@
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
 | `Tool` | `core/tool.h` | `run()`、`setPinConnection`、`getInputPin/getOutputPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`getClsGuid()=0`、`requestOutputData()=0`、`kStatusPinKey` |
-| `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`、`createTool(clsid, iid)`、`unloadToolFile`、`unloadAll` |
+| `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`、`createTool(clsid, iid)`、`getToolAbiVersion`、`getToolLayoutVersion`、`unloadToolFile`、`unloadAll` |
 | `StringProcessTool` | `stdtool/string_process_tool.h` | 继承 Tool，字符串触发器 |
 | `WaitProcessTool` | `stdtool/wait_process_tool.h` | 继承 Tool，等待异步过程 |
 
@@ -40,6 +40,12 @@
 | `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`resize`、`valueSize`、`lastModifyTime` |
 | `ProduceInfo` | `core/produce_info.h` | `pin`、`data_location`、`isNull`、`operator bool` |
 | `ToolLinkage` | `core/tool_linkage.h` | `producer`、`produce_pin_key`、`data_location`、`consumer`、`consume_pin_key`、`isValid` |
+
+## 持久化
+
+| 类型 | 头文件 | 关键接口 |
+| --- | --- | --- |
+| `TopologyCodec` | `core/topology_codec.h` | `Write(Solution/Procedure/Process/Tool)`、`Read(buffer, size, T&, ToolFactory*)` |
 
 ## 公共类型（`namespace agv::core`）
 

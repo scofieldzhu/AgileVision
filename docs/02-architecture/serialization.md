@@ -55,7 +55,16 @@
 | `DataSpec` | `ARRX` 帧打包 `{major_type, subtype, arry_size}` 三个 `uint32` 小端值 |
 | `GlobalVariable` | `GLBV` 帧：`[uint32 类型][值]`；bool 1 字节、int/float 小端标量、string 内嵌 `STRP` 帧 |
 
-### 6.4.1 拓扑帧格式
+### 6.4.1 编解码器与领域对象的边界
+
+拓扑帧的读写在 `core/topology_codec.h/.cpp` 的 `TopologyCodec` 里，领域对象（`Solution/Procedure/Process/Tool`）只保存数据与执行逻辑：
+
+- `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 可以是四种类型之一。
+- 领域对象上的 `serializeToBytes()/loadBytes()` 保留为**兼容门面**，内部只有一行转发；新代码应直接用编解码器。
+- 编解码器是 `Tool/Process/Procedure/Solution` 的 friend，直接读取其私有结构；引脚数据（`OutputPin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
+- 这样替换后端（例如 protobuf）只需新增一个编解码器实现，不必改领域对象。
+
+### 6.4.2 拓扑帧格式
 
 所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=3`，读取端接受 `[1, 3]` 区间：v1 把属性写在引脚记录里，v2 属性独立成段但引脚记录仍保留载荷槽，v3 起引脚记录只含元数据（**引脚数据是瞬时值，不落盘**）。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
 

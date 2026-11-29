@@ -86,6 +86,14 @@ AGV_EXTERN_C_BEGIN
         return static_cast<int32_t>(agv::core::kToolAbiCurrent);
     }
 
+#ifndef AGV_SAMPLE_TOOL_LEGACY
+    // 布局版本是必导出符号；未导出说明插件按旧 SDK 编译，宿主会拒绝加载。
+    AGV_SAMPLE_TOOL_API int32_t GetToolLayoutVersion(void)
+    {
+        return agv::core::kToolLayoutVersion;
+    }
+#endif
+
     AGV_SAMPLE_TOOL_API const agv::core::ToolMetaC* GetToolMeta(void)
     {
         return &kPluginMeta;

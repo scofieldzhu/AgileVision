@@ -37,7 +37,7 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 | 命名空间 | 归属 | 主要内容 |
 | --- | --- | --- |
 | `agv` | 公共根空间 | basic/geometry/system 全部类型（`ByteBuffer`/`String`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE` |
-| `agv::core` | 框架层 | `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`，以及 `Solution`、`Procedure`、`Process`、`Tool`、`PinDesc` 与 `InputPin`/`OutputPin`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`GlobalVariable`、`Engine`、`ProcessManager`、`RelationshipNetwork`、`RunContext` 等 |
+| `agv::core` | 框架层 | `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`，以及 `Solution`、`Procedure`、`Process`、`Tool`、`PinDesc` 与 `InputPin`/`OutputPin`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`GlobalVariable`、`Engine`、`ProcessManager`、`RelationshipNetwork`、`RunContext`、`TopologyCodec` 等 |
 | `agv::stdtool` | 工具层 | `StringProcessTool`、`WaitProcessTool` 等标准工具 |
 | 全局 | 特殊 | `system_typedef.h` 的 `DLL_HANDLE`；`test.cpp` 的 `main` |
 

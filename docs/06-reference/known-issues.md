@@ -70,6 +70,10 @@
 
 - 第 19 组（Pin 语义清理：方向与持久化解耦）：`PinType{kInput,kOutput,kProp}` 改名为 `PinDirection{kIn,kOut}`——属性早已不是引脚，枚举里不该再有一个"属性"值；`PinMetadata::pin_type` 更名 `direction`，C ABI 字段 `PinMetaC::pin_type` 名字保留、数值仍为 0/1，`CopyToolMetadata` 对 0/1 之外的值（如旧版 kProp=2）直接拒绝。帧内判别值与方向解耦，新增 `detail::kPinRecord{Input,Output,LegacyProperty}` 常量：2 只用于读取 v1 旧帧。拓扑帧升级 v3：**引脚记录彻底移除载荷槽**（v1/v2 的载荷字段按帧版本决定是否读取），因为引脚数据是管道里的瞬时值、落盘没有意义；属性值仍由 `PRPS` 段持久化（配置需要还原）。`ReadFrameHeader` 新增可选版本回传参数。用例调整：用"手工构造 v2 帧"替换原先"改版本字节"的伪兼容测试（v3 起版本决定记录布局，改字节不再等价于旧帧），并新增"非方向 pin_type 被拒"。`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
 
+- 第 20 组（持久化抽离：`TopologyCodec`）：新增 `core/topology_codec.h/.cpp`，把 `Solution/Procedure/Process/Tool` 里的帧读写整体搬出：`Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 成为通用入口，编解码器作为四个领域类的 friend 直接读私有结构；领域对象只保留一行转发的兼容门面。编码器只接收 `PinDesc` 与 `PropertyDesc`，**拿不到 `OutputPin::dataBuffer()`**，"引脚数据不落盘"从约定升级为结构约束。`detail` 的帧格式/版本/段逻辑不再出现在领域对象实现里；后端替换（如 protobuf）只需另写一个编解码器。新增用例 3 项（编解码器直接往返、引脚与属性恢复、门面输出与编解码器逐字节一致），总计 174 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
+- 第 21 组（类布局 ABI 与死代码清理）：新增 `kToolLayoutVersion` 常量与必须导出的 `GetToolLayoutVersion()`——`kToolAbi` 只约束元数据格式，管不了 `Tool` 的 vtable/成员布局，此前按旧 SDK 编译的插件会在第一次虚函数调用时崩溃；现在 `loadToolFile` 对布局版本做**精确匹配**，缺失或不一致在加载期拒绝并提示按当前 SDK 重编。新增反例夹具 `agv_sample_tool_legacy`（同一份源码裁掉该导出），用例验证拒绝路径。同时清理：删除 `solution.cpp` 里已无调用方的 `DefaultCreator<Procedure*>` 特化与三处 `serialize_policy.h` include，并在该头文件标注「当前无调用方、仅作后端切换预留」。新增用例 4 项（插件布局版本匹配、未知工具为 0、无布局版本的插件被拒），总计 177 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。
