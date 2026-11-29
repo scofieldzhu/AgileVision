@@ -29,7 +29,7 @@ Solution::run()
 
 | 接口 | 说明 |
 | --- | --- |
-| `wkid_t commit(ProcessPtr p, ResultCallback cb)` | 异步提交过程执行，分配工作 ID，投递线程池任务，立即返回；回调收到完整结果 |
+| `WkId commit(ProcessPtr p, ResultCallback cb)` | 异步提交过程执行，分配工作 ID、创建 **ExecutionScope**、投递线程池任务，立即返回；回调收到完整结果 |
 | `wkid_t commit(ProcessPtr p, FinishCallback cb)` | 旧签名兼容重载，内部适配为结果回调后仅回传 wkid |
 | `bool syncRunProcess(ProcessPtr p)` | 同步直接调用 `p->run()`，返回真实执行结果；执行前把 `engine` 注入过程上下文，保证子过程内的工具仍能提交异步任务 |
 | `bool runBatch(const TaskBatch& tasks)` | 提交一批任务并阻塞至全部完成；在池线程内调用会退化为顺序执行，避免同池等待造成线程饥饿 |
@@ -71,6 +71,8 @@ Solution::run()
 
 **自等检测**：`cancel(w, true)` 在目标工作自己的工作线程里调用时，等待自己的 future 会永久阻塞。`Work::runner_id` 记录了执行线程 id，`cancel()` 命中时只置标志、跳过阻塞等待并记一条告警——工具在自己的 `requestOutputData()` 里取消自身所属工作不再死锁。
 
+**取消的传播**：`cancel()` 同时置 Work 所属 `ExecutionScope` 的共享 `AbortToken`。父子过程与工具看到的是同一个令牌，因此父级取消会被子过程（含同步拉起的子过程）立即感知，不再依赖逐层 `setInterrupt`。
+
 ## 4.5 同步与异步模式
 
 | 模式 | 触发 | 特征 |
@@ -88,6 +90,8 @@ Solution::run()
 | `runInParallelLayers()` | 同层工具并行、层间屏障等待；分层复用同一份执行计划 |
 
 三者共享"失败不短路 + 原子中断复位"的结果语义；并行入口额外隔离工具异常并保证层间 happens-before。
+
+**执行作用域（ExecutionScope）**：见 §4.9；默认入口与逃生口都会在进入工具循环前检查 scope 的取消与截止时间。
 
 **执行计划（ExecutionPlan）**：`Process` 内部缓存 `plan_levels_`，由**稳定 Kahn** 生成——初始层与每层都按工具在配置中的下标升序出队，因此：
 
@@ -147,3 +151,32 @@ Solution::run()
 - `Timestamp`（basic）基于 `std::atomic_uint64_t`，用于跨线程时间戳/序号。
 - 跨线程 ID/工作号统一使用 `WkId` 与原子计数，符合编码规范 §13。
 - 同一线程池内不要"提交后阻塞等待同池任务"：`runBatch` 会退化为顺序执行，`cancel(wait=true)` 只在等待自身时被拦截。
+
+## 4.9 执行作用域（ExecutionScope）
+
+`core/execution_scope.h` 定义了一次执行的上下文，用来替代"每个对象各持一份、逐层就地写"的 `RunContext`：
+
+```cpp
+class AbortToken { void cancel(); bool cancelled()const; };  // 父子/工具共享
+
+struct ExecutionScope
+{
+    Engine* engine = nullptr;          // 本次执行使用的引擎
+    WkId root_work_id = kNullId;       // 根工作号
+    std::shared_ptr<AbortToken> abort; // 取消令牌
+    bool has_deadline = false;         // 可选截止时间
+    std::chrono::steady_clock::time_point deadline{};
+    bool isExpired()const;
+    bool isCancelled()const;
+};
+```
+
+**生命周期与传播**：
+
+- `Engine::commit` 为每个工作创建 scope 并存入 `Work`；`RunThreadTask` 调 `Process::run(scope)`。
+- `Process::run(scope)` 用 `detail::ScopeGuard` 把 scope 绑定到当前线程；并发入口会为每个池任务各自绑定。
+- 工具不改签名：通过 `CurrentExecutionScope()` / `CurrentEngine()` / `CurrentScopeCancelled()` 读取（实现在 core DLL 内，跨模块共享同一份 thread-local）。
+- `Engine::syncRunProcess` 若发现当前线程已在 scope 内（工具同步拉起子过程），直接复用父 scope：子过程继承同一个取消令牌与截止时间。
+- 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌（父级取消不会自动取消它）。
+
+**与 RunContext 的关系**：`RunContext` 只保留 `engine/async_run/work_id/is_running` 四个兼容字段，作为老代码与 `Solution/Procedure` 的过渡；未使用的 `occur_time/elapsed_time/thread_priority/cpu_id/run_result` 已删除。新代码一律使用 scope 接口。

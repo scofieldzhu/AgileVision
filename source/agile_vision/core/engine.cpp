@@ -71,7 +71,16 @@ namespace agv::core {
                 // 工作号也写回上下文：工具内可据此 cancel/wait 自身所属的工作。
                 work->process->runContext().work_id = wk_id;
                 work->runner_id.store(std::this_thread::get_id());
-                result.success = work->process->run();
+                if(work->scope != nullptr){
+                    work->scope->engine = this_engine;
+                    work->scope->root_work_id = wk_id;
+                    if(work->scope->abort == nullptr){
+                        work->scope->abort = std::make_shared<AbortToken>();
+                    }
+                    result.success = work->process->run(*work->scope);
+                }else{
+                    result.success = work->process->run();
+                }
             }
             catch(const std::exception& e)
             {
@@ -167,6 +176,10 @@ namespace agv::core {
             return kNullId;
         }
         const auto new_wid = work_id_seed_.next();
+        work->scope = std::make_shared<ExecutionScope>();
+        work->scope->engine = this;
+        work->scope->root_work_id = new_wid;
+        work->scope->abort = std::make_shared<AbortToken>();
         running_work_table_.insert({new_wid, work});
         //push to thread pool!
         RunThreadTask rtt{this, new_wid};
@@ -195,6 +208,10 @@ namespace agv::core {
         }
         work->cancelled.store(true);
         work->process->setInterrupt(true);
+        // 共享令牌：父子过程与工具都会立即看到取消（不再只置根过程的 interrupt_）。
+        if(work->scope != nullptr && work->scope->abort != nullptr){
+            work->scope->abort->cancel();
+        }
         if(wait_infinite){
             // 工作线程取消自身时，等待自己的 future 会永久阻塞，这里直接跳过。
             if(work->runner_id.load() == std::this_thread::get_id()){
@@ -309,7 +326,15 @@ namespace agv::core {
         p->runContext().async_run = false;
         // 同步执行同样要注入 engine：子过程内的工具可能再次提交异步任务。
         p->runContext().engine = this;
-        return p->run();
+        // 若当前线程已在某个 scope 内（工具同步拉起子过程），直接复用父 scope：
+        // 子过程因此继承同一个取消令牌与截止时间，不需要再逐层传参。
+        if(auto* current = CurrentExecutionScope(); current != nullptr){
+            return p->run(*current);
+        }
+        ExecutionScope scope;
+        scope.engine = this;
+        scope.abort = std::make_shared<AbortToken>();
+        return p->run(scope);
     }
 
 }

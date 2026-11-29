@@ -50,6 +50,7 @@
 #include "agile_vision/core/tool_metadata.h"
 #include "agile_vision/core/solution.h"
 #include "agile_vision/core/relationship_network.h"
+#include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/topology_codec.h"
 #include "agile_vision/core/produce_info.h"
@@ -613,6 +614,61 @@ namespace {
         Check(tool->cancelled_self, "Tool observed the cancel call");
     }
 
+    // 记录当前线程可见的 scope/engine；可选地在内部同步拉起一个子过程。
+    class ScopeProbeTool : public agv::core::Tool
+    {
+    public:
+        ScopeProbeTool(const std::string& iid, agv::core::ProcessPtr child)
+            : agv::core::Tool(iid),
+              child_(child)
+        {
+        }
+        std::string getClsGuid()const override{ return "scope-probe-tool"; }
+        agv::core::ExecutionScope* seen_scope = nullptr;
+        agv::core::Engine* seen_engine = nullptr;
+        bool seen_cancelled = false;
+
+    protected:
+        bool requestOutputData() override
+        {
+            seen_scope = agv::core::CurrentExecutionScope();
+            seen_engine = agv::core::CurrentEngine();
+            seen_cancelled = agv::core::CurrentScopeCancelled();
+            if(child_ != nullptr){
+                if(seen_engine == nullptr){
+                    return false;
+                }
+                if(!seen_engine->syncRunProcess(child_)){
+                    return false;
+                }
+            }
+            return true;
+        }
+
+    private:
+        agv::core::ProcessPtr child_ = nullptr;
+    };
+
+    // 慢工具：用于验证 cancel() 通过共享令牌传到正在执行的工具里。
+    class SlowProbeTool : public agv::core::Tool
+    {
+    public:
+        explicit SlowProbeTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+        }
+        std::string getClsGuid()const override{ return "slow-probe-tool"; }
+        bool seen_cancelled = false;
+
+    protected:
+        bool requestOutputData() override
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            seen_cancelled = agv::core::CurrentScopeCancelled();
+            return true;
+        }
+    };
+
     void TestDefaultRunUsesTopologicalOrder()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
@@ -723,6 +779,77 @@ namespace {
         // 旧语义逃生口：不建图、不判环，按配置顺序执行（即便图里有环）。
         Check(process.runInConfiguredOrder(), "Configured-order entry ignores cycles");
         Check(tool_a->runCount() == 1 && tool_b->runCount() == 1, "Configured-order entry runs every tool once");
+    }
+
+    void TestScopeAbortStopsRun()
+    {
+        auto process = std::make_shared<agv::core::Process>("scope-abort");
+        auto tool = std::make_shared<TestTool>("scope-abort-tool", true);
+        process->appendTool(tool);
+        agv::core::ExecutionScope scope;
+        scope.abort = std::make_shared<agv::core::AbortToken>();
+        scope.abort->cancel();
+        Check(!process->run(scope), "Cancelled scope refuses to run");
+        Check(tool->runCount() == 0, "Cancelled scope runs no tool");
+    }
+
+    void TestScopeDeadlineStopsRun()
+    {
+        auto process = std::make_shared<agv::core::Process>("scope-deadline");
+        auto tool = std::make_shared<TestTool>("scope-deadline-tool", true);
+        process->appendTool(tool);
+        agv::core::ExecutionScope scope;
+        scope.abort = std::make_shared<agv::core::AbortToken>();
+        scope.has_deadline = true;
+        scope.deadline = std::chrono::steady_clock::now() - std::chrono::milliseconds(1);
+        Check(!process->run(scope), "Expired scope refuses to run");
+        Check(tool->runCount() == 0, "Expired scope runs no tool");
+    }
+
+    void TestCurrentEngineVisibleInTool()
+    {
+        agv::core::Engine engine(2);
+        auto tool = std::make_shared<ScopeProbeTool>("probe", nullptr);
+        auto process = std::make_shared<agv::core::Process>("probe-process");
+        process->appendTool(tool);
+        const auto wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(wid != agv::core::kNullId, "Probe work commits");
+        Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Probe work completes");
+        Check(tool->seen_engine == &engine, "Tool sees the engine through the execution scope");
+        Check(tool->seen_scope != nullptr, "Tool sees a bound execution scope");
+        Check(!tool->seen_cancelled, "Scope is not cancelled during a normal run");
+    }
+
+    void TestSyncChildInheritsScope()
+    {
+        agv::core::Engine engine(2);
+        auto child_tool = std::make_shared<ScopeProbeTool>("child-probe", nullptr);
+        auto child = std::make_shared<agv::core::Process>("child-process");
+        child->appendTool(child_tool);
+        auto parent_tool = std::make_shared<ScopeProbeTool>("parent-probe", child.get());
+        auto parent = std::make_shared<agv::core::Process>("parent-process");
+        parent->appendTool(parent_tool);
+        const auto wid = engine.commit(parent.get(), agv::core::Engine::ResultCallback());
+        Check(wid != agv::core::kNullId, "Parent work commits");
+        Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk,
+              "Parent work with a synchronous child completes");
+        Check(child_tool->seen_scope == parent_tool->seen_scope && child_tool->seen_engine == &engine,
+              "Synchronously-run child inherits the parent execution scope");
+    }
+
+    void TestCancelPropagatesThroughScope()
+    {
+        agv::core::Engine engine(2);
+        auto tool = std::make_shared<SlowProbeTool>("slow-probe");
+        auto process = std::make_shared<agv::core::Process>("slow-process");
+        process->appendTool(tool);
+        const auto wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(wid != agv::core::kNullId, "Slow work commits");
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        engine.cancel(wid, false);
+        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk,
+              "Slow work still completes after cancel");
+        Check(tool->seen_cancelled, "cancel() reaches the running tool through the shared abort token");
     }
 
     void TestTopologyCodecDirectUse()
@@ -1319,6 +1446,11 @@ int main()
     TestDefaultRunRejectsCycle();
     TestPlanInvalidatedByNewConnection();
     TestRunInConfiguredOrderKeepsLegacySemantics();
+    TestScopeAbortStopsRun();
+    TestScopeDeadlineStopsRun();
+    TestCurrentEngineVisibleInTool();
+    TestSyncChildInheritsScope();
+    TestCancelPropagatesThroughScope();
     TestTopologyCodecDirectUse();
     TestLegacyPropPinFrameMigration();
     TestTopologyFrameReadsV2Format();

@@ -42,6 +42,19 @@
 using namespace agv;
 
 namespace agv::core {
+
+    namespace
+    {
+        /// @brief 无外部 scope 时构造一个本地作用域（脱离 Solution/Engine 直接运行的场景）。
+        ExecutionScope MakeLocalScope(Engine* engine)
+        {
+            ExecutionScope scope;
+            scope.engine = engine;
+            scope.abort = std::make_shared<AbortToken>();
+            return scope;
+        }
+    }
+
     Process::Process(const std::string &iid)
         : iid_(iid)
     {
@@ -79,11 +92,15 @@ namespace agv::core {
     bool Process::runTools(const std::vector<ToolPtr>& ordered_tools)
     {
         std::lock_guard __auto_lock(run_mutex_);
-        return runToolsLocked(ordered_tools);
+        return runToolsLocked(ordered_tools, nullptr);
     }
 
-    bool Process::runToolsLocked(const std::vector<ToolPtr>& ordered_tools)
+    bool Process::runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope)
     {
+        if(scope != nullptr && (scope->isCancelled() || scope->isExpired())){
+            AGV_LOG_WARN("Process:{} skipped, execution scope already cancelled or expired!", alias_);
+            return false;
+        }
         bool all_succeeded = true;
         run_context_.is_running = true;
         for(auto* t : ordered_tools){
@@ -91,6 +108,9 @@ namespace agv::core {
                 continue;
             }
             if(interrupt_.load()){
+                break;
+            }
+            if(scope != nullptr && (scope->isCancelled() || scope->isExpired())){
                 break;
             }
             // 先执行再聚合：直接写 s = s && t->run() 会因短路跳过失败工具之后的所有工具。
@@ -105,7 +125,20 @@ namespace agv::core {
 
     bool Process::run()
     {
+        if(auto* current = CurrentExecutionScope(); current != nullptr){
+            return run(*current);
+        }
+        auto scope = MakeLocalScope(run_context_.engine);
+        return run(scope);
+    }
+
+    bool Process::run(ExecutionScope& scope)
+    {
+        detail::ScopeGuard guard(&scope);
         std::lock_guard lk(run_mutex_);
+        if(scope.isCancelled() || scope.isExpired()){
+            return false;
+        }
         if(!compileExecutionPlanLocked()){
             return false;
         }
@@ -116,7 +149,7 @@ namespace agv::core {
                 ordered_tools.push_back(tool);
             }
         }
-        return runToolsLocked(ordered_tools);
+        return runToolsLocked(ordered_tools, &scope);
     }
 
     bool Process::runInTopologicalOrder()
@@ -126,13 +159,26 @@ namespace agv::core {
 
     bool Process::runInConfiguredOrder()
     {
+        if(auto* current = CurrentExecutionScope(); current != nullptr){
+            return runConfiguredWithScope(*current);
+        }
+        auto scope = MakeLocalScope(run_context_.engine);
+        return runConfiguredWithScope(scope);
+    }
+
+    bool Process::runConfiguredWithScope(ExecutionScope& scope)
+    {
+        detail::ScopeGuard guard(&scope);
         std::lock_guard lk(run_mutex_);
+        if(scope.isCancelled() || scope.isExpired()){
+            return false;
+        }
         std::vector<ToolPtr> ordered_tools;
         ordered_tools.reserve(tools_.size());
         for(const auto& t : tools_){
             ordered_tools.push_back(t.get());
         }
-        return runToolsLocked(ordered_tools);
+        return runToolsLocked(ordered_tools, &scope);
     }
 
     bool Process::ensureExecutionPlan()
@@ -215,16 +261,29 @@ namespace agv::core {
 
     bool Process::runInParallelLayers()
     {
+        if(auto* current = CurrentExecutionScope(); current != nullptr){
+            return runInParallelLayers(*current);
+        }
+        auto scope = MakeLocalScope(run_context_.engine);
+        return runInParallelLayers(scope);
+    }
+
+    bool Process::runInParallelLayers(ExecutionScope& scope)
+    {
+        detail::ScopeGuard guard(&scope);
         std::lock_guard __auto_lock(run_mutex_);
+        if(scope.isCancelled() || scope.isExpired()){
+            return false;
+        }
         if(!compileExecutionPlanLocked()){
             return false;
         }
         const auto& levels = plan_levels_;
-        auto* engine = run_context_.engine;
+        auto* engine = scope.engine != nullptr ? scope.engine : run_context_.engine;
         bool all_succeeded = true;
         run_context_.is_running = true;
         for(const auto& level : levels){
-            if(interrupt_.load()){
+            if(interrupt_.load() || scope.isCancelled() || scope.isExpired()){
                 break;
             }
             // 每个槽位默认成功；只有实际执行失败才置 0（空槽不参与聚合）。
@@ -238,7 +297,9 @@ namespace agv::core {
                 if(tool == nullptr){
                     continue;
                 }
-                tasks.push_back([tool, &results, i](){
+                tasks.push_back([tool, &results, i, &scope](){
+                    // 工作线程也要绑定 scope：工具内 CurrentEngine()/CurrentScopeCancelled() 才能看到。
+                    detail::ScopeGuard task_guard(&scope);
                     try{
                         results[i] = tool->run() ? 1 : 0;
                     }catch(const std::exception& e){

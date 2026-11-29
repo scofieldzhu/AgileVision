@@ -78,6 +78,8 @@
 
 - 第 23 组（默认执行入口改为计划驱动）：`Process::run()` 不再直接按配置顺序执行，而是先编译/复用**执行计划**再按稳定拓扑序串行执行。计划由稳定 Kahn 生成：有依赖严格拓扑、无依赖保持配置顺序；有环时编译失败、`run()` 返回 false 且不执行任何工具。计划在工具增删、`setPinConnection`、拓扑帧加载后失效（`invalidateExecutionPlan`），新增 `ensureExecutionPlan()` 供流程层提前校验；`runInTopologicalOrder()` 成为 `run()` 的别名，新增 `runInConfiguredOrder()` 作为旧语义逃生口，`runInParallelLayers()` 改为复用同一计划（不再每次重建依赖图）。新增用例 5 组（反序建图自动重排、无依赖保持配置序、有环默认拒绝且零执行、新连接使计划失效、逃生口忽略环），总计 201 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
 
+- 第 24 组（执行作用域 ExecutionScope）：新增 `core/execution_scope.h/.cpp`，一次执行一个 `ExecutionScope{engine, root_work_id, abort, deadline}`；`Engine::commit` 创建工作级 scope 并存入 `Work`，`RunThreadTask` 调 `Process::run(scope)`。`Process` 用 `detail::ScopeGuard` 把 scope 绑定到线程（并发入口为每个池任务各自绑定），工具不改签名、通过 `CurrentExecutionScope()/CurrentEngine()/CurrentScopeCancelled()` 读取（实现在 core DLL 内，跨模块共享同一 thread-local）。`syncRunProcess` 检测到当前线程已在 scope 内时复用父 scope，子过程因此继承取消令牌与截止时间；`cancel()` 改为置共享 `AbortToken`。`RunContext` 删除 5 个从未读写的字段，仅保留兼容字段。新增用例 5 组（取消/超时 scope 拒绝执行、工具内可见 engine、同步子过程继承 scope、cancel 经令牌到达运行中工具），总计 216 项断言；`tools/style_check.py` 零违规。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

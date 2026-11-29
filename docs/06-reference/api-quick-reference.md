@@ -16,7 +16,8 @@
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
 | `Engine` | `core/engine.h` | `commit(p, cb)`、`syncRunProcess(p)`、`runBatch(tasks)`、`get(p)`、`exist(w)`、`cancel(w, wait)`、`wait(w, timeout)` |
-| `RunContext` | `core/run_context.h` | 字段：`engine`、`async_run`、`work_id`、`is_running`、`run_result` 等 |
+| `RunContext` | `core/run_context.h` | 兼容字段：`engine`、`async_run`、`work_id`、`is_running`（新代码用 ExecutionScope） |
+| `ExecutionScope` / `AbortToken` | `core/execution_scope.h` | `engine`、`root_work_id`、`abort`、`deadline`、`isExpired/isCancelled`；`CurrentExecutionScope()/CurrentEngine()/CurrentScopeCancelled()` |
 | `ThreadPool` | `basic/thread_pool.h` | `ThreadPool(n)`、`tryEnqueue(task)`、`enqueue(task)`、`isWorkerThread()` |
 
 ## 工具与插件

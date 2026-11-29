@@ -27,6 +27,7 @@
  */
 
 #include "process_runner.h"
+#include "agile_vision/core/execution_scope.h"
 #include "process.h"
 #include "agile_vision/basic/log_service.h"
 
@@ -36,7 +37,11 @@ namespace agv::core {
     {
         Engine* HostEngine(ProcessPtr host)
         {
-            return host != nullptr ? host->runContext().engine : nullptr;
+            // 优先用当前执行作用域的引擎；脱离 scope 时才回退到宿主上下文。
+        if(auto* engine = CurrentEngine(); engine != nullptr){
+            return engine;
+        }
+        return host != nullptr ? host->runContext().engine : nullptr;
         }
     }
 

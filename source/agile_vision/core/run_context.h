@@ -33,17 +33,14 @@
 
 namespace agv::core {
 
+    /// @brief 兼容字段集合：运行期上下文正收敛到 ExecutionScope。
+    /// 新代码请优先使用 CurrentEngine() / CurrentScopeCancelled()，不要再逐层读写这里的字段。
     struct RunContext
     {
-        bool is_running = false;
-        int32_t run_result = 0;
-        uint64_t occur_time = 0;
-        uint64_t elapsed_time = 0;
-        uint32_t thread_priority = 0;
-        uint32_t cpu_id = 0;
         Engine* engine = nullptr;
         bool async_run = false;
         WkId work_id = kNullId;
+        bool is_running = false;
     };
 
 }

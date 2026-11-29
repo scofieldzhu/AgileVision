@@ -40,6 +40,7 @@
 #include "agile_vision/basic/id_seed.hpp"
 #include "agile_vision/basic/thread_pool.h"
 #include "agile_vision/core/core_typedef.h"
+#include "agile_vision/core/execution_scope.h"
 
 namespace agv::core {
 
@@ -90,6 +91,8 @@ namespace agv::core {
             std::atomic_bool cancelled{false};
             // 正在执行该工作的线程 id，用于 cancel() 识别"等待自己"的死锁。
             std::atomic<std::thread::id> runner_id{};
+            // 本次执行的作用域（引擎 / 取消令牌 / 截止时间），随任务下传给过程与工具。
+            std::shared_ptr<ExecutionScope> scope;
             std::promise<WorkResult> prm;
             std::future<WorkResult> fut;
         };

@@ -37,6 +37,7 @@
 namespace agv::core {
 
     class ToolFactory;
+    struct ExecutionScope;
 
     class AGV_CORE_API Process
     {
@@ -55,6 +56,8 @@ namespace agv::core {
         /// @brief 默认执行入口：编译（或复用）执行计划后按**稳定拓扑序**串行执行。
         /// 有环或计划无法编译时拒绝执行并返回 false；无依赖的工具保持配置顺序。
         bool run();
+        /// @brief 在给定执行作用域内运行；子过程复用它即可继承取消令牌与截止时间。
+        bool run(ExecutionScope& scope);
         /// @brief 与 run() 等价（保留旧名）；计划已缓存，重复调用不会重建依赖图。
         bool runInTopologicalOrder();
         /// @brief 按配置顺序执行（旧语义逃生口）：不建图、不判环。
@@ -97,7 +100,9 @@ namespace agv::core {
         void setManager(ProcessManager* t);
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
         /// @brief 调用方须持有 run_mutex_。
-        bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools);
+        bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope);
+        bool runConfiguredWithScope(ExecutionScope& scope);
+        bool runInParallelLayers(ExecutionScope& scope);
         /// @brief 调用方须持有 run_mutex_；按稳定 Kahn 分层生成计划。
         bool compileExecutionPlanLocked();
         ProcessManager* manager_ = nullptr;
