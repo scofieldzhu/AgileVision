@@ -66,7 +66,7 @@
 4. 否则 `bind(pi)` 建立 InputPin → OutputPin 引用。
 5. 在 `pi.pin` 侧 `attach(consume_pin)` 登记消费者。
 
-数据交换方式：下游工具在 `requestOutputData()` 中经 `getInputPin(key)->produceInfo().pin` **直接读取上游 OutputPin 的 DataBuffer**（共享引用、无拷贝），`ProduceInfo::data_location` 指明取输出数组第几个元素。写入侧由 `OutputPin::mutableDataBuffer()` 提供。
+数据交换方式：下游工具在 `requestOutputData(scope)` 中经 `getInputPin(key)->produceInfo().pin` **直接读取上游 OutputPin 的 DataBuffer**（共享引用、无拷贝），`ProduceInfo::data_location` 指明取输出数组第几个元素。写入侧由 `OutputPin::mutableDataBuffer()` 提供。
 
 ## 5.5 类型兼容校验
 

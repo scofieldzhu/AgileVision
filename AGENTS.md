@@ -76,7 +76,7 @@ Solution（方案）
 - 工具属性（Property）**不是引脚**：由 Tool 子类在构造时 `declareProperty()` 声明，框架负责持久化与反射（`propertyMetadata()`），运行期统一经 `propertyInt/Float/String/Strings()` 读写。
 - `RelationshipNetwork` 由 Pin 连接**即时派生**为只读依赖图；Pin 直连是唯一运行时真相源，不要维护第二份连接状态。
 - 持久化集中在 `TopologyCodec`（`core/topology_codec.h`）：领域对象上的 `serializeToBytes/loadBytes` 只是兼容门面；**引脚数据不落盘**，帧里只有结构、引脚元数据、连接表与属性值。
-- 运行期上下文用 `ExecutionScope`（`core/execution_scope.h`）：`Engine::commit` 为每个工作创建，`Process::run(scope)` 绑定到线程；工具经 `CurrentEngine()/CurrentScopeCancelled()` 读取，子过程同步执行时复用父 scope。`RunContext` 只剩兼容字段，不要再往上加东西。
+- 运行期上下文用 `ExecutionScope`（`core/execution_scope.h`）：`Engine::commit` 为每个工作创建，`Process::run(scope)` → `Tool::run(scope)` → `requestOutputData(scope)` 逐层显式下传；工具内也可用 `CurrentEngine()/CurrentScopeCancelled()` 读当前 scope。子过程同步执行时复用父 scope。`RunContext` 只剩兼容字段，不要再往上加东西。
 
 ### 4.2 命名空间与导出
 
@@ -168,7 +168,7 @@ python tools/style_check.py source/agile_vision
 
 | 场景 | 关键步骤（详见 `docs/05-development/extension-guide.md`） |
 | --- | --- |
-| 新增标准工具 | 在 `stdtool/` 建 `xxx_tool.h/.cpp`，继承 `agv::core::Tool`，实现 `getClsGuid()` / `requestOutputData()`，构造函数中 `addInputPin/addOutputPin()` 建引脚、`declareProperty()` 声明属性；源文件由 GLOB 自动收集 |
+| 新增标准工具 | 在 `stdtool/` 建 `xxx_tool.h/.cpp`，继承 `agv::core::Tool`，实现 `getClsGuid()` / `requestOutputData(ExecutionScope&)`，构造函数中 `addInputPin/addOutputPin()` 建引脚、`declareProperty()` 声明属性；源文件由 GLOB 自动收集 |
 | 新增可加载插件 | 复制 `sample_tool/` 起步：改 clsid、引脚与属性，**同步 `plugin_entry.cpp` 的静态元数据**，导出六个 C 符号（含必备的 `GetToolLayoutVersion`）；产物后缀 `.agvt`；见 `docs/05-development/extension-guide.md` §10.1.1 |
 | 新增框架模块 | 新建目录 + `CMakeLists.txt`，用 `agv_add_module()`，定义 `AGV_<MODULE>_API` 导出头，在根 `CMakeLists.txt` 按依赖顺序 `add_subdirectory`，include 用 `agile_vision/<module>/...` |
 | 接入 Protobuf 后端 | `package/CMakeLists.txt` 加 `protobuf_generate()`，实现领域对象 ↔ pb 双向转换，`serialize_policy.h` 的 `AGV_SERIALIZER_PB` 分支补实现，移除回退告警 |
@@ -188,7 +188,7 @@ python tools/style_check.py source/agile_vision
 | vcpkg spdlog 与 `SPDLOG_USE_STD_FORMAT` 混用 | 会 LNK2001；vcpkg spdlog 用 fmt 后端，勿自定义该宏 |
 | 用 `typedef` / 裸 `new` / 行尾二元操作符 | 用 `using` / 智能指针 / 具名中间量改写 |
 | 在 `tools/style_check.py` 与修复器各写一套判定 | 修复器必须 `import style_check` 复用判定函数 |
-| 改 `Tool`/`InputPin`/`OutputPin`/`ToolProperty` 的成员或虚函数却不升版本 | 必须递增 `kToolLayoutVersion`；否则按旧 SDK 编译的插件会被宿主拒绝加载（有意为之：宁可加载失败也不要运行时崩溃） |
+| 改 `Tool`/`InputPin`/`OutputPin`/`ToolProperty` 的成员或虚函数却不升版本 | 必须递增 `kToolLayoutVersion`（当前 v2：`requestOutputData(ExecutionScope&)`）；否则按旧 SDK 编译的插件会被宿主拒绝加载（有意为之：宁可加载失败也不要运行时崩溃） |
 
 ---
 
@@ -198,7 +198,7 @@ python tools/style_check.py source/agile_vision
 - 机械门禁当前 0 违规；但存在已知盲区需人工覆盖：`}else` + 换行 `{` 形态（正则只匹配行首 `else`）、裸 `|`/`<<` 跨行（`OP_EOL` 未覆盖）、guard 带路径前缀、`.hpp` 用 `_h__`、缺 `Creator:` 头、错误日志缺上下文等。详见 `docs/06-reference/code-review-2026-11-28.md` 与 `known-issues.md`。
 - 已知技术债：`package` 为占位模块；`data_buffer.cpp` 部分 const 读路径无锁；`dynamic_library_loader.cpp` / `array_x.hpp` 用异常做流程控制；`CODING_STANDARD.md` 中普通函数命名口径与全库 camelCase 存在待确认冲突；`install/include` 头文件可能滞后于源码类型改名，需重新 `cmake --install` 同步。
 - 外部插件若引用旧 C ABI 类型名（`AgvBytes`→`ByteBuffer` 等）需同步新名（C ABI 结构体仅改名，布局不变）。
-- 已完成的结构改造：第 14 组引脚去继承化（删 `ToolPin`/`ConsumeInfo`）、第 15 组属性体系（`PropPin` → `declareProperty` + `property*`，拓扑帧 v2/`PRPS` 段，ABI v3）、第 16 组键生命周期与插件闭环（`PinKey` 改 `std::string`、示例插件 `sample_tool` + 端到端测试）、第 17 组属性控制权（默认值/`resetProperty`、`setPropertyValidator`/`setPropertyChangedHandler` 回调、`propertyBytes` 复杂状态逃生口）、第 18 组 ABI v4（并列默认值数组，未改 `PropertyMetaC` 布局）、第 19 组 Pin 语义清理（`PinType` → `PinDirection{kIn,kOut}`，帧 v3 引脚记录去掉载荷槽，引脚数据不落盘）、第 20 组持久化抽离（新增 `TopologyCodec`，领域对象的序列化方法降为门面）、第 21 组类布局 ABI（`kToolLayoutVersion` 精确匹配 + 反例夹具）、第 22 组执行模型（同步执行注入 engine、并行层走线程池、cancel 自等拦截）、第 23 组计划驱动默认执行（稳定拓扑序 + 计划缓存/失效 + `runInConfiguredOrder` 逃生口）、第 24 组执行作用域（`ExecutionScope` + 共享 `AbortToken`，子过程继承取消/超时）、第 25 组判环并入计划与异步取消级联（`validateExecutionPlanRecursive`、`AbortToken` 父链）。详见 `docs/06-reference/known-issues.md` 第 14–25 组。
+- 已完成的结构改造：第 14 组引脚去继承化（删 `ToolPin`/`ConsumeInfo`）、第 15 组属性体系（`PropPin` → `declareProperty` + `property*`，拓扑帧 v2/`PRPS` 段，ABI v3）、第 16 组键生命周期与插件闭环（`PinKey` 改 `std::string`、示例插件 `sample_tool` + 端到端测试）、第 17 组属性控制权（默认值/`resetProperty`、`setPropertyValidator`/`setPropertyChangedHandler` 回调、`propertyBytes` 复杂状态逃生口）、第 18 组 ABI v4（并列默认值数组，未改 `PropertyMetaC` 布局）、第 19 组 Pin 语义清理（`PinType` → `PinDirection{kIn,kOut}`，帧 v3 引脚记录去掉载荷槽，引脚数据不落盘）、第 20 组持久化抽离（新增 `TopologyCodec`，领域对象的序列化方法降为门面）、第 21 组类布局 ABI（`kToolLayoutVersion` 精确匹配 + 反例夹具）、第 22 组执行模型（同步执行注入 engine、并行层走线程池、cancel 自等拦截）、第 23 组计划驱动默认执行（稳定拓扑序 + 计划缓存/失效 + `runInConfiguredOrder` 逃生口）、第 24 组执行作用域（`ExecutionScope` + 共享 `AbortToken`，子过程继承取消/超时）、第 25 组判环并入计划与异步取消级联（`validateExecutionPlanRecursive`、`AbortToken` 父链）、第 26 组 Tool 布局 ABI v2（`requestOutputData(ExecutionScope&)` 显式传参）。详见 `docs/06-reference/known-issues.md` 第 14–26 组。
 - 扩展点约定：**不要为了给子类加钩子而新增 Tool 虚函数**——vtable 变化会让既有插件无法加载；用 `std::function` 回调（参见 `setPropertyValidator`）。
 
 ---

@@ -34,6 +34,7 @@
 #include "serialization_frame.h"
 #include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/basic/log_service.h"
+#include "agile_vision/core/execution_scope.h"
 using namespace agv;
 
 namespace agv::core {
@@ -63,11 +64,6 @@ namespace agv::core {
 
     Tool::~Tool()
     {
-    }
-
-    bool Tool::requestOutputData()
-    {
-        return false;
     }
 
     void Tool::setJoinedProcess(ProcessPtr p)
@@ -181,10 +177,26 @@ namespace agv::core {
 
     bool Tool::run()
     {
+        if(auto* current = CurrentExecutionScope(); current != nullptr){
+            return run(*current);
+        }
+        ExecutionScope scope;
+        scope.abort = std::make_shared<AbortToken>();
+        return run(scope);
+    }
+
+    bool Tool::run(ExecutionScope& scope)
+    {
+        detail::ScopeGuard guard(&scope);
         auto* status_pin = getOutputPin(kStatusPinKey);
         if(status_pin == nullptr){
             // 帧里的弃用标记可以让 Status 引脚不可见，这里必须防御，否则解引用空指针。
             AGV_LOG_ERROR("Status pin is missing or deprecated, tool:{}", name_);
+            return false;
+        }
+        if(scope.isCancelled() || scope.isExpired()){
+            status_pin->mutableDataBuffer().setIntValue(2);
+            AGV_LOG_WARN("Tool:{} skipped, execution scope cancelled or expired", name_);
             return false;
         }
         status_pin->mutableDataBuffer().setIntValue(0);
@@ -193,9 +205,9 @@ namespace agv::core {
             status_pin->mutableDataBuffer().setIntValue(1);
             return false;
         }
-        if(!requestOutputData()){
+        if(!requestOutputData(scope)){
             AGV_LOG_ERROR("RequestOutputData failed!");
-            status_pin->mutableDataBuffer().setIntValue(2);
+            status_pin->mutableDataBuffer().setIntValue(3);
             return false;
         }
         return true;

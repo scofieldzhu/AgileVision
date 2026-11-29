@@ -54,8 +54,10 @@ namespace agv::stdtool {
         return "6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF";
     }
 
-    bool StringProcessTool::requestOutputData()
+    bool StringProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
+        // 子过程经 ProcessRunner 执行，作用域由当前执行线程继承（与本 scope 相同）。
+        (void)scope;
         const auto* reference_pin = getInputPin("ReferenceString");
         if(reference_pin == nullptr || reference_pin->produceInfo().isNull()){
             AGV_LOG_ERROR("No producer bound at input pin:ReferenceString");

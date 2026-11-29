@@ -82,6 +82,8 @@
 
 - 第 25 组（判环并入计划 + 取消级联）：新增 `Process::validateExecutionPlanRecursive()`，递归编译本过程及全部子过程的执行计划；`Procedure::run()` 改用它替代原先"临时构造 RelationshipNetwork 再判环"，根计划因此被缓存复用，只建一次图。`AbortToken` 增加父链（`setParent`）：在某个 scope 内 `commit` 的异步子工作把令牌挂到父令牌上，父取消沿链生效、子取消不影响父；`WorkResult::cancelled` 同时反映直接与级联取消。新增用例 2 组（Procedure 遇到环不提交且零执行、异步子过程继承父取消链并提供 `AsyncSpawnTool` 夹具），总计 223 项断言；两个基于 sleep 的取消用例改为等待工具的 `started` 标志，消除启动时机竞态；CTest 超时放宽到 120s。Release/Debug 双配置构建与测试通过。
 
+- 第 26 组（Tool 布局 ABI v2：显式 ExecutionScope）：`Tool::requestOutputData()` 改为 `requestOutputData(ExecutionScope& scope)`，执行作用域从 thread-local 过渡态升级为接口显式参数；`Tool::run()` 保留为兼容入口（无外部 scope 时自建），新增 `Tool::run(ExecutionScope&)`，`Process` 与并行任务都显式传同一 scope。`kToolLayoutVersion` 由 1 升到 2，旧插件按设计被宿主拒绝加载、需按新 SDK 重编；`sample_tool`、`stdtool` 两个工具与冒烟测试的 5 个夹具同步改签名。Status 语义扩展为 0=成功、1=Pin 兼容失败、2=作用域取消/超时跳过、3=`requestOutputData` 失败。新增断言：工具收到的显式 scope 与 thread-local 指向同一对象。`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

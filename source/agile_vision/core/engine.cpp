@@ -53,9 +53,9 @@ namespace agv::core {
             // 先在锁内取出 Work 副本，后续通过副本访问，避免并发查表与 erase 竞争
             Engine::WorkSPtr work;
             {
-                std::lock_guard lk(this_engine->running_work_table_mutex_);
-                auto it = this_engine->running_work_table_.find(wk_id);
-                if(it == this_engine->running_work_table_.end()){
+                std::lock_guard lk(current_engine->running_work_table_mutex_);
+                auto it = current_engine->running_work_table_.find(wk_id);
+                if(it == current_engine->running_work_table_.end()){
                     return;
                 }
                 work = it->second;
@@ -65,14 +65,13 @@ namespace agv::core {
             WorkResult result;
             result.work_id = wk_id;
             // 任务异常不得逸出线程池工作线程，否则触发 terminate 且 promise 永不满足
-            try
-            {
-                work->process->runContext().engine = this_engine;
+            try{
+                work->process->runContext().engine = current_engine;
                 // 工作号也写回上下文：工具内可据此 cancel/wait 自身所属的工作。
                 work->process->runContext().work_id = wk_id;
                 work->runner_id.store(std::this_thread::get_id());
                 if(work->scope != nullptr){
-                    work->scope->engine = this_engine;
+                    work->scope->engine = current_engine;
                     work->scope->root_work_id = wk_id;
                     if(work->scope->abort == nullptr){
                         work->scope->abort = std::make_shared<AbortToken>();
@@ -81,49 +80,37 @@ namespace agv::core {
                 }else{
                     result.success = work->process->run();
                 }
-            }
-            catch(const std::exception& e)
-            {
+            }catch(const std::exception& e){
                 result.error = e.what();
                 AGV_LOG_ERROR("Async process run failed, work id:{}, error:{}", wk_id, result.error);
-            }
-            catch(...)
-            {
+            }catch(...){
                 result.error = "unknown exception";
                 AGV_LOG_ERROR("Async process run failed with unknown exception, work id:{}", wk_id);
             }
             result.cancelled = work->cancelled.load() || (work->scope != nullptr && work->scope->isCancelled());
             result.elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started);
             // 先满足 promise 再执行回调，避免回调内调用 wait() 时等待自身而死锁
-            try
-            {
+            try{
                 work->prm.set_value(result);
-            }
-            catch(const std::future_error&)
-            {
+            }catch(const std::future_error&){
             }
             // 回调异常同样不得中断结果登记与工作表清理
-            try
-            {
+            try{
                 if(work->result_callback){
                     work->result_callback(result);
                 }else if(work->finish_callback){
                     work->finish_callback(wk_id);
                 }
-            }
-            catch(const std::exception& e)
-            {
+            }catch(const std::exception& e){
                 AGV_LOG_ERROR("Async work callback failed, work id:{}, error:{}", wk_id, e.what());
-            }
-            catch(...)
-            {
+            }catch(...){
                 AGV_LOG_ERROR("Async work callback failed with unknown exception, work id:{}", wk_id);
             }
-            std::lock_guard lk(this_engine->running_work_table_mutex_);
-            this_engine->recordResult(wk_id, result);
-            this_engine->running_work_table_.erase(wk_id);
+            std::lock_guard lk(current_engine->running_work_table_mutex_);
+            current_engine->recordResult(wk_id, result);
+            current_engine->running_work_table_.erase(wk_id);
         }
-        Engine* this_engine = nullptr;
+        Engine* current_engine = nullptr;
         WkId wk_id = kNullId;
     };
 
@@ -131,11 +118,12 @@ namespace agv::core {
     {
         if(proc){
             std::lock_guard lk(running_work_table_mutex_);
-            auto it = std::find_if(running_work_table_.begin(), 
-                                   running_work_table_.end(),
-                                   [proc](const auto& pair){
-                                     return pair.second->process == proc;
-                                   });
+            auto it = std::find_if(
+                running_work_table_.begin(), 
+                running_work_table_.end(),
+                [proc](const auto& pair){
+                    return pair.second->process == proc;
+                });
             if(it != running_work_table_.end()){
                 return (*it).first;
             }

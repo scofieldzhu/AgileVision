@@ -45,7 +45,7 @@ namespace agv::stdtool {
         virtual ~StringProcessTool();
 
     private:
-        bool requestOutputData() override;
+        bool requestOutputData(agv::core::ExecutionScope& scope) override;
     };
 
 }

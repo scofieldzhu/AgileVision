@@ -56,8 +56,9 @@ namespace agv::sample {
         return kClsId;
     }
 
-    bool ConstantIntTool::requestOutputData()
+    bool ConstantIntTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
+        (void)scope;
         const int value = propertyInt(kValueKey).value_or(0);
         auto* out_pin = getOutputPin(kOutKey);
         if(out_pin == nullptr){

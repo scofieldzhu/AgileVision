@@ -85,14 +85,14 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 内建引脚 | 构造时自动添加 `SingleInt()` 的 OutputPin，键为 `Tool::kStatusPinKey = "Status"`；取值 0=成功、1=Pin 兼容检查失败、2=`requestOutputData` 失败 |
-| 纯虚接口 | `getClsGuid()`（类 GUID）、`requestOutputData()`（派生类实现算法并产出数据） |
+| 内建引脚 | 构造时自动添加 `SingleInt()` 的 OutputPin，键为 `Tool::kStatusPinKey = "Status"`；取值 0=成功、1=Pin 兼容检查失败、2=作用域已取消/超时被跳过、3=`requestOutputData` 失败 |
+| 纯虚接口 | `getClsGuid()`（类 GUID）、`requestOutputData(ExecutionScope&)`（派生类实现算法并产出数据） |
 | 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
 | 公共接口 | `run()`、`setPinConnection(consume_key, ProduceInfo)`、`getOutputPin/getInputPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`joinedProcess` |
 | 保护接口 | `addInputPin/addOutputPin`、`declareProperty`、`autoCreateProcesManager`、`checkPinDataCompatible` |
 | 关键成员 | `string iid_`、`String name_`、`InputPinDict input_pins_`、`OutputPinDict output_pins_`、`PropertyDict properties_`、`unique_ptr<ProcessManager> child_process_manager_`、`ProcessPtr joined_process_` |
 
-`run()` 流程：Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData()`（失败置 2）→ 返回成功。
+`run(scope)` 流程：作用域已取消/超时（置 2 并跳过）→ Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData(scope)`（失败置 3）→ 返回成功。
 
 ## 3.7 Pin 体系
 

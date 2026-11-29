@@ -69,7 +69,7 @@ Solution::run()
 
 `interrupt_` 声明为 `std::atomic_bool`：`cancel()` 由调用方线程写入、`run()` 在工作线程读取，普通 bool 会构成数据竞争（未定义行为）。复位由 `run()` 自身完成，保证下一轮执行不受上一轮取消影响。
 
-**自等检测**：`cancel(w, true)` 在目标工作自己的工作线程里调用时，等待自己的 future 会永久阻塞。`Work::runner_id` 记录了执行线程 id，`cancel()` 命中时只置标志、跳过阻塞等待并记一条告警——工具在自己的 `requestOutputData()` 里取消自身所属工作不再死锁。
+**自等检测**：`cancel(w, true)` 在目标工作自己的工作线程里调用时，等待自己的 future 会永久阻塞。`Work::runner_id` 记录了执行线程 id，`cancel()` 命中时只置标志、跳过阻塞等待并记一条告警——工具在自己的 `requestOutputData(scope)` 里取消自身所属工作不再死锁。
 
 **取消的传播**：`cancel()` 同时置 Work 所属 `ExecutionScope` 的共享 `AbortToken`。父子过程与工具看到的是同一个令牌，因此父级取消会被子过程（含同步拉起的子过程）立即感知，不再依赖逐层 `setInterrupt`。
 
@@ -140,8 +140,9 @@ Solution::run()
 每个 `Tool::run()` 内部：
 
 1. Status Pin 置 0（成功）。
-2. `checkPinDataCompatible()`：遍历 Pin 字典，跳过非 Input 与 optional Pin；必选 InputPin 必须已绑定 producer，且 `DataSpec::compatibleWith()` 校验通过。失败则 Status=1 并返回 false。
-3. `requestOutputData()`：派生类实现具体算法，经 InputPin 读取上游数据、写 OutputPin。失败则 Status=2 并返回 false。
+2. 作用域检查：`scope.isCancelled() || scope.isExpired()` 时置 Status=2 并跳过执行。
+3. `checkPinDataCompatible()`：遍历 Pin 字典，跳过非 Input 与 optional Pin；必选 InputPin 必须已绑定 producer，且 `DataSpec::compatibleWith()` 校验通过。失败则 Status=1 并返回 false。
+4. `requestOutputData(scope)`：派生类实现具体算法，经 InputPin 读取上游数据、写 OutputPin；`scope` 显式携带引擎、取消令牌与截止时间。失败则 Status=3 并返回 false。
 4. 返回 true。
 
 `Process::run()` 按序调用每个 `Tool::run()`，并以显式循环聚合结果：即使某个工具失败，其后的工具仍会继续执行，最终返回 false；失败工具不会被短路跳过。这一语义由冒烟用例 `Process runs all tools even if an earlier one fails` 守护。已执行的工具不会被回滚。

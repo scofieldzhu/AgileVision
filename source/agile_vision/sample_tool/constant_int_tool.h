@@ -46,7 +46,7 @@ namespace agv::sample {
         ~ConstantIntTool();
 
     protected:
-        bool requestOutputData() override;
+        bool requestOutputData(agv::core::ExecutionScope& scope) override;
     };
 
 }

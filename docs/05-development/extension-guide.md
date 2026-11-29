@@ -8,7 +8,7 @@
 2. **继承基类**：`class AGV_STDTOOL_API XxxTool : public agv::core::Tool`。
 3. **实现纯虚函数**：
    - `std::string getClsGuid() const override` — 返回唯一 GUID（用于 `ToolFactory::createTool` 的 clsid）。
-   - `bool requestOutputData() override` — 实现算法，经 InputPin 读上游数据、写 OutputPin。
+   - `bool requestOutputData(agv::core::ExecutionScope& scope) override` — 实现算法，经 InputPin 读上游数据、写 OutputPin；`scope` 携带本次执行的引擎、取消令牌与截止时间，长耗时算法应轮询 `scope.isCancelled()`。
 4. **构造函数中定义端口**：输入用 `addInputPin(key, std::make_shared<InputPin>(spec, optional))`，输出用 `addOutputPin(...)`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），可直接带默认值（`declareProperty(key, spec, alias, 7)`）；若需子过程，调用 `autoCreateProcesManager()`。
    - 需要约束取值或写入后重算时，用 `setPropertyValidator` / `setPropertyChangedHandler` 安装回调（返回 false 的写入被拒绝，属性保持原值）。
    - 复杂结构（ROI、枚举组、矩阵）不必拆成多个属性：声明一个 `DataSpec::SingleBytes()` 属性，用 `setPropertyBytes/propertyBytes` 存自己的编码，框架只做持久化与反射。
@@ -26,7 +26,7 @@
    进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。
 6. **接入构建**：stdtool 内的工具由 GLOB 自动收集并编入 `agile_vision.stdtool`；可独立升级的算法应按 `sample_tool` 的方式做成独立插件 DLL，产物后缀 `.agvt`，由 `ToolFactory::loadToolFile` 加载。
 
-要点：Tool 基类构造时自动添加 `Status` OutputPin，`run()` 会先做 Pin 兼容校验再调 `requestOutputData()`，无需在派生类重复这些逻辑。
+要点：Tool 基类构造时自动添加 `Status` OutputPin，`run(scope)` 会先做作用域检查与 Pin 兼容校验再调 `requestOutputData(scope)`，无需在派生类重复这些逻辑。
 
 ### 10.1.1 参考实现：可加载插件（sample_tool）
 
@@ -35,7 +35,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `sample_tool_export.h` | 插件导出宏 `AGV_SAMPLE_TOOL_API`（与其他模块同构，非 Windows 为空定义） |
-| `constant_int_tool.h/.cpp` | 示例工具：声明 `Value` 整型属性与 `Out` 输出引脚，`requestOutputData()` 把属性写到输出 |
+| `constant_int_tool.h/.cpp` | 示例工具：声明 `Value` 整型属性与 `Out` 输出引脚，`requestOutputData(scope)` 把属性写到输出 |
 | `plugin_entry.cpp` | 导出 5 个 C 符号 + 静态 `ToolMetaC`（含 `PropertyMetaC` 属性数组） |
 | `CMakeLists.txt` | 后缀改为 `.agvt`、Debug 加 `_d`、仅 `AGV_BUILD_TESTS` 下构建（测试夹具，不安装） |
 

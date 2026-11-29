@@ -114,7 +114,8 @@ namespace agv::core {
                 break;
             }
             // 先执行再聚合：直接写 s = s && t->run() 会因短路跳过失败工具之后的所有工具。
-            if(!t->run()){
+            const bool ok = scope != nullptr ? t->run(*scope) : t->run();
+            if(!ok){
                 all_succeeded = false;
             }
         }
@@ -333,7 +334,7 @@ namespace agv::core {
                     // 工作线程也要绑定 scope：工具内 CurrentEngine()/CurrentScopeCancelled() 才能看到。
                     detail::ScopeGuard task_guard(&scope);
                     try{
-                        results[i] = tool->run() ? 1 : 0;
+                        results[i] = tool->run(scope) ? 1 : 0;
                     }catch(const std::exception& e){
                         AGV_LOG_ERROR("Tool run failed with exception: {}", e.what());
                         results[i] = 0;

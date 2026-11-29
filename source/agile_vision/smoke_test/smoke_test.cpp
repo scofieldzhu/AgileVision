@@ -226,7 +226,7 @@ namespace {
             order_mutex_ = mutex;
         }
     protected:
-        bool requestOutputData()override
+        bool requestOutputData(agv::core::ExecutionScope&)override
         {
             ++run_count_;
             if(order_log_ != nullptr && order_mutex_ != nullptr){
@@ -563,7 +563,7 @@ namespace {
         bool cancelled_self = false;
 
     protected:
-        bool requestOutputData() override
+        bool requestOutputData(agv::core::ExecutionScope&) override
         {
             auto* process = joinedProcess();
             if(engine_ != nullptr && process != nullptr){
@@ -624,16 +624,18 @@ namespace {
         {
         }
         std::string getClsGuid()const override{ return "scope-probe-tool"; }
+        agv::core::ExecutionScope* passed_scope = nullptr;
         agv::core::ExecutionScope* seen_scope = nullptr;
         agv::core::Engine* seen_engine = nullptr;
         bool seen_cancelled = false;
 
     protected:
-        bool requestOutputData() override
+        bool requestOutputData(agv::core::ExecutionScope& scope) override
         {
+            passed_scope = &scope;
             seen_scope = agv::core::CurrentExecutionScope();
-            seen_engine = agv::core::CurrentEngine();
-            seen_cancelled = agv::core::CurrentScopeCancelled();
+            seen_engine = scope.engine != nullptr ? scope.engine : agv::core::CurrentEngine();
+            seen_cancelled = scope.isCancelled();
             if(child_ != nullptr){
                 if(seen_engine == nullptr){
                     return false;
@@ -662,11 +664,11 @@ namespace {
         bool seen_cancelled = false;
 
     protected:
-        bool requestOutputData() override
+        bool requestOutputData(agv::core::ExecutionScope& scope) override
         {
             started.store(true);
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
-            seen_cancelled = agv::core::CurrentScopeCancelled();
+            seen_cancelled = scope.isCancelled();
             return true;
         }
     };
@@ -685,16 +687,17 @@ namespace {
         bool child_completed = false;
 
     protected:
-        bool requestOutputData() override
+        bool requestOutputData(agv::core::ExecutionScope& scope) override
         {
-            if(engine_ == nullptr || child_ == nullptr){
+            auto* engine = scope.engine != nullptr ? scope.engine : engine_;
+            if(engine == nullptr || child_ == nullptr){
                 return false;
             }
-            const auto wid = engine_->commit(child_, agv::core::Engine::ResultCallback());
+            const auto wid = engine->commit(child_, agv::core::Engine::ResultCallback());
             if(wid == agv::core::kNullId){
                 return false;
             }
-            child_completed = engine_->wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk;
+            child_completed = engine->wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk;
             return child_completed;
         }
 
@@ -864,6 +867,7 @@ namespace {
         Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Probe work completes");
         Check(tool->seen_engine == &engine, "Tool sees the engine through the execution scope");
         Check(tool->seen_scope != nullptr, "Tool sees a bound execution scope");
+        Check(tool->passed_scope == tool->seen_scope, "Tool receives the same scope explicitly and via thread-local");
         Check(!tool->seen_cancelled, "Scope is not cancelled during a normal run");
     }
 

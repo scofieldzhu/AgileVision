@@ -45,6 +45,7 @@
 namespace agv::core {
 
     class ToolFactory;
+    struct ExecutionScope;
 
     /// @brief 反序列化后待由 Process 统一重连的输入引脚绑定描述。
     struct PinBinding
@@ -63,6 +64,10 @@ namespace agv::core {
         using PropertyValidator = std::function<bool(const PinKey& key, const PropertyValue& value)>;
         /// @brief 写入成功后的通知：子类在此失效缓存、触发重算等。
         using PropertyChangedHandler = std::function<void(const PinKey& key)>;
+        /// @brief 默认入口：无外部作用域时自建一个（脱离 Process 单独运行工具）。
+        bool run();
+        /// @brief 在给定执行作用域内运行：Process 会把同一个 scope 传给每个工具。
+        bool run(ExecutionScope& scope);
         /// @brief 兼容门面：编解码实现位于 TopologyCodec，领域对象不再认识帧格式。
         virtual ByteBuffer serializeToBytes()const;
         virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
@@ -91,7 +96,6 @@ namespace agv::core {
         /// @brief 复杂状态逃生口：以不透明字节承载工具私有结构，框架只负责存取。
         std::optional<ByteBuffer> propertyBytes(const PinKey& key, size_t idx = 0)const;
         bool setPropertyBytes(const PinKey& key, const ByteBuffer& value, size_t idx = 0);
-        bool run();
         const OutputPin* getOutputPin(const PinKey& key)const;
         const InputPin* getInputPin(const PinKey& key)const;
         const std::string& iid()const{ return iid_; }
@@ -130,7 +134,7 @@ namespace agv::core {
         void setPropertyValidator(PropertyValidator validator);
         void setPropertyChangedHandler(PropertyChangedHandler handler);
         void autoCreateProcesManager();    
-        virtual bool requestOutputData() = 0;
+        virtual bool requestOutputData(ExecutionScope& scope) = 0;
 
     private:
         friend class Process;

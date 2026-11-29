@@ -46,8 +46,10 @@ namespace agv::stdtool {
     {
     }
 
-    bool WaitProcessTool::requestOutputData()
+    bool WaitProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
+        // 等待本身只读作用域里的取消状态，具体子过程查找仍走 ProcessRunner。
+        (void)scope;
         const auto iid_str_list = propertyStrings(PK_P_ProcessIIDList);
         if(iid_str_list.empty()){
             AGV_LOG_WARN("No any process iid list bind!");
