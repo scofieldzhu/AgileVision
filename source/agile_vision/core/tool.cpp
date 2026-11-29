@@ -40,24 +40,22 @@ namespace agv::core {
 
     namespace
     {
-        /// @brief 写入一条引脚记录：key、类型、规格、别名、弃用/可选标记与类型私有载荷。
-        /// 私有载荷对 input/output 恒为空，但长度前缀必须保留，帧布局才与读取端一致。
+        /// @brief 写入一条引脚记录：key、方向、规格、别名、弃用/可选标记。
+        /// v3 起引脚记录不再有载荷槽：引脚数据是瞬时值，不参与持久化。
         void WritePinRecord(
             ByteBuffer& payload,
             const PinKey& key,
-            PinType type,
+            PinDirection direction,
             const PinDesc& desc,
-            bool optional,
-            const ByteBuffer& extra_bytes)
+            bool optional)
         {
             detail::WriteString(payload, String(key));
-            detail::WriteU8(payload, static_cast<uint8_t>(type));
+            detail::WriteU8(payload, static_cast<uint8_t>(direction));
             const auto spec_bytes = desc.spec.serializeToBytes();
             detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
             detail::WriteString(payload, desc.alias);
             detail::WriteU8(payload, desc.deprecated ? 1 : 0);
             detail::WriteU8(payload, optional ? 1 : 0);
-            detail::WriteBytes(payload, extra_bytes.data(), extra_bytes.size());
         }
 
         /// @brief 写入一条属性记录：key、规格、别名与值载荷。属性不属于引脚表。
@@ -70,11 +68,11 @@ namespace agv::core {
             detail::WriteBytes(payload, value_bytes.data(), value_bytes.size());
         }
 
-        PinMetadata MakePinMetadata(const PinKey& key, PinType type, const PinDesc& desc, bool optional)
+        PinMetadata MakePinMetadata(const PinKey& key, PinDirection direction, const PinDesc& desc, bool optional)
         {
             PinMetadata meta;
             meta.key = std::string(key);
-            meta.pin_type = type;
+            meta.direction = direction;
             meta.data_type = desc.spec.major_type;
             meta.subtype = desc.spec.subtype;
             meta.array_size = desc.spec.arry_size;
@@ -119,12 +117,12 @@ namespace agv::core {
         metadata_list.reserve(input_pins_.size() + output_pins_.size());
         for(const auto& kv : input_pins_){
             if(kv.second != nullptr){
-                metadata_list.push_back(MakePinMetadata(kv.first, PinType::kInput, kv.second->desc(), kv.second->optional()));
+                metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kIn, kv.second->desc(), kv.second->optional()));
             }
         }
         for(const auto& kv : output_pins_){
             if(kv.second != nullptr){
-                metadata_list.push_back(MakePinMetadata(kv.first, PinType::kOutput, kv.second->desc(), false));
+                metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kOut, kv.second->desc(), false));
             }
         }
         return metadata_list;
@@ -172,12 +170,12 @@ namespace agv::core {
         detail::WriteU32(payload, static_cast<uint32_t>(pin_count));
         for(const auto& kv : input_pins_){
             if(kv.second != nullptr){
-                WritePinRecord(payload, kv.first, PinType::kInput, kv.second->desc(), kv.second->optional(), ByteBuffer());
+                WritePinRecord(payload, kv.first, PinDirection::kIn, kv.second->desc(), kv.second->optional());
             }
         }
         for(const auto& kv : output_pins_){
             if(kv.second != nullptr){
-                WritePinRecord(payload, kv.first, PinType::kOutput, kv.second->desc(), false, ByteBuffer());
+                WritePinRecord(payload, kv.first, PinDirection::kOut, kv.second->desc(), false);
             }
         }
         const auto linkages = collectPinLinkages();
@@ -188,7 +186,7 @@ namespace agv::core {
             detail::WriteString(payload, std::string(linkage.produce_pin_key));
             detail::WriteU32(payload, linkage.data_location);
         }
-        // 属性段：v2 起属性与引脚分表；旧帧没有该段，属性写在 kProp 引脚记录里。
+        // 属性段：v2 起属性与引脚分表；v1 旧帧没有该段，属性写在旧的属性引脚记录里。
         detail::WriteU32(payload, detail::kPropertySegmentMagic);
         detail::WriteU32(payload, static_cast<uint32_t>(properties_.size()));
         for(const auto& kv : properties_){
@@ -231,17 +229,17 @@ namespace agv::core {
         return loadTopologyBytes(buffer, size, bindings, nullptr, ctx);
     }
 
-    bool Tool::restorePin(const PinKey& key, PinType type, const DataSpec& spec)
+    bool Tool::restorePin(const PinKey& key, PinDirection direction, const DataSpec& spec)
     {
         // 这里不能走 getXxxPin：弃用引脚会被过滤掉，反序列化需要看到全部记录。
         if(input_pins_.find(key) != input_pins_.end() || output_pins_.find(key) != output_pins_.end()){
             return true;
         }
-        switch(type){
-            case PinType::kInput:
+        switch(direction){
+            case PinDirection::kIn:
                 addInputPin(key, std::make_shared<InputPin>(spec));
                 return true;
-            case PinType::kOutput:
+            case PinDirection::kOut:
                 addOutputPin(key, std::make_shared<OutputPin>(spec));
                 return true;
             default:
@@ -258,9 +256,12 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kToolFrameMagic, payload_size)){
+        uint32_t frame_version = 0;
+        if(!detail::ReadFrameHeader(cur, left, detail::kToolFrameMagic, payload_size, &frame_version)){
             return 0;
         }
+        // v1/v2 的引脚记录带一个载荷槽（v2 恒空，v1 用于属性），v3 起彻底移除。
+        const bool has_pin_payload = frame_version <= 2;
         std::string clsid;
         std::string loaded_iid;
         std::string loaded_name;
@@ -311,18 +312,18 @@ namespace agv::core {
             if(!detail::ReadU8(cur, left, optional)){
                 return 0;
             }
-            if(!detail::ReadBytes(cur, left, prop_data, prop_size)){
+            if(has_pin_payload && !detail::ReadBytes(cur, left, prop_data, prop_size)){
                 return 0;
             }
             DataSpec spec;
             if(spec_size == 0 || spec.loadBytes(spec_data, spec_size) == 0){
                 return 0;
             }
-            const auto pin_type = static_cast<PinType>(type);
-            switch(pin_type){
-                case PinType::kInput:
+            const auto record_kind = static_cast<uint8_t>(type);
+            switch(record_kind){
+                case detail::kPinRecordInput:
                 {
-                    if(!restorePin(key, pin_type, spec)){
+                    if(!restorePin(key, PinDirection::kIn, spec)){
                         return 0;
                     }
                     auto* input = FindRawPin(input_pins_, key);
@@ -334,9 +335,9 @@ namespace agv::core {
                     input->setOptional(optional != 0);
                     break;
                 }
-                case PinType::kOutput:
+                case detail::kPinRecordOutput:
                 {
-                    if(!restorePin(key, pin_type, spec)){
+                    if(!restorePin(key, PinDirection::kOut, spec)){
                         return 0;
                     }
                     auto* output = FindRawPin(output_pins_, key);
@@ -347,10 +348,10 @@ namespace agv::core {
                     output->mutableDesc().deprecated = deprecated != 0;
                     break;
                 }
-                case PinType::kProp:
+                case detail::kPinRecordLegacyProperty:
                 {
-                    // v1 帧把属性塞在引脚记录里：这里迁入属性表，不再产生 kProp 引脚。
-                    if(!restoreProperty(key, spec, alias, prop_data, prop_size)){
+                    // v1 帧把属性塞在引脚记录里：迁入属性表。v3 没有载荷槽，出现该类型即判畸形。
+                    if(!has_pin_payload || !restoreProperty(key, spec, alias, prop_data, prop_size)){
                         return 0;
                     }
                     break;

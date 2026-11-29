@@ -66,6 +66,10 @@
 
 - 第 17 组（属性控制权回归子类）：`PropertyDesc` 增加 `default_value`，`declareProperty` 提供 `int/float/String` 默认值重载并在声明时写入，新增 `resetProperty()` 恢复默认；`PropertyValue` 作为校验/通知的值视图。新增两个**回调式**扩展点 `setPropertyValidator` / `setPropertyChangedHandler`（刻意不用虚函数：任何新虚函数都会改变 Tool vtable，破坏既有插件），所有 `setProperty*`、`resizeProperty` 走"校验 → 写入 → 通知"。新增 `propertyBytes/setPropertyBytes`，为复杂状态提供 `kBytes` 不透明逃生口，框架只负责存取、不解释内容（因此不需要新增帧段与 ABI 版本）。`PropertyMetadata` 增加 `default_text`（C ABI 未扩展，插件静态元数据中为空，已在文档标注）。示例插件改用声明期默认值并演示非负校验。冒烟测试新增 22 项断言（默认值/重置/元数据默认文本、拒绝写入不改值且不通知、接受写入通知一次、bytes 属性往返与越界拒绝、插件校验拒绝负值），`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
 
+- 第 18 组（ABI v4：默认值进入插件元数据）：`kToolAbiCurrent` 升到 4，`ToolMetaC` 末尾追加 `const char* const* property_defaults`（与 `properties` 等长，可为空）。**刻意不扩展 `PropertyMetaC`**：结构体数组的步长一旦变化，按 v3 编译的插件元数据会被越界读取；并列数组没有这个问题。`CopyToolMetadata` 仅在 `abi_version >= 4` 且指针非空时读取，逐项写入 `PropertyMetadata.default_text`；v3 及更早结构的同一字段被忽略。示例插件补上 `{"7"}` 默认值数组。冒烟测试新增 5 项断言（v4 拷贝默认值、v3 忽略该字段、缺省为空、插件默认值可达、v3 版本仍受支持），总计 171 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
+- 第 19 组（Pin 语义清理：方向与持久化解耦）：`PinType{kInput,kOutput,kProp}` 改名为 `PinDirection{kIn,kOut}`——属性早已不是引脚，枚举里不该再有一个"属性"值；`PinMetadata::pin_type` 更名 `direction`，C ABI 字段 `PinMetaC::pin_type` 名字保留、数值仍为 0/1，`CopyToolMetadata` 对 0/1 之外的值（如旧版 kProp=2）直接拒绝。帧内判别值与方向解耦，新增 `detail::kPinRecord{Input,Output,LegacyProperty}` 常量：2 只用于读取 v1 旧帧。拓扑帧升级 v3：**引脚记录彻底移除载荷槽**（v1/v2 的载荷字段按帧版本决定是否读取），因为引脚数据是管道里的瞬时值、落盘没有意义；属性值仍由 `PRPS` 段持久化（配置需要还原）。`ReadFrameHeader` 新增可选版本回传参数。用例调整：用"手工构造 v2 帧"替换原先"改版本字节"的伪兼容测试（v3 起版本决定记录布局，改字节不再等价于旧帧），并新增"非方向 pin_type 被拒"。`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

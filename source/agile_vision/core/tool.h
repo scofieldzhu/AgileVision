@@ -72,8 +72,8 @@ namespace agv::core {
         size_t loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings);
         /// @brief 递归加载入口：解析 Pin、属性与子过程段，子过程在此重建到本 Tool 的 ProcessManager。
         size_t loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings, ToolFactory* factory, detail::TopologyContext& ctx);
-        /// @brief 反序列化时按需补齐派生类构造阶段未创建的引脚（仅 input/output）。
-        bool restorePin(const PinKey& key, PinType type, const DataSpec& spec);
+        /// @brief 反序列化时按需补齐派生类构造阶段未创建的引脚（仅输入/输出）。
+        bool restorePin(const PinKey& key, PinDirection direction, const DataSpec& spec);
         bool setPinConnection(const PinKey& consume_key, const ProduceInfo& pi);
         ToolLinkageList collectPinLinkages()const;
         /// @brief 反射本工具全部 Pin 规格，供 UI 自动生成配置界面。
@@ -147,7 +147,7 @@ namespace agv::core {
         void setJoinedProcess(ProcessPtr p);
         ToolProperty* findProperty(const PinKey& key);
         const ToolProperty* findProperty(const PinKey& key)const;
-        /// @brief 反序列化时补齐属性；也用于把 v1 帧里的 kProp 引脚记录迁入属性表。
+        /// @brief 反序列化时补齐属性；也用于把 v1 帧里的旧属性记录（记录类型 2）迁入属性表。
         bool restoreProperty(const PinKey& key, const DataSpec& spec, const String& alias, const ConsBytePtr payload, size_t payload_size);
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);
         bool validatePropertyValue(const PinKey& key, const PropertyValue& value)const;

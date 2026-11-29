@@ -36,16 +36,19 @@
 namespace {
 
     constexpr int32_t kIntType = static_cast<int32_t>(agv::core::DataType::kInt);
-    constexpr int32_t kOutputPinType = static_cast<int32_t>(agv::core::PinType::kOutput);
+    constexpr int32_t kOutputDirection = static_cast<int32_t>(agv::core::PinDirection::kOut);
 
     const agv::core::PinMetaC kPluginPins[] = {
-        {.key = "Status", .pin_type = kOutputPinType, .data_type = kIntType, .array_size = 1, .alias = "Status"},
-        {.key = "Out", .pin_type = kOutputPinType, .data_type = kIntType, .array_size = 1, .alias = "Constant output"}
+        {.key = "Status", .pin_type = kOutputDirection, .data_type = kIntType, .array_size = 1, .alias = "Status"},
+        {.key = "Out", .pin_type = kOutputDirection, .data_type = kIntType, .array_size = 1, .alias = "Constant output"}
     };
 
     const agv::core::PropertyMetaC kPluginProperties[] = {
         {.key = "Value", .data_type = kIntType, .array_size = 1, .alias = "Constant value"}
     };
+
+    // 与 properties 等长的默认值文本（v4）；顺序必须与 kPluginProperties 一致。
+    const char* const kPluginDefaults[] = {"7"};
 
     // 元数据由插件持有并保持静态；宿主会立即拷贝为值语义结构。
     const agv::core::ToolMetaC kPluginMeta = {
@@ -55,7 +58,8 @@ namespace {
         .pin_count = 2,
         .pins = kPluginPins,
         .property_count = 1,
-        .properties = kPluginProperties
+        .properties = kPluginProperties,
+        .property_defaults = kPluginDefaults
     };
 
 }

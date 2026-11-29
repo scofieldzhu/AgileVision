@@ -44,9 +44,14 @@ namespace agv::core::detail {
     constexpr uint32_t kChildProcessSegmentMagic = 0x4D474350;
     // 工具帧尾部的可选属性段标记（ASCII 小端 "PRPS"）：v2 起属性不再占用引脚记录。
     constexpr uint32_t kPropertySegmentMagic = 0x53505250;
-    // 拓扑帧版本：v1 为属性写在引脚记录里的旧格式；v2 引脚只含 input/output，属性独立成段。
+    // 拓扑帧版本：v1 属性写在引脚记录里；v2 属性独立成段但仍保留引脚载荷槽；
+    // v3 起引脚记录只含元数据，载荷槽彻底移除（数据是瞬时值，不落盘）。
     constexpr uint32_t kTopologyMinVersion = 1;
-    constexpr uint32_t kTopologyVersion = 2;
+    constexpr uint32_t kTopologyVersion = 3;
+    // 引脚记录类型（帧内判别值，与 PinDirection 解耦）：2 仅用于读取 v1 旧帧里的属性记录。
+    constexpr uint8_t kPinRecordInput = 0;
+    constexpr uint8_t kPinRecordOutput = 1;
+    constexpr uint8_t kPinRecordLegacyProperty = 2;
     constexpr int kMaxTreeDepth = 16;
     constexpr int kMaxTreeNodes = 256;
 
@@ -145,7 +150,7 @@ namespace agv::core::detail {
         WriteU32(out, payload_size);
     }
 
-    inline bool ReadFrameHeader(ConsBytePtr& cur, size_t& left, uint32_t expected_magic, uint32_t& payload_size)
+    inline bool ReadFrameHeader(ConsBytePtr& cur, size_t& left, uint32_t expected_magic, uint32_t& payload_size, uint32_t* out_version = nullptr)
     {
         uint32_t magic = 0;
         uint32_t version = 0;
@@ -154,6 +159,9 @@ namespace agv::core::detail {
         }
         if(magic != expected_magic || version < kTopologyMinVersion || version > kTopologyVersion){
             return false;
+        }
+        if(out_version != nullptr){
+            *out_version = version;
         }
         return payload_size <= left && payload_size <= kMaxFrameBytes;
     }

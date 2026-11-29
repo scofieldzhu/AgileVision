@@ -44,12 +44,12 @@
 - 其他：`resize`（仅动态数组）、`erase`、`valueSize`、`updateModifyTime / lastModifyTime`
 - 版本与快照：`version()`、`snapshot()` → `DataBufferSnapshot`（`version/valueSize/dataSpec/getXxxValue`，全部返回值语义）
 
-## 5.3 三类引脚
+## 5.3 两类引脚
 
-| Pin | 数据缓冲 | 上游引用 | 下游登记 | 序列化 |
+| Pin | 数据缓冲 | 上游引用 | 下游登记 | 持久化 |
 | --- | --- | --- | --- | --- |
-| `InputPin` | 无 | `ProduceInfo produce_info_` | — | 无 |
-| `OutputPin` | `DataBuffer data_buffer_` | — | `vector<InputPin*> consumers_` | 无 |
+| `InputPin` | 无（只有引用） | `ProduceInfo produce_info_` | — | 仅元数据（spec/alias/optional/deprecated） |
+| `OutputPin` | `DataBuffer data_buffer_`（运行时值） | — | `vector<InputPin*> consumers_` | 仅元数据；**数据缓冲不落盘** |
 
 - 两者**互不继承**，公共描述（`DataSpec`、别名、弃用标记、所属工具）由组合的 `PinDesc` 提供，统一经 `pin->desc()` 读取。
 - InputPin：`optional_` 标记可选；`bind/unbind` 管理上游绑定。

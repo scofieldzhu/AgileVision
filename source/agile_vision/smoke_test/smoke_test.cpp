@@ -549,14 +549,14 @@ namespace {
 
     void TestLegacyPropPinFrameMigration()
     {
-        // 手工构造 v1 工具帧：属性写在 kProp 引脚记录里（旧格式）。
+        // 手工构造 v1 工具帧：属性写在旧 kProp 引脚记录里（记录类型 2，带载荷）。
         agv::ByteBuffer payload;
         agv::core::detail::WriteString(payload, "test-tool");
         agv::core::detail::WriteString(payload, "legacy");
         agv::core::detail::WriteString(payload, "legacy");
         agv::core::detail::WriteU32(payload, 1);
         agv::core::detail::WriteString(payload, "gain");
-        agv::core::detail::WriteU8(payload, static_cast<uint8_t>(agv::core::PinType::kProp));
+        agv::core::detail::WriteU8(payload, agv::core::detail::kPinRecordLegacyProperty);
         const auto spec_bytes = agv::core::DataSpec::SingleInt().serializeToBytes();
         agv::core::detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
         agv::core::detail::WriteString(payload, "gain-alias");
@@ -578,24 +578,45 @@ namespace {
 
         auto tool = std::make_shared<TestTool>("legacy", true);
         Check(tool->loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v1 tool frame loads");
-        Check(tool->propertyInt("gain").value_or(-1) == 7, "Legacy kProp pin record migrates to property");
-        Check(tool->pinMetadata().size() == 1, "Legacy frame produces no kProp pin");
+        Check(tool->propertyInt("gain").value_or(-1) == 7, "Legacy property pin record migrates to property");
+        Check(tool->pinMetadata().size() == 1, "Legacy frame produces no property pin");
         const auto* desc = tool->propertyDesc("gain");
         Check(desc != nullptr && desc->alias == "gain-alias", "Legacy property alias survives migration");
     }
 
-    void TestTopologyFrameAcceptsLegacyVersion()
+    void TestTopologyFrameReadsV2Format()
     {
-        auto tool = std::make_shared<TestTool>("ver1", true);
-        tool->declareTestProperty("gain", agv::core::DataSpec::SingleInt());
-        tool->setPropertyInt("gain", 11);
-        auto bytes = tool->serializeToBytes();
-        Check(bytes.size() > 12, "Serialized tool frame is non-empty");
-        // 版本字段低字节改回 v1：读取端应接受 [min, current] 区间内的帧。
-        bytes[4] = static_cast<agv::Byte>(agv::core::detail::kTopologyMinVersion);
-        auto restored = std::make_shared<TestTool>("ver2", true);
-        Check(restored->loadBytes(bytes.data(), bytes.size()) == bytes.size(), "Frame with old version still loads");
-        Check(restored->propertyInt("gain").value_or(-1) == 11, "Version-tolerant load keeps property value");
+        // 手工构造 v2 工具帧：引脚记录仍带“长度=0”的载荷槽，属性段为空。
+        // v3 已移除载荷槽，因此版本号决定记录布局，不能靠改版本字节来伪造旧帧。
+        agv::ByteBuffer payload;
+        agv::core::detail::WriteString(payload, "test-tool");
+        agv::core::detail::WriteString(payload, "v2-tool");
+        agv::core::detail::WriteString(payload, "v2-tool");
+        agv::core::detail::WriteU32(payload, 1);
+        agv::core::detail::WriteString(payload, "out");
+        agv::core::detail::WriteU8(payload, agv::core::detail::kPinRecordOutput);
+        const auto spec_bytes = agv::core::DataSpec::SingleInt().serializeToBytes();
+        agv::core::detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
+        agv::core::detail::WriteString(payload, "out-alias");
+        agv::core::detail::WriteU8(payload, 0);
+        agv::core::detail::WriteU8(payload, 0);
+        agv::core::detail::WriteU32(payload, 0); // v2 的空载荷槽
+        agv::core::detail::WriteU32(payload, 0); // link_count
+        agv::core::detail::WriteU32(payload, agv::core::detail::kPropertySegmentMagic);
+        agv::core::detail::WriteU32(payload, 0);
+        agv::core::detail::WriteU32(payload, agv::core::detail::kChildProcessSegmentMagic);
+        agv::core::detail::WriteU8(payload, 0);
+
+        agv::ByteBuffer frame;
+        agv::core::detail::WriteU32(frame, agv::core::detail::kToolFrameMagic);
+        agv::core::detail::WriteU32(frame, 2);
+        agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
+        frame.insert(frame.end(), payload.begin(), payload.end());
+
+        auto tool = std::make_shared<TestTool>("v2-tool", true);
+        Check(tool->loadBytes(frame.data(), frame.size()) == frame.size(), "v2 tool frame still loads");
+        auto* out_pin = tool->outputPin("out");
+        Check(out_pin != nullptr && out_pin->desc().alias == "out-alias", "v2 pin metadata survives load");
     }
 
     void TestSolutionTopologyRoundTrip()
@@ -842,6 +863,7 @@ namespace {
     void TestAbiVersionNegotiation()
     {
         Check(agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiV1), "Tool ABI accepts legacy v1");
+        Check(agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiV3), "Tool ABI accepts v3");
         Check(agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiCurrent), "Tool ABI accepts current version");
         Check(!agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiCurrent + 1), "Tool ABI rejects future version");
         Check(!agv::core::IsToolAbiVersionSupported(0), "Tool ABI rejects version zero");
@@ -851,13 +873,13 @@ namespace {
     {
         agv::core::PinMetaC c_pins[2] = {};
         c_pins[0].key = "in";
-        c_pins[0].pin_type = static_cast<int32_t>(agv::core::PinType::kInput);
+        c_pins[0].pin_type = static_cast<int32_t>(agv::core::PinDirection::kIn);
         c_pins[0].data_type = static_cast<int32_t>(agv::core::DataType::kFloat);
         c_pins[0].array_size = 3;
         c_pins[0].alias = "source";
         c_pins[0].optional = 1;
         c_pins[1].key = "out";
-        c_pins[1].pin_type = static_cast<int32_t>(agv::core::PinType::kOutput);
+        c_pins[1].pin_type = static_cast<int32_t>(agv::core::PinDirection::kOut);
 
         agv::core::ToolMetaC c_meta;
         c_meta.abi_version = agv::core::kToolAbiCurrent;
@@ -870,12 +892,16 @@ namespace {
         Check(meta.clsid == "meta-tool" && meta.name == "meta tool", "Metadata preserves identity");
         Check(meta.pins.size() == 2, "Metadata preserves pin count");
         const auto& first = meta.pins[0];
-        Check(first.key == "in" && first.pin_type == agv::core::PinType::kInput, "Pin key and type survive copy");
+        Check(first.key == "in" && first.direction == agv::core::PinDirection::kIn, "Pin key and direction survive copy");
         Check(first.data_type == agv::core::DataType::kFloat && first.array_size == 3, "Pin spec survives copy");
         Check(first.alias == "source" && first.optional && !first.deprecated, "Pin flags survive copy");
         // 立即拷贝语义：插件可复用 C 缓冲，已拷贝的 C++ 对象不受影响。
         c_pins[0].key = "mutated";
         Check(meta.pins[0].key == "in", "Copied metadata is detached from C buffer");
+        // 元数据只描述输入/输出：旧版 kProp=2 之类的值必须被拒绝。
+        c_pins[0].pin_type = 2;
+        Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects non-direction pin type");
+        c_pins[0].pin_type = static_cast<int32_t>(agv::core::PinDirection::kIn);
 
         // v3：属性清单同样立即拷贝，并带独立上限与空指针校验。
         agv::core::PropertyMetaC c_props[1] = {};
@@ -901,6 +927,21 @@ namespace {
         c_meta.properties = nullptr;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects null property array");
         c_meta.properties = c_props;
+
+        // v4：默认值走并列数组，不改变 properties 的数组步长。
+        const char* const c_defaults[] = {"7"};
+        c_meta.property_defaults = c_defaults;
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta), "v4 metadata copies property defaults");
+        Check(!meta.properties.empty() && meta.properties[0].default_text == "7",
+              "Property default text survives ABI copy");
+        // v3 结构体里没有该字段：降版本后必须忽略，不能越界读取。
+        c_meta.abi_version = agv::core::kToolAbiV3;
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(),
+              "v3 metadata ignores property defaults");
+        c_meta.abi_version = agv::core::kToolAbiCurrent;
+        c_meta.property_defaults = nullptr;
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(),
+              "Missing defaults leave default text empty");
 
         c_meta.pin_count = agv::core::kToolMetaMaxPins + 1;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects oversized pin count");
@@ -980,6 +1021,7 @@ namespace {
         Check(meta.name == "Constant Int Tool", "Plugin metadata carries display name");
         Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Plugin metadata lists pins and properties");
         Check(!meta.properties.empty() && meta.properties[0].key == "Value", "Plugin property metadata survives copy");
+        Check(!meta.properties.empty() && meta.properties[0].default_text == "7", "Plugin exposes property default text");
 
         auto tool = factory.createTool(clsid, "plugin-tool");
         Check(tool != nullptr, "Plugin creates tool instance");
@@ -1014,8 +1056,8 @@ namespace {
         bool has_input = false;
         bool has_output = false;
         for(const auto& pin : reflected){
-            has_input = has_input || pin.pin_type == agv::core::PinType::kInput;
-            has_output = has_output || pin.pin_type == agv::core::PinType::kOutput;
+            has_input = has_input || pin.direction == agv::core::PinDirection::kIn;
+            has_output = has_output || pin.direction == agv::core::PinDirection::kOut;
         }
         const auto reflected_props = tool->propertyMetadata();
         Check(has_input && has_output && reflected_props.size() == 1 && reflected_props.front().key == "gain",
@@ -1068,7 +1110,7 @@ int main()
     TestParallelLayersPropagateFailure();
     TestTopologySerializationRoundTrip();
     TestLegacyPropPinFrameMigration();
-    TestTopologyFrameAcceptsLegacyVersion();
+    TestTopologyFrameReadsV2Format();
     TestSolutionTopologyRoundTrip();
     TestTopologyFrameRejectsMalformed();
     TestPortableFrameHeaderAndEndian();

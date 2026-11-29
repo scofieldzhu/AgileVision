@@ -60,9 +60,13 @@ namespace agv::core {
             if(c_pin.key == nullptr){
                 return false;
             }
+            // 元数据只描述输入/输出：0/1 之外的值（例如旧版 kProp=2）一律拒绝。
+            if(c_pin.pin_type != static_cast<int32_t>(PinDirection::kIn) && c_pin.pin_type != static_cast<int32_t>(PinDirection::kOut)){
+                return false;
+            }
             PinMetadata pin;
             pin.key = c_pin.key;
-            pin.pin_type = static_cast<PinType>(c_pin.pin_type);
+            pin.direction = static_cast<PinDirection>(c_pin.pin_type);
             pin.data_type = static_cast<DataType>(c_pin.data_type);
             pin.subtype = c_pin.subtype;
             pin.array_size = c_pin.array_size;
@@ -92,6 +96,15 @@ namespace agv::core {
                 prop.array_size = c_prop.array_size;
                 prop.alias = c_prop.alias != nullptr ? c_prop.alias : "";
                 result.properties.push_back(std::move(prop));
+            }
+        }
+        // v4 追加的默认值数组：只有声明了 v4 才读取该字段，低版本结构体里没有它。
+        if(c_meta->abi_version >= kToolAbiV4 && c_meta->property_defaults != nullptr){
+            for(size_t i = 0; i < result.properties.size(); ++i){
+                const char* default_text = c_meta->property_defaults[i];
+                if(default_text != nullptr){
+                    result.properties[i].default_text = default_text;
+                }
             }
         }
         *out = std::move(result);

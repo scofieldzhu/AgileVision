@@ -41,14 +41,14 @@
 | `ProduceInfo` | `core/produce_info.h` | `pin`、`data_location`、`isNull`、`operator bool` |
 | `ToolLinkage` | `core/tool_linkage.h` | `producer`、`produce_pin_key`、`data_location`、`consumer`、`consume_pin_key`、`isValid` |
 
-## 公共类型（`namespace agv`）
+## 公共类型（`namespace agv::core`）
 
 | 类型 | 头文件 | 说明 |
 | --- | --- | --- |
 | `DataType` | `core/core_typedef.h` | `kUnk/kInt/kFloat/kString/kBytes/kImage` |
-| `PinType` | 同上 | `kInput/kOutput`（`kProp` 仅用于 v1 帧兼容） |
-| `PinKey` | 同上 | `std::string_view` |
-| `wkid_t` / `kNullId` | 同上 | 工作 ID 类型与空值 |
+| `PinDirection` | 同上 | `kIn/kOut`；属性不是引脚，不在此枚举内 |
+| `PinKey` | 同上 | `std::string` |
+| `WkId` / `kNullId` | 同上 | 工作 ID 类型与空值 |
 | `ByteBuffer` / `String` | `basic/basic_typedef.h` | 字节向量 / 字符串 |
 | `ImageData` | `basic/image_data.h` | 图像描述（packed） |
 | `StringProxy` | `basic/string_proxy.h` | 字符串封装、序列化、UID、转换 |

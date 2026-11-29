@@ -65,11 +65,11 @@ namespace agv::core {
         return 0;
     }
 
-    enum class PinType
+    /// @brief 引脚方向。属性不是引脚，不属于该枚举；帧内的记录类型见 serialization_frame.h。
+    enum class PinDirection
     {
-        kInput,
-        kOutput,
-        kProp
+        kIn,
+        kOut
     };
 
     /// @brief 引脚/属性的键。字典键由 std::map 自己的节点持有，调用方不再需要额外保管字符串。

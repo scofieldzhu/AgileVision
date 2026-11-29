@@ -37,11 +37,12 @@
 
 namespace agv::core {
 
-    /// @brief 插件 ABI 主版本：1 为旧三函数（无元数据），2 增加版本协商与 Pin 清单，3 增加属性清单。
+    /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值。
     constexpr int kToolAbiV1 = 1;
     constexpr int kToolAbiV2 = 2;
     constexpr int kToolAbiV3 = 3;
-    constexpr int kToolAbiCurrent = kToolAbiV3;
+    constexpr int kToolAbiV4 = 4;
+    constexpr int kToolAbiCurrent = kToolAbiV4;
     constexpr uint32_t kToolMetaMaxPins = 256;
     constexpr uint32_t kToolMetaMaxProperties = 256;
 
@@ -69,7 +70,7 @@ namespace agv::core {
     };
 
     /// @brief 一个工具的 C ABI 元数据；pins/properties 数组由插件持有，长度受上限约束。
-    /// property_count/properties 是 v3 追加字段：宿主只在 abi_version >= kToolAbiV3 时读取。
+    /// 追加字段均按 abi_version 做保护，宿主不会越界读取低版本插件的结构体。
     struct ToolMetaC
     {
         int32_t abi_version = kToolAbiV1;
@@ -79,13 +80,16 @@ namespace agv::core {
         const PinMetaC* pins = nullptr;
         uint32_t property_count = 0;
         const PropertyMetaC* properties = nullptr;
+        /// @brief v4 追加：与 properties 等长的默认值文本数组，可为空指针表示不提供。
+        /// 之所以用并列数组而不扩展 PropertyMetaC，是为了不改变该数组的步长、保住 v3 布局。
+        const char* const* property_defaults = nullptr;
     };
 
     /// @brief C++ 侧值语义 Pin 元数据，供 UI 自动生成配置界面使用。
     struct PinMetadata
     {
         std::string key;
-        PinType pin_type = PinType::kInput;
+        PinDirection direction = PinDirection::kIn;
         DataType data_type = DataType::kUnk;
         unsigned int subtype = 0;
         unsigned int array_size = 1;

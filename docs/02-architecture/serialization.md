@@ -57,10 +57,10 @@
 
 ### 6.4.1 拓扑帧格式
 
-所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=2`，读取端接受 `[1, 2]` 区间（v1 为属性写在引脚记录里的旧格式）。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
+所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=3`，读取端接受 `[1, 3]` 区间：v1 把属性写在引脚记录里，v2 属性独立成段但引脚记录仍保留载荷槽，v3 起引脚记录只含元数据（**引脚数据是瞬时值，不落盘**）。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
 
 - 字符串与字节段：`[uint32 长度][字节]`，长度超过 64 MiB 或超出剩余缓冲区即判为畸形。
-- 工具帧的 Pin 表（v2 起只含 input/output）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8][载荷字节段]`；载荷段在 v2 恒为空，只为保持记录布局与 v1 一致（v1 的 `kProp` 记录在此携带属性值）。
+- 工具帧的 Pin 表（只含输入/输出）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8]`。v1/v2 帧在该记录末尾还带一个 `[载荷字节段]`（v2 恒空，v1 用它存属性值），读取端按帧版本决定是否读它；v3 起彻底移除。
 - 工具帧的绑定表：`[consume_key][producer_iid][produce_pin_key][data_location:uint32]`，由所属 Process 在全部工具重建后统一调用 `setPinConnection` 重连。
 - 工具帧尾部的可选属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。v2 恒写（可为 0 条），v1 旧帧没有此段。
 - 工具帧尾部的可选子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`。

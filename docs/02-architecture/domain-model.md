@@ -97,11 +97,11 @@ Solution  ──unique_ptr──> Engine
 
 | 类型 | 关键成员 | 角色 |
 | --- | --- | --- |
-| `PinDesc`（值对象） | `DataSpec spec`、`String alias`、`bool deprecated`、`Tool* owner` | 三个引脚类**组合**持有的公共描述；无虚函数、无继承 |
+| `PinDesc`（值对象） | `DataSpec spec`、`String alias`、`bool deprecated`、`Tool* owner` | 两个引脚类**组合**持有的公共描述；无虚函数、无继承 |
 | `InputPin` | `bool optional_`、`ProduceInfo produce_info_` | 数据输入：只引用上游 OutputPin，本身不存数据 |
 | `OutputPin` | `DataBuffer data_buffer_`、`vector<InputPin*> consumers_` | 数据输出：数据的实际存储点，并登记下游输入引脚 |
 
-两个引脚类**互不继承**，接口按各自语义定义：只有 InputPin 有 `bind/unbind`，只有 OutputPin 有 `attach/detach/consumers`。二者通过组合共享 `PinDesc`（规格/别名/弃用/owner）。`Tool` 用两张类型化字典（`map<PinKey, shared_ptr<T>>`）分别持有，查找是一次 `map::find`，不需要 `getPinType()` 判定，也不需要 `dynamic_cast`。帧内的 `PinType` 字节仅作为序列化判别值与元数据分类（`kProp` 只用于读取 v1 旧帧），不再是类型体系的一环。
+两个引脚类**互不继承**，接口按各自语义定义：只有 InputPin 有 `bind/unbind`，只有 OutputPin 有 `attach/detach/consumers`。二者通过组合共享 `PinDesc`（规格/别名/弃用/owner）。`Tool` 用两张类型化字典（`map<PinKey, shared_ptr<T>>`）分别持有，查找是一次 `map::find`，不需要类型判定，也不需要 `dynamic_cast`。方向由 `PinDirection{kIn, kOut}` 表达；帧内的记录类型与方向解耦（0/1 是方向，2 只用于读取 v1 旧属性记录），不再是类型体系的一环。
 
 ### 3.7.1 属性（Property）
 
@@ -112,7 +112,7 @@ Solution  ──unique_ptr──> Engine
 - 校验与联动：`setPropertyValidator` 在写入前裁决（返回 false 则拒绝且原值不变），`setPropertyChangedHandler` 在写入成功后通知——子类据此裁剪取值、失效缓存或触发重算。两者是 `std::function` 而非虚函数：新增虚函数会破坏插件 vtable，扩展点优先走回调。
 - 复杂状态：`propertyBytes/setPropertyBytes` 提供 `kBytes` 属性的不透明存取，工具可把自己的结构编码进一个属性，框架只负责持久化与反射，不解释内容。
 - 反射：`propertyMetadata()` 返回 `PropertyMetadata`（key/类型/数组长度/别名/默认值文本），与 `pinMetadata()` 分表，供 UI 分别渲染「数据端口」与「参数面板」；默认值文本目前只在 C++ 侧提供（C ABI 尚未扩展该字段）。
-- 持久化：工具帧的 `PRPS` 段携带全部属性；v1 旧帧里写在 `kProp` 引脚记录中的值在加载时自动迁入属性表。默认值不落盘：它是工具类的声明属性，加载时只恢复当前值。
+- 持久化：工具帧的 `PRPS` 段携带全部属性；v1 旧帧里写在"属性引脚记录"（记录类型 2）中的值在加载时自动迁入属性表。默认值不落盘：它是工具类的声明属性，加载时只恢复当前值。
 
 ## 3.8 数据规格与数据缓冲
 

@@ -35,11 +35,11 @@
 
 ## 复合结构与工具函数
 
-`core_typedef.h`（`namespace agv` 根）定义：
+`core_typedef.h`（`namespace agv::core`）定义：
 
 - `enum class DataType`：`kUnk/kInt/kFloat/kString/kBytes/kImage`。
-- `enum class PinType`：`kInput/kOutput`（`kProp` 仅用于读取 v1 旧帧，不再产生该类型引脚）。
-- `using PinKey = std::string_view`、`wkid_t = uint32_t`、`wkid_list`、`kNullId = 0`。
+- `enum class PinDirection`：`kIn/kOut`；属性不是引脚，不在此枚举内（帧内记录类型见 `serialization_frame.h` 的 `kPinRecord*`）。
+- `using PinKey = std::string`、`WkId = uint32_t`、`WkIdList`、`kNullId = 0`。
 - `IsFundamentalType(DataType)`、`GetFundamentalTypeSize(DataType)`。
 - core 各类的前向声明与指针别名（`ToolSPtr/ToolPtr/ProcessPtr` 等）放在 `agv::core`。
 
