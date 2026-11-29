@@ -157,6 +157,7 @@ python tools/style_check.py source/agile_vision
 | `style_check.py` | 只读机械校验，退出码 0/1/2（无违规/有违规/目录不存在） | `python tools/style_check.py source/agile_vision` |
 | `style_fix.py` | 批量修复命名空间整块缩进（§5），从内到外加 4 空格 | `python tools/style_fix.py [根目录]` |
 | `style_fix_braces.py` | 批量修复控制流大括号（§8.2），从后往前插入 | `python tools/style_fix_braces.py [根目录]` |
+| `ci/run_ci.ps1` | 一键 CI：配置→构建→ctest→规范门禁（本地与 Actions 共用） | `powershell -File tools/ci/run_ci.ps1 -VcpkgRoot E:/Code/vcpkg` |
 
 `style_check.py` 主要规则 ID（以脚本实现为准）：`TAB`、`LONG`、`PRAGMA_ONCE`、`HEADER_USING_NS`、`NS_INDENT`、`SPACE_KW`、`NO_BRACE`/`BRACE_NEXT_LINE`/`BRACE_SAME_LINE`/`INLINE_NO_BRACE`、`MULTI_STMT`、`ELSE_SEPARATE`/`ELSE_IF_SEPARATE`、`COMMA_FIRST`、`OP_EOL`、`TERNARY_BREAK`、`LOG_CHINESE`、`PLATFORM_MACRO`、`TYPEDEF`、`ENUM_MEMBER`、`CONSTEXPR_NAME`。
 

@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: windows-${{ matrix.config }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Release, Debug]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\vcpkg\installed
+            C:\vcpkg\packages
+          key: vcpkg-spdlog-${{ runner.os }}-x64-v1
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          if(-not (Test-Path 'C:\vcpkg\vcpkg.exe')){
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
+            C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          }
+          C:\vcpkg\vcpkg.exe install spdlog:x64-windows
+
+      - name: Run CI
+        shell: pwsh
+        run: ./tools/ci/run_ci.ps1 -Configs ${{ matrix.config }} -VcpkgRoot C:/vcpkg -BuildDir build/ci -SkipInstall
+
+  style:
+    name: style
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Coding standard gate
+        run: python tools/style_check.py source/agile_vision

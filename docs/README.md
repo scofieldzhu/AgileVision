@@ -24,6 +24,7 @@
 | 开发 | [编码规范](05-development/coding-standard.md) | `CODING_STANDARD.md` 摘要与落地方式 |
 | 开发 | [质量工具链](05-development/quality-toolchain.md) | `tools/` 三个脚本的检查项与用法 |
 | 开发 | [扩展指南](05-development/extension-guide.md) | 新增工具、模块、序列化后端的操作路径 |
+| 开发 | [持续集成](05-development/ci.md) | `tools/ci/run_ci.ps1` 与 GitHub Actions 流水线 |
 | 参考 | [API 速查](06-reference/api-quick-reference.md) | 核心类型与接口的扁平索引 |
 | 参考 | [术语表](06-reference/glossary.md) | 缩写、概念、命名约定 |
 | 参考 | [已知问题与技术债](06-reference/known-issues.md) | 占位实现、疑似缺陷、演进方向 |
