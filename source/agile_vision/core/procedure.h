@@ -38,7 +38,7 @@ namespace agv::core {
     class AGV_CORE_API Procedure
     {
     public:
-        Bytes serializeToBytes()const;
+        ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从拓扑帧重建流程及其根过程工具。
         size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);

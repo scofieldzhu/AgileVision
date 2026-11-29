@@ -46,11 +46,11 @@ namespace agv {
         using reference = value_type&;
         using const_reference = const value_type&;
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
-            ByteVec payload;
+            ByteBuffer payload;
             detail::WriteScalar(payload, element_);
-            ByteVec framed;
+            ByteBuffer framed;
             detail::WriteFramedBytes(framed, detail::kElementProxyMagic, payload);
             return framed;
         }

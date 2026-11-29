@@ -60,12 +60,12 @@ namespace agv::core::detail {
     constexpr size_t kMaxFieldBytes = 64u * 1024u * 1024u;
 
     // 以下编码统一使用小端，避免宿主端序影响方案文件。
-    inline void WriteU32(Bytes& out, uint32_t v)
+    inline void WriteU32(ByteBuffer& out, uint32_t v)
     {
-        out.push_back(static_cast<char>(v & 0xFFu));
-        out.push_back(static_cast<char>((v >> 8) & 0xFFu));
-        out.push_back(static_cast<char>((v >> 16) & 0xFFu));
-        out.push_back(static_cast<char>((v >> 24) & 0xFFu));
+        out.push_back(static_cast<Byte>(v & 0xFFu));
+        out.push_back(static_cast<Byte>((v >> 8) & 0xFFu));
+        out.push_back(static_cast<Byte>((v >> 16) & 0xFFu));
+        out.push_back(static_cast<Byte>((v >> 24) & 0xFFu));
     }
 
     inline bool ReadU32(ConsBytePtr& cur, size_t& left, uint32_t& v)
@@ -83,9 +83,9 @@ namespace agv::core::detail {
         return true;
     }
 
-    inline void WriteU8(Bytes& out, uint8_t v)
+    inline void WriteU8(ByteBuffer& out, uint8_t v)
     {
-        out.push_back(static_cast<char>(v));
+        out.push_back(static_cast<Byte>(v));
     }
 
     inline bool ReadU8(ConsBytePtr& cur, size_t& left, uint8_t& v)
@@ -99,14 +99,16 @@ namespace agv::core::detail {
         return true;
     }
 
-    inline void WriteBytes(Bytes& out, const void* data, size_t size)
+    inline void WriteBytes(ByteBuffer& out, const void* data, size_t size)
     {
         WriteU32(out, static_cast<uint32_t>(size));
-        const auto* p = static_cast<const char*>(data);
-        out.insert(out.end(), p, p + size);
+        const auto* p = static_cast<const unsigned char*>(data);
+        for(size_t i = 0; i < size; ++i){
+            out.push_back(static_cast<Byte>(p[i]));
+        }
     }
 
-    inline bool ReadBytes(ConsBytePtr& cur, size_t& left, const char*& data, size_t& size)
+    inline bool ReadBytes(ConsBytePtr& cur, size_t& left, ConsBytePtr& data, size_t& size)
     {
         uint32_t len = 0;
         if(!ReadU32(cur, left, len) || len > kMaxFieldBytes || len > left){
@@ -119,23 +121,24 @@ namespace agv::core::detail {
         return true;
     }
 
-    inline void WriteString(Bytes& out, const std::string& s)
+    inline void WriteString(ByteBuffer& out, const std::string& s)
     {
         WriteBytes(out, s.data(), s.size());
     }
 
     inline bool ReadString(ConsBytePtr& cur, size_t& left, std::string& s)
     {
-        const char* data = nullptr;
+        ConsBytePtr data = nullptr;
         size_t len = 0;
         if(!ReadBytes(cur, left, data, len)){
             return false;
         }
-        s.assign(data, len);
+        const auto* chars = reinterpret_cast<const char*>(data);
+        s.assign(chars, len);
         return true;
     }
 
-    inline void WriteFrameHeader(Bytes& out, uint32_t magic, uint32_t payload_size)
+    inline void WriteFrameHeader(ByteBuffer& out, uint32_t magic, uint32_t payload_size)
     {
         WriteU32(out, magic);
         WriteU32(out, kTopologyVersion);

@@ -58,20 +58,20 @@ namespace agv::core {
         alias_ = s;
     }
 
-    Bytes Process::serializeToBytes() const
+    ByteBuffer Process::serializeToBytes() const
     {
         detail::TopologyContext ctx;
         return serializeToBytes(ctx);
     }
 
-    Bytes Process::serializeToBytes(detail::TopologyContext& ctx) const
+    ByteBuffer Process::serializeToBytes(detail::TopologyContext& ctx) const
     {
         if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
             AGV_LOG_ERROR("Process tree depth/node limit exceeded at iid:{}", iid_);
-            return Bytes();
+            return ByteBuffer();
         }
         ++ctx.node_count;
-        Bytes payload;
+        ByteBuffer payload;
         detail::WriteString(payload, iid_);
         detail::WriteString(payload, alias_);
         std::vector<ToolSPtr> valid_tools;
@@ -85,11 +85,11 @@ namespace agv::core {
         for(const auto& tool : valid_tools){
             const auto bytes = tool->serializeTree(ctx);
             if(bytes.empty()){
-                return Bytes();
+                return ByteBuffer();
             }
             detail::WriteBytes(payload, bytes.data(), bytes.size());
         }
-        Bytes out;
+        ByteBuffer out;
         detail::WriteFrameHeader(out, detail::kProcessFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
@@ -130,10 +130,10 @@ namespace agv::core {
         if(!detail::ReadU32(cur, left, tool_count)){
             return 0;
         }
-        std::vector<Bytes> tool_frames;
+        std::vector<ByteBuffer> tool_frames;
         tool_frames.reserve(tool_count);
         for(uint32_t i = 0; i < tool_count; ++i){
-            const char* data = nullptr;
+            ConsBytePtr data = nullptr;
             size_t data_size = 0;
             if(!detail::ReadBytes(cur, left, data, data_size)){
                 return 0;

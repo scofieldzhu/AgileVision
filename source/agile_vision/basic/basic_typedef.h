@@ -41,10 +41,10 @@ namespace agv {
     // ---------------------------------------------------------------------------
     // 基础字节类型
     // ---------------------------------------------------------------------------
-    using Byte = char;
+    using Byte = std::byte;
     using BytePtr = Byte*;
     using ConsBytePtr = const Byte*;
-    using ByteVec = std::vector<Byte>;
+    using ByteBuffer = std::vector<std::byte>;
 
     constexpr size_t kIntSize = sizeof(int);
     constexpr size_t kUIntSize = sizeof(unsigned int);
@@ -54,11 +54,9 @@ namespace agv {
     // 业务类型别名（合并自原 base_type_def.h）
     // ---------------------------------------------------------------------------
     using Time = uint64_t;
-    using Bytes = ByteVec;
-    using MultiBytes = std::vector<Bytes>;
+    using MultiByteBuffers = std::vector<ByteBuffer>;
     using String = std::string;
     using MultiString = std::vector<String>;
-
 }
 
 #endif // __agile_vision_basic_typedef_h__

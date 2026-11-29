@@ -120,7 +120,7 @@ namespace {
     {
         // 只有 count 字段且声明超大元素数的畸形输入必须被拒绝（返回 0），不得超大分配。
         unsigned int huge_count = 0xFFFFFFFFu;
-        std::vector<char> malformed(sizeof(huge_count));
+        agv::ByteBuffer malformed(sizeof(huge_count), agv::Byte{0});
         std::memcpy(malformed.data(), &huge_count, sizeof(huge_count));
         agv::VecProxy<int> proxy;
         auto used = proxy.loadBytes(malformed.data(), malformed.size());
@@ -161,7 +161,7 @@ namespace {
     void TestGlobalVariableMalformed()
     {
         const unsigned int bad_type = 99;
-        std::vector<char> bad(sizeof(bad_type));
+        agv::ByteBuffer bad(sizeof(bad_type), agv::Byte{0});
         std::memcpy(bad.data(), &bad_type, sizeof(bad_type));
         agv::core::GlobalVariable var(agv::core::GlobalVariable::DT_INT);
         Check(var.loadBytes(bad.data(), bad.size()) == 0, "GlobalVariable rejects invalid data type");
@@ -538,7 +538,7 @@ namespace {
     void TestLegacyPropPinFrameMigration()
     {
         // 手工构造 v1 工具帧：属性写在 kProp 引脚记录里（旧格式）。
-        agv::Bytes payload;
+        agv::ByteBuffer payload;
         agv::core::detail::WriteString(payload, "test-tool");
         agv::core::detail::WriteString(payload, "legacy");
         agv::core::detail::WriteString(payload, "legacy");
@@ -558,7 +558,7 @@ namespace {
         agv::core::detail::WriteU32(payload, agv::core::detail::kChildProcessSegmentMagic);
         agv::core::detail::WriteU8(payload, 0);
 
-        agv::Bytes frame;
+        agv::ByteBuffer frame;
         agv::core::detail::WriteU32(frame, agv::core::detail::kToolFrameMagic);
         agv::core::detail::WriteU32(frame, agv::core::detail::kTopologyMinVersion);
         agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
@@ -580,7 +580,7 @@ namespace {
         auto bytes = tool->serializeToBytes();
         Check(bytes.size() > 12, "Serialized tool frame is non-empty");
         // 版本字段低字节改回 v1：读取端应接受 [min, current] 区间内的帧。
-        bytes[4] = static_cast<char>(agv::core::detail::kTopologyMinVersion);
+        bytes[4] = static_cast<agv::Byte>(agv::core::detail::kTopologyMinVersion);
         auto restored = std::make_shared<TestTool>("ver2", true);
         Check(restored->loadBytes(bytes.data(), bytes.size()) == bytes.size(), "Frame with old version still loads");
         Check(restored->propertyInt("gain").value_or(-1) == 11, "Version-tolerant load keeps property value");
@@ -693,16 +693,16 @@ namespace {
     void TestTopologyFrameRejectsMalformed()
     {
         agv::core::Solution solution(2);
-        std::vector<char> truncated(8, 0);
+        agv::ByteBuffer truncated(8, agv::Byte{0});
         Check(solution.loadBytes(truncated.data(), truncated.size(), nullptr) == 0,
               "Frame rejects truncated header");
 
         auto bytes = solution.serializeToBytes();
-        bytes[4] = 99; // 版本字段低字节
+        bytes[4] = agv::Byte{99}; // 版本字段低字节
         Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0,
               "Frame rejects unsupported version");
-        bytes[4] = 1;
-        bytes[0] = 0; // 魔数字段低字节
+        bytes[4] = agv::Byte{1};
+        bytes[0] = agv::Byte{0}; // 魔数字段低字节
         Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0,
               "Frame rejects bad magic");
     }
@@ -727,17 +727,17 @@ namespace {
         auto bytes = src.serializeToBytes();
 
         auto bad_magic = bytes;
-        bad_magic[0] = 0;
+        bad_magic[0] = agv::Byte{0};
         agv::StringProxy dst_magic;
         Check(dst_magic.loadBytes(bad_magic.data(), bad_magic.size()) == 0, "StringProxy rejects bad magic");
 
         auto bad_version = bytes;
-        bad_version[4] = 9;
+        bad_version[4] = agv::Byte{9};
         agv::StringProxy dst_version;
         Check(dst_version.loadBytes(bad_version.data(), bad_version.size()) == 0, "StringProxy rejects bad version");
 
         auto with_tail = bytes;
-        with_tail.push_back(0);
+        with_tail.push_back(agv::Byte{0});
         agv::StringProxy dst_tail;
         const auto used = dst_tail.loadBytes(with_tail.data(), with_tail.size());
         Check(used == bytes.size() && dst_tail.stdStr() == "agile-vision",
@@ -751,7 +751,7 @@ namespace {
 
     void TestVecProxyRejectsOversizedCountInFrame()
     {
-        agv::ByteVec frame;
+        agv::ByteBuffer frame;
         agv::detail::WriteU32(frame, agv::detail::kVecProxyMagic);
         agv::detail::WriteU32(frame, agv::detail::kPortableStreamVersion);
         agv::detail::WriteU32(frame, 4);

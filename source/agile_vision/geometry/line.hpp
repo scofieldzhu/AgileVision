@@ -38,7 +38,7 @@ namespace agv {
     class Line 
     {
     public:
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             return ProxyCombine<PointType, PointType>::SerializeToBytes(p1_, p2_);
         }

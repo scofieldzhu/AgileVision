@@ -37,7 +37,7 @@ namespace agv {
     template <typename T, typename B, typename CB>
     concept IsSerializable = requires(T t1, const T t2, CB cb, size_t s)
     {
-        {t2.serializeToBytes()}->std::same_as<ByteVec>;
+        {t2.serializeToBytes()}->std::same_as<ByteBuffer>;
         {t1.loadBytes(cb, s)}->std::same_as<size_t>;
     };
 

@@ -52,12 +52,12 @@ namespace agv::core {
         std::optional<float> getFloatValue(size_t idx = 0)const;
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
         std::optional<std::string> getStringValue(size_t idx = 0)const;
-        std::optional<Bytes> getBytesValue(size_t idx = 0)const;
+        std::optional<ByteBuffer> getBytesValue(size_t idx = 0)const;
         explicit DataBufferSnapshot(const DataBuffer& src);
     private:
         DataSpec ds_;
-        Bytes fundamental_bytes_;
-        MultiBytes bytes_table_;
+        ByteBuffer fundamental_bytes_;
+        MultiByteBuffers bytes_table_;
         size_t value_size_ = 0;
         uint64_t version_ = 0;
     };
@@ -65,7 +65,7 @@ namespace agv::core {
     class AGV_CORE_API DataBuffer
     {
     public:
-        Bytes serializeToBytes()const;
+        ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         DataSpec dataSpec()const;
         size_t valueSize()const;
@@ -92,8 +92,8 @@ namespace agv::core {
         const char* getStringValue(size_t idx = 0)const;
         MultiString getAllStringValues()const;
         void setBytesValue(const Byte* bytes, size_t byte_size, size_t idx = 0);
-        std::optional<Bytes> getBytesValue(size_t idx = 0)const;
-        const MultiBytes& getAllBytesValues()const;
+        std::optional<ByteBuffer> getBytesValue(size_t idx = 0)const;
+        const MultiByteBuffers& getAllBytesValues()const;
         void updateModifyTime(Time t);
         Time lastModifyTime()const;
         /// @brief 当前数据版本；每次成功写入递增，可用于判断上游是否已更新。
@@ -108,8 +108,8 @@ namespace agv::core {
         // 内部辅助，调用方须已持有 io_mutex_。
         size_t getSize()const;
         DataSpec ds_;
-        Bytes fundamental_bytes_;
-        MultiBytes bytes_table_;
+        ByteBuffer fundamental_bytes_;
+        MultiByteBuffers bytes_table_;
         size_t value_size_ = 0;
         Time last_modify_time_ = 0;
         std::atomic_uint64_t version_{0};

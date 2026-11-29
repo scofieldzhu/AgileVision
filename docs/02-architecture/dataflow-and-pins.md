@@ -23,8 +23,8 @@
 | 成员 | 用途 |
 | --- | --- |
 | `DataSpec ds_` | 规格 |
-| `Bytes fundamental_bytes_` | `kInt/kFloat/kImage` 的连续原始字节 |
-| `MultiBytes bytes_table_` | `kString/kBytes` 的逐元素字节 |
+| `ByteBuffer fundamental_bytes_` | `kInt/kFloat/kImage` 的连续原始字节 |
+| `MultiByteBuffers bytes_table_` | `kString/kBytes` 的逐元素字节 |
 | `size_t value_size_` | 有效元素数 |
 | `Time last_modify_time_` | 最后修改时间 |
 | `atomic_uint64_t version_` | 数据版本，每次成功写入递增 |

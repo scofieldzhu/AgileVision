@@ -36,7 +36,7 @@ namespace agv::core {
 
     struct AGV_CORE_API DataSpec
     {
-        Bytes serializeToBytes()const;
+        ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         static DataSpec Single(DataType type){ return {type}; }
         static DataSpec SingleInt(){ return StaticArray(DataType::kInt); }

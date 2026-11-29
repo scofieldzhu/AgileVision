@@ -49,7 +49,7 @@ namespace agv::core {
         const_iterator begin()const{ return tools_.begin(); }
         iterator end(){ return tools_.end(); }
         const_iterator end()const{ return tools_.end(); }
-        Bytes serializeToBytes()const;
+        ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
         size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
@@ -87,7 +87,7 @@ namespace agv::core {
     private:
         friend class ProcessManager;
         friend class Tool;
-        Bytes serializeToBytes(detail::TopologyContext& ctx)const;
+        ByteBuffer serializeToBytes(detail::TopologyContext& ctx)const;
         void setManager(ProcessManager* t);
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
         ProcessManager* manager_ = nullptr;

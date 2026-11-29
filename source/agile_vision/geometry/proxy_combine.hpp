@@ -45,15 +45,15 @@ namespace agv {
         static_assert(IsSerializable<ProxyA, BytePtr, ConsBytePtr>);
         static_assert(IsSerializable<ProxyB, BytePtr, ConsBytePtr>);
 
-        static ByteVec SerializeToBytes(const ProxyA& pa, const ProxyB& pb)
+        static ByteBuffer SerializeToBytes(const ProxyA& pa, const ProxyB& pb)
         {
-            ByteVec bv_a = pa.serializeToBytes();
+            ByteBuffer bv_a = pa.serializeToBytes();
             auto bv_b = pb.serializeToBytes();
             std::copy(bv_b.begin(), bv_b.end(), std::back_inserter(bv_a));
             return bv_a;
         }
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             return SerializeToBytes(pa_, pb_);
         }
@@ -111,7 +111,7 @@ namespace agv {
         static_assert(IsSerializable<ProxyA, BytePtr, ConsBytePtr>);
         static_assert(IsSerializable<ProxyB, BytePtr, ConsBytePtr>);
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             return ProxyCombine<ProxyA, ProxyB, false>::SerializeToBytes(pa_, pb_);
         }

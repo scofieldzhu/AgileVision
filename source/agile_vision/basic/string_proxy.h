@@ -40,7 +40,7 @@ namespace agv {
     class AGV_BASIC_API StringProxy final
     {
     public:
-        ByteVec serializeToBytes()const;
+        ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         const std::string& stdStr()const { return stdstr_;  }
         static StringProxy NewUID();

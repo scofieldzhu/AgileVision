@@ -54,13 +54,13 @@ namespace agv {
         // 原生值数组的字节数，用于内存布局说明；序列化帧另含魔数头。
         static constexpr size_t kByteSize = sizeof(value_type) * kN;
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
-            ByteVec payload;
+            ByteBuffer payload;
             for(size_t i = 0; i < kN; ++i){
                 detail::WriteScalar(payload, arry_[i]);
             }
-            ByteVec framed;
+            ByteBuffer framed;
             detail::WriteFramedBytes(framed, detail::kArrayXMagic, payload);
             return framed;
         }

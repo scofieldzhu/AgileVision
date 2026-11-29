@@ -50,7 +50,7 @@ namespace agv::detail {
     constexpr uint32_t kDataBufferMagic = 0x42544144;      // "DATB"
     constexpr uint32_t kGlobalVariableMagic = 0x56424C47;  // "GLBV"
 
-    inline void WriteU8(ByteVec& out, uint8_t v)
+    inline void WriteU8(ByteBuffer& out, uint8_t v)
     {
         out.push_back(static_cast<Byte>(v));
     }
@@ -66,7 +66,7 @@ namespace agv::detail {
         return true;
     }
 
-    inline void WriteU16(ByteVec& out, uint16_t v)
+    inline void WriteU16(ByteBuffer& out, uint16_t v)
     {
         for(size_t i = 0; i < 2; ++i){
             out.push_back(static_cast<Byte>((v >> (8 * i)) & 0xFFu));
@@ -89,7 +89,7 @@ namespace agv::detail {
         return true;
     }
 
-    inline void WriteU32(ByteVec& out, uint32_t v)
+    inline void WriteU32(ByteBuffer& out, uint32_t v)
     {
         for(size_t i = 0; i < 4; ++i){
             out.push_back(static_cast<Byte>((v >> (8 * i)) & 0xFFu));
@@ -112,7 +112,7 @@ namespace agv::detail {
         return true;
     }
 
-    inline void WriteU64(ByteVec& out, uint64_t v)
+    inline void WriteU64(ByteBuffer& out, uint64_t v)
     {
         for(size_t i = 0; i < 8; ++i){
             out.push_back(static_cast<Byte>((v >> (8 * i)) & 0xFFu));
@@ -137,7 +137,7 @@ namespace agv::detail {
 
     // 标量统一按固定字节数小端写出；浮点通过 bit_cast 保持位模式一致。
     template <typename T>
-    void WriteScalar(ByteVec& out, T v)
+    void WriteScalar(ByteBuffer& out, T v)
     {
         static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
         static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8,
@@ -209,18 +209,39 @@ namespace agv::detail {
         return true;
     }
 
-    inline void AppendBytes(ByteVec& out, const ByteVec& in)
+    // std::byte 不属算术类型，作为单字节标量单独支持。
+    inline void WriteScalar(ByteBuffer& out, Byte v)
+    {
+        out.push_back(v);
+    }
+
+    inline bool ReadScalar(ConsBytePtr& cur, size_t& left, Byte& v)
+    {
+        if(left < 1){
+            return false;
+        }
+        v = *cur;
+        ++cur;
+        --left;
+        return true;
+    }
+
+    inline void AppendBytes(ByteBuffer& out, const ByteBuffer& in)
     {
         out.insert(out.end(), in.begin(), in.end());
     }
 
-    inline void AppendBytes(ByteVec& out, ConsBytePtr data, size_t size)
+    // 接受任意对象指针，便于追加 char/std::byte 等来源的原始数据而不丢失字节值。
+    inline void AppendBytes(ByteBuffer& out, const void* data, size_t size)
     {
-        out.insert(out.end(), data, data + size);
+        const auto* bytes = static_cast<const unsigned char*>(data);
+        for(size_t i = 0; i < size; ++i){
+            out.push_back(static_cast<Byte>(bytes[i]));
+        }
     }
 
     // 统一帧头：[magic:u32][version:u32][payload_size:u32]，字段均为小端。
-    inline void WriteFramedBytes(ByteVec& out, uint32_t magic, const ByteVec& payload)
+    inline void WriteFramedBytes(ByteBuffer& out, uint32_t magic, const ByteBuffer& payload)
     {
         WriteU32(out, magic);
         WriteU32(out, kPortableStreamVersion);

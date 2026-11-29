@@ -61,15 +61,15 @@ namespace agv::core {
     {
     }
 
-    Bytes Solution::serializeToBytes() const
+    ByteBuffer Solution::serializeToBytes() const
     {
-        Bytes payload;
+        ByteBuffer payload;
         detail::WriteU32(payload, static_cast<uint32_t>(procedure_list_.size()));
         for(const auto& procedure : procedure_list_){
             const auto bytes = procedure->serializeToBytes();
             detail::WriteBytes(payload, bytes.data(), bytes.size());
         }
-        Bytes out;
+        ByteBuffer out;
         detail::WriteFrameHeader(out, detail::kSolutionFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
@@ -98,7 +98,7 @@ namespace agv::core {
         std::vector<ProcedureUPtr> restored;
         restored.reserve(procedure_count);
         for(uint32_t i = 0; i < procedure_count; ++i){
-            const char* data = nullptr;
+            ConsBytePtr data = nullptr;
             size_t data_size = 0;
             if(!detail::ReadBytes(cur, left, data, data_size)){
                 return 0;

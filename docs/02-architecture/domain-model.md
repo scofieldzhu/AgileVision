@@ -117,8 +117,8 @@ Solution  ──unique_ptr──> Engine
 **DataSpec**（`struct`）：`DataType major_type`（`kUnk/kInt/kFloat/kString/kBytes/kImage`）、`unsigned int subtype`、`unsigned int arry_size`（0 表示动态长度）。静态工厂 `Single* / StaticArray / DynamicArray`；`compatibleWith()` 要求三个字段**完全相等**。
 
 **DataBuffer**：按 DataSpec 存储实际数据。
-- `Bytes fundamental_bytes_`：连续存储 `kInt/kFloat/kImage`。
-- `MultiBytes bytes_table_`：逐元素存储 `kString/kBytes`。
+- `ByteBuffer fundamental_bytes_`：连续存储 `kInt/kFloat/kImage`。
+- `MultiByteBuffers bytes_table_`：逐元素存储 `kString/kBytes`。
 - 类型化 API：`setIntValue/getIntValue/getIntPointer`、`setFloatValue/...`、`setImageValue/...`、`setStringValue/...`、`setBytesValue/...`、`resize`（仅动态数组）、`erase`、`valueSize`。
 - 所有读写先校验类型与索引，失败记 `AGV_LOG_ERROR` 并返回空/`nullopt`。
 

@@ -316,12 +316,12 @@ namespace agv {
         return StringProxy(convertNumberToString(val));
     }
 
-    ByteVec StringProxy::serializeToBytes()const
+    ByteBuffer StringProxy::serializeToBytes()const
     {
-        ByteVec payload;
+        ByteBuffer payload;
         detail::WriteU32(payload, static_cast<uint32_t>(stdstr_.size()));
         detail::AppendBytes(payload, stdstr_.data(), stdstr_.size());
-        ByteVec framed;
+        ByteBuffer framed;
         detail::WriteFramedBytes(framed, detail::kStringProxyMagic, payload);
         return framed;
     }
@@ -342,7 +342,8 @@ namespace agv {
         if(required_size == 0){
             stdstr_.clear();
         }else{
-            stdstr_.assign(cur, cur + required_size);
+            const auto* chars = reinterpret_cast<const char*>(cur);
+            stdstr_.assign(chars, chars + required_size);
             cur += required_size;
             left -= required_size;
         }

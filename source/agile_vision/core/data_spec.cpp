@@ -35,7 +35,7 @@ namespace agv::core {
         using Arry3u = agv::ArrayX<unsigned int, 3>;
     }
 
-    Bytes DataSpec::serializeToBytes() const
+    ByteBuffer DataSpec::serializeToBytes() const
     {
         Arry3u arry_d = {(unsigned int)major_type, subtype, arry_size};
         return arry_d.serializeToBytes();

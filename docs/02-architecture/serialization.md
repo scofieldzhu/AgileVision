@@ -15,7 +15,7 @@
 
 | 函数 | 签名 | 语义 |
 | --- | --- | --- |
-| 序列化 | `ByteVec serializeToBytes() const` | 返回完整字节流 |
+| 序列化 | `ByteBuffer serializeToBytes() const` | 返回完整字节流 |
 | 反序列化 | `size_t loadBytes(ConsBytePtr buffer, size_t size)` | 返回**已消费字节数**，失败返回 0 |
 
 `loadBytes` 返回消费字节数是整套协议可组合的关键：外层按顺序调用各成员的 `loadBytes` 并用返回值推进缓冲区指针。

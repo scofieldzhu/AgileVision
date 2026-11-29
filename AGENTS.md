@@ -78,7 +78,7 @@ Solution（方案）
 
 ### 4.2 命名空间与导出
 
-- `agv` 根：basic/geometry/system 全部类型（`Bytes`/`String`/`Time`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE`。
+- `agv` 根：basic/geometry/system 全部类型（`ByteBuffer`/`String`/`Time`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE`。
 - `agv::core`：公共类型 `DataType`/`PinType`/`PinKey`/`WkId`/`kNullId`（见 `core/core_typedef.h`）与 `Solution`、`Procedure`、`Process`、`Tool`、`InputPin`/`OutputPin`（互不继承）、`PinDesc`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`Engine` 等。**`PinKey` 在 `agv::core`，不在 `agv` 根**。
 - `agv::stdtool`：`StringProcessTool`、`WaitProcessTool` 等标准工具。
 - 导出宏层级：`cross_platform.h`（平台宏）→ `export_macro.h`（`AGV_WIN_DLL_*` 基础宏）→ 各 `*_export.h`（`AGV_*_API`），全部 `AGV_` 前缀。
@@ -194,7 +194,7 @@ python tools/style_check.py source/agile_vision
 - 提交 `7e1a82b`「完善序列化与执行调度，补全 §8.2 门禁并全盘修复控制流格式」已入本地 `main`，**未推送**；其后还有一批「类型名去 `Agv` 前缀」等改动（约 34 个文件）尚未提交。动手前先 `git status` 核实。
 - 机械门禁当前 0 违规；但存在已知盲区需人工覆盖：`}else` + 换行 `{` 形态（正则只匹配行首 `else`）、裸 `|`/`<<` 跨行（`OP_EOL` 未覆盖）、guard 带路径前缀、`.hpp` 用 `_h__`、缺 `Creator:` 头、错误日志缺上下文等。详见 `docs/06-reference/code-review-2026-11-28.md` 与 `known-issues.md`。
 - 已知技术债：`package` 为占位模块；`data_buffer.cpp` 部分 const 读路径无锁；`dynamic_library_loader.cpp` / `array_x.hpp` 用异常做流程控制；`CODING_STANDARD.md` 中普通函数命名口径与全库 camelCase 存在待确认冲突；`install/include` 头文件可能滞后于源码类型改名，需重新 `cmake --install` 同步。
-- 外部插件若引用旧 C ABI 类型名（`AgvBytes`→`Bytes` 等）需同步新名（C ABI 结构体仅改名，布局不变）。
+- 外部插件若引用旧 C ABI 类型名（`AgvBytes`→`ByteBuffer` 等）需同步新名（C ABI 结构体仅改名，布局不变）。
 - 本轮已完成三次结构改造：第 14 组引脚去继承化（删 `ToolPin`/`ConsumeInfo`）、第 15 组属性体系（`PropPin` → `declareProperty` + `property*`，拓扑帧 v2/`PRPS` 段，ABI v3）、第 16 组键生命周期与插件闭环（`PinKey` 改 `std::string`、示例插件 `sample_tool` + 端到端测试）。详见 `docs/06-reference/known-issues.md` 第 14–16 组。
 
 ---

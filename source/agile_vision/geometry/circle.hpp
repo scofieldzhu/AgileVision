@@ -42,7 +42,7 @@ namespace agv {
         using point_type = ArrayX<value_type, 2>;
         using float_proxy = ElementProxy<float, false>;
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             float_proxy fp(radius_);
             return ProxyCombine<point_type, float_proxy>::SerializeToBytes(center_, fp);

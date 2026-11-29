@@ -49,9 +49,9 @@ namespace agv::core {
     {
     }
 
-    Bytes GlobalVariable::serializeToBytes() const
+    ByteBuffer GlobalVariable::serializeToBytes() const
     {
-        Bytes payload;
+        ByteBuffer payload;
         agv::detail::WriteU32(payload, static_cast<uint32_t>(data_type_));
         if(data_type_ == DT_BOOLEAN){
             const auto* val = std::any_cast<bool>(&value_);
@@ -69,7 +69,7 @@ namespace agv::core {
             proxy = str_value;
             agv::detail::AppendBytes(payload, proxy.serializeToBytes());
         }
-        Bytes framed;
+        ByteBuffer framed;
         agv::detail::WriteFramedBytes(framed, agv::detail::kGlobalVariableMagic, payload);
         return framed;
     }

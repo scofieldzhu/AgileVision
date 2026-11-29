@@ -49,7 +49,7 @@
 | `PinType` | 同上 | `kInput/kOutput`（`kProp` 仅用于 v1 帧兼容） |
 | `PinKey` | 同上 | `std::string_view` |
 | `wkid_t` / `kNullId` | 同上 | 工作 ID 类型与空值 |
-| `Bytes` / `String` | `basic/basic_typedef.h` | 字节向量 / 字符串 |
+| `ByteBuffer` / `String` | `basic/basic_typedef.h` | 字节向量 / 字符串 |
 | `ImageData` | `basic/image_data.h` | 图像描述（packed） |
 | `StringProxy` | `basic/string_proxy.h` | 字符串封装、序列化、UID、转换 |
 | `Timestamp` / `TimeTracker` | `basic/time_util.h` | 原子计数 / 计时器 |

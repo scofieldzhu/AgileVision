@@ -48,15 +48,15 @@ namespace agv::core {
     {
     }
 
-    Bytes Procedure::serializeToBytes() const
+    ByteBuffer Procedure::serializeToBytes() const
     {
-        Bytes payload;
+        ByteBuffer payload;
         detail::WriteString(payload, iid_);
         detail::WriteString(payload, alias_);
         detail::WriteU8(payload, active_run_ ? 1 : 0);
         const auto process_bytes = root_->serializeToBytes();
         detail::WriteBytes(payload, process_bytes.data(), process_bytes.size());
-        Bytes out;
+        ByteBuffer out;
         detail::WriteFrameHeader(out, detail::kProcedureFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
@@ -81,7 +81,7 @@ namespace agv::core {
         std::string loaded_iid;
         std::string loaded_alias;
         uint8_t active = 0;
-        const char* process_data = nullptr;
+        ConsBytePtr process_data = nullptr;
         size_t process_size = 0;
         if(!detail::ReadString(cur, left, loaded_iid)){
             return 0;

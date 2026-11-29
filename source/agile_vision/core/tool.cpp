@@ -43,12 +43,12 @@ namespace agv::core {
         /// @brief 写入一条引脚记录：key、类型、规格、别名、弃用/可选标记与类型私有载荷。
         /// 私有载荷对 input/output 恒为空，但长度前缀必须保留，帧布局才与读取端一致。
         void WritePinRecord(
-            Bytes& payload,
+            ByteBuffer& payload,
             const PinKey& key,
             PinType type,
             const PinDesc& desc,
             bool optional,
-            const Bytes& extra_bytes)
+            const ByteBuffer& extra_bytes)
         {
             detail::WriteString(payload, String(key));
             detail::WriteU8(payload, static_cast<uint8_t>(type));
@@ -61,7 +61,7 @@ namespace agv::core {
         }
 
         /// @brief 写入一条属性记录：key、规格、别名与值载荷。属性不属于引脚表。
-        void WritePropertyRecord(Bytes& payload, const PinKey& key, const PropertyDesc& desc, const Bytes& value_bytes)
+        void WritePropertyRecord(ByteBuffer& payload, const PinKey& key, const PropertyDesc& desc, const ByteBuffer& value_bytes)
         {
             detail::WriteString(payload, String(key));
             const auto spec_bytes = desc.spec.serializeToBytes();
@@ -150,20 +150,20 @@ namespace agv::core {
         return metadata_list;
     }
 
-    Bytes Tool::serializeToBytes() const
+    ByteBuffer Tool::serializeToBytes() const
     {
         detail::TopologyContext ctx;
         return serializeTree(ctx);
     }
 
-    Bytes Tool::serializeTree(detail::TopologyContext& ctx) const
+    ByteBuffer Tool::serializeTree(detail::TopologyContext& ctx) const
     {
         if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
             AGV_LOG_ERROR("Tool tree depth/node limit exceeded at iid:{}", iid_);
-            return Bytes();
+            return ByteBuffer();
         }
         ++ctx.node_count;
-        Bytes payload;
+        ByteBuffer payload;
         detail::WriteString(payload, getClsGuid());
         detail::WriteString(payload, iid_);
         detail::WriteString(payload, name_);
@@ -171,12 +171,12 @@ namespace agv::core {
         detail::WriteU32(payload, static_cast<uint32_t>(pin_count));
         for(const auto& kv : input_pins_){
             if(kv.second != nullptr){
-                WritePinRecord(payload, kv.first, PinType::kInput, kv.second->desc(), kv.second->optional(), Bytes());
+                WritePinRecord(payload, kv.first, PinType::kInput, kv.second->desc(), kv.second->optional(), ByteBuffer());
             }
         }
         for(const auto& kv : output_pins_){
             if(kv.second != nullptr){
-                WritePinRecord(payload, kv.first, PinType::kOutput, kv.second->desc(), false, Bytes());
+                WritePinRecord(payload, kv.first, PinType::kOutput, kv.second->desc(), false, ByteBuffer());
             }
         }
         const auto linkages = collectPinLinkages();
@@ -205,15 +205,15 @@ namespace agv::core {
             detail::WriteU32(payload, static_cast<uint32_t>(manager->size()));
             ++ctx.depth;
             for(const auto& child : *manager){
-                const auto child_bytes = child == nullptr ? Bytes() : child->serializeToBytes(ctx);
+                const auto child_bytes = child == nullptr ? ByteBuffer() : child->serializeToBytes(ctx);
                 if(child_bytes.empty()){
-                    return Bytes();
+                    return ByteBuffer();
                 }
                 detail::WriteBytes(payload, child_bytes.data(), child_bytes.size());
             }
             --ctx.depth;
         }
-        Bytes out;
+        ByteBuffer out;
         detail::WriteFrameHeader(out, detail::kToolFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
@@ -288,8 +288,8 @@ namespace agv::core {
             uint8_t type = 0;
             uint8_t deprecated = 0;
             uint8_t optional = 0;
-            const char* spec_data = nullptr;
-            const char* prop_data = nullptr;
+            ConsBytePtr spec_data = nullptr;
+            ConsBytePtr prop_data = nullptr;
             size_t spec_size = 0;
             size_t prop_size = 0;
             if(!detail::ReadString(cur, left, key)){
@@ -398,8 +398,8 @@ namespace agv::core {
                 for(uint32_t i = 0; i < property_count; ++i){
                     std::string prop_key;
                     std::string prop_alias;
-                    const char* spec_data = nullptr;
-                    const char* value_data = nullptr;
+                    ConsBytePtr spec_data = nullptr;
+                    ConsBytePtr value_data = nullptr;
                     size_t spec_size = 0;
                     size_t value_size = 0;
                     if(!detail::ReadString(cur, left, prop_key)){
@@ -442,10 +442,10 @@ namespace agv::core {
                     if(child_count > detail::kMaxTreeNodes){
                         return 0;
                     }
-                    std::vector<Bytes> child_frames;
+                    std::vector<ByteBuffer> child_frames;
                     child_frames.reserve(child_count);
                     for(uint32_t i = 0; i < child_count; ++i){
-                        const char* data = nullptr;
+                        ConsBytePtr data = nullptr;
                         size_t data_size = 0;
                         if(!detail::ReadBytes(cur, left, data, data_size)){
                             return 0;

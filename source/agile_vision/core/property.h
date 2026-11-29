@@ -45,7 +45,7 @@ namespace agv::core {
     class AGV_CORE_API ToolProperty
     {
     public:
-        Bytes serializeToBytes()const;
+        ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         const PropertyDesc& desc()const{ return desc_; }
         PropertyDesc& mutableDesc(){ return desc_; }

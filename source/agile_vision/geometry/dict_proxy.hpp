@@ -58,7 +58,7 @@ namespace agv {
         using map_reference = std::map<K, V>&;
         using const_map_reference = const std::map<K, V>&;
 
-        static ByteVec SerializeToBytes(const_map_reference map)
+        static ByteBuffer SerializeToBytes(const_map_reference map)
         {
             key_vec_proxy_type keys;
             value_vec_proxy_type values;
@@ -66,16 +66,16 @@ namespace agv {
                 keys.mutableData().push_back(kv.first);
                 values.mutableData().push_back(kv.second);
             }
-            ByteVec payload;
+            ByteBuffer payload;
             detail::WriteU32(payload, static_cast<uint32_t>(map.size()));
             detail::AppendBytes(payload, keys.serializeToBytes());
             detail::AppendBytes(payload, values.serializeToBytes());
-            ByteVec framed;
+            ByteBuffer framed;
             detail::WriteFramedBytes(framed, detail::kDictProxyMagic, payload);
             return framed;
         }
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             return SerializeToBytes(map_);
         }
@@ -163,7 +163,7 @@ namespace agv {
         using map_reference = std::map<K, V>&;
         using const_map_reference = const std::map<K, V>&;
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             return DictProxy<K, V, false>::SerializeToBytes(map_);
         }

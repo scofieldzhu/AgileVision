@@ -59,9 +59,9 @@ namespace agv::core {
     {
     public:
         inline static const PinKey kStatusPinKey{"Status"};
-        virtual Bytes serializeToBytes()const;
+        virtual ByteBuffer serializeToBytes()const;
         /// @brief 递归序列化入口：附带子过程树，ctx 用于深度/节点防护。
-        Bytes serializeTree(detail::TopologyContext& ctx)const;
+        ByteBuffer serializeTree(detail::TopologyContext& ctx)const;
         virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 加载完整拓扑帧；绑定关系输出到 bindings，由所属 Process 统一重连。
         size_t loadTopologyBytes(ConsBytePtr buffer, size_t size, std::vector<PinBinding>* bindings);

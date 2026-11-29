@@ -40,7 +40,7 @@ namespace agv::core {
     {
     }
 
-    Bytes ToolProperty::serializeToBytes() const
+    ByteBuffer ToolProperty::serializeToBytes() const
     {
         return data_buffer_.serializeToBytes();
     }

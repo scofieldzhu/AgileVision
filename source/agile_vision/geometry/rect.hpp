@@ -43,13 +43,13 @@ namespace agv {
         // 原生字段占位字节数（不含帧头），仅用于说明内存布局，不参与解析。
         static constexpr size_t kByteSize = point_type::kByteSize + size_type::kByteSize + kFloatSize;
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
-            ByteVec payload;
+            ByteBuffer payload;
             detail::AppendBytes(payload, lt_.serializeToBytes());
             detail::AppendBytes(payload, size_.serializeToBytes());
             detail::WriteScalar(payload, angle_);
-            ByteVec framed;
+            ByteBuffer framed;
             detail::WriteFramedBytes(framed, detail::kRectMagic, payload);
             return framed;
         }

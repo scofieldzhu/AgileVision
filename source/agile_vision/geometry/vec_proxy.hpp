@@ -41,8 +41,12 @@ namespace agv {
     template <class E>
     concept VecProxySerializableMember = VecMemberSerializable<E, BytePtr, ConsBytePtr> && !std::same_as<E, StringProxy>;
 
+    // std::byte 与算术类型一样按单字节标量编码。
     template <class E>
-    concept VecProxyMember = VecProxySerializableMember<E> || std::is_arithmetic_v<E> || std::same_as<E, std::string>;
+    concept VecProxyScalar = std::is_arithmetic_v<E> || std::same_as<E, Byte>;
+
+    template <class E>
+    concept VecProxyMember = VecProxySerializableMember<E> || VecProxyScalar<E> || std::same_as<E, std::string>;
 
     template <class E, bool Ref = false>
     class VecProxy;
@@ -55,7 +59,7 @@ namespace agv {
         using element_reference = E&;
         static constexpr bool kRef = false;
         static constexpr bool kIsPointer = std::is_pointer_v<E>;
-        static constexpr bool kPlainElement = !std::is_arithmetic_v<element_type> && !std::same_as<element_type, std::string>;
+        static constexpr bool kPlainElement = !VecProxyScalar<element_type> && !std::same_as<element_type, std::string>;
         static_assert(VecProxyMember<element_type>, "E is not allowed element type for VecProxy!");
         static_assert(!kIsPointer || kPlainElement, "E is not allowed element type for VecProxy!");
         using list_type = std::vector<E>;
@@ -63,11 +67,11 @@ namespace agv {
         using list_const_reference = const std::vector<E>&;
         using default_creator = DefaultCreator<E>;
 
-        static ByteVec SerializeToBytes(list_const_reference list)
+        static ByteBuffer SerializeToBytes(list_const_reference list)
         {
-            ByteVec payload;
+            ByteBuffer payload;
             detail::WriteU32(payload, static_cast<uint32_t>(list.size()));
-            if constexpr(std::is_arithmetic_v<element_type>){
+            if constexpr(VecProxyScalar<element_type>){
                 for(const auto& element : list){
                     detail::WriteScalar(payload, element);
                 }
@@ -88,12 +92,12 @@ namespace agv {
                     }
                 }
             }
-            ByteVec framed;
+            ByteBuffer framed;
             detail::WriteFramedBytes(framed, detail::kVecProxyMagic, payload);
             return framed;
         }
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             return SerializeToBytes(list_);
         }
@@ -112,7 +116,7 @@ namespace agv {
                 return 0;
             }
             list.clear();
-            if constexpr(std::is_arithmetic_v<element_type>){
+            if constexpr(VecProxyScalar<element_type>){
                 if(element_count > left / sizeof(element_type)){
                     return 0;
                 }
@@ -190,7 +194,7 @@ namespace agv {
         using list_reference = std::vector<E>&;
         using list_const_reference = const std::vector<E>&;
 
-        ByteVec serializeToBytes()const
+        ByteBuffer serializeToBytes()const
         {
             return false_type::SerializeToBytes(list_);
         }
