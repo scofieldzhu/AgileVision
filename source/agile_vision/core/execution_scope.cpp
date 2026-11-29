@@ -54,6 +54,21 @@ namespace agv::core {
         parent_ = std::move(parent);
     }
 
+    void LoopControl::requestBreak()
+    {
+        break_.store(true, std::memory_order_release);
+    }
+
+    bool LoopControl::breakRequested() const
+    {
+        return break_.load(std::memory_order_acquire);
+    }
+
+    void LoopControl::reset()
+    {
+        break_.store(false, std::memory_order_release);
+    }
+
     bool ExecutionScope::isExpired() const
     {
         return has_deadline && std::chrono::steady_clock::now() >= deadline;
@@ -77,6 +92,11 @@ namespace agv::core {
     bool CurrentScopeCancelled()
     {
         return g_current_scope != nullptr && g_current_scope->isCancelled();
+    }
+
+    LoopControl* CurrentLoopControl()
+    {
+        return g_current_scope != nullptr ? g_current_scope->loop.get() : nullptr;
     }
 
     namespace detail

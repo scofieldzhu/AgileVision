@@ -53,6 +53,19 @@ namespace agv::core {
         std::shared_ptr<AbortToken> parent_;
     };
 
+    /// @brief 循环控制：LoopProcessTool 为每次迭代创建，BreakTool 置位、循环体消费。
+    /// 嵌套循环各自持有一份，Break 只影响最近一层。
+    class AGV_CORE_API LoopControl
+    {
+    public:
+        void requestBreak();
+        bool breakRequested()const;
+        void reset();
+
+    private:
+        std::atomic_bool break_{false};
+    };
+
     /// @brief 一次执行的上下文：引擎、根工作号、取消令牌与可选截止时间。
     /// 由 Engine::commit / syncRunProcess 创建，沿执行路径显式下传；子过程复用父 scope。
     struct AGV_CORE_API ExecutionScope
@@ -60,6 +73,8 @@ namespace agv::core {
         Engine* engine = nullptr;
         WkId root_work_id = kNullId;
         std::shared_ptr<AbortToken> abort;
+        /// @brief 当前迭代的循环控制；不在循环内时为 nullptr。
+        std::shared_ptr<LoopControl> loop;
         bool has_deadline = false;
         std::chrono::steady_clock::time_point deadline{};
         bool isExpired()const;
@@ -72,6 +87,8 @@ namespace agv::core {
     AGV_CORE_API Engine* CurrentEngine();
     /// @brief 当前 scope 是否已取消；没有 scope 时返回 false。
     AGV_CORE_API bool CurrentScopeCancelled();
+    /// @brief 当前迭代的循环控制；不在循环内时返回 nullptr。
+    AGV_CORE_API LoopControl* CurrentLoopControl();
 
     namespace detail
     {

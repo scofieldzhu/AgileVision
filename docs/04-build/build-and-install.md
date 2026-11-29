@@ -72,7 +72,6 @@ Agent shell 注意事项：若环境同时存在 `HTTPS_PROXY/https_proxy` 大�
 | --- | --- | --- |
 | `AGV_BUILD_TESTS` | ON | 是否构建 `agv_demo` 演示程序与 `agv_smoke_test` |
 | `AGV_REQUIRE_PROTOBUF` | OFF | Protobuf 缺失时是否使配置失败 |
-| `AGV_SERIALIZER_BACKEND` | `proxy` | 序列化后端：`proxy`（内嵌几何代理，默认）/ `protobuf`（预留未实现，会告警并回退） |
 
 **消费安装后的库**：
 

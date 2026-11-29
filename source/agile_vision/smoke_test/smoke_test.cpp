@@ -51,6 +51,9 @@
 #include "agile_vision/core/solution.h"
 #include "agile_vision/core/relationship_network.h"
 #include "agile_vision/core/execution_scope.h"
+#include "agile_vision/stdtool/break_tool.h"
+#include "agile_vision/stdtool/condition_process_tool.h"
+#include "agile_vision/stdtool/loop_process_tool.h"
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/topology_codec.h"
 #include "agile_vision/core/produce_info.h"
@@ -705,6 +708,118 @@ namespace {
         agv::core::Engine* engine_ = nullptr;
         agv::core::ProcessPtr child_ = nullptr;
     };
+
+    class CountingTool : public agv::core::Tool
+    {
+    public:
+        CountingTool(const std::string& iid, std::shared_ptr<int> counter)
+            : agv::core::Tool(iid),
+              counter_(std::move(counter))
+        {
+        }
+        std::string getClsGuid()const override{ return "counting-tool"; }
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope&) override
+        {
+            ++(*counter_);
+            return true;
+        }
+
+    private:
+        std::shared_ptr<int> counter_;
+    };
+
+    agv::core::ExecutionScope MakeTestScope()
+    {
+        agv::core::ExecutionScope scope;
+        scope.abort = std::make_shared<agv::core::AbortToken>();
+        return scope;
+    }
+
+    void TestLoopRunsMaxIterations()
+    {
+        auto counter = std::make_shared<int>(0);
+        auto body = std::make_shared<agv::core::Process>("loop-body");
+        body->appendTool(std::make_shared<CountingTool>("loop-count", counter));
+        agv::stdtool::LoopProcessTool loop("loop");
+        loop.getMutableProcessManager()->appendProcess(body);
+        loop.setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 3);
+        auto scope = MakeTestScope();
+        Check(loop.run(scope), "Loop runs");
+        Check(*counter == 3, "Loop body runs MaxIterations times");
+    }
+
+    void TestBreakStopsLoop()
+    {
+        auto counter = std::make_shared<int>(0);
+        auto body = std::make_shared<agv::core::Process>("break-body");
+        body->appendTool(std::make_shared<CountingTool>("break-count", counter));
+        body->appendTool(std::make_shared<agv::stdtool::BreakTool>("break-tool"));
+        agv::stdtool::LoopProcessTool loop("break-loop");
+        loop.getMutableProcessManager()->appendProcess(body);
+        loop.setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 5);
+        auto scope = MakeTestScope();
+        Check(loop.run(scope), "Loop with break runs");
+        Check(*counter == 1, "Break stops the loop after the first iteration");
+    }
+
+    void TestNestedLoopsBreakInnerOnly()
+    {
+        auto inner_counter = std::make_shared<int>(0);
+        auto inner_body = std::make_shared<agv::core::Process>("inner-body");
+        inner_body->appendTool(std::make_shared<CountingTool>("inner-count", inner_counter));
+        inner_body->appendTool(std::make_shared<agv::stdtool::BreakTool>("inner-break"));
+        auto inner_loop = std::make_shared<agv::stdtool::LoopProcessTool>("inner-loop");
+        inner_loop->getMutableProcessManager()->appendProcess(inner_body);
+        inner_loop->setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 5);
+
+        auto outer_counter = std::make_shared<int>(0);
+        auto outer_body = std::make_shared<agv::core::Process>("outer-body");
+        outer_body->appendTool(inner_loop);
+        outer_body->appendTool(std::make_shared<CountingTool>("outer-count", outer_counter));
+        auto outer_loop = std::make_shared<agv::stdtool::LoopProcessTool>("outer-loop");
+        outer_loop->getMutableProcessManager()->appendProcess(outer_body);
+        outer_loop->setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 2);
+
+        auto scope = MakeTestScope();
+        Check(outer_loop->run(scope), "Nested loops run");
+        Check(*outer_counter == 2, "Outer loop is not stopped by the inner break");
+        Check(*inner_counter == 2, "Inner loop breaks once per outer iteration");
+    }
+
+    void TestBreakOutsideLoopFails()
+    {
+        agv::stdtool::BreakTool breaker("standalone-break");
+        auto scope = MakeTestScope();
+        Check(!breaker.run(scope), "Break outside a loop fails");
+    }
+
+    void TestConditionSelectsBranch()
+    {
+        auto then_counter = std::make_shared<int>(0);
+        auto else_counter = std::make_shared<int>(0);
+        auto then_process = std::make_shared<agv::core::Process>("then-process");
+        then_process->appendTool(std::make_shared<CountingTool>("then-count", then_counter));
+        auto else_process = std::make_shared<agv::core::Process>("else-process");
+        else_process->appendTool(std::make_shared<CountingTool>("else-count", else_counter));
+        agv::stdtool::ConditionProcessTool condition("condition");
+        condition.getMutableProcessManager()->appendProcess(then_process);
+        condition.getMutableProcessManager()->appendProcess(else_process);
+        auto source = std::make_shared<agv::core::OutputPin>(agv::core::DataSpec::SingleInt());
+        source->mutableDataBuffer().setIntValue(1);
+        agv::core::ProduceInfo pi;
+        pi.pin = source.get();
+        Check(condition.setPinConnection(agv::stdtool::ConditionProcessTool::PK_I_Condition, pi),
+              "Condition pin bound");
+        auto scope = MakeTestScope();
+        Check(condition.run(scope), "Condition true runs Then");
+        Check(*then_counter == 1 && *else_counter == 0, "Then branch selected");
+        source->mutableDataBuffer().setIntValue(0);
+        Check(condition.run(scope), "Condition false runs Else");
+        Check(*then_counter == 1 && *else_counter == 1, "Else branch selected");
+        condition.setPinConnection(agv::stdtool::ConditionProcessTool::PK_I_Condition, agv::core::ProduceInfo());
+    }
 
     void TestDefaultRunUsesTopologicalOrder()
     {
@@ -1548,6 +1663,11 @@ int main()
     TestCancelPropagatesThroughScope();
     TestProcedureRejectsCycleBeforeCommit();
     TestAsyncChildCancelledWithParent();
+    TestLoopRunsMaxIterations();
+    TestBreakStopsLoop();
+    TestNestedLoopsBreakInnerOnly();
+    TestBreakOutsideLoopFails();
+    TestConditionSelectsBranch();
     TestTopologyCodecDirectUse();
     TestLegacyPropPinFrameMigration();
     TestTopologyFrameReadsV2Format();

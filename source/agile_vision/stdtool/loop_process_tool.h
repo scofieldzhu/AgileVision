@@ -29,4 +29,28 @@
 #ifndef __agile_vision_stdtool_loop_process_tool_h__
 #define __agile_vision_stdtool_loop_process_tool_h__
 
+#include "agile_vision/core/tool.h"
+#include "agile_vision/stdtool/stdtool_export.h"
+
+namespace agv::stdtool {
+
+    /// @brief 重复执行第一个子过程：固定 MaxIterations 次，或按 WhileCondition 输入循环；
+    /// 循环体内的 BreakTool 可提前跳出，嵌套循环各自独立。
+    class AGV_STDTOOL_API LoopProcessTool : public agv::core::Tool
+    {
+    public:
+        inline static const agv::core::PinKey PK_I_WhileCondition{"WhileCondition"};
+        inline static const agv::core::PinKey PK_O_IterationIndex{"IterationIndex"};
+        inline static const agv::core::PinKey PK_P_MaxIterations{"MaxIterations"};
+        std::string getClsGuid()const override;
+        LoopProcessTool(const std::string& iid);
+        ~LoopProcessTool();
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope& scope) override;
+
+    };
+
+}
+
 #endif

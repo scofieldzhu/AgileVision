@@ -7,8 +7,7 @@
 | 项 | 位置 | 状态 |
 | --- | --- | --- |
 | `bytes_writer` / `compressor` / `package` | `package/` 下三对 .h/.cpp | 仅 MIT 许可证头，无类定义 |
-| `AsyncProcess` / `BreakTool` / `ConditionProcessTool` / `LoopProcessTool` / `SyncProcedureTool` | `stdtool/` 下五对 .h/.cpp | 仅许可证头，无类定义 |
-| `AGV_SERIALIZER_PB` 后端 | `core/serialize_policy.h` | 预留未实现；由 CMake `AGV_SERIALIZER_BACKEND=protobuf` 选择，配置时告警并回退 |
+| `AsyncProcess` / `SyncProcedureTool` | `stdtool/` 下两对 .h/.cpp | 仅许可证头，无类定义 |
 | `protobuf_generate()` | `package/CMakeLists.txt` | 未接入，7 个 .proto 仅作契约 |
 
 ## 11.2 序列化缺口
@@ -83,6 +82,8 @@
 - 第 25 组（判环并入计划 + 取消级联）：新增 `Process::validateExecutionPlanRecursive()`，递归编译本过程及全部子过程的执行计划；`Procedure::run()` 改用它替代原先"临时构造 RelationshipNetwork 再判环"，根计划因此被缓存复用，只建一次图。`AbortToken` 增加父链（`setParent`）：在某个 scope 内 `commit` 的异步子工作把令牌挂到父令牌上，父取消沿链生效、子取消不影响父；`WorkResult::cancelled` 同时反映直接与级联取消。新增用例 2 组（Procedure 遇到环不提交且零执行、异步子过程继承父取消链并提供 `AsyncSpawnTool` 夹具），总计 223 项断言；两个基于 sleep 的取消用例改为等待工具的 `started` 标志，消除启动时机竞态；CTest 超时放宽到 120s。Release/Debug 双配置构建与测试通过。
 
 - 第 26 组（Tool 布局 ABI v2：显式 ExecutionScope）：`Tool::requestOutputData()` 改为 `requestOutputData(ExecutionScope& scope)`，执行作用域从 thread-local 过渡态升级为接口显式参数；`Tool::run()` 保留为兼容入口（无外部 scope 时自建），新增 `Tool::run(ExecutionScope&)`，`Process` 与并行任务都显式传同一 scope。`kToolLayoutVersion` 由 1 升到 2，旧插件按设计被宿主拒绝加载、需按新 SDK 重编；`sample_tool`、`stdtool` 两个工具与冒烟测试的 5 个夹具同步改签名。Status 语义扩展为 0=成功、1=Pin 兼容失败、2=作用域取消/超时跳过、3=`requestOutputData` 失败。新增断言：工具收到的显式 scope 与 thread-local 指向同一对象。`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
+- 第 27 组（控制流工具：Break / Loop / Condition）：新增 `LoopControl`（`execution_scope.h`，每轮一份、嵌套隔离）与 `CurrentLoopControl()`；实现 `BreakTool`（不在循环内返回 false）、`LoopProcessTool`（`WhileCondition` 可选输入、`IterationIndex` 输出、`MaxIterations` 属性、每轮继承父 scope 并换新循环控制）、`ConditionProcessTool`（`Condition` 必选输入，子过程 1=Then / 2=Else，Else 缺省视为跳过）。三个工具构造时都调用 `autoCreateProcesManager()`（补齐此前缺失导致的空指针）。同时清理：删除长期无调用方的 `core/serialize_policy.h` 与 CMake 的 `AGV_SERIALIZER_BACKEND` 开关，序列化后端固定为内嵌 proxy。新增用例 5 组（按次数循环、Break 提前跳出、嵌套循环只跳内层、循环外 Break 失败、条件选分支），总计 237 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
 
 ## 11.6 演进优先级建议
 

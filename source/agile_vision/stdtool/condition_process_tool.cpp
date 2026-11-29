@@ -26,3 +26,64 @@
  *   SOFTWARE.
  */
 
+#include "condition_process_tool.h"
+#include "agile_vision/basic/log_service.h"
+#include "agile_vision/core/execution_scope.h"
+#include "agile_vision/core/process.h"
+
+namespace agv::stdtool {
+
+    using namespace agv::core;
+
+    ConditionProcessTool::ConditionProcessTool(const std::string& iid)
+        : Tool(iid)
+    {
+        autoCreateProcesManager();
+        addInputPin(PK_I_Condition, std::make_shared<InputPin>(DataSpec::SingleInt()));
+    }
+
+    ConditionProcessTool::~ConditionProcessTool()
+    {
+    }
+
+    std::string ConditionProcessTool::getClsGuid() const
+    {
+        return "condition-process-tool";
+    }
+
+    bool ConditionProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
+    {
+        const auto* condition_pin = getInputPin(PK_I_Condition);
+        if(condition_pin == nullptr || condition_pin->produceInfo().isNull()){
+            AGV_LOG_ERROR("Condition tool:{} has no bound Condition pin", name());
+            return false;
+        }
+        const auto condition = condition_pin->produceInfo().pin->dataBuffer().getIntValue(0);
+        if(!condition.has_value()){
+            AGV_LOG_ERROR("Condition tool:{} reads an empty condition value", name());
+            return false;
+        }
+        const bool take_then = condition.value() != 0;
+        auto* manager = getMutableProcessManager();
+        ProcessPtr target = nullptr;
+        if(manager != nullptr && manager->size() > 0){
+            auto it = manager->begin();
+            if(!take_then){
+                ++it;
+            }
+            if(it != manager->end()){
+                target = it->get();
+            }
+        }
+        if(target == nullptr){
+            if(take_then){
+                AGV_LOG_ERROR("Condition tool:{} is true but has no Then process", name());
+                return false;
+            }
+            // 条件为假且没有 Else：视为跳过，不算失败。
+            return true;
+        }
+        return target->run(scope);
+    }
+
+}

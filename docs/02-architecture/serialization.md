@@ -2,12 +2,9 @@
 
 ## 6.1 后端选择
 
-后端由 CMake 选项 `AGV_SERIALIZER_BACKEND`（`proxy` / `protobuf`）通过 `agv_build_config` 定义对应宏，`core/serialize_policy.h` 据此选择：
+序列化后端固定为**内嵌几何代理（proxy）**，无外部依赖：底层使用 `agile_vision/geometry/geometry.h` 的 Proxy 系列，拓扑帧由 `core/serialization_frame.h` 直接定义，不再有后端宏分支。
 
-- `AGV_SERIALIZER_PROXY`（默认）：引入 `agile_vision/geometry/geometry.h`，定义 `using SerializeDict = agv::DictProxy<string, string>`；无外部依赖。
-- `AGV_SERIALIZER_PB`（预留未实现）：选择后 CMake 会告警并回退，当前无实际序列化实现。
-
-`serialize_policy.h` 在两者都未定义时默认回退到 `AGV_SERIALIZER_PROXY`。旧宏名 `SERIALIZER_RATEL` 已统一改名，与外部 Ratel 库无关。
+原先的 `AGV_SERIALIZER_BACKEND` 选项与 `core/serialize_policy.h` 已删除（长期无调用方）。Protobuf 契约仍保留在 `package/` 下，作为未来第二后端的规划，接入方式见 [扩展指南](../05-development/extension-guide.md) §10.3。
 
 **拓扑帧例外**：`Solution/Procedure/Process/Tool` 的整链序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/ToolProperty` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
 

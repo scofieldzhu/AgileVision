@@ -10,9 +10,7 @@ enable_testing()
 # ---------------------------------------------------------------------------
 option(AGV_BUILD_TESTS "Build the test executable" ON)
 option(AGV_REQUIRE_PROTOBUF "Fail configuration when Protobuf is not found" OFF)
-# 序列化后端：proxy 使用内嵌几何代理（默认、无外部依赖）；protobuf 为预留实现。
-set(AGV_SERIALIZER_BACKEND "proxy" CACHE STRING "Serialization backend: proxy | protobuf")
-set_property(CACHE AGV_SERIALIZER_BACKEND PROPERTY STRINGS proxy protobuf)
+# 序列化后端固定为内嵌几何代理（proxy），无外部依赖；Protobuf 契约仍在 package/ 中，尚未接入。
 
 # ---------------------------------------------------------------------------
 # 安装前缀
@@ -57,12 +55,6 @@ target_compile_definitions(agv_build_config INTERFACE
     SPDLOG_COMPILED_LIB
     SPDLOG_SHARED_LIB
 )
-if(AGV_SERIALIZER_BACKEND STREQUAL "protobuf")
-    message(WARNING "protobuf serialization backend is reserved but not implemented yet; falling back to proxy.")
-    target_compile_definitions(agv_build_config INTERFACE AGV_SERIALIZER_PB)
-else()
-    target_compile_definitions(agv_build_config INTERFACE AGV_SERIALIZER_PROXY)
-endif()
 if(MSVC)
     target_compile_options(agv_build_config INTERFACE /wd4996 /wd4275 /wd4251)
 endif()

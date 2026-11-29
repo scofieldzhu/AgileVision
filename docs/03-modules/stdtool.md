@@ -2,7 +2,7 @@
 
 标准工具集，命名空间 `agv::stdtool`，编译为 `agile_vision.stdtool` SHARED 库，PUBLIC 依赖 basic + core。导出宏 `AGV_STDTOOL_API`。
 
-> 重要：本模块中**仅 2 个工具类有实际实现**，其余 5 个为只有 MIT 许可证头的占位文件（无任何类定义）。不可将占位文件视为可用功能。
+> 重要：本模块中**5 个工具类有实际实现**，其余 2 个（`AsyncProcess`、`SyncProcedureTool`）仍为只有 MIT 许可证头的占位文件（无任何类定义），不可视为可用功能。
 
 ## 已实现类
 
@@ -27,16 +27,49 @@
 | 构造 | 属性 Pin `PK_P_ProcessIIDList`（string 动态数组）、`PK_P_MaxWaitTimeSeconds`（SingleFloat，默认 2.0 秒） |
 | 功能 | 校验列表非空且不含自身 iid；对每个 iid 经 `findMutableChildProcess` 定位进程，`Engine::get` 取 work_id（`kNullId` 视为已完成跳过），`Engine::wait(wid, 毫秒超时)` 等待；超时记 `AGV_LOG_ERROR` 并返回 false |
 
+### BreakTool（`break_tool.h/.cpp`）
+
+请求跳出最近一层 `LoopProcessTool`。
+
+| 项 | 内容 |
+| --- | --- |
+| GUID | `break-tool` |
+| 构造 | 无自定义引脚或属性（仅继承 Status） |
+| 功能 | 取 `CurrentLoopControl()`，非空则 `requestBreak()`；不在循环内时记警告并返回 false（Status=3） |
+| 语义 | 只影响最近一层循环；嵌套循环由每层各自的 `LoopControl` 隔离 |
+
+### LoopProcessTool（`loop_process_tool.h/.cpp`）
+
+重复执行第一个子过程。
+
+| 项 | 内容 |
+| --- | --- |
+| GUID | `loop-process-tool` |
+| 输入 | `WhileCondition`（SingleInt，optional）：已绑定时每轮读取，0 退出；未绑定则按次数循环 |
+| 输出 | `IterationIndex`（SingleInt）：实际执行的轮数 |
+| 属性 | `MaxIterations`（SingleInt，默认 100）：同时防止死循环 |
+| 构造 | `autoCreateProcesManager()`，子过程由外部 `appendProcess` 加入，第一个即循环体 |
+| 功能 | 每轮为子过程创建独立的 `ExecutionScope`（继承引擎/取消令牌/截止时间，换新的 `LoopControl`），执行后检查 break |
+
+### ConditionProcessTool（`condition_process_tool.h/.cpp`）
+
+按条件选择子过程。
+
+| 项 | 内容 |
+| --- | --- |
+| GUID | `condition-process-tool` |
+| 输入 | `Condition`（SingleInt，必选）：非 0 走 Then，0 走 Else |
+| 子过程 | 第 1 个为 Then，第 2 个为 Else；Else 缺省时条件为假直接跳过（不算失败） |
+| 构造 | `autoCreateProcesManager()` |
+| 功能 | 选中的子过程以同一个 `ExecutionScope` 同步执行，因此循环体内的 Break 仍然有效 |
+
 ## 占位类（未实现）
 
-以下文件仅有 28 行 MIT 许可证头，无类定义，属“已规划、未实现”：
+以下文件仅含 MIT 许可证头，无类定义，属“已规划、未实现”：
 
 | 文件 | 按命名的预期职责 |
 | --- | --- |
 | `async_process.h/.cpp` | `AsyncProcess` 异步过程工具 |
-| `break_tool.h/.cpp` | `BreakTool` |
-| `condition_process_tool.h/.cpp` | `ConditionProcessTool` 条件流程工具 |
-| `loop_process_tool.h/.cpp` | `LoopProcessTool` 循环流程工具 |
 | `sync_procedure_tool.h/.cpp` | `SyncProcedureTool` 同步流程工具 |
 
 ## 与 core 的关系

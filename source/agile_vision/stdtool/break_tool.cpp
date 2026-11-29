@@ -26,3 +26,38 @@
  *   SOFTWARE.
  */
 
+#include "break_tool.h"
+#include "agile_vision/basic/log_service.h"
+#include "agile_vision/core/execution_scope.h"
+
+namespace agv::stdtool {
+
+    using namespace agv::core;
+
+    BreakTool::BreakTool(const std::string& iid)
+        : Tool(iid)
+    {
+    }
+
+    BreakTool::~BreakTool()
+    {
+    }
+
+    std::string BreakTool::getClsGuid() const
+    {
+        return "break-tool";
+    }
+
+    bool BreakTool::requestOutputData(agv::core::ExecutionScope& scope)
+    {
+        (void)scope;
+        auto* loop = CurrentLoopControl();
+        if(loop == nullptr){
+            AGV_LOG_WARN("Break tool:{} is used outside a loop", name());
+            return false;
+        }
+        loop->requestBreak();
+        return true;
+    }
+
+}

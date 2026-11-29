@@ -26,3 +26,73 @@
  *   SOFTWARE.
  */
 
+#include "loop_process_tool.h"
+#include "agile_vision/basic/log_service.h"
+#include "agile_vision/core/execution_scope.h"
+#include "agile_vision/core/process.h"
+
+namespace agv::stdtool {
+
+    using namespace agv::core;
+
+    LoopProcessTool::LoopProcessTool(const std::string& iid)
+        : Tool(iid)
+    {
+        autoCreateProcesManager();
+        addInputPin(PK_I_WhileCondition, std::make_shared<InputPin>(DataSpec::SingleInt(), true));
+        addOutputPin(PK_O_IterationIndex, std::make_shared<OutputPin>(DataSpec::SingleInt()));
+        declareProperty(PK_P_MaxIterations, DataSpec::SingleInt(), "Max iterations", 100);
+    }
+
+    LoopProcessTool::~LoopProcessTool()
+    {
+    }
+
+    std::string LoopProcessTool::getClsGuid() const
+    {
+        return "loop-process-tool";
+    }
+
+    bool LoopProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
+    {
+        auto* manager = getMutableProcessManager();
+        if(manager == nullptr || manager->size() == 0){
+            AGV_LOG_ERROR("Loop tool:{} has no child process to run", name());
+            return false;
+        }
+        auto* body = manager->begin()->get();
+        const int max_iterations = propertyInt(PK_P_MaxIterations).value_or(0);
+        int iterations = 0;
+        for(int i = 0; i < max_iterations; ++i){
+            if(scope.isCancelled() || scope.isExpired()){
+                break;
+            }
+            const auto* condition_pin = getInputPin(PK_I_WhileCondition);
+            if(condition_pin != nullptr && !condition_pin->produceInfo().isNull()){
+                const auto condition = condition_pin->produceInfo().pin->dataBuffer().getIntValue(0);
+                if(!condition.has_value() || condition.value() == 0){
+                    break;
+                }
+            }
+            // 每次迭代一份独立的循环控制：嵌套循环里的 Break 只影响内层。
+            ExecutionScope iteration_scope = scope;
+            iteration_scope.loop = std::make_shared<LoopControl>();
+            if(!body->run(iteration_scope)){
+                AGV_LOG_ERROR("Loop tool:{} body failed at iteration:{}", name(), iterations);
+                return false;
+            }
+            ++iterations;
+            if(iteration_scope.loop->breakRequested()){
+                break;
+            }
+        }
+        auto* out_pin = getOutputPin(PK_O_IterationIndex);
+        if(out_pin == nullptr){
+            AGV_LOG_ERROR("Loop tool:{} lost output pin:{}", name(), PK_O_IterationIndex);
+            return false;
+        }
+        out_pin->mutableDataBuffer().setIntValue(iterations);
+        return true;
+    }
+
+}

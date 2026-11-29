@@ -29,4 +29,24 @@
 #ifndef __agile_vision_stdtool_break_tool_h__
 #define __agile_vision_stdtool_break_tool_h__
 
+#include "agile_vision/core/tool.h"
+#include "agile_vision/stdtool/stdtool_export.h"
+
+namespace agv::stdtool {
+
+    /// @brief 请求跳出最近一层 LoopProcessTool；不在循环内时本次执行失败。
+    class AGV_STDTOOL_API BreakTool : public agv::core::Tool
+    {
+    public:
+        std::string getClsGuid()const override;
+        BreakTool(const std::string& iid);
+        ~BreakTool();
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope& scope) override;
+
+    };
+
+}
+
 #endif

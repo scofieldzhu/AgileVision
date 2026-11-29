@@ -40,7 +40,7 @@ endif()
 
 ## 演进方向
 
-将 Protobuf 作为第二序列化后端接入 `SerializePolicy` 的 `AGV_SERIALIZER_PB` 分支（由 CMake 选项 `AGV_SERIALIZER_BACKEND=protobuf` 启用），需完成：
+将 Protobuf 作为第二序列化后端接入（当前只有内嵌 proxy 后端，无后端开关），建议以 `TopologyCodec` 为边界新增 pb 编解码器，需完成：
 
 1. CMake 接入 `protobuf_generate()` 并链接 protobuf 运行时。
 2. 实现领域对象 ↔ pb 消息的双向转换层（注意 `Tool` 实例仍需由 `ToolFactory` 按 clsid 创建）。

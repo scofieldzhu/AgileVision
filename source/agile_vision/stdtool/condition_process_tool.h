@@ -29,4 +29,26 @@
 #ifndef __agile_vision_stdtool_condition_process_tool_h__
 #define __agile_vision_stdtool_condition_process_tool_h__
 
+#include "agile_vision/core/tool.h"
+#include "agile_vision/stdtool/stdtool_export.h"
+
+namespace agv::stdtool {
+
+    /// @brief 按 Condition 输入选择子过程：第 1 个子过程为 Then，第 2 个为 Else。
+    /// Condition 非 0 走 Then；为 0 走 Else，没有 Else 时直接跳过。
+    class AGV_STDTOOL_API ConditionProcessTool : public agv::core::Tool
+    {
+    public:
+        inline static const agv::core::PinKey PK_I_Condition{"Condition"};
+        std::string getClsGuid()const override;
+        ConditionProcessTool(const std::string& iid);
+        ~ConditionProcessTool();
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope& scope) override;
+
+    };
+
+}
+
 #endif

@@ -4,6 +4,7 @@ target_link_libraries(agv_smoke_test PRIVATE
     agv_build_config
     agile_vision.basic
     agile_vision.core
+    agile_vision.stdtool
 )
 set_target_properties(agv_smoke_test PROPERTIES DEBUG_POSTFIX "_d")
 
