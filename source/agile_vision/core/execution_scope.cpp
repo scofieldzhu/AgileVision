@@ -42,7 +42,16 @@ namespace agv::core {
 
     bool AbortToken::cancelled() const
     {
-        return cancelled_.load(std::memory_order_acquire);
+        if(cancelled_.load(std::memory_order_acquire)){
+            return true;
+        }
+        // 父级取消沿链向下生效；链深与嵌套层级一致，通常很浅。
+        return parent_ != nullptr && parent_->cancelled();
+    }
+
+    void AbortToken::setParent(std::shared_ptr<AbortToken> parent)
+    {
+        parent_ = std::move(parent);
     }
 
     bool ExecutionScope::isExpired() const

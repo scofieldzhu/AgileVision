@@ -67,6 +67,8 @@ namespace agv::core {
         bool runInParallelLayers();
         /// @brief 编译或复用执行计划；有环时返回 false。
         bool ensureExecutionPlan();
+        /// @brief 递归校验本过程及全部子过程的执行计划；有环时返回 false。
+        bool validateExecutionPlanRecursive();
         /// @brief 使执行计划失效；工具或连接发生变更后调用。
         void invalidateExecutionPlan();
         RunContext& runContext(){ return run_context_; }

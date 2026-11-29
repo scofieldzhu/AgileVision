@@ -187,6 +187,38 @@ namespace agv::core {
         return compileExecutionPlanLocked();
     }
 
+    bool Process::validateExecutionPlanRecursive()
+    {
+        if(!ensureExecutionPlan()){
+            return false;
+        }
+        std::vector<ProcessPtr> children;
+        {
+            std::lock_guard lk(run_mutex_);
+            for(const auto& tool : tools_){
+                if(tool == nullptr){
+                    continue;
+                }
+                const auto* manager = tool->getProcessManager();
+                if(manager == nullptr){
+                    continue;
+                }
+                for(const auto& child : *manager){
+                    if(child != nullptr){
+                        children.push_back(child.get());
+                    }
+                }
+            }
+        }
+        // 子计划在释放本过程锁之后再校验，避免跨层加锁顺序问题。
+        for(auto* child : children){
+            if(child != nullptr && !child->validateExecutionPlanRecursive()){
+                return false;
+            }
+        }
+        return true;
+    }
+
     void Process::invalidateExecutionPlan()
     {
         plan_dirty_.store(true);

@@ -44,9 +44,13 @@ namespace agv::core {
     public:
         void cancel();
         bool cancelled()const;
+        /// @brief 挂接父令牌：父级取消视为本级取消（方向单向，子取消不影响父）。
+        /// 仅在工作创建阶段设置，运行期只读。
+        void setParent(std::shared_ptr<AbortToken> parent);
 
     private:
         std::atomic_bool cancelled_{false};
+        std::shared_ptr<AbortToken> parent_;
     };
 
     /// @brief 一次执行的上下文：引擎、根工作号、取消令牌与可选截止时间。

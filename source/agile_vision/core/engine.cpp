@@ -92,7 +92,7 @@ namespace agv::core {
                 result.error = "unknown exception";
                 AGV_LOG_ERROR("Async process run failed with unknown exception, work id:{}", wk_id);
             }
-            result.cancelled = work->cancelled.load();
+            result.cancelled = work->cancelled.load() || (work->scope != nullptr && work->scope->isCancelled());
             result.elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started);
             // 先满足 promise 再执行回调，避免回调内调用 wait() 时等待自身而死锁
             try
@@ -180,6 +180,10 @@ namespace agv::core {
         work->scope->engine = this;
         work->scope->root_work_id = new_wid;
         work->scope->abort = std::make_shared<AbortToken>();
+        // 在某个执行作用域内提交的异步子工作，挂到父令牌上：父取消 → 子取消，子取消不影响父。
+        if(auto* current = CurrentExecutionScope(); current != nullptr && current->abort != nullptr){
+            work->scope->abort->setParent(current->abort);
+        }
         running_work_table_.insert({new_wid, work});
         //push to thread pool!
         RunThreadTask rtt{this, new_wid};

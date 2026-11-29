@@ -658,15 +658,49 @@ namespace {
         {
         }
         std::string getClsGuid()const override{ return "slow-probe-tool"; }
+        std::atomic_bool started{false};
         bool seen_cancelled = false;
 
     protected:
         bool requestOutputData() override
         {
+            started.store(true);
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
             seen_cancelled = agv::core::CurrentScopeCancelled();
             return true;
         }
+    };
+
+    // 在自己的工作线程里异步提交子过程并等待：用于验证取消链的父子传播。
+    class AsyncSpawnTool : public agv::core::Tool
+    {
+    public:
+        AsyncSpawnTool(const std::string& iid, agv::core::Engine* engine, agv::core::ProcessPtr child)
+            : agv::core::Tool(iid),
+              engine_(engine),
+              child_(child)
+        {
+        }
+        std::string getClsGuid()const override{ return "async-spawn-tool"; }
+        bool child_completed = false;
+
+    protected:
+        bool requestOutputData() override
+        {
+            if(engine_ == nullptr || child_ == nullptr){
+                return false;
+            }
+            const auto wid = engine_->commit(child_, agv::core::Engine::ResultCallback());
+            if(wid == agv::core::kNullId){
+                return false;
+            }
+            child_completed = engine_->wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk;
+            return child_completed;
+        }
+
+    private:
+        agv::core::Engine* engine_ = nullptr;
+        agv::core::ProcessPtr child_ = nullptr;
     };
 
     void TestDefaultRunUsesTopologicalOrder()
@@ -781,6 +815,19 @@ namespace {
         Check(tool_a->runCount() == 1 && tool_b->runCount() == 1, "Configured-order entry runs every tool once");
     }
 
+    // 轮询等待某个原子标志，避免用固定 sleep 猜测线程启动时机。
+    bool WaitUntil(const std::atomic_bool& flag, std::chrono::milliseconds timeout)
+    {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        while(!flag.load()){
+            if(std::chrono::steady_clock::now() >= deadline){
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return true;
+    }
+
     void TestScopeAbortStopsRun()
     {
         auto process = std::make_shared<agv::core::Process>("scope-abort");
@@ -845,11 +892,55 @@ namespace {
         process->appendTool(tool);
         const auto wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
         Check(wid != agv::core::kNullId, "Slow work commits");
-        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        Check(WaitUntil(tool->started, std::chrono::seconds(1)), "Slow work starts before cancel");
         engine.cancel(wid, false);
         Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk,
               "Slow work still completes after cancel");
         Check(tool->seen_cancelled, "cancel() reaches the running tool through the shared abort token");
+    }
+
+    void TestProcedureRejectsCycleBeforeCommit()
+    {
+        agv::core::Engine engine(2);
+        agv::core::Procedure procedure("cycle-procedure");
+        procedure.runContext().engine = &engine;
+        procedure.runContext().async_run = true;
+        const auto spec = agv::core::DataSpec::SingleInt();
+        auto tool_a = std::make_shared<TestTool>("proc_cycle_a", true);
+        auto tool_b = std::make_shared<TestTool>("proc_cycle_b", true);
+        tool_a->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_a->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_b->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        agv::core::ProduceInfo pa;
+        pa.pin = tool_a->outputPin("out");
+        tool_b->setPinConnection("in", pa);
+        agv::core::ProduceInfo pb;
+        pb.pin = tool_b->outputPin("out");
+        tool_a->setPinConnection("in", pb);
+        procedure.mutableRoot()->appendTool(tool_a);
+        procedure.mutableRoot()->appendTool(tool_b);
+        procedure.run();
+        Check(procedure.runContext().work_id == agv::core::kNullId, "Procedure refuses to commit a cyclic graph");
+        Check(tool_a->runCount() == 0 && tool_b->runCount() == 0, "No tool runs when Procedure rejects the cycle");
+    }
+
+    void TestAsyncChildCancelledWithParent()
+    {
+        agv::core::Engine engine(3);
+        auto child_tool = std::make_shared<SlowProbeTool>("async-child-slow");
+        auto child = std::make_shared<agv::core::Process>("async-child");
+        child->appendTool(child_tool);
+        auto spawn = std::make_shared<AsyncSpawnTool>("async-spawn", &engine, child.get());
+        auto parent = std::make_shared<agv::core::Process>("async-parent");
+        parent->appendTool(spawn);
+        const auto wid = engine.commit(parent.get(), agv::core::Engine::ResultCallback());
+        Check(wid != agv::core::kNullId, "Parent with an async child commits");
+        Check(WaitUntil(child_tool->started, std::chrono::seconds(2)), "Async child starts before cancel");
+        engine.cancel(wid, false);
+        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk,
+              "Parent completes after cancel");
+        Check(child_tool->seen_cancelled, "Async child inherits the parent abort chain");
     }
 
     void TestTopologyCodecDirectUse()
@@ -1451,6 +1542,8 @@ int main()
     TestCurrentEngineVisibleInTool();
     TestSyncChildInheritsScope();
     TestCancelPropagatesThroughScope();
+    TestProcedureRejectsCycleBeforeCommit();
+    TestAsyncChildCancelledWithParent();
     TestTopologyCodecDirectUse();
     TestLegacyPropPinFrameMigration();
     TestTopologyFrameReadsV2Format();

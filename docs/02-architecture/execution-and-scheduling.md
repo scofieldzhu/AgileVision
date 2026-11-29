@@ -73,6 +73,8 @@ Solution::run()
 
 **取消的传播**：`cancel()` 同时置 Work 所属 `ExecutionScope` 的共享 `AbortToken`。父子过程与工具看到的是同一个令牌，因此父级取消会被子过程（含同步拉起的子过程）立即感知，不再依赖逐层 `setInterrupt`。
 
+**异步子过程的级联**：在某个执行作用域内 `commit` 出去的异步子工作，会把新工作的令牌挂到父令牌上（`AbortToken::setParent`）。父级取消沿链向下生效，子级取消**不影响**父级；`WorkResult::cancelled` 同时反映直接取消与级联取消。链只在工作创建阶段建立，运行期只读。
+
 ## 4.5 同步与异步模式
 
 | 模式 | 触发 | 特征 |
@@ -84,6 +86,7 @@ Solution::run()
 
 | 入口 | 语义 |
 | --- | --- |
+| `Procedure::run()` | 先 `root_->validateExecutionPlanRecursive()` 递归校验整棵过程树的计划，有环则拒绝提交；随后按 `async_run` 提交或同步执行 |
 | `run()` | **默认入口**：编译（或复用）执行计划后按稳定拓扑序串行执行；有环拒绝执行 |
 | `runInTopologicalOrder()` | 与 `run()` 等价（保留旧名） |
 | `runInConfiguredOrder()` | 旧语义逃生口：严格按配置顺序执行，不建图、不判环 |
@@ -177,6 +180,7 @@ struct ExecutionScope
 - `Process::run(scope)` 用 `detail::ScopeGuard` 把 scope 绑定到当前线程；并发入口会为每个池任务各自绑定。
 - 工具不改签名：通过 `CurrentExecutionScope()` / `CurrentEngine()` / `CurrentScopeCancelled()` 读取（实现在 core DLL 内，跨模块共享同一份 thread-local）。
 - `Engine::syncRunProcess` 若发现当前线程已在 scope 内（工具同步拉起子过程），直接复用父 scope：子过程继承同一个取消令牌与截止时间。
-- 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌（父级取消不会自动取消它）。
+- 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌，但令牌挂到父令牌上：父级取消会级联到它，子级取消不影响父级。
+- `Procedure::run()` 的判环已并入计划：`validateExecutionPlanRecursive()` 递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`checkDataflowCycle()` 保留为只读诊断接口（内部仍用临时图）。
 
 **与 RunContext 的关系**：`RunContext` 只保留 `engine/async_run/work_id/is_running` 四个兼容字段，作为老代码与 `Solution/Procedure` 的过渡；未使用的 `occur_time/elapsed_time/thread_priority/cpu_id/run_result` 已删除。新代码一律使用 scope 接口。

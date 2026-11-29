@@ -80,6 +80,8 @@
 
 - 第 24 组（执行作用域 ExecutionScope）：新增 `core/execution_scope.h/.cpp`，一次执行一个 `ExecutionScope{engine, root_work_id, abort, deadline}`；`Engine::commit` 创建工作级 scope 并存入 `Work`，`RunThreadTask` 调 `Process::run(scope)`。`Process` 用 `detail::ScopeGuard` 把 scope 绑定到线程（并发入口为每个池任务各自绑定），工具不改签名、通过 `CurrentExecutionScope()/CurrentEngine()/CurrentScopeCancelled()` 读取（实现在 core DLL 内，跨模块共享同一 thread-local）。`syncRunProcess` 检测到当前线程已在 scope 内时复用父 scope，子过程因此继承取消令牌与截止时间；`cancel()` 改为置共享 `AbortToken`。`RunContext` 删除 5 个从未读写的字段，仅保留兼容字段。新增用例 5 组（取消/超时 scope 拒绝执行、工具内可见 engine、同步子过程继承 scope、cancel 经令牌到达运行中工具），总计 216 项断言；`tools/style_check.py` 零违规。
 
+- 第 25 组（判环并入计划 + 取消级联）：新增 `Process::validateExecutionPlanRecursive()`，递归编译本过程及全部子过程的执行计划；`Procedure::run()` 改用它替代原先"临时构造 RelationshipNetwork 再判环"，根计划因此被缓存复用，只建一次图。`AbortToken` 增加父链（`setParent`）：在某个 scope 内 `commit` 的异步子工作把令牌挂到父令牌上，父取消沿链生效、子取消不影响父；`WorkResult::cancelled` 同时反映直接与级联取消。新增用例 2 组（Procedure 遇到环不提交且零执行、异步子过程继承父取消链并提供 `AsyncSpawnTool` 夹具），总计 223 项断言；两个基于 sleep 的取消用例改为等待工具的 `started` 标志，消除启动时机竞态；CTest 超时放宽到 120s。Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

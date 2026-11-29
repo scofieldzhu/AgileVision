@@ -78,7 +78,8 @@ namespace agv::core {
 
     void Procedure::run()
     {
-        if(checkDataflowCycle()){
+        // 与执行计划合并：一次性递归校验本流程涉及的所有过程计划，有环时拒绝且不提交任何工作。
+        if(!root_->validateExecutionPlanRecursive()){
             AGV_LOG_ERROR("Dataflow cycle detected in procedure:{}, refuse to run!", alias_);
             return;
         }

@@ -17,4 +17,4 @@ add_dependencies(agv_smoke_test agv_sample_tool agv_sample_tool_legacy)
 enable_testing()
 add_test(NAME agv_smoke_test COMMAND agv_smoke_test)
 # 自等/死锁类回归会挂住用例，用超时把它转成失败而不是无限等待。
-set_tests_properties(agv_smoke_test PROPERTIES TIMEOUT 60)
+set_tests_properties(agv_smoke_test PROPERTIES TIMEOUT 120)
