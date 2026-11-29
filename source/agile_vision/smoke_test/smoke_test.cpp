@@ -197,7 +197,19 @@ namespace {
         int runCount()const{ return run_count_; }
         void addTestOutputPin(const agv::core::PinKey& key, std::shared_ptr<agv::core::OutputPin> pin){ addOutputPin(key, pin); }
         void addTestInputPin(const agv::core::PinKey& key, std::shared_ptr<agv::core::InputPin> pin){ addInputPin(key, pin); }
-        void declareTestProperty(const agv::core::PinKey& key, const agv::core::DataSpec& spec){ declareProperty(key, spec); }
+        bool declareTestProperty(const agv::core::PinKey& key, const agv::core::DataSpec& spec){ return declareProperty(key, spec); }
+        bool declareTestProperty(const agv::core::PinKey& key, const agv::core::DataSpec& spec, int default_value)
+        {
+            return declareProperty(key, spec, agv::String(), default_value);
+        }
+        void setTestPropertyValidator(agv::core::Tool::PropertyValidator validator)
+        {
+            setPropertyValidator(std::move(validator));
+        }
+        void setTestPropertyChangedHandler(agv::core::Tool::PropertyChangedHandler handler)
+        {
+            setPropertyChangedHandler(std::move(handler));
+        }
         agv::core::OutputPin* outputPin(const agv::core::PinKey& key){ return getOutputPin(key); }
         agv::core::InputPin* inputPin(const agv::core::PinKey& key){ return getInputPin(key); }
         agv::core::ProcessManager* ensureChildManager()
@@ -903,6 +915,57 @@ namespace {
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects missing clsid");
     }
 
+    void TestPropertyDefaultAndReset()
+    {
+        auto tool = std::make_shared<TestTool>("prop-default", true);
+        Check(tool->declareTestProperty("count", agv::core::DataSpec::SingleInt(), 7), "Property declared with default value");
+        Check(tool->propertyInt("count").value_or(-1) == 7, "Default value is applied at declaration");
+        Check(tool->setPropertyInt("count", 9) && tool->propertyInt("count").value_or(-1) == 9, "Property accepts new value");
+        Check(tool->resetProperty("count") && tool->propertyInt("count").value_or(-1) == 7, "resetProperty restores default");
+        const auto metas = tool->propertyMetadata();
+        Check(metas.size() == 1 && metas[0].default_text == "7", "Property metadata exposes default text");
+        Check(tool->declareTestProperty("plain", agv::core::DataSpec::SingleFloat()), "Property declared without default");
+        Check(!tool->resetProperty("plain"), "resetProperty refuses property without default");
+        Check(!tool->resetProperty("missing"), "resetProperty refuses unknown property");
+    }
+
+    void TestPropertyValidationAndNotification()
+    {
+        auto tool = std::make_shared<TestTool>("prop-validate", true);
+        tool->declareTestProperty("gain", agv::core::DataSpec::SingleInt(), 1);
+        int changes = 0;
+        tool->setTestPropertyValidator([](const agv::core::PinKey& key, const agv::core::PropertyValue& value){
+            if(key != "gain" || value.type != agv::core::DataType::kInt){
+                return true;
+            }
+            return value.int_value <= 100;
+        });
+        tool->setTestPropertyChangedHandler([&changes](const agv::core::PinKey&){ ++changes; });
+        Check(!tool->setPropertyInt("gain", 200), "Validator rejects out-of-range value");
+        Check(tool->propertyInt("gain").value_or(-1) == 1, "Rejected write leaves value unchanged");
+        Check(changes == 0, "Rejected write fires no change notification");
+        Check(tool->setPropertyInt("gain", 50), "Validator accepts in-range value");
+        Check(tool->propertyInt("gain").value_or(-1) == 50 && changes == 1, "Accepted write updates value and notifies once");
+    }
+
+    void TestPropertyOpaqueState()
+    {
+        auto tool = std::make_shared<TestTool>("prop-bytes", true);
+        Check(tool->declareTestProperty("blob", agv::core::DataSpec::SingleBytes()), "Opaque bytes property declared");
+        agv::ByteBuffer blob{std::byte{0x04}, std::byte{0x03}, std::byte{0x02}, std::byte{0x01}};
+        Check(tool->setPropertyBytes("blob", blob), "Opaque bytes payload accepted");
+        const auto loaded = tool->propertyBytes("blob");
+        Check(loaded.has_value() && *loaded == blob, "Opaque bytes read back unchanged");
+        Check(!tool->propertyBytes("missing").has_value(), "Unknown property yields no bytes");
+        Check(!tool->setPropertyBytes("blob", blob, 5), "Out-of-range bytes index rejected");
+
+        const auto frame = tool->serializeToBytes();
+        auto restored = std::make_shared<TestTool>("prop-bytes-2", true);
+        Check(restored->loadBytes(frame.data(), frame.size()) == frame.size(), "Tool frame with bytes property loads");
+        const auto restored_blob = restored->propertyBytes("blob");
+        Check(restored_blob.has_value() && *restored_blob == blob, "Opaque bytes property survives round-trip");
+    }
+
     void TestPluginLoadEndToEnd()
     {
         // 端到端覆盖插件链路：LoadLibrary → 符号解析 → ABI 协商 → 元数据拷贝 → 建实例 → 卸载。
@@ -922,6 +985,8 @@ namespace {
         Check(tool != nullptr, "Plugin creates tool instance");
         Check(tool != nullptr && tool->propertyInt("Value").value_or(-1) == 7, "Plugin declares default property value");
         if(tool != nullptr){
+            Check(!tool->setPropertyInt("Value", -1), "Plugin validator rejects negative value");
+            Check(tool->propertyInt("Value").value_or(-1) == 7, "Plugin keeps value after rejected write");
             Check(tool->setPropertyInt("Value", 42), "Plugin property accepts write");
             Check(tool->run(), "Plugin tool runs");
             // 非 const 的 getOutputPin 是 protected（只允许工具自己写输出），测试走 const 视图。
@@ -1018,6 +1083,9 @@ int main()
     TestAbiVersionNegotiation();
     TestToolMetadataCopy();
     TestToolFactoryMetadataDiscovery();
+    TestPropertyDefaultAndReset();
+    TestPropertyValidationAndNotification();
+    TestPropertyOpaqueState();
     TestPluginLoadEndToEnd();
     if(g_failures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", g_failures);

@@ -24,7 +24,7 @@
  *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
- */
+ */ 
 #ifndef __agile_vision_core_property_h__
 #define __agile_vision_core_property_h__
 
@@ -33,11 +33,31 @@
 
 namespace agv::core {
 
-    /// @brief 属性的描述值：数据规格与显示别名。属性的语义由声明它的 Tool 子类负责。
+    /// @brief 属性的值视图：用于默认值、写入前校验与变更通知。
+    /// 一次只承载一个标量值；数组属性逐元素传递，复杂状态用 bytes 承载。
+    struct PropertyValue
+    {
+        DataType type = DataType::kUnk;
+        int int_value = 0;
+        float float_value = 0.0f;
+        String string_value;
+        ByteBuffer bytes_value;
+        static PropertyValue Int(int v);
+        static PropertyValue Float(float v);
+        static PropertyValue Str(const String& s);
+        static PropertyValue Bytes(const ByteBuffer& b);
+        bool isNull()const{ return type == DataType::kUnk; }
+        /// @brief 供 UI/日志展示的单行文本；bytes 只显示长度。
+        String toText()const;
+    };
+
+    /// @brief 属性的描述值：数据规格、显示别名与声明时的默认值。
+    /// 属性的语义（含义、约束、联动）由声明它的 Tool 子类负责。
     struct PropertyDesc
     {
         DataSpec spec;
         String alias;
+        PropertyValue default_value;
     };
 
     /// @brief 一个属性的存储值：描述 + 按 DataSpec 存放的 DataBuffer。

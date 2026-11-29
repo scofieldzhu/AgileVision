@@ -64,6 +64,8 @@
 
 - 第 16 组（键生命周期与插件闭环）：`PinKey` 由 `std::string_view` 改为 `std::string`，字典键由 map 节点自行持有，删除 `Tool::owned_keys_` 这个手工保活补丁；引脚/属性常量改为 `inline static const PinKey`（`constexpr std::string` 可移植性不佳）。新增 `Tool::hasProperty()`，`Tool` 的移动构造改为 `= delete`（引脚/属性回指 owner，移动会留下悬垂指针）。新增 `source/agile_vision/sample_tool/` 示例插件：导出 `GetToolClsID/CreateToolInstance/DestroyToolInstance/GetToolABIVersion/GetToolMeta` 五个 C 符号与 v3 静态元数据，产物后缀 `.agvt`，Debug 为 `_d`。冒烟测试新增 `TestPluginLoadEndToEnd` 12 项断言，首次端到端覆盖"LoadLibrary → 符号解析 → ABI 协商 → 元数据拷贝 → 建实例 → 属性读写 → 运行 → 卸载后实例仍可用"，验证了删除器持有 loader 的设计。`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
 
+- 第 17 组（属性控制权回归子类）：`PropertyDesc` 增加 `default_value`，`declareProperty` 提供 `int/float/String` 默认值重载并在声明时写入，新增 `resetProperty()` 恢复默认；`PropertyValue` 作为校验/通知的值视图。新增两个**回调式**扩展点 `setPropertyValidator` / `setPropertyChangedHandler`（刻意不用虚函数：任何新虚函数都会改变 Tool vtable，破坏既有插件），所有 `setProperty*`、`resizeProperty` 走"校验 → 写入 → 通知"。新增 `propertyBytes/setPropertyBytes`，为复杂状态提供 `kBytes` 不透明逃生口，框架只负责存取、不解释内容（因此不需要新增帧段与 ABI 版本）。`PropertyMetadata` 增加 `default_text`（C ABI 未扩展，插件静态元数据中为空，已在文档标注）。示例插件改用声明期默认值并演示非负校验。冒烟测试新增 22 项断言（默认值/重置/元数据默认文本、拒绝写入不改值且不通知、接受写入通知一次、bytes 属性往返与越界拒绝、插件校验拒绝负值），`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

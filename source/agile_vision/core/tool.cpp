@@ -145,6 +145,7 @@ namespace agv::core {
             meta.subtype = desc.spec.subtype;
             meta.array_size = desc.spec.arry_size;
             meta.alias = desc.alias;
+            meta.default_text = desc.default_value.toText();
             metadata_list.push_back(std::move(meta));
         }
         return metadata_list;
@@ -626,14 +627,76 @@ namespace agv::core {
 
     bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias)
     {
+        return declareProperty(key, spec, alias, PropertyValue());
+    }
+
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, int default_value)
+    {
+        return declareProperty(key, spec, alias, PropertyValue::Int(default_value));
+    }
+
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, float default_value)
+    {
+        return declareProperty(key, spec, alias, PropertyValue::Float(default_value));
+    }
+
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const String &default_value)
+    {
+        return declareProperty(key, spec, alias, PropertyValue::Str(default_value));
+    }
+
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const PropertyValue &default_value)
+    {
         if(key.empty() || properties_.find(key) != properties_.end()){
             AGV_LOG_WARN("Property:{} is empty or already declared, tool:{}", key, name_);
             return false;
         }
         auto property = std::make_unique<ToolProperty>(spec);
         property->mutableDesc().alias = alias;
+        property->mutableDesc().default_value = default_value;
+        if(!default_value.isNull()){
+            // 默认值只支持定长标量：数组的初值长度由使用者自己 resize。
+            if(!spec.isStaticArray()){
+                AGV_LOG_WARN("Property:{} is an array, default value is ignored, tool:{}", key, name_);
+            }else{
+                auto& buffer = property->mutableDataBuffer();
+                if(default_value.type == DataType::kInt && spec.major_type == DataType::kInt){
+                    buffer.setIntValue(default_value.int_value);
+                }else if(default_value.type == DataType::kFloat && spec.major_type == DataType::kFloat){
+                    buffer.setFloatValue(default_value.float_value);
+                }else if(default_value.type == DataType::kString && spec.major_type == DataType::kString){
+                    buffer.setStringValue(default_value.string_value.c_str());
+                }else if(default_value.type == DataType::kBytes && spec.major_type == DataType::kBytes && !default_value.bytes_value.empty()){
+                    buffer.setBytesValue(default_value.bytes_value.data(), default_value.bytes_value.size());
+                }else{
+                    AGV_LOG_WARN("Property:{} default value type mismatches spec, tool:{}", key, name_);
+                }
+            }
+        }
         properties_[key] = std::move(property);
         return true;
+    }
+
+    void Tool::setPropertyValidator(PropertyValidator validator)
+    {
+        property_validator_ = std::move(validator);
+    }
+
+    void Tool::setPropertyChangedHandler(PropertyChangedHandler handler)
+    {
+        property_changed_handler_ = std::move(handler);
+    }
+
+    bool Tool::validatePropertyValue(const PinKey &key, const PropertyValue &value) const
+    {
+        return !property_validator_ || property_validator_(key, value);
+    }
+
+    void Tool::notifyPropertyChanged(const PinKey &key)
+    {
+        if(property_changed_handler_){
+            property_changed_handler_(key);
+        }
     }
 
     ToolProperty* Tool::findProperty(const PinKey &key)
@@ -729,7 +792,12 @@ namespace agv::core {
             AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
             return false;
         }
+        if(!validatePropertyValue(key, PropertyValue::Int(v))){
+            AGV_LOG_WARN("Property:{} rejected value:{}, tool:{}", key, v, name_);
+            return false;
+        }
         property->mutableDataBuffer().setIntValue(v, idx);
+        notifyPropertyChanged(key);
         return true;
     }
 
@@ -744,7 +812,12 @@ namespace agv::core {
             AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
             return false;
         }
+        if(!validatePropertyValue(key, PropertyValue::Float(v))){
+            AGV_LOG_WARN("Property:{} rejected value:{}, tool:{}", key, v, name_);
+            return false;
+        }
         property->mutableDataBuffer().setFloatValue(v, idx);
+        notifyPropertyChanged(key);
         return true;
     }
 
@@ -759,7 +832,12 @@ namespace agv::core {
             AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
             return false;
         }
+        if(!validatePropertyValue(key, PropertyValue::Str(v))){
+            AGV_LOG_WARN("Property:{} rejected string value, tool:{}", key, name_);
+            return false;
+        }
         property->mutableDataBuffer().setStringValue(v.c_str(), idx);
+        notifyPropertyChanged(key);
         return true;
     }
 
@@ -770,6 +848,12 @@ namespace agv::core {
             AGV_LOG_WARN("Property:{} is not declared as string array, tool:{}", key, name_);
             return false;
         }
+        for(const auto& value : values){
+            if(!validatePropertyValue(key, PropertyValue::Str(value))){
+                AGV_LOG_WARN("Property:{} rejected one of the string values, tool:{}", key, name_);
+                return false;
+            }
+        }
         auto& buffer = property->mutableDataBuffer();
         if(buffer.isDynamicSize() && !buffer.resize(values.size())){
             return false;
@@ -779,6 +863,7 @@ namespace agv::core {
             return false;
         }
         buffer.setStringValue(values);
+        notifyPropertyChanged(key);
         return true;
     }
 
@@ -789,7 +874,75 @@ namespace agv::core {
             AGV_LOG_WARN("Property:{} is not declared, tool:{}", key, name_);
             return false;
         }
-        return property->mutableDataBuffer().resize(size);
+        if(!property->mutableDataBuffer().resize(size)){
+            return false;
+        }
+        notifyPropertyChanged(key);
+        return true;
+    }
+
+    std::optional<ByteBuffer> Tool::propertyBytes(const PinKey &key, size_t idx) const
+    {
+        const auto* property = findProperty(key);
+        if(property == nullptr){
+            return std::nullopt;
+        }
+        return property->dataBuffer().getBytesValue(idx);
+    }
+
+    bool Tool::setPropertyBytes(const PinKey &key, const ByteBuffer &value, size_t idx)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr || property->desc().spec.major_type != DataType::kBytes){
+            AGV_LOG_WARN("Property:{} is not declared as bytes, tool:{}", key, name_);
+            return false;
+        }
+        if(idx >= property->dataBuffer().valueSize()){
+            AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
+            return false;
+        }
+        if(!validatePropertyValue(key, PropertyValue::Bytes(value))){
+            AGV_LOG_WARN("Property:{} rejected bytes payload, tool:{}", key, name_);
+            return false;
+        }
+        property->mutableDataBuffer().setBytesValue(value.data(), value.size(), idx);
+        notifyPropertyChanged(key);
+        return true;
+    }
+
+    bool Tool::resetProperty(const PinKey &key)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr){
+            AGV_LOG_WARN("Property:{} is not declared, tool:{}", key, name_);
+            return false;
+        }
+        auto& buffer = property->mutableDataBuffer();
+        if(buffer.isDynamicSize()){
+            if(!buffer.resize(0)){
+                return false;
+            }
+            notifyPropertyChanged(key);
+            return true;
+        }
+        const auto& default_value = property->desc().default_value;
+        if(default_value.isNull()){
+            return false;
+        }
+        if(default_value.type == DataType::kInt && property->desc().spec.major_type == DataType::kInt){
+            buffer.setIntValue(default_value.int_value);
+        }else if(default_value.type == DataType::kFloat && property->desc().spec.major_type == DataType::kFloat){
+            buffer.setFloatValue(default_value.float_value);
+        }else if(default_value.type == DataType::kString && property->desc().spec.major_type == DataType::kString){
+            buffer.setStringValue(default_value.string_value.c_str());
+        }else if(default_value.type == DataType::kBytes && property->desc().spec.major_type == DataType::kBytes){
+            buffer.setBytesValue(default_value.bytes_value.data(), default_value.bytes_value.size());
+        }else{
+            AGV_LOG_WARN("Property:{} default value mismatches declared type, tool:{}", key, name_);
+            return false;
+        }
+        notifyPropertyChanged(key);
+        return true;
     }
 
     void Tool::autoCreateProcesManager()

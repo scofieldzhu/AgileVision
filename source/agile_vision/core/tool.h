@@ -29,6 +29,7 @@
 #define __agile_vision_core_tool_h__
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -59,6 +60,10 @@ namespace agv::core {
     {
     public:
         inline static const PinKey kStatusPinKey{"Status"};
+        /// @brief 写入前校验：返回 false 时本次写入被拒绝，属性保持原值。
+        using PropertyValidator = std::function<bool(const PinKey& key, const PropertyValue& value)>;
+        /// @brief 写入成功后的通知：子类在此失效缓存、触发重算等。
+        using PropertyChangedHandler = std::function<void(const PinKey& key)>;
         virtual ByteBuffer serializeToBytes()const;
         /// @brief 递归序列化入口：附带子过程树，ctx 用于深度/节点防护。
         ByteBuffer serializeTree(detail::TopologyContext& ctx)const;
@@ -89,6 +94,11 @@ namespace agv::core {
         bool setPropertyString(const PinKey& key, const String& v, size_t idx = 0);
         bool setPropertyStrings(const PinKey& key, const MultiString& values);
         bool resizeProperty(const PinKey& key, size_t size);
+        /// @brief 恢复到声明时的默认值；未声明默认值返回 false。
+        bool resetProperty(const PinKey& key);
+        /// @brief 复杂状态逃生口：以不透明字节承载工具私有结构，框架只负责存取。
+        std::optional<ByteBuffer> propertyBytes(const PinKey& key, size_t idx = 0)const;
+        bool setPropertyBytes(const PinKey& key, const ByteBuffer& value, size_t idx = 0);
         bool run();
         const OutputPin* getOutputPin(const PinKey& key)const;
         const InputPin* getInputPin(const PinKey& key)const;
@@ -120,6 +130,13 @@ namespace agv::core {
         void addOutputPin(const PinKey& key, OutputPinSPtr pin);
         /// @brief 声明一个属性：重复 key 或非法规格返回 false，值容器按 spec 初始化。
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias = String());
+        /// @brief 带默认值的声明：默认值仅支持定长标量（Single*），且必须与 spec 类型一致。
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, int default_value);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, float default_value);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const String& default_value);
+        /// @brief 安装/替换写入前校验与写入后通知；两个钩子都可为空（默认接受一切、不通知）。
+        void setPropertyValidator(PropertyValidator validator);
+        void setPropertyChangedHandler(PropertyChangedHandler handler);
         void autoCreateProcesManager();    
         virtual bool requestOutputData() = 0;
 
@@ -132,12 +149,17 @@ namespace agv::core {
         const ToolProperty* findProperty(const PinKey& key)const;
         /// @brief 反序列化时补齐属性；也用于把 v1 帧里的 kProp 引脚记录迁入属性表。
         bool restoreProperty(const PinKey& key, const DataSpec& spec, const String& alias, const ConsBytePtr payload, size_t payload_size);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);
+        bool validatePropertyValue(const PinKey& key, const PropertyValue& value)const;
+        void notifyPropertyChanged(const PinKey& key);
         std::unique_ptr<ProcessManager> child_process_manager_;
         std::string iid_;
         String name_ = "unnamed";
         InputPinDict input_pins_;
         OutputPinDict output_pins_;
         PropertyDict properties_;
+        PropertyValidator property_validator_;
+        PropertyChangedHandler property_changed_handler_;
         ProcessPtr joined_process_ = nullptr;
     };
 

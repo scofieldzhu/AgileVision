@@ -9,7 +9,10 @@
 3. **实现纯虚函数**：
    - `std::string getClsGuid() const override` — 返回唯一 GUID（用于 `ToolFactory::createTool` 的 clsid）。
    - `bool requestOutputData() override` — 实现算法，经 InputPin 读上游数据、写 OutputPin。
-4. **构造函数中定义端口**：输入用 `addInputPin(key, std::make_shared<InputPin>(spec, optional))`，输出用 `addOutputPin(...)`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），再以 `setPropertyInt/Float/String/Strings` 赋初值；若需子过程，调用 `autoCreateProcesManager()`。
+4. **构造函数中定义端口**：输入用 `addInputPin(key, std::make_shared<InputPin>(spec, optional))`，输出用 `addOutputPin(...)`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），可直接带默认值（`declareProperty(key, spec, alias, 7)`）；若需子过程，调用 `autoCreateProcesManager()`。
+   - 需要约束取值或写入后重算时，用 `setPropertyValidator` / `setPropertyChangedHandler` 安装回调（返回 false 的写入被拒绝，属性保持原值）。
+   - 复杂结构（ROI、枚举组、矩阵）不必拆成多个属性：声明一个 `DataSpec::SingleBytes()` 属性，用 `setPropertyBytes/propertyBytes` 存自己的编码，框架只做持久化与反射。
+   - `SAMPLE: ConstantIntTool 用默认值 + 非负校验演示了这套用法。`
 5. **注册到 DLL**（插件形态）：在工具 DLL 中导出三个基础 C 符号供 `ToolFactory` 解析：
    - `GetToolClsID()` — 返回类 GUID 字符串
    - `CreateToolInstance(iid)` — `new XxxTool(iid)`

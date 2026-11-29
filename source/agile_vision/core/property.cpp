@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: property.cpp
+ *   File: property.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -24,11 +24,60 @@
  *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
- */
+ */ 
 
 #include "property.h"
 
 namespace agv::core {
+
+    PropertyValue PropertyValue::Int(int v)
+    {
+        PropertyValue value;
+        value.type = DataType::kInt;
+        value.int_value = v;
+        return value;
+    }
+
+    PropertyValue PropertyValue::Float(float v)
+    {
+        PropertyValue value;
+        value.type = DataType::kFloat;
+        value.float_value = v;
+        return value;
+    }
+
+    PropertyValue PropertyValue::Str(const String &s)
+    {
+        PropertyValue value;
+        value.type = DataType::kString;
+        value.string_value = s;
+        return value;
+    }
+
+    PropertyValue PropertyValue::Bytes(const ByteBuffer &b)
+    {
+        PropertyValue value;
+        value.type = DataType::kBytes;
+        value.bytes_value = b;
+        return value;
+    }
+
+    String PropertyValue::toText() const
+    {
+        if(type == DataType::kInt){
+            return std::to_string(int_value);
+        }
+        if(type == DataType::kFloat){
+            return std::to_string(float_value);
+        }
+        if(type == DataType::kString){
+            return string_value;
+        }
+        if(type == DataType::kBytes){
+            return "<" + std::to_string(bytes_value.size()) + " bytes>";
+        }
+        return String();
+    }
 
     ToolProperty::ToolProperty(const DataSpec &ds)
         : desc_{ds},
@@ -51,4 +100,3 @@ namespace agv::core {
     }
 
 }
-

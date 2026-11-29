@@ -102,6 +102,8 @@ namespace agv::core {
         unsigned int subtype = 0;
         unsigned int array_size = 1;
         std::string alias;
+        /// @brief 默认值的展示文本；C ABI 尚无该字段，插件静态元数据里为空。
+        std::string default_text;
     };
 
     /// @brief C++ 侧值语义工具元数据。

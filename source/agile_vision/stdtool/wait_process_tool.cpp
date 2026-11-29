@@ -39,8 +39,7 @@ namespace agv::stdtool {
         :Tool(iid)
     {
         declareProperty(PK_P_ProcessIIDList, DataSpec::DynamicArray(DataType::kString));
-        declareProperty(PK_P_MaxWaitTimeSeconds, DataSpec::SingleFloat());
-        setPropertyFloat(PK_P_MaxWaitTimeSeconds, 2.0f);
+        declareProperty(PK_P_MaxWaitTimeSeconds, DataSpec::SingleFloat(), "Max wait seconds", 2.0f);
     }
 
     WaitProcessTool::~WaitProcessTool()
