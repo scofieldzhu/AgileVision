@@ -52,11 +52,20 @@ namespace agv::core {
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
         size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
+        /// @brief 默认执行入口：编译（或复用）执行计划后按**稳定拓扑序**串行执行。
+        /// 有环或计划无法编译时拒绝执行并返回 false；无依赖的工具保持配置顺序。
         bool run();
+        /// @brief 与 run() 等价（保留旧名）；计划已缓存，重复调用不会重建依赖图。
         bool runInTopologicalOrder();
+        /// @brief 按配置顺序执行（旧语义逃生口）：不建图、不判环。
+        bool runInConfiguredOrder();
         /// @brief 按依赖分层并行执行：同层工具并发，层间屏障等待全部完成。
         /// 同层工具互不依赖，因此不会同时写同一 DataBuffer；跨阶段读取由屏障建立 happens-before。
         bool runInParallelLayers();
+        /// @brief 编译或复用执行计划；有环时返回 false。
+        bool ensureExecutionPlan();
+        /// @brief 使执行计划失效；工具或连接发生变更后调用。
+        void invalidateExecutionPlan();
         RunContext& runContext(){ return run_context_; }
         const RunContext& runContext()const{ return run_context_; }    
         void appendTool(ToolSPtr t);
@@ -87,6 +96,10 @@ namespace agv::core {
         friend class TopologyCodec;
         void setManager(ProcessManager* t);
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
+        /// @brief 调用方须持有 run_mutex_。
+        bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools);
+        /// @brief 调用方须持有 run_mutex_；按稳定 Kahn 分层生成计划。
+        bool compileExecutionPlanLocked();
         ProcessManager* manager_ = nullptr;
         std::string iid_;
         String alias_{"null"};
@@ -95,6 +108,9 @@ namespace agv::core {
         agv::Timestamp timestamp_ = {0};
         std::atomic_bool interrupt_ = false;
         std::mutex run_mutex_;
+        // 执行计划：拓扑变更时置 dirty，下次执行前重建。
+        std::atomic_bool plan_dirty_{true};
+        std::vector<std::vector<ToolPtr>> plan_levels_;
     };
 
 }

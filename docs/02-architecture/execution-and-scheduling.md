@@ -31,10 +31,11 @@ Solution::run()
 | --- | --- |
 | `wkid_t commit(ProcessPtr p, ResultCallback cb)` | 异步提交过程执行，分配工作 ID，投递线程池任务，立即返回；回调收到完整结果 |
 | `wkid_t commit(ProcessPtr p, FinishCallback cb)` | 旧签名兼容重载，内部适配为结果回调后仅回传 wkid |
-| `bool syncRunProcess(ProcessPtr p)` | 同步直接调用 `p->run()`，返回真实执行结果（不再恒为 true） |
+| `bool syncRunProcess(ProcessPtr p)` | 同步直接调用 `p->run()`，返回真实执行结果；执行前把 `engine` 注入过程上下文，保证子过程内的工具仍能提交异步任务 |
+| `bool runBatch(const TaskBatch& tasks)` | 提交一批任务并阻塞至全部完成；在池线程内调用会退化为顺序执行，避免同池等待造成线程饥饿 |
 | `wkid_t get(ProcessPtr p) const` | 查询某过程当前的工作 ID，未找到返回 `kNullId` |
 | `bool exist(wkid_t w) const` | 判断工作是否仍在运行表中 |
-| `void cancel(wkid_t w, bool wait_infinite)` | 协作式取消：置 `interrupt_` 并标记 Work 的 `cancelled` |
+| `void cancel(WkId w, bool wait_infinite)` | 协作式取消：置 `interrupt_` 并标记 Work 的 `cancelled`；若在目标工作自己的工作线程内调用，会跳过阻塞等待（自等必然死锁） |
 | `WaitResult wait(wkid_t w, chrono::milliseconds timeout)` | 等待工作完成，返回 `kOk / kTimeout / kNotFound / kUnk` |
 | `bool getResult(wkid_t w, WorkResult* out) const` | 查询已完成工作的结果；不消费结果 |
 | `using FinishCallback = std::function<void(wkid_t)>` | 旧完成回调签名，保留兼容 |
@@ -58,13 +59,17 @@ Solution::run()
 - `wkid_t = uint32_t`，空值 `kNullId = 0`，由 `IdSeed<wkid_t>`（basic 模块的 header-only 无符号整型 ID 生成器）顺序分配，达到最大值时回绕到初始值。
 - `Work` 内持 `std::promise<WorkResult>` 与 `std::future<WorkResult>`，供 `wait()` 阻塞等待完成信号。
 - `exist()` 通过查询 `running_work_table_` 判断工作是否仍在运行。
+- `RunThreadTask` 在开跑前把 `work_id` 与 `engine` 写回过程上下文，并记录执行线程 id（`Work::runner_id`），供 `cancel()` 识别自等。
 - 工作完成后 `RunThreadTask` 先置 promise 值、再触发回调（避免回调内 `wait()` 等自身），最后持锁登记结果并从运行表移除。
+- `commit()` 在入队失败（池已停止）时会回滚工作表并返回 `kNullId`，避免调用方永远等不到结果。
 
 ## 4.4 协作式中断
 
 `Engine::cancel(w, wait_infinite)` 不强制终止线程，而是设置目标 `Process` 的 `interrupt_ = true`，同时把对应 `Work` 的 `cancelled` 原子标志置位，使完成回调可区分“正常结束”与“被取消”。`Process::run()` 在每个 Tool 执行间隙检查该标志，为 `true` 则跳出循环并复位。这是一种安全的协作式取消，避免跨线程强杀带来的资源不一致。
 
 `interrupt_` 声明为 `std::atomic_bool`：`cancel()` 由调用方线程写入、`run()` 在工作线程读取，普通 bool 会构成数据竞争（未定义行为）。复位由 `run()` 自身完成，保证下一轮执行不受上一轮取消影响。
+
+**自等检测**：`cancel(w, true)` 在目标工作自己的工作线程里调用时，等待自己的 future 会永久阻塞。`Work::runner_id` 记录了执行线程 id，`cancel()` 命中时只置标志、跳过阻塞等待并记一条告警——工具在自己的 `requestOutputData()` 里取消自身所属工作不再死锁。
 
 ## 4.5 同步与异步模式
 
@@ -77,11 +82,23 @@ Solution::run()
 
 | 入口 | 语义 |
 | --- | --- |
-| `run()` | 按配置顺序串行执行，向后兼容 |
-| `runInTopologicalOrder()` | 按派生依赖图的拓扑序串行执行 |
-| `runInParallelLayers()` | 同层工具并行、层间屏障等待；分层由 `topologicalLevels()` 给出 |
+| `run()` | **默认入口**：编译（或复用）执行计划后按稳定拓扑序串行执行；有环拒绝执行 |
+| `runInTopologicalOrder()` | 与 `run()` 等价（保留旧名） |
+| `runInConfiguredOrder()` | 旧语义逃生口：严格按配置顺序执行，不建图、不判环 |
+| `runInParallelLayers()` | 同层工具并行、层间屏障等待；分层复用同一份执行计划 |
 
-三者共享"失败不短路 + 原子中断复位"的结果语义；并行入口额外隔离工具异常并保证层间 happens-before。默认入口不变，并行是显式可选能力。
+三者共享"失败不短路 + 原子中断复位"的结果语义；并行入口额外隔离工具异常并保证层间 happens-before。
+
+**执行计划（ExecutionPlan）**：`Process` 内部缓存 `plan_levels_`，由**稳定 Kahn** 生成——初始层与每层都按工具在配置中的下标升序出队，因此：
+
+- 有数据依赖的工具严格按拓扑序执行（建序反了会被自动修正）；
+- 互不依赖的工具仍保持配置顺序（初始化、日志类工具不会被重排）。
+
+计划在 `appendTool/insertTool/removeTool`、`setPinConnection`、拓扑帧加载后置 dirty；`ensureExecutionPlan()` 可显式编译，`invalidateExecutionPlan()` 可显式失效。有环时编译失败、`run()` 返回 false 且**一个工具都不执行**。需要旧"按配置顺序、不判环"语义的调用方改用 `runInConfiguredOrder()`。
+
+代价：`run()` 首次执行会建一次图（O(V+E)），之后复用缓存；运行期不允许改拓扑（改动只会置 dirty，当前帧仍按已取出的计划执行）。
+
+并行入口的执行后端：`run_context_.engine` 存在时经 `Engine::runBatch` 在线程池上执行（受 `Engine` 的并发上限约束）；没有 engine 时退化为 `std::async`。若调用本身发生在池线程内，`runBatch` 改为顺序执行，避免与线程数耦合导致的饥饿。
 
 `RunContext` 是运行时信息下传的载体：Solution 填入 `engine` 与 `async_run`，Procedure 据此决定提交方式，`RunThreadTask` 再回填 `engine` 给 Process。`test_solution.cpp` 演示了异步场景下把 `work_id` 写回过程上下文的做法。
 
@@ -92,7 +109,9 @@ Solution::run()
 `basic/thread_pool.h/.cpp` 的 `agv::ThreadPool` 是固定 worker 数的任务队列：
 
 - 构造 `explicit ThreadPool(size_t number)` 启动 number 个 worker。
-- `enqueue(task_func&&)` 把 `std::function<void()>` 入队并 `cv_.notify_one()`。
+- `tryEnqueue(task_func&&)` 把 `std::function<void()>` 入队并 `cv_.notify_one()`；池正在停止时返回 false，供调用方回滚。
+- `enqueue()` 是忽略返回值的兼容封装。
+- `isWorkerThread()` 用 `thread_local` 标记判断当前线程是否属于本池，供 `Engine::runBatch` 规避同池等待。
 - worker 循环 `cv_.wait`，条件为“停止 或 有任务”，取队首执行。
 - 析构置 `stop_ = true`、`notify_all()` 并 `join()` 全部线程。
 
@@ -126,4 +145,5 @@ Solution::run()
 - `Engine::running_work_table_mutex_` 保护工作表的增删查。
 - `IdSeed` 非线程安全，仅在 Engine 内部顺序分配 ID。
 - `Timestamp`（basic）基于 `std::atomic_uint64_t`，用于跨线程时间戳/序号。
-- 跨线程 ID/工作号统一使用 `wkid_t` 与原子计数，符合编码规范 §13。
+- 跨线程 ID/工作号统一使用 `WkId` 与原子计数，符合编码规范 §13。
+- 同一线程池内不要"提交后阻塞等待同池任务"：`runBatch` 会退化为顺序执行，`cancel(wait=true)` 只在等待自身时被拦截。

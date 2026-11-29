@@ -136,11 +136,17 @@ namespace agv::core {
         }
         consume_pin->unbind();
         if(pi.isNull()){ //disconnect pin relationship.
+            if(auto* process = joinedProcess(); process != nullptr){
+                process->invalidateExecutionPlan();
+            }
             return true;
         }
         consume_pin->bind(pi);
         // 在生产者的输出引脚上登记消费者引脚，而非生产者自身
         pi.pin->attach(consume_pin);
+        if(auto* process = joinedProcess(); process != nullptr){
+            process->invalidateExecutionPlan();
+        }
         return true;
     }
 

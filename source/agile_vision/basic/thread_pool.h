@@ -43,7 +43,11 @@ namespace agv {
     {
     public:
         using task_func = std::function<void()>;
+        /// @brief 入队；池正在停止时返回 false 并丢弃任务。
+        bool tryEnqueue(task_func&& t);
         void enqueue(task_func&& t);
+        /// @brief 当前线程是否为本池的工作线程（用于避免同池等待造成线程饥饿）。
+        bool isWorkerThread()const;
         explicit ThreadPool(size_t number);
         ~ThreadPool();
 

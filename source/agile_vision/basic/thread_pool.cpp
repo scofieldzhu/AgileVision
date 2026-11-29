@@ -31,11 +31,18 @@
 
 namespace agv {
 
+    namespace
+    {
+        // 每个线程自己标记是否属于某个线程池；析构/退出时复位。
+        thread_local bool g_is_pool_worker = false;
+    }
+
     ThreadPool::ThreadPool(size_t number)
     {
         for(auto i = 0; i < number; ++i){
             workers_.emplace_back([this]
             {
+                g_is_pool_worker = true;
                 while(!this->stop_.load(std::memory_order_acquire)){
                     task_func active_task;
                     {
@@ -63,6 +70,7 @@ namespace agv {
                         AGV_LOG_ERROR("ThreadPool task threw unknown exception!");
                     }
                 }
+                g_is_pool_worker = false;
             });
         }
     }
@@ -78,17 +86,32 @@ namespace agv {
         }
     }
 
-    void ThreadPool::enqueue(task_func&& t)
+    bool ThreadPool::tryEnqueue(task_func&& t)
     {
         if(stop_.load(std::memory_order_acquire)){
             AGV_LOG_WARN("Enqueue rejected: thread pool is stopping!");
-            return;
+            return false;
         }
         {
             std::lock_guard<std::mutex> lk(mutex_);
+            // 双重检查：stop 可能在首次检查后、加锁前被置位。
+            if(stop_.load(std::memory_order_acquire)){
+                return false;
+            }
             pending_tasks_.emplace(std::move(t));
         }
         cv_.notify_one();
+        return true;
+    }
+
+    void ThreadPool::enqueue(task_func&& t)
+    {
+        (void)tryEnqueue(std::move(t));
+    }
+
+    bool ThreadPool::isWorkerThread() const
+    {
+        return g_is_pool_worker;
     }
 
 }

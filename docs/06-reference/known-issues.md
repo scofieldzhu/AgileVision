@@ -74,6 +74,10 @@
 
 - 第 21 组（类布局 ABI 与死代码清理）：新增 `kToolLayoutVersion` 常量与必须导出的 `GetToolLayoutVersion()`——`kToolAbi` 只约束元数据格式，管不了 `Tool` 的 vtable/成员布局，此前按旧 SDK 编译的插件会在第一次虚函数调用时崩溃；现在 `loadToolFile` 对布局版本做**精确匹配**，缺失或不一致在加载期拒绝并提示按当前 SDK 重编。新增反例夹具 `agv_sample_tool_legacy`（同一份源码裁掉该导出），用例验证拒绝路径。同时清理：删除 `solution.cpp` 里已无调用方的 `DefaultCreator<Procedure*>` 特化与三处 `serialize_policy.h` include，并在该头文件标注「当前无调用方、仅作后端切换预留」。新增用例 4 项（插件布局版本匹配、未知工具为 0、无布局版本的插件被拒），总计 177 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
 
+- 第 22 组（执行模型：engine 注入、并行走池、自等拦截）：`Engine::syncRunProcess` 现在把 `engine` 注入过程上下文，修复"同步子过程内的工具再提交异步任务必失败"的断链；`RunThreadTask` 开跑前把 `work_id` 写回过程上下文并记录执行线程 id。新增 `Engine::runBatch(tasks)`：有 engine 时并行层改用线程池（受并发上限约束），无 engine 时保留 `std::async` 回退；在池线程内调用会退化为顺序执行以避免饥饿。`cancel(wait=true)` 命中"目标工作是当前线程执行的"时跳过阻塞等待并记告警，消除自等死锁。`ThreadPool` 新增 `tryEnqueue`（返回是否接受）与 `isWorkerThread`；`commit` 在入队失败时回滚工作表返回 `kNullId`。顺带修复 `windows.h` 的 `min/max` 宏污染：`win_header.h` 定义 `NOMINMAX`，`IdSeed` 用括号化 `(max)()`。新增用例 7 项（同步注入、池内并行、自等取消不挂起等），`ctest` 增加 60s 超时把死锁回归转成失败，总计 185 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
+- 第 23 组（默认执行入口改为计划驱动）：`Process::run()` 不再直接按配置顺序执行，而是先编译/复用**执行计划**再按稳定拓扑序串行执行。计划由稳定 Kahn 生成：有依赖严格拓扑、无依赖保持配置顺序；有环时编译失败、`run()` 返回 false 且不执行任何工具。计划在工具增删、`setPinConnection`、拓扑帧加载后失效（`invalidateExecutionPlan`），新增 `ensureExecutionPlan()` 供流程层提前校验；`runInTopologicalOrder()` 成为 `run()` 的别名，新增 `runInConfiguredOrder()` 作为旧语义逃生口，`runInParallelLayers()` 改为复用同一计划（不再每次重建依赖图）。新增用例 5 组（反序建图自动重排、无依赖保持配置序、有环默认拒绝且零执行、新连接使计划失效、逃生口忽略环），总计 201 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

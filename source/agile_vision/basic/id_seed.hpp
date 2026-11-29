@@ -41,7 +41,8 @@ namespace agv {
     
         id_type next()
         {
-            if(seed_ == std::numeric_limits<id_type>::max()){
+            // 加括号规避 windows.h 的 max 宏（即使调用方未定义 NOMINMAX 也能编译）。
+            if(seed_ == (std::numeric_limits<id_type>::max)()){
                 seed_ = init_value_;
             }else{
                 ++seed_;

@@ -31,9 +31,12 @@
 
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <future>
 #include <map>
 #include <string>
+#include <thread>
+#include <vector>
 #include "agile_vision/basic/id_seed.hpp"
 #include "agile_vision/basic/thread_pool.h"
 #include "agile_vision/core/core_typedef.h"
@@ -70,6 +73,10 @@ namespace agv::core {
         bool getResult(WkId w, WorkResult* out)const;
         bool exist(WkId w)const;
         bool syncRunProcess(ProcessPtr p);
+        using TaskBatch = std::vector<std::function<void()>>;
+        /// @brief 在调用线程阻塞，直到线程池执行完全部任务。
+        /// 在池自己的工作线程内调用会退化为顺序执行，避免同池等待造成线程饥饿。
+        bool runBatch(const TaskBatch& tasks);
         explicit Engine(size_t max_thread_number);
         ~Engine();
 
@@ -81,6 +88,8 @@ namespace agv::core {
             FinishCallback finish_callback; // 旧回调，仅在没有结果回调时触发
             ResultCallback result_callback;
             std::atomic_bool cancelled{false};
+            // 正在执行该工作的线程 id，用于 cancel() 识别"等待自己"的死锁。
+            std::atomic<std::thread::id> runner_id{};
             std::promise<WorkResult> prm;
             std::future<WorkResult> fut;
         };

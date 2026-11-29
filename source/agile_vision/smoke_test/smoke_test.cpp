@@ -549,6 +549,182 @@ namespace {
               "Property value survives round-trip");
     }
 
+    // 在自己的工作线程里对自身调用 cancel(wait=true)：必须被识别为自等并直接返回。
+    class CancelSelfTool : public agv::core::Tool
+    {
+    public:
+        CancelSelfTool(const std::string& iid, agv::core::Engine* engine)
+            : agv::core::Tool(iid),
+              engine_(engine)
+        {
+        }
+        std::string getClsGuid()const override{ return "cancel-self-tool"; }
+        bool cancelled_self = false;
+
+    protected:
+        bool requestOutputData() override
+        {
+            auto* process = joinedProcess();
+            if(engine_ != nullptr && process != nullptr){
+                engine_->cancel(process->runContext().work_id, true);
+                cancelled_self = true;
+            }
+            return true;
+        }
+
+    private:
+        agv::core::Engine* engine_ = nullptr;
+    };
+
+    void TestSyncRunInjectsEngine()
+    {
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("sync-injected");
+        process->appendTool(std::make_shared<TestTool>("sync-tool", true));
+        Check(engine.syncRunProcess(process.get()), "syncRunProcess runs the process");
+        Check(process->runContext().engine == &engine, "syncRunProcess injects engine into run context");
+    }
+
+    void TestParallelLayersUseEnginePool()
+    {
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("pool-parallel");
+        auto tool_a = std::make_shared<TestTool>("pool_a", true);
+        auto tool_b = std::make_shared<TestTool>("pool_b", true);
+        process->appendTool(tool_a);
+        process->appendTool(tool_b);
+        process->runContext().engine = &engine;
+        Check(process->runInParallelLayers(), "Parallel layers run through the engine pool");
+        Check(tool_a->runCount() == 1 && tool_b->runCount() == 1, "Engine pool executes each tool exactly once");
+    }
+
+    void TestCancelFromWorkingThreadDoesNotDeadlock()
+    {
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("cancel-self");
+        auto tool = std::make_shared<CancelSelfTool>("cancel-self-tool", &engine);
+        process->appendTool(tool);
+        const agv::core::WkId wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(wid != agv::core::kNullId, "Cancel-self work commits");
+        const auto status = engine.wait(wid, std::chrono::seconds(2));
+        Check(status == agv::core::Engine::WaitResult::kOk, "cancel(wait) inside the work's own thread does not deadlock");
+        agv::core::WorkResult result;
+        Check(engine.getResult(wid, &result) && result.cancelled, "Self-cancel is recorded in the work result");
+        Check(tool->cancelled_self, "Tool observed the cancel call");
+    }
+
+    void TestDefaultRunUsesTopologicalOrder()
+    {
+        const auto spec = agv::core::DataSpec::SingleInt();
+        std::vector<std::string> order;
+        std::mutex order_mutex;
+        auto consumer = std::make_shared<TestTool>("consumer", true);
+        auto producer = std::make_shared<TestTool>("producer", true);
+        producer->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        consumer->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        producer->setOrderLog(&order, &order_mutex);
+        consumer->setOrderLog(&order, &order_mutex);
+        agv::core::ProduceInfo pi;
+        pi.pin = producer->outputPin("out");
+        Check(consumer->setPinConnection("in", pi), "Reverse-order graph connection established");
+        agv::core::Process process("topo-default");
+        process.appendTool(consumer); // 故意先入列消费者
+        process.appendTool(producer);
+        Check(process.run(), "Default run executes a reverse-ordered graph");
+        const std::vector<std::string> expected{"producer", "consumer"};
+        Check(order == expected, "Default run reorders tools by dataflow dependency");
+    }
+
+    void TestDefaultRunKeepsConfiguredOrderForIndependentTools()
+    {
+        std::vector<std::string> order;
+        std::mutex order_mutex;
+        auto first = std::make_shared<TestTool>("first", true);
+        auto second = std::make_shared<TestTool>("second", true);
+        auto third = std::make_shared<TestTool>("third", true);
+        const std::vector<std::shared_ptr<TestTool>> tools{first, second, third};
+        for(const auto& tool : tools){
+            tool->setOrderLog(&order, &order_mutex);
+        }
+        agv::core::Process process("independent");
+        process.appendTool(second);
+        process.appendTool(third);
+        process.appendTool(first);
+        Check(process.run(), "Default run executes independent tools");
+        const std::vector<std::string> expected{"second", "third", "first"};
+        Check(order == expected, "Independent tools keep configuration order");
+    }
+
+    void TestDefaultRunRejectsCycle()
+    {
+        const auto spec = agv::core::DataSpec::SingleInt();
+        auto tool_a = std::make_shared<TestTool>("cycle_a", true);
+        auto tool_b = std::make_shared<TestTool>("cycle_b", true);
+        tool_a->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_a->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_b->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        agv::core::ProduceInfo pa;
+        pa.pin = tool_a->outputPin("out");
+        Check(tool_b->setPinConnection("in", pa), "Cycle edge b<-a established");
+        agv::core::ProduceInfo pb;
+        pb.pin = tool_b->outputPin("out");
+        Check(tool_a->setPinConnection("in", pb), "Cycle edge a<-b established");
+        agv::core::Process process("cycle-default");
+        process.appendTool(tool_a);
+        process.appendTool(tool_b);
+        Check(!process.run(), "Default run rejects a cyclic graph");
+        Check(tool_a->runCount() == 0 && tool_b->runCount() == 0, "No tool runs when the plan is rejected");
+    }
+
+    void TestPlanInvalidatedByNewConnection()
+    {
+        const auto spec = agv::core::DataSpec::SingleInt();
+        std::vector<std::string> order;
+        std::mutex order_mutex;
+        auto producer = std::make_shared<TestTool>("late_producer", true);
+        auto consumer = std::make_shared<TestTool>("early_consumer", true);
+        producer->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        // 输入设为 optional：未连接时也能先跑一次，便于验证"连接后计划失效"。
+        consumer->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec, true));
+        producer->setOrderLog(&order, &order_mutex);
+        consumer->setOrderLog(&order, &order_mutex);
+        agv::core::Process process("plan-invalidate");
+        process.appendTool(consumer);
+        process.appendTool(producer);
+        Check(process.run(), "First run without connection executes");
+        Check(order == std::vector<std::string>({"early_consumer", "late_producer"}), "No dependency keeps configuration order");
+        agv::core::ProduceInfo pi;
+        pi.pin = producer->outputPin("out");
+        Check(consumer->setPinConnection("in", pi), "Connection added after first run");
+        order.clear();
+        Check(process.run(), "Second run after topology change executes");
+        Check(order == std::vector<std::string>({"late_producer", "early_consumer"}), "New connection invalidates the cached plan");
+    }
+
+    void TestRunInConfiguredOrderKeepsLegacySemantics()
+    {
+        const auto spec = agv::core::DataSpec::SingleInt();
+        auto tool_a = std::make_shared<TestTool>("legacy_a", true);
+        auto tool_b = std::make_shared<TestTool>("legacy_b", true);
+        tool_a->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_a->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        tool_b->addTestOutputPin("out", std::make_shared<agv::core::OutputPin>(spec));
+        tool_b->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
+        agv::core::ProduceInfo pa;
+        pa.pin = tool_a->outputPin("out");
+        tool_b->setPinConnection("in", pa);
+        agv::core::ProduceInfo pb;
+        pb.pin = tool_b->outputPin("out");
+        tool_a->setPinConnection("in", pb);
+        agv::core::Process process("configured-order");
+        process.appendTool(tool_a);
+        process.appendTool(tool_b);
+        // 旧语义逃生口：不建图、不判环，按配置顺序执行（即便图里有环）。
+        Check(process.runInConfiguredOrder(), "Configured-order entry ignores cycles");
+        Check(tool_a->runCount() == 1 && tool_b->runCount() == 1, "Configured-order entry runs every tool once");
+    }
+
     void TestTopologyCodecDirectUse()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
@@ -1135,6 +1311,14 @@ int main()
     TestParallelLayersRespectDependencies();
     TestParallelLayersPropagateFailure();
     TestTopologySerializationRoundTrip();
+    TestSyncRunInjectsEngine();
+    TestParallelLayersUseEnginePool();
+    TestCancelFromWorkingThreadDoesNotDeadlock();
+    TestDefaultRunUsesTopologicalOrder();
+    TestDefaultRunKeepsConfiguredOrderForIndependentTools();
+    TestDefaultRunRejectsCycle();
+    TestPlanInvalidatedByNewConnection();
+    TestRunInConfiguredOrderKeepsLegacySemantics();
     TestTopologyCodecDirectUse();
     TestLegacyPropPinFrameMigration();
     TestTopologyFrameReadsV2Format();

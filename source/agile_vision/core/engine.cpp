@@ -28,6 +28,7 @@
 
 #include "engine.h"
 #include <algorithm>
+#include <latch>
 #include "process.h"
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/basic/dbg_tracker.h"
@@ -67,6 +68,9 @@ namespace agv::core {
             try
             {
                 work->process->runContext().engine = this_engine;
+                // 工作号也写回上下文：工具内可据此 cancel/wait 自身所属的工作。
+                work->process->runContext().work_id = wk_id;
+                work->runner_id.store(std::this_thread::get_id());
                 result.success = work->process->run();
             }
             catch(const std::exception& e)
@@ -167,7 +171,12 @@ namespace agv::core {
         //push to thread pool!
         RunThreadTask rtt{this, new_wid};
         agv::ThreadPool::task_func task_func = rtt;
-        thread_pool_.enqueue(std::move(task_func));
+        // 池正在停止时入队会被丢弃：回滚工作表，避免调用方永远等不到结果。
+        if(!thread_pool_.tryEnqueue(std::move(task_func))){
+            running_work_table_.erase(new_wid);
+            AGV_LOG_ERROR("Submit work:{} failed, thread pool is stopping", new_wid);
+            return kNullId;
+        }
         return new_wid;
     }
 
@@ -187,6 +196,11 @@ namespace agv::core {
         work->cancelled.store(true);
         work->process->setInterrupt(true);
         if(wait_infinite){
+            // 工作线程取消自身时，等待自己的 future 会永久阻塞，这里直接跳过。
+            if(work->runner_id.load() == std::this_thread::get_id()){
+                AGV_LOG_WARN("cancel() called from the work's own thread, skip blocking wait, work:{}", w);
+                return;
+            }
             work->fut.wait();
         }
     }
@@ -241,6 +255,46 @@ namespace agv::core {
         return running_work_table_.find(w) != running_work_table_.end();
     }
 
+    bool Engine::runBatch(const std::vector<std::function<void()>>& tasks)
+    {
+        if(tasks.empty()){
+            return true;
+        }
+        // 在池线程内等待同池任务会与线程数强耦合：直接顺序执行，语义不变、避免饥饿。
+        if(thread_pool_.isWorkerThread()){
+            for(const auto& task : tasks){
+                try{
+                    task();
+                }catch(const std::exception& e){
+                    AGV_LOG_ERROR("Batch task failed: {}", e.what());
+                }catch(...){
+                    AGV_LOG_ERROR("Batch task failed with unknown exception");
+                }
+            }
+            return true;
+        }
+        auto done = std::make_shared<std::latch>(static_cast<std::ptrdiff_t>(tasks.size()));
+        for(const auto& task : tasks){
+            const bool accepted = thread_pool_.tryEnqueue([task, done](){
+                try{
+                    task();
+                }catch(const std::exception& e){
+                    AGV_LOG_ERROR("Batch task failed: {}", e.what());
+                }catch(...){
+                    AGV_LOG_ERROR("Batch task failed with unknown exception");
+                }
+                done->count_down();
+            });
+            if(!accepted){
+                // 池已停止：就地执行，保证调用方不会永久阻塞。
+                task();
+                done->count_down();
+            }
+        }
+        done->wait();
+        return true;
+    }
+
     bool Engine::syncRunProcess(ProcessPtr p)
     {
         if(p == nullptr){
@@ -253,6 +307,8 @@ namespace agv::core {
         }
         p->runContext().work_id = kNullId;
         p->runContext().async_run = false;
+        // 同步执行同样要注入 engine：子过程内的工具可能再次提交异步任务。
+        p->runContext().engine = this;
         return p->run();
     }
 

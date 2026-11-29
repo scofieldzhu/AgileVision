@@ -468,6 +468,7 @@ namespace agv::core {
         out.iid_ = loaded_iid;
         out.alias_ = loaded_alias;
         out.tools_ = std::move(new_tools);
+        out.invalidateExecutionPlan();
         for(auto& tool : out.tools_){
             tool->setJoinedProcess(&out);
         }

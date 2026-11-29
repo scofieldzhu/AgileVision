@@ -8,16 +8,16 @@
 | --- | --- | --- |
 | `Solution` | `core/solution.h` | `Solution(max_threads)`、`createProcedure(iid)`、`findProcedure`、`removeProcedure`、`run()`、`serializeToBytes/loadBytes` |
 | `Procedure` | `core/procedure.h` | `mutableRoot()/root()`、`run()`、`setActiveRun`、`serializeToBytes/loadBytes` |
-| `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`run()`、`setInterrupt`、`findChildProcess`、`getRootProcess` |
+| `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`run()`（稳定拓扑序）、`runInConfiguredOrder()`、`runInParallelLayers()`、`ensureExecutionPlan()`、`invalidateExecutionPlan()`、`setInterrupt`、`findChildProcess`、`getRootProcess` |
 | `ProcessManager` | `core/process_manager.h` | `appendProcess/insertProcess`、`findProcess(iid, recursive)`、`removeProcess`、`getActiveProcess` |
 
 ## 执行引擎
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Engine` | `core/engine.h` | `commit(p, cb)`、`syncRunProcess(p)`、`get(p)`、`exist(w)`、`cancel(w, wait)`、`wait(w, timeout)` |
+| `Engine` | `core/engine.h` | `commit(p, cb)`、`syncRunProcess(p)`、`runBatch(tasks)`、`get(p)`、`exist(w)`、`cancel(w, wait)`、`wait(w, timeout)` |
 | `RunContext` | `core/run_context.h` | 字段：`engine`、`async_run`、`work_id`、`is_running`、`run_result` 等 |
-| `ThreadPool` | `basic/thread_pool.h` | `ThreadPool(n)`、`enqueue(task)` |
+| `ThreadPool` | `basic/thread_pool.h` | `ThreadPool(n)`、`tryEnqueue(task)`、`enqueue(task)`、`isWorkerThread()` |
 
 ## 工具与插件
 

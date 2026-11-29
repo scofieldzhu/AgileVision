@@ -30,6 +30,10 @@
 #define __agile_vision_basic_win_header_h__
 
 #define WIN32_LEAN_AND_MEAN 
+// 禁用 windows.h 的 min/max 宏：它们会破坏 std::max / numeric_limits::max。
+#ifndef NOMINMAX
+    #define NOMINMAX
+#endif
 #include <windows.h>
 
 #endif

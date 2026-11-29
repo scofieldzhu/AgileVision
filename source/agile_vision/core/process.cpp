@@ -25,12 +25,15 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
+#include <algorithm>
 #include <future>
 #include <ranges>
+#include <unordered_map>
 #include "process.h"
 #include "topology_codec.h"
 #include "tool.h"
 #include "tool_factory.h"
+#include "engine.h"
 #include "relationship_network.h"
 #include "serialization_frame.h"
 #include "agile_vision/geometry/geometry.h"
@@ -76,6 +79,11 @@ namespace agv::core {
     bool Process::runTools(const std::vector<ToolPtr>& ordered_tools)
     {
         std::lock_guard __auto_lock(run_mutex_);
+        return runToolsLocked(ordered_tools);
+    }
+
+    bool Process::runToolsLocked(const std::vector<ToolPtr>& ordered_tools)
+    {
         bool all_succeeded = true;
         run_context_.is_running = true;
         for(auto* t : ordered_tools){
@@ -97,99 +105,179 @@ namespace agv::core {
 
     bool Process::run()
     {
+        std::lock_guard lk(run_mutex_);
+        if(!compileExecutionPlanLocked()){
+            return false;
+        }
+        std::vector<ToolPtr> ordered_tools;
+        ordered_tools.reserve(tools_.size());
+        for(const auto& level : plan_levels_){
+            for(auto* tool : level){
+                ordered_tools.push_back(tool);
+            }
+        }
+        return runToolsLocked(ordered_tools);
+    }
+
+    bool Process::runInTopologicalOrder()
+    {
+        return run();
+    }
+
+    bool Process::runInConfiguredOrder()
+    {
+        std::lock_guard lk(run_mutex_);
         std::vector<ToolPtr> ordered_tools;
         ordered_tools.reserve(tools_.size());
         for(const auto& t : tools_){
             ordered_tools.push_back(t.get());
         }
-        return runTools(ordered_tools);
+        return runToolsLocked(ordered_tools);
     }
 
-    bool Process::runInTopologicalOrder()
+    bool Process::ensureExecutionPlan()
     {
-        RelationshipNetwork network;
-        network.buildFrom(this, false);
-        if(network.checkCycle()){
-            AGV_LOG_ERROR("Dataflow cycle detected in process:{}, refuse topological run!", alias_);
+        std::lock_guard lk(run_mutex_);
+        return compileExecutionPlanLocked();
+    }
+
+    void Process::invalidateExecutionPlan()
+    {
+        plan_dirty_.store(true);
+    }
+
+    bool Process::compileExecutionPlanLocked()
+    {
+        if(!plan_dirty_.load()){
+            return true;
+        }
+        plan_levels_.clear();
+        std::vector<ToolPtr> tools;
+        tools.reserve(tools_.size());
+        std::unordered_map<ConstToolPtr, size_t> index;
+        index.reserve(tools_.size());
+        for(const auto& tool : tools_){
+            if(tool == nullptr){
+                continue;
+            }
+            index.emplace(tool.get(), tools.size());
+            tools.push_back(tool.get());
+        }
+        const size_t tool_count = tools.size();
+        std::vector<size_t> indegree(tool_count, 0);
+        std::vector<std::vector<size_t>> consumers(tool_count);
+        for(size_t i = 0; i < tool_count; ++i){
+            for(const auto& linkage : tools[i]->collectPinLinkages()){
+                const auto producer = index.find(linkage.producer);
+                if(producer == index.end()){
+                    // 生产者不在本过程内：视为外部数据源，不参与本层排序。
+                    continue;
+                }
+                consumers[producer->second].push_back(i);
+                ++indegree[i];
+            }
+        }
+        // 稳定 Kahn：初始与每层都按工具在配置中的下标升序，保证无依赖工具保持配置顺序。
+        std::vector<size_t> current;
+        for(size_t i = 0; i < tool_count; ++i){
+            if(indegree[i] == 0){
+                current.push_back(i);
+            }
+        }
+        size_t visited = 0;
+        while(!current.empty()){
+            std::vector<ToolPtr> level;
+            level.reserve(current.size());
+            for(const auto tool_index : current){
+                level.push_back(tools[tool_index]);
+            }
+            plan_levels_.push_back(std::move(level));
+            visited += current.size();
+            std::vector<size_t> next;
+            for(const auto tool_index : current){
+                for(const auto consumer_index : consumers[tool_index]){
+                    if(--indegree[consumer_index] == 0){
+                        next.push_back(consumer_index);
+                    }
+                }
+            }
+            std::sort(next.begin(), next.end());
+            current.swap(next);
+        }
+        if(visited != tool_count){
+            AGV_LOG_ERROR("Dataflow cycle detected in process:{}, execution plan rejected!", alias_);
+            plan_levels_.clear();
             return false;
         }
-        std::vector<ConstToolPtr> sorted_tools;
-        network.topologicalSort(sorted_tools);
-        std::vector<ToolPtr> ordered_tools;
-        ordered_tools.reserve(sorted_tools.size());
-        for(const auto* tool : sorted_tools){
-            ordered_tools.push_back(const_cast<ToolPtr>(tool));
-        }
-        return runTools(ordered_tools);
+        plan_dirty_.store(false);
+        return true;
     }
 
     bool Process::runInParallelLayers()
     {
         std::lock_guard __auto_lock(run_mutex_);
-        RelationshipNetwork network;
-        network.buildFrom(this, false);
-        if(network.checkCycle()){
-            AGV_LOG_ERROR("Dataflow cycle detected in process:{}, refuse parallel run!", alias_);
+        if(!compileExecutionPlanLocked()){
             return false;
         }
-        std::vector<std::vector<ToolPtr>> levels;
-        if(!network.topologicalLevels(levels)){
-            AGV_LOG_ERROR("Topological layering failed in process:{}!", alias_);
-            return false;
-        }
+        const auto& levels = plan_levels_;
+        auto* engine = run_context_.engine;
         bool all_succeeded = true;
         run_context_.is_running = true;
         for(const auto& level : levels){
             if(interrupt_.load()){
                 break;
             }
-            std::vector<std::future<bool>> results;
-            results.reserve(level.size());
-            for(auto* tool : level){
+            // 每个槽位默认成功；只有实际执行失败才置 0（空槽不参与聚合）。
+            std::vector<int> results(level.size(), 1);
+            std::vector<size_t> slots;
+            Engine::TaskBatch tasks;
+            tasks.reserve(level.size());
+            slots.reserve(level.size());
+            for(size_t i = 0; i < level.size(); ++i){
+                auto* tool = level[i];
                 if(tool == nullptr){
                     continue;
                 }
-                try
-                {
-                    results.push_back(std::async(std::launch::async, [tool](){
-                        try
-                        {
-                            return tool->run();
-                        }
-                        catch(const std::exception& e)
-                        {
-                            AGV_LOG_ERROR("Tool run failed with exception: {}", e.what());
-                            return false;
-                        }
-                        catch(...)
-                        {
-                            AGV_LOG_ERROR("Tool run failed with unknown exception");
-                            return false;
-                        }
-                    }));
+                tasks.push_back([tool, &results, i](){
+                    try{
+                        results[i] = tool->run() ? 1 : 0;
+                    }catch(const std::exception& e){
+                        AGV_LOG_ERROR("Tool run failed with exception: {}", e.what());
+                        results[i] = 0;
+                    }catch(...){
+                        AGV_LOG_ERROR("Tool run failed with unknown exception");
+                        results[i] = 0;
+                    }
+                });
+                slots.push_back(i);
+            }
+            // 有 engine 时走它的线程池（受并发上限约束）；没有 engine 时退化为 std::async。
+            if(engine != nullptr){
+                engine->runBatch(tasks);
+            }else{
+                std::vector<std::future<void>> futures;
+                futures.reserve(tasks.size());
+                for(size_t k = 0; k < tasks.size(); ++k){
+                    try{
+                        futures.push_back(std::async(std::launch::async, tasks[k]));
+                    }catch(const std::exception& e){
+                        AGV_LOG_ERROR("Start tool task failed: {}", e.what());
+                        results[slots[k]] = 0;
+                    }
                 }
-                catch(const std::exception& e)
-                {
-                    AGV_LOG_ERROR("Start tool task failed: {}", e.what());
-                    all_succeeded = false;
+                for(auto& future : futures){
+                    try{
+                        future.get();
+                    }catch(const std::exception& e){
+                        AGV_LOG_ERROR("Parallel tool task failed: {}", e.what());
+                    }catch(...){
+                        AGV_LOG_ERROR("Parallel tool task failed with unknown exception");
+                    }
                 }
             }
             // 屏障：本层全部完成后才进入下一层，建立跨阶段的 happens-before。
-            for(auto& future : results){
-                bool ok = false;
-                try
-                {
-                    ok = future.get();
-                }
-                catch(const std::exception& e)
-                {
-                    AGV_LOG_ERROR("Parallel tool task failed: {}", e.what());
-                }
-                catch(...)
-                {
-                    AGV_LOG_ERROR("Parallel tool task failed with unknown exception");
-                }
-                if(!ok){
+            for(const int result : results){
+                if(result == 0){
                     all_succeeded = false;
                 }
             }
@@ -204,6 +292,7 @@ namespace agv::core {
         if(t && !existsTool(t.get())){
             tools_.push_back(t);
             t->setJoinedProcess(this);
+            invalidateExecutionPlan();
         }
     }
 
@@ -212,6 +301,7 @@ namespace agv::core {
         if(t && !existsTool(t.get())){
             tools_.insert(pos, t);
             t->setJoinedProcess(this);
+            invalidateExecutionPlan();
         }
     }
 
@@ -245,6 +335,7 @@ namespace agv::core {
         if(it != end()){
             t->setJoinedProcess(nullptr);
             tools_.erase(it);
+            invalidateExecutionPlan();
         }        
     }
 
@@ -254,6 +345,7 @@ namespace agv::core {
             auto t = *pos;
             t->setJoinedProcess(nullptr);
             tools_.erase(pos);
+            invalidateExecutionPlan();
         }
     }
 
