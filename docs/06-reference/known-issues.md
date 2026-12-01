@@ -85,6 +85,8 @@
 
 - 第 27 组（控制流工具：Break / Loop / Condition）：新增 `LoopControl`（`execution_scope.h`，每轮一份、嵌套隔离）与 `CurrentLoopControl()`；实现 `BreakTool`（不在循环内返回 false）、`LoopProcessTool`（`WhileCondition` 可选输入、`IterationIndex` 输出、`MaxIterations` 属性、每轮继承父 scope 并换新循环控制）、`ConditionProcessTool`（`Condition` 必选输入，子过程 1=Then / 2=Else，Else 缺省视为跳过）。三个工具构造时都调用 `autoCreateProcesManager()`（补齐此前缺失导致的空指针）。同时清理：删除长期无调用方的 `core/serialize_policy.h` 与 CMake 的 `AGV_SERIALIZER_BACKEND` 开关，序列化后端固定为内嵌 proxy。新增用例 5 组（按次数循环、Break 提前跳出、嵌套循环只跳内层、循环外 Break 失败、条件选分支），总计 237 项断言；`tools/style_check.py` 零违规，Release/Debug 双配置构建与测试通过。
 
+- 第 28 组（彻底移除 RunContext 与 thread-local）：`RunContext`/thread-local 访问器（`CurrentEngine`、`CurrentScopeCancelled`、`CurrentLoopControl`、`ScopeGuard`）全部删除，执行作用域只走显式参数。`Engine::commit` 增加可选父 `ExecutionScope` 参数用于取消级联；`syncRunProcess(p, scope)` 复用父 scope；`Procedure::run(Engine&, bool)` 返回 `WkId`；`Solution` 用 `work_ids_` 记录每个流程的工作号；`Process` 用 `lastWorkId()` 保存最近一次异步提交。`ProcessRunner` 全部改为收 `ExecutionScope&`，`WaitProcessTool` 通过 `lastWorkId()` 等待，`BreakTool` 直接读 `scope.loop`。新增用例调整 2 项（Runner 缺 engine、显式 scope 继承），总计 236 项断言；Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

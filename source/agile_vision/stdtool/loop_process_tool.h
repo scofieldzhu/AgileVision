@@ -39,9 +39,9 @@ namespace agv::stdtool {
     class AGV_STDTOOL_API LoopProcessTool : public agv::core::Tool
     {
     public:
-        inline static const agv::core::PinKey PK_I_WhileCondition{"WhileCondition"};
-        inline static const agv::core::PinKey PK_O_IterationIndex{"IterationIndex"};
-        inline static const agv::core::PinKey PK_P_MaxIterations{"MaxIterations"};
+        inline static const agv::core::PinKey kWhileCondition{"WhileCondition"};
+        inline static const agv::core::PinKey kIterationIndex{"IterationIndex"};
+        inline static const agv::core::PinKey kMaxIterations{"MaxIterations"};
         std::string getClsGuid()const override;
         LoopProcessTool(const std::string& iid);
         ~LoopProcessTool();

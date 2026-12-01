@@ -31,8 +31,9 @@
 
 #include <atomic>
 #include <mutex>
-#include "agile_vision/core/run_context.h"
 #include "agile_vision/basic/time_util.h"
+#include "agile_vision/core/core_export.h"
+#include "agile_vision/core/core_typedef.h"
 
 namespace agv::core {
 
@@ -62,17 +63,19 @@ namespace agv::core {
         bool runInTopologicalOrder();
         /// @brief 按配置顺序执行（旧语义逃生口）：不建图、不判环。
         bool runInConfiguredOrder();
+        bool runInConfiguredOrder(ExecutionScope& scope);
         /// @brief 按依赖分层并行执行：同层工具并发，层间屏障等待全部完成。
         /// 同层工具互不依赖，因此不会同时写同一 DataBuffer；跨阶段读取由屏障建立 happens-before。
         bool runInParallelLayers();
+        bool runInParallelLayers(ExecutionScope& scope);
         /// @brief 编译或复用执行计划；有环时返回 false。
         bool ensureExecutionPlan();
         /// @brief 递归校验本过程及全部子过程的执行计划；有环时返回 false。
         bool validateExecutionPlanRecursive();
         /// @brief 使执行计划失效；工具或连接发生变更后调用。
         void invalidateExecutionPlan();
-        RunContext& runContext(){ return run_context_; }
-        const RunContext& runContext()const{ return run_context_; }    
+        /// @brief 最近一次异步提交的工作号；用于等待/取消该过程（不参与序列化）。
+        WkId lastWorkId()const{ return last_work_id_.load(); }
         void appendTool(ToolSPtr t);
         void insertTool(const_iterator pos, ToolSPtr t);
         ToolPtr findTool(const String& name, bool recursive)const;
@@ -99,19 +102,19 @@ namespace agv::core {
         friend class ProcessManager;
         friend class Tool;
         friend class TopologyCodec;
+        friend class Engine;
+        void setLastWorkId(WkId w){ last_work_id_.store(w); }
         void setManager(ProcessManager* t);
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
         /// @brief 调用方须持有 run_mutex_。
         bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope);
-        bool runConfiguredWithScope(ExecutionScope& scope);
-        bool runInParallelLayers(ExecutionScope& scope);
         /// @brief 调用方须持有 run_mutex_；按稳定 Kahn 分层生成计划。
         bool compileExecutionPlanLocked();
         ProcessManager* manager_ = nullptr;
         std::string iid_;
         String alias_{"null"};
         ToolList tools_;
-        RunContext run_context_;
+        std::atomic<WkId> last_work_id_{kNullId};
         agv::Timestamp timestamp_ = {0};
         std::atomic_bool interrupt_ = false;
         std::mutex run_mutex_;

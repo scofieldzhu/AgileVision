@@ -302,3 +302,191 @@ smoke_test/smoke_test.cpp:66（1）
 
 - Debug 构建：**成功**（全部目标）；`agv_smoke_test_d.exe`：**SMOKE TEST PASSED**，0 个 `[FAIL]`。
 - 教训：检查器正则从「行首」匹配控制关键字时，凡是 `}` 与关键词同行的合规正例形态都会成为盲区；审查必须覆盖规范中的**正例与反例两种形态**，不能只跑门禁看 0 违规就下结论。
+
+---
+
+## 10. 全盘严格审查与整改（2026-11-30）
+
+### 10.1 概况
+
+- 代码库已演进至 **110 个源码文件 / 13,617 行**，新增 `sample_tool` 插件模块与 `execution_scope` / `topology_codec` / 控制流工具等；工作树含 2 个未提交改动（`thread_pool.cpp`、`engine.cpp` 的变量改名与格式修正，方向合规，未覆盖）。
+- 方法：① 完整重读 `CODING_STANDARD.md` 全文；② 三路人工逐文件语义复核；③ **独立于 `style_check.py` 的全形态扫描脚本**交叉验证（不复用检查器判定，专查门禁盲区）。
+- 门禁初值：0 违规；但独立扫描与人工复核共同证实这仍是**假阴性**——存在门禁未覆盖的违规。
+
+### 10.2 关键发现：自由函数命名判定器的系统性假阴性
+
+- `free_function_names()` 中的 `':' not in s.split('(')[0]` 本意是排除 `类名::方法名(...)` 类外定义，却**误伤所有返回类型含 `::` 的自由函数**（`std::string foo()`、`std::shared_ptr<T> foo()` 等），导致这类 camelCase 自由函数长期漏检。
+- 修复判定：改为「`::` 必须紧邻函数名之前才算成员定义」；并排除以 `:` 开头的构造函数初始化列表续行（避免 `: iid_(iid)` 被误判为函数）。
+- 修复后门禁准确暴露 **6 个漏检的 camelCase 自由函数**：`createDefaultLogger`、`multiBytesToUnicode`、`unicodeToMultiBytes`、`convertNumberToString`、`findTerminator`、`getLastErrorMsg`。
+
+### 10.3 本轮修复清单（全部完成）
+
+| 条款 | 问题 | 数量 | 处理 |
+|---|---|---:|---|
+| §6.1 | camelCase 自由函数 | 6（判定器漏检） | 改 PascalCase，19 处引用 |
+| §8.1 | `} else{` 大括号与关键字间空格 | 3 | 改 `}else{` |
+| §3.2 | `.cpp` 自身头未置首 / 包含顺序 | 5 | 自身头提前、跨模块完整路径按字母序、标准库置后 |
+| §8.3 | `TestTool` 构造函数位于 public 域开头 | 1 | 移至 public 域末尾 |
+| §8.5 | 含 lambda 参数未按一参一行展开 | 12 | 全部展开，`)` 独占一行 |
+| §8.5 | `Check(cond,\n "msg")` 短参数折行可单行 | 39 | 合并单行（合并后 ≤160 列） |
+| §8.5 | 续行对齐左括号 / 超宽 Check 折行 | 4 | 改为「首参数另起一行 + 续行缩进 +4」 |
+| §8.5 | `static_assert(cond,\n "msg")` 可单行 | 2 | 合并单行 |
+| §8.5 | `FormatMessageA` 7 参数对齐左括号 | 1 | 一参一行 + 续行 +4，清理行尾空格 |
+| 缺陷 | 日志拼写 `interger` | 2 | 改 `integer` |
+
+### 10.4 门禁扩充（检查与改写共用判定）
+
+- `style_check.py` 新增两条规则：
+  - `SPACE_BRACE_ELSE`（§8.1）：`}` 与 `else` 之间不得有空格。
+  - `ALIGN_CONTINUATION`（§8.5）：参数续行须为「语句缩进 +4」，不得对齐左括号。
+- 两条规则经正例/反例验证：能检出违规、对规范形态无误报。
+- 修复 `free_function_names()` 判定器（见 10.2），消除命名规则的长期假阴性。
+
+### 10.5 验证结果
+
+| 项 | 结果 |
+|---|---|
+| 机械门禁 `style_check.py` | **0 违规** |
+| 独立全形态复扫（else 空格 / 续行对齐 / camel 自由函数 / 无大括号 / `) {`） | **全部 0** |
+| Debug 构建 | **成功**，0 错误 **0 警告**（全部目标含 sample_tool 两个插件） |
+| 冒烟测试 | **SMOKE TEST PASSED**，0 `[FAIL]` |
+| ctest | **1/1 Passed** |
+
+### 10.6 未处理项（需团队决策，非本轮盲目批量改动）
+
+以下为全库一致的历史系统性形态，前几节已记录，本轮不动以免引入回归：
+
+- **§3.1 guard 宏前缀**：71 个头文件用 `__agile_vision_<模块>_<文件>_h__` 而非规范字面要求的 `__<文件名>_h__`；**§4 MIT 头缺 `Creator:`** 字段（全库）。属"全库一致但与规范文本冲突"，须先决策批量改名或规范豁免。
+- **§12 日志上下文**：约 44 处 `AGV_LOG_ERROR/WARN` 消息无 `{}` 占位符。多数为无参数可用的固定消息（如 "unsupported platform"、"unknown exception"），日志 pattern 已含文件名/行号/函数名；盲目加占位符反而降低质量，须逐条按语义判断。
+- **§12 异常做流程控制**：`dynamic_library_loader.cpp`、`array_x.hpp` 的历史用法；**§9 裸 `new/delete`**：链表节点、工厂自定义删除器、C ABI 插件工厂，均属规范明确例外，保留。
+
+---
+
+## 11. 全局 / 静态变量命名专项审查（2026-11-30 晚）
+
+### 11.1 规范更新与口径确认
+
+- `CODING_STANDARD.md` §6.2 新增：全局变量用 `g_` 前缀，静态变量（含匿名命名空间定义）用 `st_` 前缀。
+- 该条与 §6.1「全局/局部变量 snake_case」存在字面冲突。经确认口径：**前缀后主体按 §6.2 示例使用 PascalCase**（`g_IsGlobalVar` / `st_IsStaticVar`），§16 清单已注明本条对全局/静态变量优先于表格描述。
+- 静态常量口径：`static constexpr` 保留 `k` 前缀（§6.1）；`inline static const` 等非 constexpr 静态数据成员改用 `st_` 前缀。
+
+### 11.2 评审清单与机械检查同步
+
+- §16 评审清单新增 1 条（前缀 + 主体大小写 + constexpr 例外）。
+- `tools/style_check.py` 新增 `variable_declarations(lines)` 与规则 `GLOBAL_STATIC_VAR_PREFIX` / `GLOBAL_STATIC_VAR_CASE`，覆盖命名空间变量、匿名命名空间变量、类静态数据成员；函数体局部变量与 `static constexpr` 不报。
+- 首轮跑出门禁自身三类盲区，均已修复后才开始改代码：
+  1. `{` 独占一行（`namespace` / `class` 换行书写）时作用域误判 → 回看上一非空行判块类型；
+  2. `concept X = ...;` 被误判为变量 → 加入跳过前缀；
+  3. 跨行数组初始化 `const Meta kPins[] = {` 漏检 → 支持 `= {` 结尾的声明行与 `name[]` 形态。
+- 修复后门禁报 **23 处**，与独立逐文件盘点结果逐条一致（并补齐了检查器漏掉的 4 处跨行数组）。
+
+### 11.3 违规分布与整改
+
+| 作用域类别 | 数量 | 典型改名 |
+|---|---:|---|
+| 具名命名空间全局变量 | 1 | `gLogger_` → `g_Logger`（`basic/log_service.cpp`） |
+| 匿名命名空间变量 | 12 | `gIsPoolWorker` → `st_IsPoolWorker`、`g_failures` → `st_Failures`、`kPluginPins/kPluginProperties/kPluginDefaults/kPluginMeta` → `st_Plugin*`、`test_solution.cpp` 6 个 → `st_*` |
+| 类静态数据成员 | 10 | `kStatusPinKey` → `st_StatusPinKey`、`PK_I_/PK_O_/PK_P_*` → `st_*`（condition / loop / string / wait 四个工具） |
+
+- 合计 **23 个变量定义、15 个文件**；全部引用点同步替换（词边界匹配），字符串字面量中的属性名（如 `"ProcessIIDList"`）保持不变，`plugin_entry.cpp` 注释中的旧名一并更新。
+- 不同类同名 `st_ProcessIIDList`（`StringProcessTool` / `WaitProcessTool`）初始化值相同、作用域独立，不构成冲突。
+
+### 11.4 验证结果
+
+| 项 | 结果 |
+|---|---|
+| 机械门禁 `style_check.py` | **0 违规** |
+| 独立逐文件复核（复查改名后全库） | **0 违规、0 旧名残留、引用一致** |
+| `git diff --check` | **0**（另清理了规范更新带入的 3 处尾随空格） |
+| Debug 构建 | **成功**，0 错误 0 警告（含两个 sample_tool 插件） |
+| 冒烟测试 | **SMOKE TEST PASSED**，0 `[FAIL]` |
+| ctest | **1/1 Passed** |
+
+### 11.5 遗留说明
+
+第 10.6 节的系统性问题（guard 前缀 / `.hpp` 后缀、MIT 头 `Creator:`、日志上下文、异常与裸 `new/delete` 例外）本轮未处理，结论不变。另需注意：§6.2 示例的 PascalCase 主体与 §6.1 表格的 snake_case 仍有字面矛盾，目前只在 §16 清单注明优先级，**规范正文尚未同步修订**，建议后续由规范维护者统一表述。
+
+---
+
+## 12. 第 6 节再次修正后的全盘复核（2026-12-01）
+
+### 12.1 规范变化（覆盖第 11 节口径）
+
+| 条款 | 旧文本 | 新文本 | 影响 |
+|---|---|---|---|
+| §6.1 | 编译期常量、静态 constexpr → `k` | **静态常量（包括 const / constexpr）→ `k` 前缀 + PascalCase** | 上一轮改成 `st_` 的 `inline static const` 成员、匿名命名空间 `const` 数组/PinKey 全部改回 `k` |
+| §6.2 | `g_` / `st_` 前缀，示例 `g_IsGlobalVar` / `st_IsStaticVar` | **`g` / `st` 前缀，示例 `gIsGlobalVar` / `stIsStaticVar`**；静态变量明确排除静态常量（归 §6.1），匿名命名空间仍用 `st` | 上一轮 `g_` / `st_` 前缀全部去掉下划线 |
+
+用户跳过了本轮口径确认询问，按「最新规范文本 + 示例优先」执行（与上一轮用户选择「照 §6.2 示例」的偏好一致）；§16 清单条目同步改写。
+
+### 12.2 检查器修正（先验证判定，再改代码）
+
+- `style_check.py`：`_declared_variable()` 增加 `const` 判定，新增 `_is_const_object()` 区分「变量本身 const」与「仅 pointee const」（`const char* key` 是 POD 成员，不是静态常量）。
+- 期望前缀策略：静态常量（const / constexpr）→ `k`；非 const 全局 → `g`；非 const 静态（含匿名命名空间、类静态数据成员）→ `st`；主体均要求 PascalCase。
+- `CONSTEXPR_NAME` 规则与 `variable_declarations` 去重，避免同一行重复报告。
+- 首轮因 `const char* key` 误报 9 处（`core/tool_metadata.h`），修正判定后门禁准确报出 **23 处**，与上一轮 23 个变量一一对应。
+
+### 12.3 整改清单
+
+| 类别 | 数量 | 典型改名 |
+|---|---:|---|
+| 非 const 全局 / 静态变量 | 6 | `g_Logger`→`gLogger`、`st_IsPoolWorker`→`stIsPoolWorker`、`st_Failures`→`stFailures`、`st_ToolFactory`→`stToolFactory`、`st_LocalImage2dClsId`→`stLocalImage2dClsId`、`st_ExecDir`→`stExecDir` |
+| 静态常量（const / constexpr） | 17 | `st_StatusPinKey`→`kStatusPinKey`、`st_Plugin*`→`kPlugin*`、`st_Condition`→`kCondition`、`st_WhileCondition`/`st_IterationIndex`/`st_MaxIterations`→`k*`、`st_ProcessIIDList` 等→`k*`、`st_ImagePath`/`st_DirType`/`st_ImageData`→`k*` |
+
+- 共 **23 个变量、15 个文件**；词边界替换并同步全部引用点，字符串字面量（如 `"ProcessIIDList"`）保持原值，注释中旧名同步更新。
+
+### 12.4 验证结果
+
+| 项 | 结果 |
+|---|---|
+| 机械门禁 `style_check.py` | **0 违规** |
+| `g_` / `st_` 旧前缀残留 | **0** |
+| 独立逐文件复核 | **0 违规、0 残留、引用一致**（含独占 `{`、跨行数组、条件编译块） |
+| Debug 构建 | **成功**，0 错误 0 警告（含两个 sample_tool 插件） |
+| 冒烟测试 | **SMOKE TEST PASSED**，0 `[FAIL]` |
+| ctest | **1/1 Passed** |
+| `git diff --check` | **0**（再次清理规范文件 3 处尾随空格） |
+
+### 12.5 遗留说明
+
+- §6.1 表格仍写「全局/局部变量 snake_case」，与 §6.2 示例的 PascalCase 主体字面冲突；§16 清单已注明优先，但**规范正文尚未修订**，需规范维护者统一。**（已于第 13 节修订完成，此条关闭）**
+- §6.2 文字写「用 `g` 作为前缀」、示例 `gIsGlobalVar`，两者一致无下划线；`st` 文字与示例亦一致。本轮据此执行。
+- 第 10.6 节记录的系统性问题（guard 前缀、MIT 头 `Creator:`、日志上下文、异常与裸 `new/delete` 例外）结论不变。
+- 本轮改动**未提交**。
+
+## 13. §6.1 表格同步后的复核（2026-12-01）
+
+### 13.1 规范变化
+
+用户更新 §6.1 表格，把上一轮只在 §16 清单注明的优先级写进正文：
+
+| 旧文本 | 新文本 |
+|---|---|
+| 全局/局部变量 `snake_case` | 拆分为「局部变量 `snake_case`」+「全局变量 `g` 前缀 + PascalCase `gIsGlobalVar`」+「静态变量 `st` 前缀 + PascalCase `stIsStaticVar`」 |
+| 编译期常量、静态 `constexpr` → `k` | 编译期常量（constexpr）、静态常量（包括 const）→ `k` 前缀 + PascalCase |
+
+至此 §6.1 表格与 §16 清单、检查器判定口径完全一致，上一轮 §12.5 记录的「表格 snake_case 与示例 PascalCase 字面冲突」**已关闭**。
+
+### 13.2 本轮动作
+
+- §16 清单条目删除过期的「本条对全局/静态变量优先于表格中的 snake_case 描述」括注，改为直接引用 §6.1 表格。
+- 清理规范文件随编辑重新带入的 3 处尾随空格（§8.1）。
+- `tools/style_check.py` 判定与注释已在上轮对齐新口径，本轮无需改动。
+- 源码口径未变：第 12 节整改后的 23 个变量命名继续有效，未再改动业务代码。
+
+### 13.3 验证结果
+
+| 项 | 结果 |
+|---|---|
+| 机械门禁 `style_check.py` | **0 违规** |
+| `g_` / `st_` 旧形态残留 | **0** |
+| 独立逐文件复核（109 个 `.h/.hpp/.cpp`） | **0 违规、0 残留**；1 个 `gLogger`、5 个非 const `st*`、17 个 `k*` 静态常量全部符合；`const char* key` 等 pointee const 结构体成员正确排除；局部变量保持 snake_case 未误判 |
+| Debug 构建 | **成功**，0 错误 0 警告 |
+| 冒烟测试 | **SMOKE TEST PASSED** |
+| ctest | **1/1 Passed** |
+| `git diff --check` | **0** |
+
+### 13.4 遗留说明
+
+- 第 10.6 节系统性问题（guard 前缀、MIT 头 `Creator:`、日志上下文、异常与裸 `new/delete` 例外）结论不变。
+- 本轮改动**未提交**。

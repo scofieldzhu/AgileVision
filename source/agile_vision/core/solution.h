@@ -30,9 +30,11 @@
 #define __agile_vision_core_solution_h__
 
 #include <chrono>
+#include <map>
+#include <memory>
 #include <string>
-#include "agile_vision/core/run_context.h"
 #include "agile_vision/core/core_export.h"
+#include "agile_vision/core/core_typedef.h"
 
 namespace agv::core {
 
@@ -78,7 +80,8 @@ namespace agv::core {
     private:
         friend class TopologyCodec;
         std::unique_ptr<Engine> engine_;
-        RunContext run_context_;    
+        // 每个流程最近一次异步提交的工作号；同步执行不记录。
+        std::map<std::string, WkId> work_ids_;
         std::vector<ProcedureUPtr> procedure_list_;
     };
 

@@ -38,8 +38,8 @@ namespace agv::stdtool {
     WaitProcessTool::WaitProcessTool(const std::string& iid)
         :Tool(iid)
     {
-        declareProperty(PK_P_ProcessIIDList, DataSpec::DynamicArray(DataType::kString));
-        declareProperty(PK_P_MaxWaitTimeSeconds, DataSpec::SingleFloat(), "Max wait seconds", 2.0f);
+        declareProperty(kProcessIIDList, DataSpec::DynamicArray(DataType::kString));
+        declareProperty(kMaxWaitTimeSeconds, DataSpec::SingleFloat(), "Max wait seconds", 2.0f);
     }
 
     WaitProcessTool::~WaitProcessTool()
@@ -50,7 +50,7 @@ namespace agv::stdtool {
     {
         // 等待本身只读作用域里的取消状态，具体子过程查找仍走 ProcessRunner。
         (void)scope;
-        const auto iid_str_list = propertyStrings(PK_P_ProcessIIDList);
+        const auto iid_str_list = propertyStrings(kProcessIIDList);
         if(iid_str_list.empty()){
             AGV_LOG_WARN("No any process iid list bind!");
             return true;
@@ -64,7 +64,7 @@ namespace agv::stdtool {
             AGV_LOG_ERROR("Process iid list contain self!");
             return false;
         }
-        const float timeout = propertyFloat(PK_P_MaxWaitTimeSeconds).value_or(2.0f);
+        const float timeout = propertyFloat(kMaxWaitTimeSeconds).value_or(2.0f);
         const auto timeout_ms = std::chrono::milliseconds(static_cast<int>(timeout * 1000));
         for(const auto& iid_str : iid_str_list){
             auto cur_process = ProcessRunner::findChild(joined_process, iid_str);
@@ -72,7 +72,7 @@ namespace agv::stdtool {
                 AGV_LOG_ERROR("Invalid process iid:{}", iid_str);
                 return false;
             }
-            auto wait_result = ProcessRunner::wait(joined_process, cur_process, timeout_ms);
+            auto wait_result = ProcessRunner::wait(cur_process, scope, timeout_ms);
             if(wait_result != Engine::WaitResult::kOk){
                 AGV_LOG_ERROR("Wait process[{}] time out!", iid_str);
                 return false;

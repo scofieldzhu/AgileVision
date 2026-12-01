@@ -177,9 +177,6 @@ namespace agv::core {
 
     bool Tool::run()
     {
-        if(auto* current = CurrentExecutionScope(); current != nullptr){
-            return run(*current);
-        }
         ExecutionScope scope;
         scope.abort = std::make_shared<AbortToken>();
         return run(scope);
@@ -187,7 +184,6 @@ namespace agv::core {
 
     bool Tool::run(ExecutionScope& scope)
     {
-        detail::ScopeGuard guard(&scope);
         auto* status_pin = getOutputPin(kStatusPinKey);
         if(status_pin == nullptr){
             // 帧里的弃用标记可以让 Status 引脚不可见，这里必须防御，否则解引用空指针。

@@ -140,8 +140,7 @@ namespace agv::detail {
     void WriteScalar(ByteBuffer& out, T v)
     {
         static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
-        static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8,
-            "Unsupported scalar size");
+        static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8, "Unsupported scalar size");
         if constexpr(std::is_same_v<T, bool>){
             WriteU8(out, v ? 1u : 0u);
         }else if constexpr(std::is_integral_v<T>){
@@ -168,8 +167,7 @@ namespace agv::detail {
     bool ReadScalar(ConsBytePtr& cur, size_t& left, T& v)
     {
         static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
-        static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8,
-            "Unsupported scalar size");
+        static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8, "Unsupported scalar size");
         if(left < sizeof(T)){
             return false;
         }

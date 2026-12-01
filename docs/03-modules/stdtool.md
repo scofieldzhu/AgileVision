@@ -35,7 +35,7 @@
 | --- | --- |
 | GUID | `break-tool` |
 | 构造 | 无自定义引脚或属性（仅继承 Status） |
-| 功能 | 取 `CurrentLoopControl()`，非空则 `requestBreak()`；不在循环内时记警告并返回 false（Status=3） |
+| 功能 | 检查 `scope.loop`，非空则 `requestBreak()`；不在循环内时记警告并返回 false（Status=3） |
 | 语义 | 只影响最近一层循环；嵌套循环由每层各自的 `LoopControl` 隔离 |
 
 ### LoopProcessTool（`loop_process_tool.h/.cpp`）

@@ -24,52 +24,52 @@
  *   SOFTWARE.
  */
 
-#include <cstdio>
-#include <algorithm>
-#include <chrono>
-#include <cstdint>
-#include <cstring>
-#include <future>
-#include <mutex>
-#include <vector>
-#include <stdexcept>
-#include "agile_vision/geometry/line.hpp"
-#include "agile_vision/geometry/circle.hpp"
-#include "agile_vision/geometry/vec_proxy.hpp"
-#include "agile_vision/geometry/array_x.hpp"
-#include "agile_vision/geometry/dict_proxy.hpp"
 #include "agile_vision/basic/portable_stream.h"
-#include "agile_vision/core/data_spec.h"
 #include "agile_vision/core/data_buffer.h"
+#include "agile_vision/core/data_spec.h"
+#include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/global_variable.h"
-#include "agile_vision/core/tool.h"
-#include "agile_vision/core/process.h"
+#include "agile_vision/core/input_pin.h"
+#include "agile_vision/core/output_pin.h"
 #include "agile_vision/core/procedure.h"
+#include "agile_vision/core/process.h"
 #include "agile_vision/core/process_runner.h"
+#include "agile_vision/core/produce_info.h"
+#include "agile_vision/core/relationship_network.h"
+#include "agile_vision/core/serialization_frame.h"
+#include "agile_vision/core/solution.h"
+#include "agile_vision/core/tool.h"
 #include "agile_vision/core/tool_factory.h"
 #include "agile_vision/core/tool_metadata.h"
-#include "agile_vision/core/solution.h"
-#include "agile_vision/core/relationship_network.h"
-#include "agile_vision/core/execution_scope.h"
+#include "agile_vision/core/topology_codec.h"
+#include "agile_vision/geometry/array_x.hpp"
+#include "agile_vision/geometry/circle.hpp"
+#include "agile_vision/geometry/dict_proxy.hpp"
+#include "agile_vision/geometry/line.hpp"
+#include "agile_vision/geometry/vec_proxy.hpp"
 #include "agile_vision/stdtool/break_tool.h"
 #include "agile_vision/stdtool/condition_process_tool.h"
 #include "agile_vision/stdtool/loop_process_tool.h"
-#include "agile_vision/core/serialization_frame.h"
-#include "agile_vision/core/topology_codec.h"
-#include "agile_vision/core/produce_info.h"
-#include "agile_vision/core/input_pin.h"
-#include "agile_vision/core/output_pin.h"
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <future>
+#include <mutex>
+#include <stdexcept>
+#include <vector>
 
 namespace {
 
-    int g_failures = 0;
+    int stFailures = 0;
 
     void Check(bool ok, const char* case_name)
     {
         if(!ok){
             std::printf("[FAIL] %s\n", case_name);
-            ++g_failures;
-        } else{
+            ++stFailures;
+        }else{
             std::printf("[ OK ] %s\n", case_name);
         }
         // 崩溃/断言退出时 stdout 可能未刷新，逐条刷新以便定位最后一个通过的用例。
@@ -194,11 +194,6 @@ namespace {
     class TestTool : public agv::core::Tool
     {
     public:
-        TestTool(const std::string& iid, bool result)
-            : agv::core::Tool(iid),
-              result_(result)
-        {
-        }
         std::string getClsGuid()const override{ return "test-tool"; }
         int runCount()const{ return run_count_; }
         void addTestOutputPin(const agv::core::PinKey& key, std::shared_ptr<agv::core::OutputPin> pin){ addOutputPin(key, pin); }
@@ -228,6 +223,12 @@ namespace {
             order_log_ = log;
             order_mutex_ = mutex;
         }
+
+        TestTool(const std::string& iid, bool result)
+            : agv::core::Tool(iid),
+              result_(result)
+        {
+        }
     protected:
         bool requestOutputData(agv::core::ExecutionScope&)override
         {
@@ -254,8 +255,7 @@ namespace {
         proc.appendTool(fail_tool);
         proc.appendTool(ok_tool);
         const bool run_result = proc.run();
-        Check(!run_result && fail_tool->runCount() == 1 && ok_tool->runCount() == 1,
-              "Process runs all tools even if an earlier one fails");
+        Check(!run_result && fail_tool->runCount() == 1 && ok_tool->runCount() == 1, "Process runs all tools even if an earlier one fails");
     }
 
     void TestInterruptFlagAtomic()
@@ -331,8 +331,7 @@ namespace {
                 pos_c = (int)i;
             }
         }
-        Check(sorted_ok && size_ok && pos_a < pos_b && pos_b < pos_c,
-              "Topological sort restores producer-before-consumer order");
+        Check(sorted_ok && size_ok && pos_a < pos_b && pos_b < pos_c, "Topological sort restores producer-before-consumer order");
         Check(proc.runInTopologicalOrder(), "Process runs tools in topological order");
     }
 
@@ -366,15 +365,17 @@ namespace {
     {
         agv::core::Engine engine(2);
         agv::core::Process host("runner_host");
-        host.runContext().engine = &engine;
         agv::core::Process child("runner_child");
         auto tool = std::make_shared<TestTool>("runner_tool", true);
         child.appendTool(tool);
 
-        Check(agv::core::ProcessRunner::runSync(&host, &child), "ProcessRunner sync run succeeds");
+        agv::core::ExecutionScope scope;
+        scope.engine = &engine;
+        scope.abort = std::make_shared<agv::core::AbortToken>();
+        Check(agv::core::ProcessRunner::runSync(&child, scope), "ProcessRunner sync run succeeds");
         Check(tool->runCount() == 1, "ProcessRunner sync run executes child tool");
-        Check(agv::core::ProcessRunner::runAsync(nullptr, &child) == agv::core::kNullId,
-              "ProcessRunner rejects null host");
+        agv::core::ExecutionScope empty_scope;
+        Check(agv::core::ProcessRunner::runAsync(&child, empty_scope) == agv::core::kNullId, "ProcessRunner rejects a scope without engine");
     }
 
     void TestSyncRunProcessPropagatesFailure()
@@ -396,21 +397,20 @@ namespace {
         proc.appendTool(std::make_shared<TestTool>("async_result_tool", true));
         std::promise<agv::core::WorkResult> captured;
         auto captured_future = captured.get_future();
-        const auto wid = engine.commit(&proc, [&captured](const agv::core::WorkResult& result){
-            captured.set_value(result);
-        });
+        const auto wid = engine.commit(
+            &proc,
+            [&captured](const agv::core::WorkResult& result){
+                captured.set_value(result);
+            }
+        );
         Check(wid != agv::core::kNullId, "Engine commit returns work id");
-        Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk,
-              "Engine wait reports completed work");
+        Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Engine wait reports completed work");
         const auto result = captured_future.get();
-        Check(result.work_id == wid && result.success && !result.cancelled && result.error.empty(),
-              "Result callback carries work result");
+        Check(result.work_id == wid && result.success && !result.cancelled && result.error.empty(), "Result callback carries work result");
 
         agv::core::WorkResult queried;
-        Check(engine.getResult(wid, &queried) && queried.work_id == wid && queried.success,
-              "Completed result is queryable after work table cleanup");
-        Check(engine.wait(999999u, std::chrono::milliseconds(0)) == agv::core::Engine::WaitResult::kNotFound,
-              "Engine wait distinguishes never-submitted work");
+        Check(engine.getResult(wid, &queried) && queried.work_id == wid && queried.success, "Completed result is queryable after work table cleanup");
+        Check(engine.wait(999999u, std::chrono::milliseconds(0)) == agv::core::Engine::WaitResult::kNotFound, "Engine wait distinguishes never-submitted work");
     }
 
     void TestSolutionAggregation()
@@ -423,8 +423,7 @@ namespace {
         solution.run();
         Check(solution.waitAll(std::chrono::seconds(2)), "Solution waitAll completes submitted work");
         agv::core::WorkResult result;
-        Check(solution.getWorkResult("agg_proc", &result) && result.success,
-              "Solution exposes aggregated work result");
+        Check(solution.getWorkResult("agg_proc", &result) && result.success, "Solution exposes aggregated work result");
         Check(!solution.getWorkResult("unknown_proc", &result), "Solution rejects unknown procedure result");
     }
 
@@ -435,10 +434,8 @@ namespace {
         const auto old_version = buf.version();
         auto snap = buf.snapshot();
         buf.setIntValue(9, 0);
-        Check(snap.getIntValue(0).value_or(-1) == 7 && buf.getIntValue(0).value_or(-1) == 9,
-              "DataBuffer snapshot stays stable after source write");
-        Check(snap.version() == old_version && buf.version() > old_version,
-              "DataBuffer version advances on write");
+        Check(snap.getIntValue(0).value_or(-1) == 7 && buf.getIntValue(0).value_or(-1) == 9, "DataBuffer snapshot stays stable after source write");
+        Check(snap.version() == old_version && buf.version() > old_version, "DataBuffer version advances on write");
     }
 
     void TestParallelLayersRespectDependencies()
@@ -475,15 +472,13 @@ namespace {
         agv::core::RelationshipNetwork network;
         network.buildFrom(&proc, false);
         std::vector<std::vector<agv::core::ToolPtr>> levels;
-        Check(network.topologicalLevels(levels) && levels.size() == 3,
-              "Topological layering groups independent tools");
+        Check(network.topologicalLevels(levels) && levels.size() == 3, "Topological layering groups independent tools");
         Check(proc.runInParallelLayers(), "Process runs all tools in parallel layers");
         const auto pos = [&order](const std::string& iid){
             auto it = std::find(order.begin(), order.end(), iid);
             return it == order.end() ? -1 : static_cast<int>(it - order.begin());
         };
-        Check(pos("par_a") >= 0 && pos("par_a") < pos("par_b") && pos("par_b") < pos("par_c"),
-              "Parallel layers respect producer-before-consumer order");
+        Check(pos("par_a") >= 0 && pos("par_a") < pos("par_b") && pos("par_b") < pos("par_c"), "Parallel layers respect producer-before-consumer order");
         Check(pos("par_d") >= 0, "Independent tool runs in parallel schedule");
     }
 
@@ -494,8 +489,7 @@ namespace {
         agv::core::Process proc("pf_root");
         proc.appendTool(tool_a);
         proc.appendTool(tool_b);
-        Check(!proc.runInParallelLayers() && tool_a->runCount() == 1 && tool_b->runCount() == 1,
-              "Parallel layers run all tools and aggregate failure");
+        Check(!proc.runInParallelLayers() && tool_a->runCount() == 1 && tool_b->runCount() == 1, "Parallel layers run all tools and aggregate failure");
     }
 
     void TestTopologySerializationRoundTrip()
@@ -518,13 +512,18 @@ namespace {
         const auto bytes = src.serializeToBytes();
 
         agv::core::ToolFactory factory;
-        Check(factory.registerCreator("test-tool", [](const std::string& iid){
-            return std::make_shared<TestTool>(iid, true);
-        }), "ToolFactory registers in-process creator");
+        Check(
+            factory.registerCreator(
+                "test-tool",
+                [](const std::string& iid){
+                    return std::make_shared<TestTool>(iid, true);
+                }
+            ),
+            "ToolFactory registers in-process creator"
+        );
 
         agv::core::Process restored("ser_restored");
-        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(),
-              "Process loads full topology frame");
+        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Process loads full topology frame");
         Check(restored.sizeOfTools() == 2, "Process rebuilds tools from clsid");
 
         agv::core::ToolPtr rebuilt_a = nullptr;
@@ -545,12 +544,13 @@ namespace {
         const auto* producer_pin = rebound_pin != nullptr ? rebound_pin->produceInfo().pin : nullptr;
         Check(producer_pin != nullptr, "Input pin rebound to producer after load");
         // 断言失败时不要解引用空指针，否则后续用例会被崩溃掩盖。
-        Check(producer_pin != nullptr && producer_pin->desc().owner != nullptr && producer_pin->desc().owner->iid() == "ser_a",
-              "Connection points to rebuilt producer");
+        Check(
+            producer_pin != nullptr && producer_pin->desc().owner != nullptr && producer_pin->desc().owner->iid() == "ser_a",
+            "Connection points to rebuilt producer"
+        );
 
         const auto* test_a = dynamic_cast<TestTool*>(rebuilt_a);
-        Check(test_a != nullptr && test_a->propertyInt("count").value_or(-1) == 42,
-              "Property value survives round-trip");
+        Check(test_a != nullptr && test_a->propertyInt("count").value_or(-1) == 42, "Property value survives round-trip");
     }
 
     // 在自己的工作线程里对自身调用 cancel(wait=true)：必须被识别为自等并直接返回。
@@ -570,7 +570,7 @@ namespace {
         {
             auto* process = joinedProcess();
             if(engine_ != nullptr && process != nullptr){
-                engine_->cancel(process->runContext().work_id, true);
+                engine_->cancel(process->lastWorkId(), true);
                 cancelled_self = true;
             }
             return true;
@@ -580,13 +580,33 @@ namespace {
         agv::core::Engine* engine_ = nullptr;
     };
 
+    // 记录作用域里的引擎，用于验证 syncRunProcess 会把引擎传给工具。
+    class EngineProbeTool : public agv::core::Tool
+    {
+    public:
+        explicit EngineProbeTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+        }
+        std::string getClsGuid()const override{ return "engine-probe-tool"; }
+        agv::core::Engine* seen_engine = nullptr;
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope& scope) override
+        {
+            seen_engine = scope.engine;
+            return true;
+        }
+    };
+
     void TestSyncRunInjectsEngine()
     {
         agv::core::Engine engine(2);
+        auto tool = std::make_shared<EngineProbeTool>("sync-probe");
         auto process = std::make_shared<agv::core::Process>("sync-injected");
-        process->appendTool(std::make_shared<TestTool>("sync-tool", true));
+        process->appendTool(tool);
         Check(engine.syncRunProcess(process.get()), "syncRunProcess runs the process");
-        Check(process->runContext().engine == &engine, "syncRunProcess injects engine into run context");
+        Check(tool->seen_engine == &engine, "syncRunProcess provides the engine to tools");
     }
 
     void TestParallelLayersUseEnginePool()
@@ -597,8 +617,10 @@ namespace {
         auto tool_b = std::make_shared<TestTool>("pool_b", true);
         process->appendTool(tool_a);
         process->appendTool(tool_b);
-        process->runContext().engine = &engine;
-        Check(process->runInParallelLayers(), "Parallel layers run through the engine pool");
+        agv::core::ExecutionScope scope;
+        scope.engine = &engine;
+        scope.abort = std::make_shared<agv::core::AbortToken>();
+        Check(process->runInParallelLayers(scope), "Parallel layers run through the engine pool");
         Check(tool_a->runCount() == 1 && tool_b->runCount() == 1, "Engine pool executes each tool exactly once");
     }
 
@@ -628,7 +650,6 @@ namespace {
         }
         std::string getClsGuid()const override{ return "scope-probe-tool"; }
         agv::core::ExecutionScope* passed_scope = nullptr;
-        agv::core::ExecutionScope* seen_scope = nullptr;
         agv::core::Engine* seen_engine = nullptr;
         bool seen_cancelled = false;
 
@@ -636,14 +657,13 @@ namespace {
         bool requestOutputData(agv::core::ExecutionScope& scope) override
         {
             passed_scope = &scope;
-            seen_scope = agv::core::CurrentExecutionScope();
-            seen_engine = scope.engine != nullptr ? scope.engine : agv::core::CurrentEngine();
+            seen_engine = scope.engine;
             seen_cancelled = scope.isCancelled();
             if(child_ != nullptr){
                 if(seen_engine == nullptr){
                     return false;
                 }
-                if(!seen_engine->syncRunProcess(child_)){
+                if(!seen_engine->syncRunProcess(child_, scope)){
                     return false;
                 }
             }
@@ -696,7 +716,7 @@ namespace {
             if(engine == nullptr || child_ == nullptr){
                 return false;
             }
-            const auto wid = engine->commit(child_, agv::core::Engine::ResultCallback());
+            const auto wid = engine->commit(child_, agv::core::Engine::ResultCallback(), &scope);
             if(wid == agv::core::kNullId){
                 return false;
             }
@@ -744,7 +764,7 @@ namespace {
         body->appendTool(std::make_shared<CountingTool>("loop-count", counter));
         agv::stdtool::LoopProcessTool loop("loop");
         loop.getMutableProcessManager()->appendProcess(body);
-        loop.setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 3);
+        loop.setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 3);
         auto scope = MakeTestScope();
         Check(loop.run(scope), "Loop runs");
         Check(*counter == 3, "Loop body runs MaxIterations times");
@@ -758,7 +778,7 @@ namespace {
         body->appendTool(std::make_shared<agv::stdtool::BreakTool>("break-tool"));
         agv::stdtool::LoopProcessTool loop("break-loop");
         loop.getMutableProcessManager()->appendProcess(body);
-        loop.setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 5);
+        loop.setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
         auto scope = MakeTestScope();
         Check(loop.run(scope), "Loop with break runs");
         Check(*counter == 1, "Break stops the loop after the first iteration");
@@ -772,7 +792,7 @@ namespace {
         inner_body->appendTool(std::make_shared<agv::stdtool::BreakTool>("inner-break"));
         auto inner_loop = std::make_shared<agv::stdtool::LoopProcessTool>("inner-loop");
         inner_loop->getMutableProcessManager()->appendProcess(inner_body);
-        inner_loop->setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 5);
+        inner_loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
 
         auto outer_counter = std::make_shared<int>(0);
         auto outer_body = std::make_shared<agv::core::Process>("outer-body");
@@ -780,7 +800,7 @@ namespace {
         outer_body->appendTool(std::make_shared<CountingTool>("outer-count", outer_counter));
         auto outer_loop = std::make_shared<agv::stdtool::LoopProcessTool>("outer-loop");
         outer_loop->getMutableProcessManager()->appendProcess(outer_body);
-        outer_loop->setPropertyInt(agv::stdtool::LoopProcessTool::PK_P_MaxIterations, 2);
+        outer_loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 2);
 
         auto scope = MakeTestScope();
         Check(outer_loop->run(scope), "Nested loops run");
@@ -810,15 +830,14 @@ namespace {
         source->mutableDataBuffer().setIntValue(1);
         agv::core::ProduceInfo pi;
         pi.pin = source.get();
-        Check(condition.setPinConnection(agv::stdtool::ConditionProcessTool::PK_I_Condition, pi),
-              "Condition pin bound");
+        Check(condition.setPinConnection(agv::stdtool::ConditionProcessTool::kCondition, pi), "Condition pin bound");
         auto scope = MakeTestScope();
         Check(condition.run(scope), "Condition true runs Then");
         Check(*then_counter == 1 && *else_counter == 0, "Then branch selected");
         source->mutableDataBuffer().setIntValue(0);
         Check(condition.run(scope), "Condition false runs Else");
         Check(*then_counter == 1 && *else_counter == 1, "Else branch selected");
-        condition.setPinConnection(agv::stdtool::ConditionProcessTool::PK_I_Condition, agv::core::ProduceInfo());
+        condition.setPinConnection(agv::stdtool::ConditionProcessTool::kCondition, agv::core::ProduceInfo());
     }
 
     void TestDefaultRunUsesTopologicalOrder()
@@ -971,7 +990,7 @@ namespace {
         Check(tool->runCount() == 0, "Expired scope runs no tool");
     }
 
-    void TestCurrentEngineVisibleInTool()
+    void TestEngineVisibleInTool()
     {
         agv::core::Engine engine(2);
         auto tool = std::make_shared<ScopeProbeTool>("probe", nullptr);
@@ -981,8 +1000,7 @@ namespace {
         Check(wid != agv::core::kNullId, "Probe work commits");
         Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Probe work completes");
         Check(tool->seen_engine == &engine, "Tool sees the engine through the execution scope");
-        Check(tool->seen_scope != nullptr, "Tool sees a bound execution scope");
-        Check(tool->passed_scope == tool->seen_scope, "Tool receives the same scope explicitly and via thread-local");
+        Check(tool->passed_scope != nullptr, "Tool receives a bound execution scope");
         Check(!tool->seen_cancelled, "Scope is not cancelled during a normal run");
     }
 
@@ -997,10 +1015,11 @@ namespace {
         parent->appendTool(parent_tool);
         const auto wid = engine.commit(parent.get(), agv::core::Engine::ResultCallback());
         Check(wid != agv::core::kNullId, "Parent work commits");
-        Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk,
-              "Parent work with a synchronous child completes");
-        Check(child_tool->seen_scope == parent_tool->seen_scope && child_tool->seen_engine == &engine,
-              "Synchronously-run child inherits the parent execution scope");
+        Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Parent work with a synchronous child completes");
+        Check(
+            child_tool->passed_scope == parent_tool->passed_scope && child_tool->seen_engine == &engine,
+            "Synchronously-run child inherits the parent execution scope"
+        );
     }
 
     void TestCancelPropagatesThroughScope()
@@ -1013,8 +1032,7 @@ namespace {
         Check(wid != agv::core::kNullId, "Slow work commits");
         Check(WaitUntil(tool->started, std::chrono::seconds(1)), "Slow work starts before cancel");
         engine.cancel(wid, false);
-        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk,
-              "Slow work still completes after cancel");
+        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Slow work still completes after cancel");
         Check(tool->seen_cancelled, "cancel() reaches the running tool through the shared abort token");
     }
 
@@ -1022,8 +1040,6 @@ namespace {
     {
         agv::core::Engine engine(2);
         agv::core::Procedure procedure("cycle-procedure");
-        procedure.runContext().engine = &engine;
-        procedure.runContext().async_run = true;
         const auto spec = agv::core::DataSpec::SingleInt();
         auto tool_a = std::make_shared<TestTool>("proc_cycle_a", true);
         auto tool_b = std::make_shared<TestTool>("proc_cycle_b", true);
@@ -1039,8 +1055,8 @@ namespace {
         tool_a->setPinConnection("in", pb);
         procedure.mutableRoot()->appendTool(tool_a);
         procedure.mutableRoot()->appendTool(tool_b);
-        procedure.run();
-        Check(procedure.runContext().work_id == agv::core::kNullId, "Procedure refuses to commit a cyclic graph");
+        const auto wid = procedure.run(engine, true);
+        Check(wid == agv::core::kNullId, "Procedure refuses to commit a cyclic graph");
         Check(tool_a->runCount() == 0 && tool_b->runCount() == 0, "No tool runs when Procedure rejects the cycle");
     }
 
@@ -1057,8 +1073,7 @@ namespace {
         Check(wid != agv::core::kNullId, "Parent with an async child commits");
         Check(WaitUntil(child_tool->started, std::chrono::seconds(2)), "Async child starts before cancel");
         engine.cancel(wid, false);
-        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk,
-              "Parent completes after cancel");
+        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Parent completes after cancel");
         Check(child_tool->seen_cancelled, "Async child inherits the parent abort chain");
     }
 
@@ -1074,8 +1089,7 @@ namespace {
         const auto used = agv::core::TopologyCodec::Read(bytes.data(), bytes.size(), restored, nullptr);
         Check(used == bytes.size(), "TopologyCodec writes and reads a tool directly");
         const agv::core::Tool& restored_ref = restored;
-        Check(restored_ref.getOutputPin("out") != nullptr && restored.propertyInt("gain").value_or(-1) == 5,
-              "TopologyCodec restores pins and properties");
+        Check(restored_ref.getOutputPin("out") != nullptr && restored.propertyInt("gain").value_or(-1) == 5, "TopologyCodec restores pins and properties");
         // 领域对象上的序列化接口只是门面，输出必须与编解码器逐字节一致。
         Check(tool->serializeToBytes() == bytes, "Domain facade and codec produce identical frames");
     }
@@ -1161,17 +1175,18 @@ namespace {
         const auto bytes = src.serializeToBytes();
 
         agv::core::ToolFactory factory;
-        factory.registerCreator("test-tool", [](const std::string& iid){
-            return std::make_shared<TestTool>(iid, true);
-        });
+        factory.registerCreator(
+            "test-tool",
+            [](const std::string& iid){
+                return std::make_shared<TestTool>(iid, true);
+            }
+        );
         agv::core::Solution restored(2);
-        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(),
-              "Solution loads topology frame");
+        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Solution loads topology frame");
         Check(restored.numberOfProcedures() == 1, "Solution restores procedure count");
         const auto* loaded_proc = restored.findProcedure("sol_proc");
         Check(loaded_proc != nullptr && loaded_proc->alias() == "demo", "Procedure identity survives round-trip");
-        Check(loaded_proc != nullptr && loaded_proc->root()->sizeOfTools() == 1,
-              "Procedure root tool rebuilt");
+        Check(loaded_proc != nullptr && loaded_proc->root()->sizeOfTools() == 1, "Procedure root tool rebuilt");
     }
 
     void TestChildProcessTreeRoundTrip()
@@ -1196,16 +1211,17 @@ namespace {
         Check(!bytes.empty(), "Root process with nested tree serializes");
 
         agv::core::ToolFactory factory;
-        factory.registerCreator("test-tool", [](const std::string& iid){
-            return std::make_shared<TestTool>(iid, true);
-        });
+        factory.registerCreator(
+            "test-tool",
+            [](const std::string& iid){
+                return std::make_shared<TestTool>(iid, true);
+            }
+        );
         agv::core::Process restored("tree_restored");
-        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(),
-              "Nested tree frame loads");
+        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Nested tree frame loads");
         Check(restored.sizeOfTools() == 1, "Root tool rebuilt");
         const auto* rebuilt_parent = dynamic_cast<TestTool*>(restored.begin()->get());
-        Check(rebuilt_parent != nullptr && rebuilt_parent->getProcessManager() != nullptr,
-              "Parent tool owns rebuilt child manager");
+        Check(rebuilt_parent != nullptr && rebuilt_parent->getProcessManager() != nullptr, "Parent tool owns rebuilt child manager");
         if(rebuilt_parent == nullptr || rebuilt_parent->getProcessManager() == nullptr){
             return;
         }
@@ -1224,8 +1240,7 @@ namespace {
             return;
         }
         const auto* rebuilt_child_tool = dynamic_cast<TestTool*>(rebuilt_child->begin()->get());
-        Check(rebuilt_child_tool != nullptr && rebuilt_child_tool->getProcessManager() != nullptr,
-              "Child tool owns rebuilt grandchild manager");
+        Check(rebuilt_child_tool != nullptr && rebuilt_child_tool->getProcessManager() != nullptr, "Child tool owns rebuilt grandchild manager");
         if(rebuilt_child_tool == nullptr || rebuilt_child_tool->getProcessManager() == nullptr){
             return;
         }
@@ -1260,17 +1275,14 @@ namespace {
     {
         agv::core::Solution solution(2);
         agv::ByteBuffer truncated(8, agv::Byte{0});
-        Check(solution.loadBytes(truncated.data(), truncated.size(), nullptr) == 0,
-              "Frame rejects truncated header");
+        Check(solution.loadBytes(truncated.data(), truncated.size(), nullptr) == 0, "Frame rejects truncated header");
 
         auto bytes = solution.serializeToBytes();
         bytes[4] = agv::Byte{99}; // 版本字段低字节
-        Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0,
-              "Frame rejects unsupported version");
+        Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0, "Frame rejects unsupported version");
         bytes[4] = agv::Byte{1};
         bytes[0] = agv::Byte{0}; // 魔数字段低字节
-        Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0,
-              "Frame rejects bad magic");
+        Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0, "Frame rejects bad magic");
     }
 
     void TestPortableFrameHeaderAndEndian()
@@ -1278,8 +1290,7 @@ namespace {
         // 已知整数的载荷字节必须按小端排列，帧头携带可识别的魔数与版本。
         agv::ArrayX<int, 2> src = {0x01020304, -2};
         auto bytes = src.serializeToBytes();
-        Check(bytes.size() == agv::detail::kPortableHeaderSize + 2 * sizeof(int),
-              "ArrayX frame uses fixed 12-byte header");
+        Check(bytes.size() == agv::detail::kPortableHeaderSize + 2 * sizeof(int), "ArrayX frame uses fixed 12-byte header");
         const auto* p = reinterpret_cast<const unsigned char*>(bytes.data());
         const bool magic_ok = p[0] == 0x41 && p[1] == 0x52 && p[2] == 0x52 && p[3] == 0x58;
         const bool version_ok = p[4] == 1 && p[5] == 0 && p[6] == 0 && p[7] == 0;
@@ -1306,8 +1317,7 @@ namespace {
         with_tail.push_back(agv::Byte{0});
         agv::StringProxy dst_tail;
         const auto used = dst_tail.loadBytes(with_tail.data(), with_tail.size());
-        Check(used == bytes.size() && dst_tail.stdStr() == "agile-vision",
-              "StringProxy consumes exactly one frame");
+        Check(used == bytes.size() && dst_tail.stdStr() == "agile-vision", "StringProxy consumes exactly one frame");
 
         auto truncated = bytes;
         truncated.resize(agv::detail::kPortableHeaderSize - 1);
@@ -1335,8 +1345,7 @@ namespace {
         agv::DictProxy<int, std::string> dst;
         const auto used = dst.loadBytes(bytes.data(), bytes.size());
         const auto& data = dst.data();
-        Check(used == bytes.size() && data.size() == 2 && data.at(1) == "one" && data.at(2) == "two",
-              "DictProxy frame survives nested StringProxy payload");
+        Check(used == bytes.size() && data.size() == 2 && data.at(1) == "one" && data.at(2) == "two", "DictProxy frame survives nested StringProxy payload");
     }
 
     void TestDataBufferPortablePayload()
@@ -1350,8 +1359,7 @@ namespace {
         agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kInt, 1));
         const auto used = restored.loadBytes(bytes.data(), bytes.size());
         const int value = restored.getIntValue(0).value_or(0);
-        Check(little_ok && used == bytes.size() && value == 0x01020304,
-              "DataBuffer encodes integer payload little-endian");
+        Check(little_ok && used == bytes.size() && value == 0x01020304, "DataBuffer encodes integer payload little-endian");
     }
 
     void TestDataBufferImageMetadataOnly()
@@ -1375,8 +1383,10 @@ namespace {
         const bool meta_ok = loaded.has_value() && loaded->type == img.type;
         const bool dims_ok = loaded.has_value() && loaded->channel == 3 && loaded->bits == 32 && loaded->width == 640;
         const bool size_ok = loaded.has_value() && loaded->height == 480 && loaded->size == img.size;
-        Check(used == bytes.size() && meta_ok && dims_ok && size_ok && loaded->data == nullptr,
-              "ImageData frame keeps metadata and drops process-local pointer");
+        Check(
+            used == bytes.size() && meta_ok && dims_ok && size_ok && loaded->data == nullptr,
+            "ImageData frame keeps metadata and drops process-local pointer"
+        );
     }
 
     void TestGlobalVariablePortableFrame()
@@ -1389,8 +1399,7 @@ namespace {
         const bool little_ok = p[16] == 0x04 && p[17] == 0x03 && p[18] == 0x02 && p[19] == 0x01;
         agv::core::GlobalVariable dst(agv::core::GlobalVariable::DT_STRING);
         const auto used = dst.loadBytes(bytes.data(), bytes.size());
-        Check(magic_ok && little_ok && used == bytes.size() && dst.getIntValue() == 0x01020304,
-              "GlobalVariable frame uses little-endian payload");
+        Check(magic_ok && little_ok && used == bytes.size() && dst.getIntValue() == 0x01020304, "GlobalVariable frame uses little-endian payload");
     }
 
     void TestAbiVersionNegotiation()
@@ -1446,13 +1455,11 @@ namespace {
         c_meta.properties = c_props;
         Check(agv::core::CopyToolMetadata(&c_meta, &meta), "C ABI property metadata copies");
         Check(meta.properties.size() == 1 && meta.properties[0].key == "gain", "Property key survives copy");
-        Check(meta.properties[0].data_type == agv::core::DataType::kFloat && meta.properties[0].array_size == 2,
-              "Property spec survives copy");
+        Check(meta.properties[0].data_type == agv::core::DataType::kFloat && meta.properties[0].array_size == 2, "Property spec survives copy");
         Check(meta.properties[0].alias == "gain alias", "Property alias survives copy");
         // v2 结构体不含属性字段：低版本必须忽略扩展区，不能越界读取。
         c_meta.abi_version = agv::core::kToolAbiV2;
-        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties.empty(),
-              "v2 metadata ignores property fields");
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties.empty(), "v2 metadata ignores property fields");
         c_meta.abi_version = agv::core::kToolAbiCurrent;
         c_meta.property_count = agv::core::kToolMetaMaxProperties + 1;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects oversized property count");
@@ -1465,16 +1472,13 @@ namespace {
         const char* const c_defaults[] = {"7"};
         c_meta.property_defaults = c_defaults;
         Check(agv::core::CopyToolMetadata(&c_meta, &meta), "v4 metadata copies property defaults");
-        Check(!meta.properties.empty() && meta.properties[0].default_text == "7",
-              "Property default text survives ABI copy");
+        Check(!meta.properties.empty() && meta.properties[0].default_text == "7", "Property default text survives ABI copy");
         // v3 结构体里没有该字段：降版本后必须忽略，不能越界读取。
         c_meta.abi_version = agv::core::kToolAbiV3;
-        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(),
-              "v3 metadata ignores property defaults");
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(), "v3 metadata ignores property defaults");
         c_meta.abi_version = agv::core::kToolAbiCurrent;
         c_meta.property_defaults = nullptr;
-        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(),
-              "Missing defaults leave default text empty");
+        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(), "Missing defaults leave default text empty");
 
         c_meta.pin_count = agv::core::kToolMetaMaxPins + 1;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects oversized pin count");
@@ -1508,13 +1512,19 @@ namespace {
         auto tool = std::make_shared<TestTool>("prop-validate", true);
         tool->declareTestProperty("gain", agv::core::DataSpec::SingleInt(), 1);
         int changes = 0;
-        tool->setTestPropertyValidator([](const agv::core::PinKey& key, const agv::core::PropertyValue& value){
-            if(key != "gain" || value.type != agv::core::DataType::kInt){
-                return true;
+        tool->setTestPropertyValidator(
+            [](const agv::core::PinKey& key, const agv::core::PropertyValue& value){
+                if(key != "gain" || value.type != agv::core::DataType::kInt){
+                    return true;
+                }
+                return value.int_value <= 100;
             }
-            return value.int_value <= 100;
-        });
-        tool->setTestPropertyChangedHandler([&changes](const agv::core::PinKey&){ ++changes; });
+        );
+        tool->setTestPropertyChangedHandler(
+            [&changes](const agv::core::PinKey&){
+                ++changes;
+            }
+        );
         Check(!tool->setPropertyInt("gain", 200), "Validator rejects out-of-range value");
         Check(tool->propertyInt("gain").value_or(-1) == 1, "Rejected write leaves value unchanged");
         Check(changes == 0, "Rejected write fires no change notification");
@@ -1569,8 +1579,7 @@ namespace {
             // 非 const 的 getOutputPin 是 protected（只允许工具自己写输出），测试走 const 视图。
             const agv::core::Tool& tool_ref = *tool;
             const auto* out_pin = tool_ref.getOutputPin("Out");
-            Check(out_pin != nullptr && out_pin->dataBuffer().getIntValue().value_or(-1) == 42,
-                  "Plugin tool writes computed output");
+            Check(out_pin != nullptr && out_pin->dataBuffer().getIntValue().value_or(-1) == 42, "Plugin tool writes computed output");
         }
 
         // 未导出布局版本的插件（旧 SDK 编译）必须在加载期被拒绝，而不是等到调用虚函数时崩溃。
@@ -1599,13 +1608,18 @@ namespace {
             has_output = has_output || pin.direction == agv::core::PinDirection::kOut;
         }
         const auto reflected_props = tool->propertyMetadata();
-        Check(has_input && has_output && reflected_props.size() == 1 && reflected_props.front().key == "gain",
-              "Reflected metadata covers pins and properties separately");
+        Check(
+            has_input && has_output && reflected_props.size() == 1 && reflected_props.front().key == "gain",
+            "Reflected metadata covers pins and properties separately"
+        );
 
         agv::core::ToolFactory factory;
-        factory.registerCreator("test-tool", [](const std::string& iid){
-            return std::make_shared<TestTool>(iid, true);
-        });
+        factory.registerCreator(
+            "test-tool",
+            [](const std::string& iid){
+                return std::make_shared<TestTool>(iid, true);
+            }
+        );
         agv::core::ToolMetadata discovered;
         Check(factory.getToolMeta("test-tool", &discovered), "Factory discovers metadata via temporary instance");
         Check(discovered.clsid == "test-tool" && !discovered.pins.empty(), "Discovered metadata has identity and pins");
@@ -1658,7 +1672,7 @@ int main()
     TestRunInConfiguredOrderKeepsLegacySemantics();
     TestScopeAbortStopsRun();
     TestScopeDeadlineStopsRun();
-    TestCurrentEngineVisibleInTool();
+    TestEngineVisibleInTool();
     TestSyncChildInheritsScope();
     TestCancelPropagatesThroughScope();
     TestProcedureRejectsCycleBeforeCommit();
@@ -1689,8 +1703,8 @@ int main()
     TestPropertyValidationAndNotification();
     TestPropertyOpaqueState();
     TestPluginLoadEndToEnd();
-    if(g_failures != 0){
-        std::printf("SMOKE TEST FAILED: %d case(s)\n", g_failures);
+    if(stFailures != 0){
+        std::printf("SMOKE TEST FAILED: %d case(s)\n", stFailures);
         return 1;
     }
     std::printf("SMOKE TEST PASSED\n");

@@ -54,7 +54,7 @@ namespace agv::core {
             Engine::WorkSPtr work;
             {
                 std::lock_guard lk(current_engine->running_work_table_mutex_);
-                auto it = current_engine->running_work_table_.find(wk_id);
+                auto it = current_engine->running_work_table_.find(current_work_id);
                 if(it == current_engine->running_work_table_.end()){
                     return;
                 }
@@ -63,29 +63,18 @@ namespace agv::core {
             using Clock = std::chrono::steady_clock;
             const auto started = Clock::now();
             WorkResult result;
-            result.work_id = wk_id;
+            result.work_id = current_work_id;
             // 任务异常不得逸出线程池工作线程，否则触发 terminate 且 promise 永不满足
             try{
-                work->process->runContext().engine = current_engine;
-                // 工作号也写回上下文：工具内可据此 cancel/wait 自身所属的工作。
-                work->process->runContext().work_id = wk_id;
                 work->runner_id.store(std::this_thread::get_id());
-                if(work->scope != nullptr){
-                    work->scope->engine = current_engine;
-                    work->scope->root_work_id = wk_id;
-                    if(work->scope->abort == nullptr){
-                        work->scope->abort = std::make_shared<AbortToken>();
-                    }
-                    result.success = work->process->run(*work->scope);
-                }else{
-                    result.success = work->process->run();
-                }
+                // scope 由 commit() 创建并写入 engine/root_work_id/abort，这里不再重复赋值。
+                result.success = work->process->run(*work->scope);
             }catch(const std::exception& e){
                 result.error = e.what();
-                AGV_LOG_ERROR("Async process run failed, work id:{}, error:{}", wk_id, result.error);
+                AGV_LOG_ERROR("Async process run failed, work id:{}, error:{}", current_work_id, result.error);
             }catch(...){
                 result.error = "unknown exception";
-                AGV_LOG_ERROR("Async process run failed with unknown exception, work id:{}", wk_id);
+                AGV_LOG_ERROR("Async process run failed with unknown exception, work id:{}", current_work_id);
             }
             result.cancelled = work->cancelled.load() || (work->scope != nullptr && work->scope->isCancelled());
             result.elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started);
@@ -99,19 +88,19 @@ namespace agv::core {
                 if(work->result_callback){
                     work->result_callback(result);
                 }else if(work->finish_callback){
-                    work->finish_callback(wk_id);
+                    work->finish_callback(current_work_id);
                 }
             }catch(const std::exception& e){
-                AGV_LOG_ERROR("Async work callback failed, work id:{}, error:{}", wk_id, e.what());
+                AGV_LOG_ERROR("Async work callback failed, work id:{}, error:{}", current_work_id, e.what());
             }catch(...){
-                AGV_LOG_ERROR("Async work callback failed with unknown exception, work id:{}", wk_id);
+                AGV_LOG_ERROR("Async work callback failed with unknown exception, work id:{}", current_work_id);
             }
             std::lock_guard lk(current_engine->running_work_table_mutex_);
-            current_engine->recordResult(wk_id, result);
-            current_engine->running_work_table_.erase(wk_id);
+            current_engine->recordResult(current_work_id, result);
+            current_engine->running_work_table_.erase(current_work_id);
         }
         Engine* current_engine = nullptr;
-        WkId wk_id = kNullId;
+        WkId current_work_id = kNullId;
     };
 
     WkId Engine::get(ProcessPtr proc) const
@@ -131,16 +120,22 @@ namespace agv::core {
         return kNullId;
     }
 
-    WkId Engine::commit(ProcessPtr p, FinishCallback cb)
+    WkId Engine::commit(ProcessPtr p, FinishCallback cb, const ExecutionScope* parent)
     {
         // 旧签名适配为结果回调，保持既有调用方无需改动。
         if(!cb){
-            return commit(p, ResultCallback());
+            return commit(p, ResultCallback(), parent);
         }
-        return commit(p, [cb](const WorkResult& result){ cb(result.work_id); });
+        return commit(
+            p,
+            [cb](const WorkResult& result){
+                cb(result.work_id);
+            },
+            parent
+        );
     }
 
-    WkId Engine::commit(ProcessPtr p, ResultCallback cb)
+    WkId Engine::commit(ProcessPtr p, ResultCallback cb, const ExecutionScope* parent)
     {
         if(p == nullptr){
             AGV_LOG_ERROR("Null process pointer!");
@@ -169,13 +164,13 @@ namespace agv::core {
         work->scope->root_work_id = new_wid;
         work->scope->abort = std::make_shared<AbortToken>();
         // 在某个执行作用域内提交的异步子工作，挂到父令牌上：父取消 → 子取消，子取消不影响父。
-        if(auto* current = CurrentExecutionScope(); current != nullptr && current->abort != nullptr){
-            work->scope->abort->setParent(current->abort);
+        if(parent != nullptr && parent->abort != nullptr){
+            work->scope->abort->setParent(parent->abort);
         }
         running_work_table_.insert({new_wid, work});
+        p->setLastWorkId(new_wid);
         //push to thread pool!
-        RunThreadTask rtt{this, new_wid};
-        agv::ThreadPool::task_func task_func = rtt;
+        agv::ThreadPool::task_func task_func = RunThreadTask{this, new_wid};
         // 池正在停止时入队会被丢弃：回滚工作表，避免调用方永远等不到结果。
         if(!thread_pool_.tryEnqueue(std::move(task_func))){
             running_work_table_.erase(new_wid);
@@ -284,16 +279,18 @@ namespace agv::core {
         }
         auto done = std::make_shared<std::latch>(static_cast<std::ptrdiff_t>(tasks.size()));
         for(const auto& task : tasks){
-            const bool accepted = thread_pool_.tryEnqueue([task, done](){
-                try{
-                    task();
-                }catch(const std::exception& e){
-                    AGV_LOG_ERROR("Batch task failed: {}", e.what());
-                }catch(...){
-                    AGV_LOG_ERROR("Batch task failed with unknown exception");
+            const bool accepted = thread_pool_.tryEnqueue(
+                [task, done](){
+                    try{
+                        task();
+                    }catch(const std::exception& e){
+                        AGV_LOG_ERROR("Batch task failed: {}", e.what());
+                    }catch(...){
+                        AGV_LOG_ERROR("Batch task failed with unknown exception");
+                    }
+                    done->count_down();
                 }
-                done->count_down();
-            });
+            );
             if(!accepted){
                 // 池已停止：就地执行，保证调用方不会永久阻塞。
                 task();
@@ -314,18 +311,25 @@ namespace agv::core {
             AGV_LOG_ERROR("This process:{} is in running state!", p->alias());
             return false;
         }
-        p->runContext().work_id = kNullId;
-        p->runContext().async_run = false;
-        // 同步执行同样要注入 engine：子过程内的工具可能再次提交异步任务。
-        p->runContext().engine = this;
-        // 若当前线程已在某个 scope 内（工具同步拉起子过程），直接复用父 scope：
-        // 子过程因此继承同一个取消令牌与截止时间，不需要再逐层传参。
-        if(auto* current = CurrentExecutionScope(); current != nullptr){
-            return p->run(*current);
-        }
         ExecutionScope scope;
         scope.engine = this;
         scope.abort = std::make_shared<AbortToken>();
+        return p->run(scope);
+    }
+
+    bool Engine::syncRunProcess(ProcessPtr p, ExecutionScope& scope)
+    {
+        if(p == nullptr){
+            AGV_LOG_ERROR("Null process pointer!");
+            return false;
+        }
+        if(get(p) != kNullId){
+            AGV_LOG_ERROR("This process:{} is in running state!", p->alias());
+            return false;
+        }
+        if(scope.engine == nullptr){
+            scope.engine = this;
+        }
         return p->run(scope);
     }
 

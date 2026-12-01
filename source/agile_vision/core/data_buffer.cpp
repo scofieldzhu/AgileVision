@@ -26,12 +26,12 @@
  *   SOFTWARE.
  */
 
-#include <algorithm>
-#include <cstring>
 #include "data_buffer.h"
-#include "agile_vision/geometry/vec_proxy.hpp"
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/basic/portable_stream.h"
+#include "agile_vision/geometry/vec_proxy.hpp"
+#include <algorithm>
+#include <cstring>
 
 namespace agv::core {
 
@@ -301,7 +301,7 @@ namespace agv::core {
     {
         std::unique_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kInt){
-            AGV_LOG_ERROR("Data buffer is not interger type!");
+            AGV_LOG_ERROR("Data buffer is not integer type!");
             return;
         }
         if(idx >= value_size_){
@@ -317,7 +317,7 @@ namespace agv::core {
     {
         std::unique_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kInt){
-            AGV_LOG_ERROR("Data buffer is not interger type!");
+            AGV_LOG_ERROR("Data buffer is not integer type!");
             return;
         }
         if(vp == nullptr || size == 0){
@@ -601,7 +601,7 @@ namespace agv::core {
 
     namespace
     {
-        ByteBuffer::const_iterator findTerminator(const ByteBuffer& bytes)
+        ByteBuffer::const_iterator FindTerminator(const ByteBuffer& bytes)
         {
             return std::find(bytes.begin(), bytes.end(), static_cast<Byte>(0));
         }
@@ -656,7 +656,7 @@ namespace agv::core {
             return std::nullopt;
         }
         const auto& bytes = bytes_table_[idx];
-        const auto terminator = findTerminator(bytes);
+        const auto terminator = FindTerminator(bytes);
         return std::string(reinterpret_cast<const char*>(bytes.data()), static_cast<size_t>(terminator - bytes.begin()));
     }
 

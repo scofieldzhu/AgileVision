@@ -34,7 +34,7 @@ namespace agv {
     namespace
     {
         // 每个线程自己标记是否属于某个线程池；析构/退出时复位。
-        thread_local bool g_is_pool_worker = false;
+        thread_local bool stIsPoolWorker = false;
     }
 
     ThreadPool::ThreadPool(size_t number)
@@ -42,7 +42,7 @@ namespace agv {
         for(auto i = 0; i < number; ++i){
             workers_.emplace_back([this]
             {
-                g_is_pool_worker = true;
+                stIsPoolWorker = true;
                 while(!this->stop_.load(std::memory_order_acquire)){
                     task_func active_task;
                     {
@@ -57,20 +57,15 @@ namespace agv {
                         this->pending_tasks_.pop();
                     }
                     // 隔离任务异常，避免工作线程 terminate 导致整个进程退出。
-                    try
-                    {
+                    try{
                         active_task();
-                    }
-                    catch(const std::exception& e)
-                    {
+                    }catch(const std::exception& e){
                         AGV_LOG_ERROR("ThreadPool task threw exception: {}", e.what());
-                    }
-                    catch(...)
-                    {
+                    }catch(...){
                         AGV_LOG_ERROR("ThreadPool task threw unknown exception!");
                     }
                 }
-                g_is_pool_worker = false;
+                stIsPoolWorker = false;
             });
         }
     }
@@ -111,7 +106,7 @@ namespace agv {
 
     bool ThreadPool::isWorkerThread() const
     {
-        return g_is_pool_worker;
+        return stIsPoolWorker;
     }
 
 }

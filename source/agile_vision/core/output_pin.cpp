@@ -26,8 +26,8 @@
  *   SOFTWARE.
  */
  
-#include <algorithm>
 #include "output_pin.h"
+#include <algorithm>
 
 namespace agv::core {
 

@@ -26,12 +26,12 @@
  *   SOFTWARE.
  */
 
-#include <queue>
-#include <unordered_map>
 #include "relationship_network.h"
-#include "tool.h"
 #include "process.h"
 #include "process_manager.h"
+#include "tool.h"
+#include <queue>
+#include <unordered_map>
 
 namespace agv::core {
 

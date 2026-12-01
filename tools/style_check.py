@@ -285,8 +285,16 @@ def free_function_names(lines):
             if not class_stack:
                 fm = _FUNC_DEF_RE.match(s)
                 if (fm and fm.group(1) not in _FUNC_SKIP_NAMES
-                        and ':' not in s.split('(')[0] and '[' not in s):
-                    result[i + 1] = fm.group(1)
+                        and '[' not in s and not s.startswith(':')):
+                    # 只排除「类名::方法名(...)」的类外成员定义：'::' 必须紧邻函数名之前。
+                    # 旧判定 `':' not in 前缀` 会误伤返回类型含 std:: 的自由函数（如
+                    # `std::string foo()`），导致这类 camelCase 自由函数全部漏检。
+                    # s 以 ':' 开头的是构造函数初始化列表续行（如 `: iid_(iid)`），非函数定义。
+                    name = fm.group(1)
+                    prefix = s.split('(')[0]
+                    before_name = prefix[:prefix.rfind(name)].rstrip()
+                    if not before_name.endswith('::'):
+                        result[i + 1] = name
         for ch in code:
             if ch == '{':
                 depth += 1
@@ -301,6 +309,106 @@ def free_function_names(lines):
 
 
 # ---------------------------------------------------------------------------
+# §6.2 全局 / 静态变量命名判定（检查器与改写器共用）
+# ---------------------------------------------------------------------------
+_DECL_SKIP_PREFIX = (
+    'using ', 'typedef ', 'namespace ', 'template ', 'class ', 'struct ',
+    'concept ', 'enum ', 'return ', 'if', 'for ', 'while ', 'switch ', 'case ', 'default:',
+    'break;', 'continue;', 'goto ', 'throw ', 'static_assert', 'friend ',
+    'public:', 'protected:', 'private:',
+)
+_VAR_KEYWORDS = {
+    'if', 'for', 'while', 'switch', 'return', 'case', 'default', 'else',
+    'do', 'try', 'catch', 'sizeof', 'decltype', 'alignof', 'noexcept',
+}
+
+
+def _block_kind(before: str, prev_code: str = ''):
+    """根据 '{' 之前的文本判断代码块类型；'{' 独占一行时回看上一非空行。"""
+    context = before if before.strip() else prev_code
+    if re.search(r'\bnamespace\b', context):
+        if re.search(r'\bnamespace\s*$', context):
+            return 'anon_namespace'
+        return 'namespace'
+    if re.search(r'\b(class|struct|union)\s+\w+', context):
+        return 'class'
+    return 'function'
+
+
+def _is_const_object(head: str) -> bool:
+    """判断变量本身是否 const，而非仅 pointee const（如 `const char* key`）。"""
+    const_pos = [m.start() for m in re.finditer(r'\bconst\b', head)]
+    if not const_pos:
+        return False
+    star_pos = head.rfind('*')
+    return star_pos < 0 or const_pos[-1] > star_pos
+
+
+def _declared_variable(s: str):
+    """从声明行提取 (变量名, 是否 static, 是否 constexpr, 是否 const)，非声明则返回 None。
+
+    同时覆盖跨行初始化（如 `const Meta kPins[] = {`），避免只认 `;` 结尾造成的漏检。
+    """
+    is_statement = s.endswith(';')
+    if not is_statement and not re.search(r'(=\s*\{?|\{)\s*$', s):
+        return None
+    if s.startswith(_DECL_SKIP_PREFIX):
+        return None
+    head = s.rstrip(';').split('=', 1)[0].split('{', 1)[0].strip()
+    head = re.sub(r'\[\s*\]\s*$', '', head).strip()
+    if not head or '(' in head or ')' in head or head.startswith(':'):
+        return None
+    m = re.search(r'([A-Za-z_]\w*)\s*$', head)
+    if not m:
+        return None
+    name = m.group(1)
+    prefix = head[:m.start()].strip()
+    if not prefix or prefix.endswith(('::', ',')) or name in _VAR_KEYWORDS:
+        return None
+    return (name, bool(re.search(r'\bstatic\b', head)),
+            bool(re.search(r'\bconstexpr\b', head)), _is_const_object(head))
+
+
+def variable_declarations(lines):
+    """返回 {行号(1-based): (变量名, 期望前缀)}，只覆盖命名空间/类直接作用域。
+
+    函数体内部的局部变量不检查；静态常量（const / constexpr）按 §6.1 用 k 前缀，
+    其余全局变量用 g、静态变量用 st（§6.2），前缀后均要求 PascalCase 主体。
+    """
+    clean = clean_code_lines(lines)
+    result = {}
+    stack = []
+    prev_code = ''
+    for i, code in enumerate(clean):
+        decl = _declared_variable(code.strip())
+        kind = stack[-1] if stack else ''
+        if decl and kind in ('namespace', 'anon_namespace', 'class'):
+            name, has_static, has_constexpr, has_const = decl
+            expected = None
+            if has_constexpr or has_const:
+                # §6.1：静态常量（含 const / constexpr）统一 k 前缀。
+                expected = 'k'
+            elif kind == 'anon_namespace':
+                expected = 'st'
+            elif kind == 'namespace':
+                expected = 'st' if has_static else 'g'
+            elif has_static:
+                expected = 'st'
+            if expected:
+                result[i + 1] = (name, expected)
+        # 声明判定后再扫描本行括号，避免初始化式的 '{' 干扰声明行作用域。
+        for pos, ch in enumerate(code):
+            if ch == '{':
+                stack.append(_block_kind(code[:pos], prev_code))
+            elif ch == '}':
+                if stack:
+                    stack.pop()
+        if code.strip():
+            prev_code = code.strip()
+    return result
+
+
+# ---------------------------------------------------------------------------
 # 检查规则（规则 ID 保持稳定，供改写器复用）
 # ---------------------------------------------------------------------------
 def check_lines(lines, path=''):
@@ -309,6 +417,7 @@ def check_lines(lines, path=''):
     ns_violations = namespace_violation_lines(lines)
     headers, clean_lines = control_headers(lines)
     free_funcs = free_function_names(lines)
+    variables = variable_declarations(lines)
     is_header = path.endswith(('.h', '.hpp'))
 
     in_block_comment = False
@@ -352,6 +461,27 @@ def check_lines(lines, path=''):
         for kw in ('if', 'for', 'while', 'switch'):
             if re.search(r'\b' + kw + r'\s+\(', line):
                 issues.append((n, 'SPACE_KW', f'{kw} 后不应有空格（§8.1）'))
+                break
+
+        # §8.1 大括号与后接关键字之间不应有空格：'} else{' / '} else if('
+        if re.search(r'\}\s+else\b', line):
+            issues.append((n, 'SPACE_BRACE_ELSE', '} 与 else 之间不应有空格（§8.1）'))
+
+        # §8.5 参数续行应对齐「语句缩进 +4」，不得对齐左括号：
+        # 本行以逗号结尾且行内有未配对的 '('，下一非空行缩进明显大于本行缩进+4
+        # 且贴近左括号列时，判为对齐左括号的违规续行。
+        if (not stripped.startswith('#') and stripped.endswith(',') and
+                '(' in line and line.count('(') > line.count(')')):
+            indent = len(line) - len(line.lstrip())
+            paren_col = line.find('(')
+            for j in range(idx + 1, min(idx + 3, len(lines))):
+                nxt_line = lines[j]
+                if not nxt_line.strip():
+                    continue
+                nxt_indent = len(nxt_line) - len(nxt_line.lstrip())
+                if nxt_indent > indent + 4 and abs(nxt_indent - (paren_col + 1)) <= 2:
+                    issues.append((n, 'ALIGN_CONTINUATION',
+                                   '参数续行应缩进语句缩进+4，不得对齐左括号（§8.5）'))
                 break
 
         # §8.2 控制流语句块四条子规则（判定逻辑见 control_headers）
@@ -426,8 +556,19 @@ def check_lines(lines, path=''):
 
         # §6.1 常量 k 前缀
         mc = re.search(r'\bconstexpr\s+(?:auto|int|size_t|std::size_t|unsigned|long|float|double)\s+(\w+)', line)
-        if mc and not mc.group(1).startswith('k'):
+        if mc and not mc.group(1).startswith('k') and n not in variables:
             issues.append((n, 'CONSTEXPR_NAME', '编译期常量应以 k 开头（§6.1）'))
+
+        # §6.1/§6.2 静态常量 k、全局变量 g、静态变量 st 前缀，主体 PascalCase
+        if n in variables:
+            var_name, expected = variables[n]
+            clause = '§6.1' if expected == 'k' else '§6.2'
+            if not var_name.startswith(expected):
+                issues.append((n, 'GLOBAL_STATIC_VAR_PREFIX',
+                               f'{var_name} 应使用 {expected} 前缀（{clause}）'))
+            elif not var_name[len(expected):len(expected) + 1].isupper():
+                issues.append((n, 'GLOBAL_STATIC_VAR_CASE',
+                               f'{var_name} 的 {expected} 后主体应 PascalCase（{clause} 示例）'))
 
         # §6.1 普通函数 PascalCase（成员函数为 camelCase，由 free_function_names 排除）
         if n in free_funcs:

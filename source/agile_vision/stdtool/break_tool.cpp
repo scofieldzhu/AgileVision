@@ -50,13 +50,11 @@ namespace agv::stdtool {
 
     bool BreakTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        (void)scope;
-        auto* loop = CurrentLoopControl();
-        if(loop == nullptr){
+        if(scope.loop == nullptr){
             AGV_LOG_WARN("Break tool:{} is used outside a loop", name());
             return false;
         }
-        loop->requestBreak();
+        scope.loop->requestBreak();
         return true;
     }
 

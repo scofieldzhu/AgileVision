@@ -30,11 +30,6 @@
 
 namespace agv::core {
 
-    namespace
-    {
-        thread_local ExecutionScope* g_current_scope = nullptr;
-    }
-
     void AbortToken::cancel()
     {
         cancelled_.store(true, std::memory_order_release);
@@ -77,40 +72,6 @@ namespace agv::core {
     bool ExecutionScope::isCancelled() const
     {
         return abort != nullptr && abort->cancelled();
-    }
-
-    ExecutionScope* CurrentExecutionScope()
-    {
-        return g_current_scope;
-    }
-
-    Engine* CurrentEngine()
-    {
-        return g_current_scope != nullptr ? g_current_scope->engine : nullptr;
-    }
-
-    bool CurrentScopeCancelled()
-    {
-        return g_current_scope != nullptr && g_current_scope->isCancelled();
-    }
-
-    LoopControl* CurrentLoopControl()
-    {
-        return g_current_scope != nullptr ? g_current_scope->loop.get() : nullptr;
-    }
-
-    namespace detail
-    {
-        ScopeGuard::ScopeGuard(ExecutionScope* scope)
-            : previous_(g_current_scope)
-        {
-            g_current_scope = scope;
-        }
-
-        ScopeGuard::~ScopeGuard()
-        {
-            g_current_scope = previous_;
-        }
     }
 
 }

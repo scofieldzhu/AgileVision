@@ -39,7 +39,7 @@ namespace agv::stdtool {
         : Tool(iid)
     {
         autoCreateProcesManager();
-        addInputPin(PK_I_Condition, std::make_shared<InputPin>(DataSpec::SingleInt()));
+        addInputPin(kCondition, std::make_shared<InputPin>(DataSpec::SingleInt()));
     }
 
     ConditionProcessTool::~ConditionProcessTool()
@@ -53,7 +53,7 @@ namespace agv::stdtool {
 
     bool ConditionProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        const auto* condition_pin = getInputPin(PK_I_Condition);
+        const auto* condition_pin = getInputPin(kCondition);
         if(condition_pin == nullptr || condition_pin->produceInfo().isNull()){
             AGV_LOG_ERROR("Condition tool:{} has no bound Condition pin", name());
             return false;

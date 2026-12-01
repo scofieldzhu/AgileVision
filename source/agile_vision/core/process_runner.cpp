@@ -33,59 +33,39 @@
 
 namespace agv::core {
 
-    namespace
+    bool ProcessRunner::runSync(ProcessPtr child, ExecutionScope& scope)
     {
-        Engine* HostEngine(ProcessPtr host)
-        {
-            // 优先用当前执行作用域的引擎；脱离 scope 时才回退到宿主上下文。
-        if(auto* engine = CurrentEngine(); engine != nullptr){
-            return engine;
-        }
-        return host != nullptr ? host->runContext().engine : nullptr;
-        }
-    }
-
-    bool ProcessRunner::runSync(ProcessPtr host, ProcessPtr child)
-    {
-        auto* engine = HostEngine(host);
-        if(engine == nullptr || child == nullptr){
-            AGV_LOG_ERROR("Invalid host engine or child process for sync run!");
+        if(scope.engine == nullptr || child == nullptr){
+            AGV_LOG_ERROR("Invalid engine or child process for sync run!");
             return false;
         }
-        return engine->syncRunProcess(child);
+        return scope.engine->syncRunProcess(child, scope);
     }
 
-    WkId ProcessRunner::runAsync(ProcessPtr host, ProcessPtr child)
+    WkId ProcessRunner::runAsync(ProcessPtr child, ExecutionScope& scope)
     {
-        auto* engine = HostEngine(host);
-        if(engine == nullptr || child == nullptr){
-            AGV_LOG_ERROR("Invalid host engine or child process for async run!");
+        if(scope.engine == nullptr || child == nullptr){
+            AGV_LOG_ERROR("Invalid engine or child process for async run!");
             return kNullId;
         }
-        const auto work_id = engine->commit(child, Engine::FinishCallback());
-        if(work_id != kNullId){
-            // 直接写入 child 自身的上下文，避免按值拷贝后写入副本导致 work_id 丢失。
-            child->runContext().work_id = work_id;
-        }
-        return work_id;
+        return scope.engine->commit(child, Engine::ResultCallback(), &scope);
     }
 
-    Engine::WaitResult ProcessRunner::wait(ProcessPtr host, ProcessPtr child, std::chrono::milliseconds timeout)
+    Engine::WaitResult ProcessRunner::wait(ProcessPtr child, ExecutionScope& scope, std::chrono::milliseconds timeout)
     {
-        auto* engine = HostEngine(host);
-        if(engine == nullptr || child == nullptr){
-            AGV_LOG_ERROR("Invalid host engine or child process for wait!");
+        if(scope.engine == nullptr || child == nullptr){
+            AGV_LOG_ERROR("Invalid engine or child process for wait!");
             return Engine::WaitResult::kUnk;
         }
-        auto work_id = engine->get(child);
+        auto work_id = scope.engine->get(child);
         if(work_id == kNullId){
-            // 运行表可能已清理；用上下文记录的工作号查询完成结果，从未提交则返回 kNotFound。
-            work_id = child->runContext().work_id;
+            // 运行表可能已清理；用过程记录的最后工作号查询完成结果，从未提交则返回 kNotFound。
+            work_id = child->lastWorkId();
             if(work_id == kNullId){
                 return Engine::WaitResult::kNotFound;
             }
         }
-        return engine->wait(work_id, timeout);
+        return scope.engine->wait(work_id, timeout);
     }
 
     ProcessPtr ProcessRunner::findChild(ProcessPtr host, const std::string& iid)

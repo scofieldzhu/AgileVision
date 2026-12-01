@@ -25,20 +25,20 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
+#include "process.h"
+#include "engine.h"
+#include "relationship_network.h"
+#include "serialization_frame.h"
+#include "topology_codec.h"
+#include "tool.h"
+#include "tool_factory.h"
+#include "agile_vision/basic/dbg_tracker.h"
+#include "agile_vision/basic/log_service.h"
+#include "agile_vision/geometry/geometry.h"
 #include <algorithm>
 #include <future>
 #include <ranges>
 #include <unordered_map>
-#include "process.h"
-#include "topology_codec.h"
-#include "tool.h"
-#include "tool_factory.h"
-#include "engine.h"
-#include "relationship_network.h"
-#include "serialization_frame.h"
-#include "agile_vision/geometry/geometry.h"
-#include "agile_vision/basic/dbg_tracker.h"
-#include "agile_vision/basic/log_service.h"
 using namespace agv;
 
 namespace agv::core {
@@ -46,10 +46,9 @@ namespace agv::core {
     namespace
     {
         /// @brief 无外部 scope 时构造一个本地作用域（脱离 Solution/Engine 直接运行的场景）。
-        ExecutionScope MakeLocalScope(Engine* engine)
+        ExecutionScope MakeLocalScope()
         {
             ExecutionScope scope;
-            scope.engine = engine;
             scope.abort = std::make_shared<AbortToken>();
             return scope;
         }
@@ -102,7 +101,6 @@ namespace agv::core {
             return false;
         }
         bool all_succeeded = true;
-        run_context_.is_running = true;
         for(auto* t : ordered_tools){
             if(t == nullptr){
                 continue;
@@ -119,23 +117,18 @@ namespace agv::core {
                 all_succeeded = false;
             }
         }
-        run_context_.is_running = false;
         interrupt_.store(false);
         return all_succeeded;
     }
 
     bool Process::run()
     {
-        if(auto* current = CurrentExecutionScope(); current != nullptr){
-            return run(*current);
-        }
-        auto scope = MakeLocalScope(run_context_.engine);
+        auto scope = MakeLocalScope();
         return run(scope);
     }
 
     bool Process::run(ExecutionScope& scope)
     {
-        detail::ScopeGuard guard(&scope);
         std::lock_guard lk(run_mutex_);
         if(scope.isCancelled() || scope.isExpired()){
             return false;
@@ -160,16 +153,12 @@ namespace agv::core {
 
     bool Process::runInConfiguredOrder()
     {
-        if(auto* current = CurrentExecutionScope(); current != nullptr){
-            return runConfiguredWithScope(*current);
-        }
-        auto scope = MakeLocalScope(run_context_.engine);
-        return runConfiguredWithScope(scope);
+        auto scope = MakeLocalScope();
+        return runInConfiguredOrder(scope);
     }
 
-    bool Process::runConfiguredWithScope(ExecutionScope& scope)
+    bool Process::runInConfiguredOrder(ExecutionScope& scope)
     {
-        detail::ScopeGuard guard(&scope);
         std::lock_guard lk(run_mutex_);
         if(scope.isCancelled() || scope.isExpired()){
             return false;
@@ -294,16 +283,12 @@ namespace agv::core {
 
     bool Process::runInParallelLayers()
     {
-        if(auto* current = CurrentExecutionScope(); current != nullptr){
-            return runInParallelLayers(*current);
-        }
-        auto scope = MakeLocalScope(run_context_.engine);
+        auto scope = MakeLocalScope();
         return runInParallelLayers(scope);
     }
 
     bool Process::runInParallelLayers(ExecutionScope& scope)
     {
-        detail::ScopeGuard guard(&scope);
         std::lock_guard __auto_lock(run_mutex_);
         if(scope.isCancelled() || scope.isExpired()){
             return false;
@@ -312,9 +297,8 @@ namespace agv::core {
             return false;
         }
         const auto& levels = plan_levels_;
-        auto* engine = scope.engine != nullptr ? scope.engine : run_context_.engine;
+        auto* engine = scope.engine;
         bool all_succeeded = true;
-        run_context_.is_running = true;
         for(const auto& level : levels){
             if(interrupt_.load() || scope.isCancelled() || scope.isExpired()){
                 break;
@@ -330,19 +314,19 @@ namespace agv::core {
                 if(tool == nullptr){
                     continue;
                 }
-                tasks.push_back([tool, &results, i, &scope](){
-                    // 工作线程也要绑定 scope：工具内 CurrentEngine()/CurrentScopeCancelled() 才能看到。
-                    detail::ScopeGuard task_guard(&scope);
-                    try{
-                        results[i] = tool->run(scope) ? 1 : 0;
-                    }catch(const std::exception& e){
-                        AGV_LOG_ERROR("Tool run failed with exception: {}", e.what());
-                        results[i] = 0;
-                    }catch(...){
-                        AGV_LOG_ERROR("Tool run failed with unknown exception");
-                        results[i] = 0;
+                tasks.push_back(
+                    [tool, &results, i, &scope](){
+                        try{
+                            results[i] = tool->run(scope) ? 1 : 0;
+                        }catch(const std::exception& e){
+                            AGV_LOG_ERROR("Tool run failed with exception: {}", e.what());
+                            results[i] = 0;
+                        }catch(...){
+                            AGV_LOG_ERROR("Tool run failed with unknown exception");
+                            results[i] = 0;
+                        }
                     }
-                });
+                );
                 slots.push_back(i);
             }
             // 有 engine 时走它的线程池（受并发上限约束）；没有 engine 时退化为 std::async。
@@ -376,7 +360,6 @@ namespace agv::core {
                 }
             }
         }
-        run_context_.is_running = false;
         interrupt_.store(false);
         return all_succeeded;
     }

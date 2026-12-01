@@ -35,7 +35,7 @@ namespace agv {
 
     namespace 
     {
-        std::string getLastErrorMsg()
+        std::string GetLastErrorMsg()
         {
         #ifdef PLATFORM_WIN
             DWORD err_id = ::GetLastError();
@@ -43,13 +43,15 @@ namespace agv {
                 return "no error!";
             }
             LPSTR msg_buffer = nullptr;
-            size_t size = ::FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-                                           NULL, 
-                                           err_id, 
-                                           MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), 
-                                           (LPSTR)&msg_buffer, 
-                                           0, 
-                                           NULL);
+            size_t size = ::FormatMessageA(
+                FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                NULL,
+                err_id,
+                MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+                (LPSTR)&msg_buffer,
+                0,
+                NULL
+            );
             std::string err_msg(msg_buffer, size);
             LocalFree(msg_buffer);        
         #elif PLATFORM_LINUX
@@ -84,7 +86,7 @@ namespace agv {
             THROW_EXCEPTION_OF_METHOD_NOT_IMPL()
         #endif
         if(handle_ == nullptr && err_detail){
-            *err_detail = getLastErrorMsg();
+            *err_detail = GetLastErrorMsg();
         }
         return handle_ != nullptr;
     }
@@ -119,7 +121,7 @@ namespace agv {
         }
         #endif
         if(err_detail){
-            *err_detail = getLastErrorMsg();
+            *err_detail = GetLastErrorMsg();
         }
         return false;
     }

@@ -39,12 +39,14 @@ namespace agv::sample {
         addOutputPin(kOutKey, std::make_shared<OutputPin>(DataSpec::SingleInt()));
         declareProperty(kValueKey, DataSpec::SingleInt(), "Constant value", 7);
         // 校验归子类：值必须非负；拒绝后属性保持原值。
-        setPropertyValidator([](const PinKey& key, const PropertyValue& value){
-            if(key != kValueKey){
-                return true;
+        setPropertyValidator(
+            [](const PinKey& key, const PropertyValue& value){
+                if(key != kValueKey){
+                    return true;
+                }
+                return value.type != DataType::kInt || value.int_value >= 0;
             }
-            return value.type != DataType::kInt || value.int_value >= 0;
-        });
+        );
     }
 
     ConstantIntTool::~ConstantIntTool()

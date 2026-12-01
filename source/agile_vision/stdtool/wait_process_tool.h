@@ -38,8 +38,8 @@ namespace agv::stdtool {
     class AGV_STDTOOL_API WaitProcessTool : public agv::core::Tool 
     {
     public:
-        inline static const agv::core::PinKey PK_P_ProcessIIDList{"ProcessIIDList"};
-        inline static const agv::core::PinKey PK_P_MaxWaitTimeSeconds{"MaxWaitTimeSeconds"};
+        inline static const agv::core::PinKey kProcessIIDList{"ProcessIIDList"};
+        inline static const agv::core::PinKey kMaxWaitTimeSeconds{"MaxWaitTimeSeconds"};
         std::string getClsGuid() const override;
         WaitProcessTool(const std::string& iid);
         ~WaitProcessTool();

@@ -35,19 +35,18 @@
 namespace agv::core {
 
     /// @brief 子过程执行入口，统一同步/异步提交与等待，避免各工具重复拼接 engine 调用。
-    /// 宿主进程的 runContext().engine 提供执行引擎；所有接口在参数无效时安全返回。
+    /// 执行引擎与取消令牌由调用方传入的 ExecutionScope 提供；参数无效时安全返回。
     class AGV_CORE_API ProcessRunner
     {
     public:
-        /// @brief 同步执行子过程，阻塞至完成。返回执行结果。
-        static bool runSync(ProcessPtr host, ProcessPtr child);
+        /// @brief 在父作用域内同步执行子过程，阻塞至完成；子过程继承取消令牌与截止时间。
+        static bool runSync(ProcessPtr child, ExecutionScope& scope);
 
-        /// @brief 异步提交子过程，返回工作 ID；失败返回 kNullId。
-        /// 成功时把工作 ID 写回 child 自身的 runContext，便于后续 wait/cancel。
-        static WkId runAsync(ProcessPtr host, ProcessPtr child);
+        /// @brief 异步提交子过程（挂到父取消令牌上），返回工作 ID；失败返回 kNullId。
+        static WkId runAsync(ProcessPtr child, ExecutionScope& scope);
 
         /// @brief 等待子过程完成。已完成返回 kOk，从未提交返回 kNotFound。
-        static Engine::WaitResult wait(ProcessPtr host, ProcessPtr child, std::chrono::milliseconds timeout);
+        static Engine::WaitResult wait(ProcessPtr child, ExecutionScope& scope, std::chrono::milliseconds timeout);
 
         /// @brief 从宿主所属根进程按 iid 递归查找子过程。
         static ProcessPtr findChild(ProcessPtr host, const std::string& iid);

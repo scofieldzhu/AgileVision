@@ -18,7 +18,7 @@
 | 子过程容器 | `ProcessManager` | `agv::core` | Tool 持有的子 Process 列表，实现树形嵌套 |
 | 连接描述 | `ProduceInfo` / `ToolLinkage` | `agv::core` | 输入引脚对上游输出引脚的单向引用（含元素下标）与高层三元组 |
 | 依赖图 | `RelationshipNetwork` | `agv::core` | 基于有向图的工具依赖关系，支持环检测 |
-| 运行上下文 | `RunContext` | `agv::core` | 在各层间下传引擎、工作 ID、异步标志等运行时信息 |
+| 执行作用域 | `ExecutionScope` | `agv::core` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
 | 全局变量 | `GlobalVariable` | `agv::core` | 基于 `std::any` 的类型安全全局变量容器 |
 | 持久化 | `TopologyCodec` | `agv::core` | 拓扑帧编解码器：写结构 + 元数据 + 属性值，引脚数据不参与 |
 
@@ -50,10 +50,10 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `unique_ptr<Engine> engine_`、`RunContext run_context_`、`vector<ProcedureUPtr> procedure_list_` |
+| 关键成员 | `unique_ptr<Engine> engine_`、`map<string, WkId> work_ids_`、`vector<ProcedureUPtr> procedure_list_` |
 | 构造 | `explicit Solution(size_t max_run_thread_number)`，构造时创建 Engine 并设定线程池大小 |
 | 流程管理 | `createProcedure(iid)`（重复 iid 返回 `nullptr` 并告警）、`findProcedure`、`removeProcedure`、`removeAll`、`numberOfProcedures` |
-| 执行 | `run()`：为每个 `activeRun()` 的 Procedure 注入 `engine` 与 `async_run`，然后调用其 `run()` |
+| 执行 | `run(bool async_run)`：对每个 `activeRun()` 的 Procedure 调用 `run(*engine_, async_run)`，记录返回的工作号 |
 | 持久化 | `serializeToBytes()` / `loadBytes()`，用 `VecProxy<Procedure*, true>` 引用流程列表 |
 
 ## 3.4 Procedure（流程）
@@ -62,9 +62,9 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `shared_ptr<Process> root_`、`RunContext run_context_`、`string iid_`、`String alias_`、`bool active_run_ = true` |
+| 关键成员 | `shared_ptr<Process> root_`、`string iid_`、`String alias_`、`bool active_run_ = true` |
 | 根过程 | 构造时创建，iid 与 Procedure 相同；`mutableRoot()` / `root()` |
-| 执行 | `run()`：异步模式 `engine->commit(root_.get(), finish_cb)` 并记录 work_id；同步模式 `engine->syncRunProcess(root_.get())` |
+| 执行 | `WkId run(Engine&, bool async_run)`：异步模式 `engine.commit(root_, finish_cb)` 并返回 work_id；同步模式 `engine.syncRunProcess(root_)` 返回 `kNullId` |
 | 持久化 | `serializeToBytes/loadBytes`：组合 iid、alias 与 root 的字节流 |
 
 ## 3.5 Process（过程）
@@ -73,9 +73,9 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`String alias_`、`RunContext run_context_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessManager* manager_` |
+| 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessManager* manager_` |
 | 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `joined_process_` |
-| 执行 | `run()`：`run_mutex_` 串行化，置 `is_running=true`，按序调用 `Tool::run()`，以 `s = s && t->run()` 聚合结果；每轮检查 `interrupt_` 支持协作式中断 |
+| 执行 | `run()`（无参）自建本地 scope 后走 `run(scope)`；后者在 `run_mutex_` 内编译执行计划、按稳定拓扑序调用 `Tool::run(scope)`，失败不短路；每轮检查 `interrupt_` 与 scope 取消状态 |
 | 层级寻址 | `findChildProcess`（递归）、`getRootProcess` 沿 `manager_->owner()->joinedProcess()` 回溯根 |
 | 持久化 | 组合 iid、alias 与各 Tool 字节流 |
 
@@ -133,7 +133,7 @@ Solution  ──unique_ptr──> Engine
 | --- | --- |
 | `ProduceInfo` | `OutputPin* pin` + `uint32_t data_location`（输出数组元素下标），提供 `operator bool`、`isNull`、`operator==` |
 | `ToolLinkage` | 高层连接三元组：`producer`、`produce_pin_key`、`data_location`、`consumer`、`consume_pin_key`；`isValid()` 要求字段齐全 |
-| `RunContext` | `is_running`、`run_result`、`occur_time`、`elapsed_time`、`thread_priority`、`cpu_id`、`Engine* engine`、`async_run`、`wkid_t work_id` |
+| `ExecutionScope` | `Engine* engine`、`WkId root_work_id`、`shared_ptr<AbortToken> abort`、`shared_ptr<LoopControl> loop`、`deadline`；`isCancelled()/isExpired()` |
 | `VertexData` / `ArcData` | `RelationshipNetwork` 的有向图顶点/弧数据，弧携带 produce/consume pin key 与 data_location |
 
 ## 3.10 工厂与插件生命周期
@@ -147,4 +147,4 @@ Solution  ──unique_ptr──> Engine
 
 ## 3.11 持久化的边界
 
-持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Solution → Procedure → Process → Tool` 的结构、引脚元数据（spec/alias/deprecated/optional）、连接表（consume key → producer iid + produce key + data_location）与属性值。**引脚数据（OutputPin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；工具帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Tool → ProcessManager → Process` 树均可往返，深度上限 16 层、节点上限 256。`RunContext` 与 `GlobalVariable` 不参与方案持久化。
+持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Solution → Procedure → Process → Tool` 的结构、引脚元数据（spec/alias/deprecated/optional）、连接表（consume key → producer iid + produce key + data_location）与属性值。**引脚数据（OutputPin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；工具帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Tool → ProcessManager → Process` 树均可往返，深度上限 16 层、节点上限 256。`ExecutionScope` 与 `GlobalVariable` 不参与方案持久化。

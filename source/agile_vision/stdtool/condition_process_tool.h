@@ -39,7 +39,7 @@ namespace agv::stdtool {
     class AGV_STDTOOL_API ConditionProcessTool : public agv::core::Tool
     {
     public:
-        inline static const agv::core::PinKey PK_I_Condition{"Condition"};
+        inline static const agv::core::PinKey kCondition{"Condition"};
         std::string getClsGuid()const override;
         ConditionProcessTool(const std::string& iid);
         ~ConditionProcessTool();

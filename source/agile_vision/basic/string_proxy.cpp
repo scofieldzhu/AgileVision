@@ -43,7 +43,7 @@
 namespace
 {
     template <size_t CP>
-    std::wstring multiBytesToUnicode(const std::string& multi_bytes)
+    std::wstring MultiBytesToUnicode(const std::string& multi_bytes)
     {
         if(multi_bytes.empty()){
             return std::wstring();
@@ -55,7 +55,7 @@ namespace
     }
 
     template <size_t CP>
-    std::string unicodeToMultiBytes(const std::wstring& unicode_str)
+    std::string UnicodeToMultiBytes(const std::wstring& unicode_str)
     {
         if(unicode_str.empty()){
             return std::string();
@@ -167,11 +167,20 @@ namespace agv {
     #ifdef PLATFORM_WIN
         GUID guid;
         ::CoCreateGuid(&guid);
-        std::sprintf(buffer,
+        std::sprintf(
+            buffer,
             "%08lX-%04hX-%04hX-%02hhX%02hhX-%02hhX%02hhX%02hhX%02hhX%02hhX%02hhX",
-            guid.Data1, guid.Data2, guid.Data3,
-            guid.Data4[0], guid.Data4[1], guid.Data4[2], guid.Data4[3],
-            guid.Data4[4], guid.Data4[5], guid.Data4[6], guid.Data4[7]
+            guid.Data1,
+            guid.Data2,
+            guid.Data3,
+            guid.Data4[0],
+            guid.Data4[1],
+            guid.Data4[2],
+            guid.Data4[3],
+            guid.Data4[4],
+            guid.Data4[5],
+            guid.Data4[6],
+            guid.Data4[7]
         );
     #else
         uuid_t uuid;
@@ -211,7 +220,7 @@ namespace agv {
         }
 
         template <typename NT>
-        std::string convertNumberToString(NT num)
+        std::string ConvertNumberToString(NT num)
         {
             return std::to_string(num);
         }
@@ -245,8 +254,8 @@ namespace agv {
     std::string StringProxy::decodeToLocale() const
     {
     #ifdef PLATFORM_WIN
-        std::wstring ustr = multiBytesToUnicode<CP_UTF8>(stdstr_);
-        return unicodeToMultiBytes<CP_ACP>(ustr);
+        std::wstring ustr = MultiBytesToUnicode<CP_UTF8>(stdstr_);
+        return UnicodeToMultiBytes<CP_ACP>(ustr);
     #else
         AGV_LOG_ERROR("decodeToLocale failed: unsupported platform!");
         return "";
@@ -269,9 +278,9 @@ namespace agv {
     void StringProxy::encodeFromLocale(const char* source)
     {
     #ifdef PLATFORM_WIN
-        std::wstring ustr = multiBytesToUnicode<CP_ACP>(source);
+        std::wstring ustr = MultiBytesToUnicode<CP_ACP>(source);
         if(!ustr.empty()){
-            stdstr_ = unicodeToMultiBytes<CP_UTF8>(ustr);
+            stdstr_ = UnicodeToMultiBytes<CP_UTF8>(ustr);
         }
     #else
         AGV_LOG_ERROR("encodeFromLocale failed: unsupported platform!");
@@ -293,27 +302,27 @@ namespace agv {
 
     StringProxy StringProxy::FromInt(int32_t val)
     {
-        return StringProxy(convertNumberToString((int)val));
+        return StringProxy(ConvertNumberToString((int)val));
     }
 
     StringProxy StringProxy::FromUInt(uint32_t val)
     {
-        return StringProxy(convertNumberToString((unsigned long)val));
+        return StringProxy(ConvertNumberToString((unsigned long)val));
     }
 
     StringProxy StringProxy::FromLargeInt(int64_t val)
     {
-        return StringProxy(convertNumberToString((long long)val));
+        return StringProxy(ConvertNumberToString((long long)val));
     }
 
     StringProxy StringProxy::FromLargeUInt(uint64_t val)
     {
-        return StringProxy(convertNumberToString((unsigned long long)val));
+        return StringProxy(ConvertNumberToString((unsigned long long)val));
     }
 
     StringProxy StringProxy::FromDouble(double val)
     {
-        return StringProxy(convertNumberToString(val));
+        return StringProxy(ConvertNumberToString(val));
     }
 
     ByteBuffer StringProxy::serializeToBytes()const

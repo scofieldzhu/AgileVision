@@ -31,7 +31,7 @@
 namespace agv{    
     namespace{
         // 默认 logger 输出附带源码位置：%s:%# 为短文件名与行号，%! 为函数名。
-        std::shared_ptr<spdlog::logger> createDefaultLogger()
+        std::shared_ptr<spdlog::logger> CreateDefaultLogger()
         {
             auto logger = spdlog::default_logger();
             logger->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] [%s:%#] [%!] %v");
@@ -42,15 +42,15 @@ namespace agv{
     namespace details{
         // 默认使用 spdlog 的默认 logger，保证外部通过 SetLogger 注入之前
         // GetLogger() 也能返回有效对象，避免日志宏空指针解引用。
-        std::shared_ptr<spdlog::logger> gLogger_ = createDefaultLogger();
+        std::shared_ptr<spdlog::logger> gLogger = CreateDefaultLogger();
         void SetLogger(std::shared_ptr<spdlog::logger> logger)
         {
-            gLogger_ = logger;
+            gLogger = logger;
         }
     }
 
     spdlog::logger* GetLogger()
     {
-        return details::gLogger_.get();
+        return details::gLogger.get();
     }
 }

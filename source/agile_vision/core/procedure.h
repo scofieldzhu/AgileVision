@@ -33,6 +33,7 @@
 
 namespace agv::core {
 
+    class Engine;
     class ToolFactory;
 
     class AGV_CORE_API Procedure
@@ -47,9 +48,8 @@ namespace agv::core {
         void setAlias(const String& str);
         const auto& alias()const{ return alias_; }
         const auto& iid()const{ return iid_; }
-        void run();
-        auto& runContext(){ return run_context_; }
-        const auto& runContext()const{ return run_context_; }
+        /// @brief 在指定引擎上运行：async_run 为 true 时提交异步工作并返回工作号，同步执行返回 kNullId。
+        WkId run(Engine& engine, bool async_run);
         void setActiveRun(bool s);
         bool activeRun()const{ return active_run_; }
         bool checkDataflowCycle()const;
@@ -59,7 +59,6 @@ namespace agv::core {
     private:
         friend class TopologyCodec;
         bool active_run_ = true;
-        RunContext run_context_;
         std::string iid_;
         String alias_{"unnamed"};
         std::shared_ptr<Process> root_;

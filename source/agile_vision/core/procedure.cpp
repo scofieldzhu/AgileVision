@@ -76,19 +76,14 @@ namespace agv::core {
         return network.checkCycle();
     }
 
-    void Procedure::run()
+    WkId Procedure::run(Engine& engine, bool async_run)
     {
         // 与执行计划合并：一次性递归校验本流程涉及的所有过程计划，有环时拒绝且不提交任何工作。
         if(!root_->validateExecutionPlanRecursive()){
             AGV_LOG_ERROR("Dataflow cycle detected in procedure:{}, refuse to run!", alias_);
-            return;
+            return kNullId;
         }
-        if(run_context_.engine ==  nullptr){
-            AGV_LOG_ERROR("No engine object attached!");
-            return;
-        }
-        auto cur_engine = run_context_.engine;
-        if(run_context_.async_run){
+        if(async_run){
             // 按值捕获别名，避免 Procedure 先于异步回调析构时 this 悬垂。
             const std::string proc_alias = alias_;
             auto finish_func = [proc_alias](const WorkResult& result){
@@ -98,15 +93,16 @@ namespace agv::core {
                     AGV_LOG_ERROR("Procedure:{} root run failed, work:{}, error:{}!", proc_alias, result.work_id, result.error);
                 }
             };
-            run_context_.work_id = cur_engine->commit(root_.get(), finish_func);
-            if(run_context_.work_id == kNullId){
+            const auto work_id = engine.commit(root_.get(), finish_func);
+            if(work_id == kNullId){
                 AGV_LOG_ERROR("Engine commit root process:{} work failed!", root_->iid());
             }
-        }else{
-            if(!cur_engine->syncRunProcess(root_.get())){
-                AGV_LOG_ERROR("Engine syncRunProcess root process:{} work failed!", root_->iid());
-            }
+            return work_id;
         }
+        if(!engine.syncRunProcess(root_.get())){
+            AGV_LOG_ERROR("Engine syncRunProcess root process:{} work failed!", root_->iid());
+        }
+        return kNullId;
     }
 
     void Procedure::setActiveRun(bool s)

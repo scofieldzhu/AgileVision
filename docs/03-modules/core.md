@@ -2,11 +2,11 @@
 
 框架核心层，命名空间 `agv::core`（公共类型在 `agv` 根），编译为 `agile_vision.core` SHARED 库，PUBLIC 依赖 basic。
 
-## 文件清单（45 个，含 CMakeLists.txt）
+## 文件清单（44 个，含 CMakeLists.txt）
 
 | 分类 | 文件 |
 | --- | --- |
-| 基础定义 | `core_typedef.h`、`core_export.h`、`serialization_frame.h`、`execution_scope.h/.cpp`、`run_context.h`、`produce_info.h`、`tool_linkage.h` |
+| 基础定义 | `core_typedef.h`、`core_export.h`、`serialization_frame.h`、`execution_scope.h/.cpp`、`produce_info.h`、`tool_linkage.h` |
 | 数据层 | `data_spec.h/.cpp`、`data_buffer.h/.cpp`、`global_variable.h/.cpp` |
 | Pin 层 | `pin_desc.h`、`input_pin.h/.cpp`、`output_pin.h/.cpp` |
 | 工具层 | `tool.h/.cpp`、`property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
@@ -32,7 +32,7 @@
 | `DataSpec`/`DataBuffer`/`DataBufferSnapshot` | 数据规格、带版本与读写锁的存储、值语义快照 | 同上 |
 | `GlobalVariable` | `std::any` 全局变量（DT_BOOLEAN/INT/FLOAT/STRING） | — |
 | `RelationshipNetwork` | 工具依赖有向图，支持判环 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
-| `RunContext` | 运行时上下文下传 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
+| `ExecutionScope` | 一次执行的引擎/取消/截止时间/循环控制，显式下传 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `TopologyCodec` | 拓扑帧编解码：魔数/版本/段/上限/兼容分支都在这里；领域对象只保留 `serializeToBytes/loadBytes` 门面 | [序列化体系](../02-architecture/serialization.md) |
 
 ## 复合结构与工具函数

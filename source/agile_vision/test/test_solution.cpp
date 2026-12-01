@@ -41,22 +41,22 @@ using namespace std::filesystem;
 using UIDGen = StringProxy;
 
 namespace {
-    ToolFactory sToolFactory;
-    std::string sLocalImage2dClsId = "dbd43f17-8e6d-4776-b383-a73b75b20601";
-    const PinKey PK_P_ImagePath{"ImagePath"};
-    const PinKey PK_P_DirType{"DirType"};
-    const PinKey PK_O_ImageData{"ImageData"};
-    path sExecDir;
+    ToolFactory stToolFactory;
+    std::string stLocalImage2dClsId = "dbd43f17-8e6d-4776-b383-a73b75b20601";
+    const PinKey kImagePath{"ImagePath"};
+    const PinKey kDirType{"DirType"};
+    const PinKey kImageData{"ImageData"};
+    path stExecDir;
 }
 
 void InitToolFactory()
 {
     _AUTO_FUNC_TRACK_
-    path tool_root_dir = sExecDir;
+    path tool_root_dir = stExecDir;
     for(const auto& it : directory_iterator(tool_root_dir)){
         auto cur_path = it.path();
         if(is_regular_file(cur_path) && cur_path.extension() == ".agvt"){
-            auto load_status = sToolFactory.loadToolFile(cur_path);
+            auto load_status = stToolFactory.loadToolFile(cur_path);
             AGV_LOG_TRACE("Load tool:[{}] {}!", cur_path.filename().string(), load_status ? "Successfully" : "Failed");
         }
     }
@@ -65,13 +65,13 @@ void InitToolFactory()
 void InitProcess(ProcessPtr p)
 {
     _AUTO_FUNC_TRACK_
-    path img_path = sExecDir;
+    path img_path = stExecDir;
     img_path /= "ImageCalib.bmp";
     UIDGen iid_gen;
-    ToolSPtr local_image = sToolFactory.createTool(sLocalImage2dClsId, iid_gen.NewUID().stdStr());
+    ToolSPtr local_image = stToolFactory.createTool(stLocalImage2dClsId, iid_gen.NewUID().stdStr());
     // 属性由工具自身声明；外部插件尚未迁移到属性 API 时这里返回 false，只记录不阻断演示。
-    const bool path_ok = local_image->setPropertyString(PK_P_ImagePath, img_path.string());
-    const bool dir_ok = local_image->setPropertyInt(PK_P_DirType, 0);
+    const bool path_ok = local_image->setPropertyString(kImagePath, img_path.string());
+    const bool dir_ok = local_image->setPropertyInt(kDirType, 0);
     if(!path_ok || !dir_ok){
         AGV_LOG_WARN("LocalImage2d doesn't declare ImagePath/DirType properties yet");
     }
@@ -91,7 +91,7 @@ void Test_Solution()
     _AUTO_FUNC_TRACK_
     char exe_path[MAX_PATH] = {0};
     GetModuleFileName(NULL, exe_path, MAX_PATH);
-    sExecDir = path(exe_path).parent_path();
+    stExecDir = path(exe_path).parent_path();
     InitToolFactory();
     Solution sln(3);
     InitProcedure(&sln);

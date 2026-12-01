@@ -37,9 +37,9 @@ namespace agv::stdtool {
     class AGV_STDTOOL_API StringProcessTool : public agv::core::Tool
     {
     public:
-        inline static const agv::core::PinKey PK_P_ProcessIIDList{"ProcessIIDList"};
-        inline static const agv::core::PinKey PK_P_TriggerStringList{"TriggerStringList"};
-        inline static const agv::core::PinKey PK_P_TriggerModeList{"TriggerModeList"};
+        inline static const agv::core::PinKey kProcessIIDList{"ProcessIIDList"};
+        inline static const agv::core::PinKey kTriggerStringList{"TriggerStringList"};
+        inline static const agv::core::PinKey kTriggerModeList{"TriggerModeList"};
         std::string getClsGuid()const override;
         StringProcessTool(const std::string& iid);
         virtual ~StringProcessTool();

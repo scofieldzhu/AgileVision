@@ -81,30 +81,6 @@ namespace agv::core {
         bool isCancelled()const;
     };
 
-    /// @brief 当前线程正在执行的 scope；没有时返回 nullptr。
-    AGV_CORE_API ExecutionScope* CurrentExecutionScope();
-    /// @brief 当前线程可见的引擎（scope 优先）；没有时返回 nullptr。
-    AGV_CORE_API Engine* CurrentEngine();
-    /// @brief 当前 scope 是否已取消；没有 scope 时返回 false。
-    AGV_CORE_API bool CurrentScopeCancelled();
-    /// @brief 当前迭代的循环控制；不在循环内时返回 nullptr。
-    AGV_CORE_API LoopControl* CurrentLoopControl();
-
-    namespace detail
-    {
-        /// @brief 把 scope 绑定到当前线程，析构时恢复上一个（支持嵌套）。
-        class AGV_CORE_API ScopeGuard
-        {
-        public:
-            explicit ScopeGuard(ExecutionScope* scope);
-            ~ScopeGuard();
-            ScopeGuard(const ScopeGuard&) = delete;
-            ScopeGuard& operator=(const ScopeGuard&) = delete;
-
-        private:
-            ExecutionScope* previous_ = nullptr;
-        };
-    }
 
 }
 

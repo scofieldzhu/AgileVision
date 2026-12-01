@@ -121,8 +121,10 @@ namespace {
 | 普通函数 | PascalCase，动词开头 | `LookUpTable`、`SerializeToBytes`、`CreateBuffer` |
 | 类成员变量 | snake_case + 尾下划线 `_` | `id_`、`buffer_dict_`、`context_` |
 | 结构体成员变量 | snake_case（无尾下划线） | `use_timer`、`on_complete`、`count` |
-| 全局/局部变量 | snake_case | `file_path`、`total_size` |
-| 编译期常量、静态 constexpr | `k` 前缀 + PascalCase | `kDefaultSize`、`kZeroValue` |
+| 局部变量 | snake_case | `file_path`、`total_size` |
+| 全局变量 | g 前缀 + PascalCase | gIsGlobalVar |
+| 静态变量 | st 前缀 + PascalCase | stIsStaticVar |
+| 编译期常量（constexpr）、静态常量（包括const） | `k` 前缀 + PascalCase | `kDefaultSize`、`kZeroValue` |
 | 宏 / 预处理 | 全大写下划线 | `AGV_LOG_INFO`、`PLATFORM_WIN` |
 | 模板形参 | 单大写字母或 Pascal | `T`、`K`、`V`、`Functor` |
 
@@ -552,6 +554,7 @@ bool SampleConfig::validate()const
 - [ ] include guard 唯一且与文件名一致
 - [ ] 头文件无 `using namespace`；.cpp 包含顺序正确（自身头文件优先）
 - [ ] 命名规范所有约定必须严格遵守（§6）
+- [ ] 命名按 §6.1 表格：非 const 全局变量用 `g` 前缀、非 const 静态变量（含匿名命名空间变量与类静态数据成员）用 `st` 前缀，前缀后主体 PascalCase；静态常量（含 `const` / `constexpr`）一律用 `k` 前缀 + PascalCase
 - [ ] 命名空间（含匿名）体内每行缩进 4 个空格字符，内部层级继续 +4；**全库不出现真实 `\t`**（§5 / §8.1，由项目约定的检查脚本执行）
 - [ ] 命名符合 §6 风格（成员尾下划线、`k` 前缀常量、`SPtr/Ptr` 别名），注意空格问题
 - [ ] 一行一条语句：禁止用分号在同一行拼接多条语句；单条语句体不得与 `if` 等条件写在同一行（§8.2）

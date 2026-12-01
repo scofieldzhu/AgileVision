@@ -40,9 +40,9 @@ namespace agv::stdtool {
     {
         autoCreateProcesManager();
         addInputPin("ReferenceString", std::make_shared<InputPin>(DataSpec::SingleString()));
-        declareProperty(PK_P_ProcessIIDList, DataSpec::DynamicArray(DataType::kString));
-        declareProperty(PK_P_TriggerStringList, DataSpec::DynamicArray(DataType::kString));
-        declareProperty(PK_P_TriggerModeList, DataSpec::DynamicArray(DataType::kInt));
+        declareProperty(kProcessIIDList, DataSpec::DynamicArray(DataType::kString));
+        declareProperty(kTriggerStringList, DataSpec::DynamicArray(DataType::kString));
+        declareProperty(kTriggerModeList, DataSpec::DynamicArray(DataType::kInt));
     }
 
     StringProcessTool::~StringProcessTool()
@@ -63,9 +63,9 @@ namespace agv::stdtool {
             AGV_LOG_ERROR("No producer bound at input pin:ReferenceString");
             return false;
         }
-        const auto process_iid_list = propertyStrings(PK_P_ProcessIIDList);
-        const auto trigger_string_list = propertyStrings(PK_P_TriggerStringList);
-        const size_t trigger_mode_size = propertySize(PK_P_TriggerModeList);
+        const auto process_iid_list = propertyStrings(kProcessIIDList);
+        const auto trigger_string_list = propertyStrings(kTriggerStringList);
+        const size_t trigger_mode_size = propertySize(kTriggerModeList);
         if(process_iid_list.size() != trigger_string_list.size() || trigger_string_list.size() != trigger_mode_size){
             AGV_LOG_ERROR("The sizes of process iid list, trigger string list and trigger mode list are not equal:[{},{},{}]!",
                 process_iid_list.size(), trigger_string_list.size(), trigger_mode_size);
@@ -77,7 +77,7 @@ namespace agv::stdtool {
             const String& cur_string = trigger_string_list[i];
             if(cur_string == cur_trigger_string){
                 const std::string process_iid = process_iid_list[i];
-                const int trigger_mode = propertyInt(PK_P_TriggerModeList, i).value_or(0);
+                const int trigger_mode = propertyInt(kTriggerModeList, i).value_or(0);
                 auto process = getMutableProcessManager()->findProcess(process_iid, false);
                 if(process == nullptr){
                     AGV_LOG_ERROR("No process object exists with iid:{}", process_iid);
@@ -85,13 +85,13 @@ namespace agv::stdtool {
                 }
                 auto host = joinedProcess();
                 if(trigger_mode){ // sync mode
-                    if(!ProcessRunner::runSync(host, process)){
+                    if(!ProcessRunner::runSync(process, scope)){
                         AGV_LOG_ERROR("Sync run process:{} failed!", process->alias());
                         return false;
                     }
                 }else{ // async mode
                     // work_id 由 ProcessRunner 写回子过程自身的上下文，不再写入副本。
-                    if(ProcessRunner::runAsync(host, process) == kNullId){
+                    if(ProcessRunner::runAsync(process, scope) == kNullId){
                         AGV_LOG_ERROR("Commit process:{} work failed!", process->alias());
                         return false;
                     }

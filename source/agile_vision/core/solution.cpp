@@ -71,9 +71,7 @@ namespace agv::core {
     {
         for(auto& p : procedure_list_){
             if(p->activeRun()){
-                p->runContext().async_run = async_run;
-                p->runContext().engine = engine_.get();
-                p->run();
+                work_ids_[p->iid()] = p->run(*engine_, async_run);
             }
         }
     }
@@ -87,10 +85,11 @@ namespace agv::core {
             if(!p->activeRun()){
                 continue;
             }
-            const auto wid = p->runContext().work_id;
-            if(wid == kNullId){
+            const auto it = work_ids_.find(p->iid());
+            if(it == work_ids_.end() || it->second == kNullId){
                 continue;
             }
+            const auto wid = it->second;
             const auto remain = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now());
             const auto status = engine_->wait(wid, remain < std::chrono::milliseconds(0) ? std::chrono::milliseconds(0) : remain);
             if(status != Engine::WaitResult::kOk){
@@ -107,21 +106,24 @@ namespace agv::core {
             if(!p->activeRun()){
                 continue;
             }
-            const auto wid = p->runContext().work_id;
-            if(wid == kNullId){
+            const auto it = work_ids_.find(p->iid());
+            if(it == work_ids_.end() || it->second == kNullId){
                 continue;
             }
-            engine_->cancel(wid, wait_infinite);
+            engine_->cancel(it->second, wait_infinite);
         }
     }
 
     bool Solution::getWorkResult(const std::string& iid, WorkResult* out) const
     {
-        const auto proc = findProcedure(iid);
-        if(proc == nullptr || out == nullptr){
+        if(out == nullptr || findProcedure(iid) == nullptr){
             return false;
         }
-        return engine_->getResult(proc->runContext().work_id, out);
+        const auto it = work_ids_.find(iid);
+        if(it == work_ids_.end() || it->second == kNullId){
+            return false;
+        }
+        return engine_->getResult(it->second, out);
     }
 
     Procedure *Solution::createProcedure(const std::string &iid)

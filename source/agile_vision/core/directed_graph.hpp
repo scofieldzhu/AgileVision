@@ -250,7 +250,7 @@ namespace agv {
             if(cur_arc->target_vertex == target_vertex){
                 if(cur_arc == node.head_out_arc){
                     node.head_out_arc = cur_arc->next_out_arc;
-                } else{
+                }else{
                     last_arc->next_out_arc = cur_arc->next_out_arc;
                 }
                 cur_arc->next_out_arc = nullptr;
@@ -281,7 +281,7 @@ namespace agv {
             if(cur_arc->source_vertex == source_vertex){
                 if(cur_arc == node.head_in_arc){
                     node.head_in_arc = cur_arc->next_in_arc;
-                } else{
+                }else{
                     last_arc->next_in_arc = cur_arc->next_in_arc;
                 }
                 cur_arc->next_in_arc = nullptr;

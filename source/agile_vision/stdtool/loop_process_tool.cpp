@@ -39,9 +39,9 @@ namespace agv::stdtool {
         : Tool(iid)
     {
         autoCreateProcesManager();
-        addInputPin(PK_I_WhileCondition, std::make_shared<InputPin>(DataSpec::SingleInt(), true));
-        addOutputPin(PK_O_IterationIndex, std::make_shared<OutputPin>(DataSpec::SingleInt()));
-        declareProperty(PK_P_MaxIterations, DataSpec::SingleInt(), "Max iterations", 100);
+        addInputPin(kWhileCondition, std::make_shared<InputPin>(DataSpec::SingleInt(), true));
+        addOutputPin(kIterationIndex, std::make_shared<OutputPin>(DataSpec::SingleInt()));
+        declareProperty(kMaxIterations, DataSpec::SingleInt(), "Max iterations", 100);
     }
 
     LoopProcessTool::~LoopProcessTool()
@@ -61,13 +61,13 @@ namespace agv::stdtool {
             return false;
         }
         auto* body = manager->begin()->get();
-        const int max_iterations = propertyInt(PK_P_MaxIterations).value_or(0);
+        const int max_iterations = propertyInt(kMaxIterations).value_or(0);
         int iterations = 0;
         for(int i = 0; i < max_iterations; ++i){
             if(scope.isCancelled() || scope.isExpired()){
                 break;
             }
-            const auto* condition_pin = getInputPin(PK_I_WhileCondition);
+            const auto* condition_pin = getInputPin(kWhileCondition);
             if(condition_pin != nullptr && !condition_pin->produceInfo().isNull()){
                 const auto condition = condition_pin->produceInfo().pin->dataBuffer().getIntValue(0);
                 if(!condition.has_value() || condition.value() == 0){
@@ -86,9 +86,9 @@ namespace agv::stdtool {
                 break;
             }
         }
-        auto* out_pin = getOutputPin(PK_O_IterationIndex);
+        auto* out_pin = getOutputPin(kIterationIndex);
         if(out_pin == nullptr){
-            AGV_LOG_ERROR("Loop tool:{} lost output pin:{}", name(), PK_O_IterationIndex);
+            AGV_LOG_ERROR("Loop tool:{} lost output pin:{}", name(), kIterationIndex);
             return false;
         }
         out_pin->mutableDataBuffer().setIntValue(iterations);

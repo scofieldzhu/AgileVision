@@ -12,7 +12,7 @@
 | 属性 / Property | `ToolProperty` | 工具自身的配置值，由 Tool 声明，独立于引脚表，随 `PRPS` 段持久化 |
 | 子过程管理器 | `ProcessManager` | Tool 持有的子 Process 容器，实现递归树 |
 | 工作 ID | `wkid_t` | Engine 分配的异步任务标识，`kNullId=0` 为空值 |
-| 运行上下文 | `RunContext` | 在各层间传递引擎、异步标志、工作 ID 等运行时信息 |
+| 执行作用域 | `ExecutionScope` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
 | 关系网络 | `RelationshipNetwork` | 基于有向图的工具依赖关系，支持判环 |
 | 全局变量 | `GlobalVariable` | 基于 `std::any` 的类型安全全局变量容器 |
 
