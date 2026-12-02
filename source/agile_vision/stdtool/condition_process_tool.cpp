@@ -39,7 +39,7 @@ namespace agv::stdtool {
         : Tool(iid)
     {
         autoCreateProcesManager();
-        addInputPin(kCondition, std::make_shared<InputPin>(DataSpec::SingleInt()));
+        declareInputPins({{kCondition, DataSpec::SingleInt(), "Condition"}});
     }
 
     ConditionProcessTool::~ConditionProcessTool()

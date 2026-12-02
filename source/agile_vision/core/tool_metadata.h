@@ -39,8 +39,8 @@ namespace agv::core {
 
     /// @brief Tool 的类布局版本（vtable + 成员布局 + Pin/Property 对象布局）。
     /// 任何会让既有插件二进制不兼容的改动都必须 +1；宿主要求插件精确匹配。
-    /// v2：Tool 的 requestOutputData 改为显式接收 ExecutionScope&。
-    constexpr int32_t kToolLayoutVersion = 2;
+    /// v3：Pin 布局在构造期一次性声明并封闭（declare*Pins + sealPinLayout）。
+    constexpr int32_t kToolLayoutVersion = 3;
     /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值。
     constexpr int kToolAbiV1 = 1;
     constexpr int kToolAbiV2 = 2;

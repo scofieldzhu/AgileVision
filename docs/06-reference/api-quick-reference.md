@@ -23,7 +23,7 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`setPinConnection`、`getInputPin/getOutputPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
+| `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`setPinConnection`、`getInputPin/getOutputPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareInputPins/declareOutputPins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
 | `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`、`createTool(clsid, iid)`、`getToolAbiVersion`、`getToolLayoutVersion`、`unloadToolFile`、`unloadAll` |
 | `StringProcessTool` | `stdtool/string_process_tool.h` | 继承 Tool，字符串触发器 |
 | `WaitProcessTool` | `stdtool/wait_process_tool.h` | 继承 Tool，等待异步过程 |

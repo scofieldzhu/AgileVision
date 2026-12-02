@@ -81,27 +81,36 @@ namespace agv::core {
         *out_output = nullptr;
         const auto input_it = tool.input_pins_.find(key);
         const auto output_it = tool.output_pins_.find(key);
+        // Pin 布局由工具类型在构造期声明并封闭：帧只能校验/更新元数据，不能新增端口。
         if(direction == PinDirection::kIn){
             if(output_it != tool.output_pins_.end()){
+                AGV_LOG_ERROR("Pin:{} is declared as output but frame says input, tool:{}", key, tool.name_);
                 return false;
             }
             if(input_it == tool.input_pins_.end()){
-                auto pin = std::make_shared<InputPin>(spec);
-                pin->mutableDesc().owner = &tool;
-                tool.input_pins_[key] = std::move(pin);
+                AGV_LOG_ERROR("Input pin:{} is not declared by tool:{}", key, tool.name_);
+                return false;
             }
-            *out_input = tool.input_pins_[key].get();
+            if(!input_it->second->desc().spec.compatibleWith(spec)){
+                AGV_LOG_ERROR("Input pin:{} spec mismatches frame, tool:{}", key, tool.name_);
+                return false;
+            }
+            *out_input = input_it->second.get();
             return true;
         }
         if(input_it != tool.input_pins_.end()){
+            AGV_LOG_ERROR("Pin:{} is declared as input but frame says output, tool:{}", key, tool.name_);
             return false;
         }
         if(output_it == tool.output_pins_.end()){
-            auto pin = std::make_shared<OutputPin>(spec);
-            pin->mutableDesc().owner = &tool;
-            tool.output_pins_[key] = std::move(pin);
+            AGV_LOG_ERROR("Output pin:{} is not declared by tool:{}", key, tool.name_);
+            return false;
         }
-        *out_output = tool.output_pins_[key].get();
+        if(!output_it->second->desc().spec.compatibleWith(spec)){
+            AGV_LOG_ERROR("Output pin:{} spec mismatches frame, tool:{}", key, tool.name_);
+            return false;
+        }
+        *out_output = output_it->second.get();
         return true;
     }
 

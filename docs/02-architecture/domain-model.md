@@ -87,9 +87,10 @@ Solution  ──unique_ptr──> Engine
 | --- | --- |
 | 内建引脚 | 构造时自动添加 `SingleInt()` 的 OutputPin，键为 `Tool::kStatusPinKey = "Status"`；取值 0=成功、1=Pin 兼容检查失败、2=作用域已取消/超时被跳过、3=`requestOutputData` 失败 |
 | 纯虚接口 | `getClsGuid()`（类 GUID）、`requestOutputData(ExecutionScope&)`（派生类实现算法并产出数据） |
+| 布局封闭 | 端口在构造期声明，`sealPinLayout()` 后不可增删；拓扑帧只能校验/更新已声明端口的元数据，出现未声明端口即拒绝加载 |
 | 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
 | 公共接口 | `run()`、`setPinConnection(consume_key, ProduceInfo)`、`getOutputPin/getInputPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`joinedProcess` |
-| 保护接口 | `addInputPin/addOutputPin`、`declareProperty`、`autoCreateProcesManager`、`checkPinDataCompatible` |
+| 保护接口 | `declareInputPins/declareOutputPins`（构造期一次性声明）、`declareProperty`、`autoCreateProcesManager`、`checkPinDataCompatible`；`addInputPin/addOutputPin` 仅作为声明实现 |
 | 关键成员 | `string iid_`、`String name_`、`InputPinDict input_pins_`、`OutputPinDict output_pins_`、`PropertyDict properties_`、`unique_ptr<ProcessManager> child_process_manager_`、`ProcessPtr joined_process_` |
 
 `run(scope)` 流程：作用域已取消/超时（置 2 并跳过）→ Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData(scope)`（失败置 3）→ 返回成功。

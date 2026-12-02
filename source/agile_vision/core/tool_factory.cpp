@@ -220,6 +220,9 @@ namespace agv::core {
             auto tool = (registered->second)(iid);
             if(tool == nullptr){
                 AGV_LOG_ERROR("Registered creator of clsid:{} returned null!", clsid);
+            }else{
+                // 构造期声明结束：之后不允许再改 Pin 布局。
+                tool->sealPinLayout();
             }
             return tool;
         }
@@ -231,6 +234,8 @@ namespace agv::core {
                     AGV_LOG_ERROR("Create tool instance of clsid:{} failed!", clsid);
                     return nullptr;
                 }
+                // 构造期声明结束：之后不允许再改 Pin 布局。
+                new_instance->sealPinLayout();
                 // 删除器捕获 loader 的 shared_ptr，使 DLL 生命周期不短于由其创建的 Tool：
                 // 即使工厂先 unload 或析构，DLL 也会保留到最后一个 Tool 销毁后才真正卸载，
                 // 避免调用已卸载代码页中的 destroy 函数。

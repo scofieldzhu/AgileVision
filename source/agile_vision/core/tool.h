@@ -30,9 +30,11 @@
 
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 #include "agile_vision/core/input_pin.h"
@@ -54,6 +56,16 @@ namespace agv::core {
         std::string producer_iid;
         std::string produce_pin_key;
         uint32_t data_location = 0;
+    };
+
+    /// @brief 子类在构造期一次性声明一个 Pin：key + 规格 + 显示名 + 标记。
+    struct PinDecl
+    {
+        PinKey key;
+        DataSpec spec;
+        String alias{"null"};
+        bool optional = false;
+        bool deprecated = false;
     };
 
     class AGV_CORE_API Tool 
@@ -107,6 +119,9 @@ namespace agv::core {
         ProcessPtr joinedProcess(){ return joined_process_; }
         ConstProcessPtr joinedProcess()const { return joined_process_; }
         virtual Tool* clone()const;
+        /// @brief 封闭 Pin 布局：ToolFactory 在实例构造完成后调用，工具首次运行/连接时也会自动封闭。
+        /// 封闭后 declareInputPins/declareOutputPins/addInputPin/addOutputPin 一律拒绝，重复调用幂等。
+        void sealPinLayout();
         Tool& operator=(const Tool&) = delete;
         explicit Tool(const std::string& iid);
         Tool(const Tool&) = delete;
@@ -122,6 +137,12 @@ namespace agv::core {
         OutputPin* getOutputPin(const PinKey& key);
         InputPin* getInputPin(const PinKey& key);    
         bool checkPinDataCompatible()const;
+        /// @brief 构造期一次性声明全部输入 Pin；已封闭、空 key、重复 key 或与输出重名时整批拒绝。
+        bool declareInputPins(std::span<const PinDecl> pins);
+        bool declareInputPins(std::initializer_list<PinDecl> pins);
+        /// @brief 构造期一次性声明全部输出 Pin；规则同 declareInputPins。
+        bool declareOutputPins(std::span<const PinDecl> pins);
+        bool declareOutputPins(std::initializer_list<PinDecl> pins);
         void addInputPin(const PinKey& key, InputPinSPtr pin);
         void addOutputPin(const PinKey& key, OutputPinSPtr pin);
         /// @brief 声明一个属性：重复 key 或非法规格返回 false，值容器按 spec 初始化。
@@ -156,6 +177,7 @@ namespace agv::core {
         PropertyValidator property_validator_;
         PropertyChangedHandler property_changed_handler_;
         ProcessPtr joined_process_ = nullptr;
+        bool layout_sealed_ = false;
     };
 
 }

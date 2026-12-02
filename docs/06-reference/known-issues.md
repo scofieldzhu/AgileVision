@@ -87,6 +87,8 @@
 
 - 第 28 组（彻底移除 RunContext 与 thread-local）：`RunContext`/thread-local 访问器（`CurrentEngine`、`CurrentScopeCancelled`、`CurrentLoopControl`、`ScopeGuard`）全部删除，执行作用域只走显式参数。`Engine::commit` 增加可选父 `ExecutionScope` 参数用于取消级联；`syncRunProcess(p, scope)` 复用父 scope；`Procedure::run(Engine&, bool)` 返回 `WkId`；`Solution` 用 `work_ids_` 记录每个流程的工作号；`Process` 用 `lastWorkId()` 保存最近一次异步提交。`ProcessRunner` 全部改为收 `ExecutionScope&`，`WaitProcessTool` 通过 `lastWorkId()` 等待，`BreakTool` 直接读 `scope.loop`。新增用例调整 2 项（Runner 缺 engine、显式 scope 继承），总计 236 项断言；Release/Debug 双配置构建与测试通过。
 
+- 第 29 组（Pin 布局一次性声明并封闭）：新增 `PinDecl{key, spec, alias, optional, deprecated}` 与 `Tool::declareInputPins/declareOutputPins`（支持 `std::span` 与 `initializer_list` 重载），构造期整批校验（空 key、重复 key、与另一方向重名）后一次写入；`Tool::sealPinLayout()` 在 `ToolFactory` 创建实例后调用，`Tool::run/setPinConnection` 也会自动封闭，封闭后 `add*`/`declare*` 一律拒绝。`TopologyCodec::EnsurePin` 由"缺则补建"改为**严格校验**：帧里的端口必须已声明且 `DataSpec` 兼容，未声明即拒绝加载。`kToolLayoutVersion` 升到 3（新增布局状态成员）；stdtool 三个工具、sample_tool 与测试夹具改为声明式布局。新增用例 2 组（封闭后拒绝新增 Pin、含未声明端口的帧被拒绝），并调整反射/迁移断言。Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

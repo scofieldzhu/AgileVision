@@ -36,7 +36,7 @@ namespace agv::sample {
     ConstantIntTool::ConstantIntTool(const std::string& iid)
         : Tool(iid)
     {
-        addOutputPin(kOutKey, std::make_shared<OutputPin>(DataSpec::SingleInt()));
+        declareOutputPins({{kOutKey, DataSpec::SingleInt(), "Value"}});
         declareProperty(kValueKey, DataSpec::SingleInt(), "Constant value", 7);
         // 校验归子类：值必须非负；拒绝后属性保持原值。
         setPropertyValidator(

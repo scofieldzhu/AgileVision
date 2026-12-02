@@ -39,7 +39,7 @@ namespace agv::stdtool {
         :Tool(iid)
     {
         autoCreateProcesManager();
-        addInputPin("ReferenceString", std::make_shared<InputPin>(DataSpec::SingleString()));
+        declareInputPins({{"ReferenceString", DataSpec::SingleString(), "Reference string"}});
         declareProperty(kProcessIIDList, DataSpec::DynamicArray(DataType::kString));
         declareProperty(kTriggerStringList, DataSpec::DynamicArray(DataType::kString));
         declareProperty(kTriggerModeList, DataSpec::DynamicArray(DataType::kInt));

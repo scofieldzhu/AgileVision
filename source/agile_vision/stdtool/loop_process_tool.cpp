@@ -39,8 +39,8 @@ namespace agv::stdtool {
         : Tool(iid)
     {
         autoCreateProcesManager();
-        addInputPin(kWhileCondition, std::make_shared<InputPin>(DataSpec::SingleInt(), true));
-        addOutputPin(kIterationIndex, std::make_shared<OutputPin>(DataSpec::SingleInt()));
+        declareInputPins({{kWhileCondition, DataSpec::SingleInt(), "While condition", true}});
+        declareOutputPins({{kIterationIndex, DataSpec::SingleInt(), "Iteration index"}});
         declareProperty(kMaxIterations, DataSpec::SingleInt(), "Max iterations", 100);
     }
 

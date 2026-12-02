@@ -228,6 +228,10 @@ namespace {
             : agv::core::Tool(iid),
               result_(result)
         {
+            // 测试夹具的固定布局：与绝大多数用例使用的 in/out 一致；
+            // 需要额外端口时在首次连接/运行前动态添加（布局尚未封闭）。
+            declareInputPins({{"in", agv::core::DataSpec::SingleInt(), "in", true}});
+            declareOutputPins({{"out", agv::core::DataSpec::SingleInt(), "out"}});
         }
     protected:
         bool requestOutputData(agv::core::ExecutionScope&)override
@@ -1077,6 +1081,23 @@ namespace {
         Check(child_tool->seen_cancelled, "Async child inherits the parent abort chain");
     }
 
+    void TestSealedPinLayoutRejectsNewPin()
+    {
+        auto tool = std::make_shared<TestTool>("sealed", true);
+        tool->sealPinLayout();
+        tool->addTestOutputPin("extra", std::make_shared<agv::core::OutputPin>(agv::core::DataSpec::SingleInt()));
+        Check(tool->outputPin("extra") == nullptr, "Sealed layout rejects adding a new pin");
+    }
+
+    void TestFrameWithUndeclaredPinRejected()
+    {
+        auto source = std::make_shared<TestTool>("source", true);
+        source->addTestOutputPin("extra", std::make_shared<agv::core::OutputPin>(agv::core::DataSpec::SingleInt()));
+        const auto frame = source->serializeToBytes();
+        auto target = std::make_shared<TestTool>("target", true);
+        Check(target->loadBytes(frame.data(), frame.size()) == 0, "Frame with an undeclared pin is rejected");
+    }
+
     void TestTopologyCodecDirectUse()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
@@ -1126,7 +1147,11 @@ namespace {
         auto tool = std::make_shared<TestTool>("legacy", true);
         Check(tool->loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v1 tool frame loads");
         Check(tool->propertyInt("gain").value_or(-1) == 7, "Legacy property pin record migrates to property");
-        Check(tool->pinMetadata().size() == 1, "Legacy frame produces no property pin");
+        bool has_gain_pin = false;
+        for(const auto& pin : tool->pinMetadata()){
+            has_gain_pin = has_gain_pin || pin.key == "gain";
+        }
+        Check(!has_gain_pin, "Legacy frame produces no property pin");
         const auto* desc = tool->propertyDesc("gain");
         Check(desc != nullptr && desc->alias == "gain-alias", "Legacy property alias survives migration");
     }
@@ -1600,7 +1625,8 @@ namespace {
         tool->addTestInputPin("in", std::make_shared<agv::core::InputPin>(spec));
         tool->declareTestProperty("gain", spec);
         const auto reflected = tool->pinMetadata();
-        Check(reflected.size() == 2, "Pin reflection excludes properties");
+        // 固定夹具布局：Status + in + out 三个引脚；属性 gain 不应出现在引脚反射里。
+        Check(reflected.size() == 3, "Pin reflection excludes properties");
         bool has_input = false;
         bool has_output = false;
         for(const auto& pin : reflected){
@@ -1682,6 +1708,8 @@ int main()
     TestNestedLoopsBreakInnerOnly();
     TestBreakOutsideLoopFails();
     TestConditionSelectsBranch();
+    TestSealedPinLayoutRejectsNewPin();
+    TestFrameWithUndeclaredPinRejected();
     TestTopologyCodecDirectUse();
     TestLegacyPropPinFrameMigration();
     TestTopologyFrameReadsV2Format();

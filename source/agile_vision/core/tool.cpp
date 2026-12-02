@@ -35,6 +35,7 @@
 #include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/core/execution_scope.h"
+#include <set>
 using namespace agv;
 
 namespace agv::core {
@@ -121,6 +122,7 @@ namespace agv::core {
 
     bool Tool::setPinConnection(const PinKey &consume_key, const ProduceInfo &pi)
     {
+        sealPinLayout();
         auto consume_pin = getInputPin(consume_key);
         if(consume_pin == nullptr){
             AGV_LOG_ERROR("No such consume key:{} exists!", consume_key);
@@ -184,6 +186,7 @@ namespace agv::core {
 
     bool Tool::run(ExecutionScope& scope)
     {
+        sealPinLayout();
         auto* status_pin = getOutputPin(kStatusPinKey);
         if(status_pin == nullptr){
             // 帧里的弃用标记可以让 Status 引脚不可见，这里必须防御，否则解引用空指针。
@@ -268,18 +271,108 @@ namespace agv::core {
 
     void Tool::addInputPin(const PinKey& key, InputPinSPtr pin)
     {
+        if(layout_sealed_){
+            AGV_LOG_ERROR("Pin layout is sealed, cannot add input pin:{} , tool:{}", key, name_);
+            return;
+        }
         if(pin != nullptr && input_pins_.find(key) == input_pins_.end()){
             pin->mutableDesc().owner = this;
             input_pins_[key] = std::move(pin);
+            if(auto* process = joinedProcess(); process != nullptr){
+                process->invalidateExecutionPlan();
+            }
         }
     }
 
     void Tool::addOutputPin(const PinKey& key, OutputPinSPtr pin)
     {
+        if(layout_sealed_){
+            AGV_LOG_ERROR("Pin layout is sealed, cannot add output pin:{} , tool:{}", key, name_);
+            return;
+        }
         if(pin != nullptr && output_pins_.find(key) == output_pins_.end()){
             pin->mutableDesc().owner = this;
             output_pins_[key] = std::move(pin);
+            if(auto* process = joinedProcess(); process != nullptr){
+                process->invalidateExecutionPlan();
+            }
         }
+    }
+
+    bool Tool::declareInputPins(std::span<const PinDecl> pins)
+    {
+        if(layout_sealed_){
+            AGV_LOG_ERROR("Pin layout is sealed, cannot declare input pins, tool:{}", name_);
+            return false;
+        }
+        std::set<PinKey> batch;
+        for(const auto& decl : pins){
+            if(decl.key.empty()){
+                AGV_LOG_ERROR("Empty input pin key, tool:{}", name_);
+                return false;
+            }
+            if(!batch.insert(decl.key).second || input_pins_.find(decl.key) != input_pins_.end()){
+                AGV_LOG_ERROR("Duplicate input pin:{} , tool:{}", decl.key, name_);
+                return false;
+            }
+            if(output_pins_.find(decl.key) != output_pins_.end()){
+                AGV_LOG_ERROR("Input pin:{} conflicts with an output pin, tool:{}", decl.key, name_);
+                return false;
+            }
+        }
+        // 整批校验通过后再写入，避免留下半批布局。
+        for(const auto& decl : pins){
+            auto pin = std::make_shared<InputPin>(decl.spec, decl.optional);
+            pin->mutableDesc().alias = decl.alias;
+            pin->mutableDesc().deprecated = decl.deprecated;
+            addInputPin(decl.key, std::move(pin));
+        }
+        return true;
+    }
+
+    bool Tool::declareOutputPins(std::span<const PinDecl> pins)
+    {
+        if(layout_sealed_){
+            AGV_LOG_ERROR("Pin layout is sealed, cannot declare output pins, tool:{}", name_);
+            return false;
+        }
+        std::set<PinKey> batch;
+        for(const auto& decl : pins){
+            if(decl.key.empty()){
+                AGV_LOG_ERROR("Empty output pin key, tool:{}", name_);
+                return false;
+            }
+            if(!batch.insert(decl.key).second || output_pins_.find(decl.key) != output_pins_.end()){
+                AGV_LOG_ERROR("Duplicate output pin:{} , tool:{}", decl.key, name_);
+                return false;
+            }
+            if(input_pins_.find(decl.key) != input_pins_.end()){
+                AGV_LOG_ERROR("Output pin:{} conflicts with an input pin, tool:{}", decl.key, name_);
+                return false;
+            }
+        }
+        for(const auto& decl : pins){
+            auto pin = std::make_shared<OutputPin>(decl.spec);
+            pin->mutableDesc().alias = decl.alias;
+            pin->mutableDesc().deprecated = decl.deprecated;
+            addOutputPin(decl.key, std::move(pin));
+        }
+        return true;
+    }
+
+    bool Tool::declareInputPins(std::initializer_list<PinDecl> pins)
+    {
+        return declareInputPins(std::span<const PinDecl>(pins.begin(), pins.size()));
+    }
+
+    bool Tool::declareOutputPins(std::initializer_list<PinDecl> pins)
+    {
+        return declareOutputPins(std::span<const PinDecl>(pins.begin(), pins.size()));
+    }
+
+    void Tool::sealPinLayout()
+    {
+        layout_sealed_ = true;
     }
 
     bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias)
