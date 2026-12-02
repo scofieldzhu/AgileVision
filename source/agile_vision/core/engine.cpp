@@ -68,7 +68,7 @@ namespace agv::core {
             try{
                 work->runner_id.store(std::this_thread::get_id());
                 // scope 由 commit() 创建并写入 engine/root_work_id/abort，这里不再重复赋值。
-                result.success = work->process->run(*work->scope);
+                result.success = work->process->run(work->scope);
             }catch(const std::exception& e){
                 result.error = e.what();
                 AGV_LOG_ERROR("Async process run failed, work id:{}, error:{}", current_work_id, result.error);
@@ -76,7 +76,7 @@ namespace agv::core {
                 result.error = "unknown exception";
                 AGV_LOG_ERROR("Async process run failed with unknown exception, work id:{}", current_work_id);
             }
-            result.cancelled = work->cancelled.load() || (work->scope != nullptr && work->scope->isCancelled());
+            result.cancelled = work->cancelled.load() || work->scope.isCancelled();
             result.elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started);
             // 先满足 promise 再执行回调，避免回调内调用 wait() 时等待自身而死锁
             try{
@@ -159,13 +159,12 @@ namespace agv::core {
             return kNullId;
         }
         const auto new_wid = work_id_seed_.next();
-        work->scope = std::make_shared<ExecutionScope>();
-        work->scope->engine = this;
-        work->scope->root_work_id = new_wid;
-        work->scope->abort = std::make_shared<AbortToken>();
+        work->scope.engine = this;
+        work->scope.root_work_id = new_wid;
+        work->scope.abort = std::make_shared<AbortToken>();
         // 在某个执行作用域内提交的异步子工作，挂到父令牌上：父取消 → 子取消，子取消不影响父。
         if(parent != nullptr && parent->abort != nullptr){
-            work->scope->abort->setParent(parent->abort);
+            work->scope.abort->setParent(parent->abort);
         }
         running_work_table_.insert({new_wid, work});
         p->setLastWorkId(new_wid);
@@ -196,8 +195,8 @@ namespace agv::core {
         work->cancelled.store(true);
         work->process->setInterrupt(true);
         // 共享令牌：父子过程与工具都会立即看到取消（不再只置根过程的 interrupt_）。
-        if(work->scope != nullptr && work->scope->abort != nullptr){
-            work->scope->abort->cancel();
+        if(work->scope.abort != nullptr){
+            work->scope.abort->cancel();
         }
         if(wait_infinite){
             // 工作线程取消自身时，等待自己的 future 会永久阻塞，这里直接跳过。

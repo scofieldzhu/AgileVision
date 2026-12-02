@@ -95,7 +95,8 @@ namespace agv::core {
             // 正在执行该工作的线程 id，用于 cancel() 识别"等待自己"的死锁。
             std::atomic<std::thread::id> runner_id{};
             // 本次执行的作用域（引擎 / 取消令牌 / 截止时间），随任务下传给过程与工具。
-            std::shared_ptr<ExecutionScope> scope;
+            // 值成员：Work 本身在堆上，scope 没有跨 Work 共享的需求，省一次分配。
+            ExecutionScope scope;
             std::promise<WorkResult> prm;
             std::future<WorkResult> fut;
         };
