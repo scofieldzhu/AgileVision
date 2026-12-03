@@ -39,7 +39,7 @@ namespace agv::stdtool {
         : Tool(iid)
     {
         autoCreateProcesManager();
-        declareInputPins({{kCondition, DataSpec::SingleInt(), "Condition"}});
+        declareSinkPins({{kCondition, DataSpec::SingleInt(), "Condition"}});
     }
 
     ConditionProcessTool::~ConditionProcessTool()
@@ -53,12 +53,12 @@ namespace agv::stdtool {
 
     bool ConditionProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        const auto* condition_pin = getInputPin(kCondition);
-        if(condition_pin == nullptr || condition_pin->produceInfo().isNull()){
+        const auto* condition_pin = getSinkPin(kCondition);
+        if(condition_pin == nullptr || condition_pin->sourceRef().isNull()){
             AGV_LOG_ERROR("Condition tool:{} has no bound Condition pin", name());
             return false;
         }
-        const auto condition = condition_pin->produceInfo().pin->dataBuffer().getIntValue(0);
+        const auto condition = condition_pin->sourceRef().pin->dataBuffer().getIntValue(0);
         if(!condition.has_value()){
             AGV_LOG_ERROR("Condition tool:{} reads an empty condition value", name());
             return false;

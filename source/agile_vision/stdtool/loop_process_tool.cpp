@@ -39,8 +39,8 @@ namespace agv::stdtool {
         : Tool(iid)
     {
         autoCreateProcesManager();
-        declareInputPins({{kWhileCondition, DataSpec::SingleInt(), "While condition", true}});
-        declareOutputPins({{kIterationIndex, DataSpec::SingleInt(), "Iteration index"}});
+        declareSinkPins({{kWhileCondition, DataSpec::SingleInt(), "While condition", true}});
+        declareSourcePins({{kIterationIndex, DataSpec::SingleInt(), "Iteration index"}});
         declareProperty(kMaxIterations, DataSpec::SingleInt(), "Max iterations", 100);
     }
 
@@ -67,9 +67,9 @@ namespace agv::stdtool {
             if(scope.isCancelled() || scope.isExpired()){
                 break;
             }
-            const auto* condition_pin = getInputPin(kWhileCondition);
-            if(condition_pin != nullptr && !condition_pin->produceInfo().isNull()){
-                const auto condition = condition_pin->produceInfo().pin->dataBuffer().getIntValue(0);
+            const auto* condition_pin = getSinkPin(kWhileCondition);
+            if(condition_pin != nullptr && !condition_pin->sourceRef().isNull()){
+                const auto condition = condition_pin->sourceRef().pin->dataBuffer().getIntValue(0);
                 if(!condition.has_value() || condition.value() == 0){
                     break;
                 }
@@ -86,7 +86,7 @@ namespace agv::stdtool {
                 break;
             }
         }
-        auto* out_pin = getOutputPin(kIterationIndex);
+        auto* out_pin = getSourcePin(kIterationIndex);
         if(out_pin == nullptr){
             AGV_LOG_ERROR("Loop tool:{} lost output pin:{}", name(), kIterationIndex);
             return false;

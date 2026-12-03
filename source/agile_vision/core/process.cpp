@@ -233,15 +233,15 @@ namespace agv::core {
         }
         const size_t tool_count = tools.size();
         std::vector<size_t> indegree(tool_count, 0);
-        std::vector<std::vector<size_t>> consumers(tool_count);
+        std::vector<std::vector<size_t>> sinks(tool_count);
         for(size_t i = 0; i < tool_count; ++i){
-            for(const auto& linkage : tools[i]->collectPinLinkages()){
-                const auto producer = index.find(linkage.producer);
-                if(producer == index.end()){
+            for(const auto& linkage : tools[i]->collectLinks()){
+                const auto source = index.find(linkage.source);
+                if(source == index.end()){
                     // 生产者不在本过程内：视为外部数据源，不参与本层排序。
                     continue;
                 }
-                consumers[producer->second].push_back(i);
+                sinks[source->second].push_back(i);
                 ++indegree[i];
             }
         }
@@ -263,9 +263,9 @@ namespace agv::core {
             visited += current.size();
             std::vector<size_t> next;
             for(const auto tool_index : current){
-                for(const auto consumer_index : consumers[tool_index]){
-                    if(--indegree[consumer_index] == 0){
-                        next.push_back(consumer_index);
+                for(const auto sink_index : sinks[tool_index]){
+                    if(--indegree[sink_index] == 0){
+                        next.push_back(sink_index);
                     }
                 }
             }

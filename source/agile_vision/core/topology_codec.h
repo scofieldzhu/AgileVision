@@ -43,13 +43,13 @@ namespace agv::core {
     class ToolFactory;
     struct PinBinding;
     struct DataSpec;
-    class InputPin;
-    class OutputPin;
+    class SinkPin;
+    class SourcePin;
     class ToolProperty;
 
     /// @brief 拓扑帧编解码器：把方案结构写成字节流、或从字节流重建。
     /// 领域对象只描述“结构 + 元数据 + 属性值”；魔数、版本、段、上限与兼容分支集中在这里。
-    /// 引脚数据（OutputPin 的 DataBuffer）永远不进入编码器：它是管道里的瞬时值。
+    /// 引脚数据（SourcePin 的 DataBuffer）永远不进入编码器：它是管道里的瞬时值。
     class AGV_CORE_API TopologyCodec
     {
     public:
@@ -87,8 +87,8 @@ namespace agv::core {
             const PinKey& key,
             PinDirection direction,
             const DataSpec& spec,
-            InputPin** out_input,
-            OutputPin** out_output);
+            SinkPin** out_input,
+            SourcePin** out_output);
         /// @brief 按 key 创建/复用属性；已声明但规格不一致时返回 nullptr。
         static ToolProperty* EnsureProperty(Tool& tool, const PinKey& key, const DataSpec& spec, const String& alias);
     };

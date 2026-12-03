@@ -6,9 +6,9 @@
 
 | 分类 | 文件 |
 | --- | --- |
-| 基础定义 | `core_typedef.h`、`core_export.h`、`serialization_frame.h`、`execution_scope.h/.cpp`、`produce_info.h`、`tool_linkage.h` |
+| 基础定义 | `core_typedef.h`、`core_export.h`、`serialization_frame.h`、`execution_scope.h/.cpp`、`source_ref.h`、`tool_linkage.h` |
 | 数据层 | `data_spec.h/.cpp`、`data_buffer.h/.cpp`、`global_variable.h/.cpp` |
-| Pin 层 | `pin_desc.h`、`input_pin.h/.cpp`、`output_pin.h/.cpp` |
+| Pin 层 | `pin_desc.h`、`sink_pin.h/.cpp`、`source_pin.h/.cpp` |
 | 工具层 | `tool.h/.cpp`、`property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
 | 流程层 | `process.h/.cpp`、`procedure.h/.cpp`、`solution.h/.cpp`、`process_manager.h/.cpp`、`process_runner.h/.cpp` |
 | 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp` |
@@ -27,7 +27,7 @@
 | `ToolMetadata` / `PinMetadata` / `PropertyMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC`（v3 含属性数组）立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
 | `ProcessManager` | Tool 的子过程容器，实现递归树；支持递归拓扑帧的重建 | 同上 |
 | `ProcessRunner` | 子过程统一执行入口：同步/异步提交、等待、按 iid 查找 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
-| `PinDesc` / `InputPin` / `OutputPin` | 两类互不继承的端口 + 组合的描述值对象；Tool 以两张类型化字典持有 |
+| `PinDesc` / `SinkPin` / `SourcePin` | 两类互不继承的端口 + 组合的描述值对象；Tool 以两张类型化字典持有 |
 | `ToolProperty` / `PropertyDesc` | 工具属性：值容器 + 描述，独立于引脚表，按 `PRPS` 段持久化 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
 | `DataSpec`/`DataBuffer`/`DataBufferSnapshot` | 数据规格、带版本与读写锁的存储、值语义快照 | 同上 |
 | `GlobalVariable` | `std::any` 全局变量（DT_BOOLEAN/INT/FLOAT/STRING） | — |
@@ -55,6 +55,6 @@
 
 ## 已发现的问题
 
-- `relationship_network.cpp` 中 `if(consume_linkages)` 分支曾误写 `produce_linkages->push_back`，已修正。
+- `relationship_network.cpp` 中 `if(sink_links)` 分支曾误写 `source_links->push_back`，已修正。
 - `Process::setManager` 仅 `friend ProcessManager` 可访问，反向指针维护需谨慎。
 - 全局变量的序列化为空实现；Pin 连接关系未持久化。详见 [序列化体系](../02-architecture/serialization.md) 与 [已知问题](../06-reference/known-issues.md)。

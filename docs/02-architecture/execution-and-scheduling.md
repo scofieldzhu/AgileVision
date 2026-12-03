@@ -101,7 +101,7 @@ Solution::run()
 - 有数据依赖的工具严格按拓扑序执行（建序反了会被自动修正）；
 - 互不依赖的工具仍保持配置顺序（初始化、日志类工具不会被重排）。
 
-计划在 `appendTool/insertTool/removeTool`、`setPinConnection`、拓扑帧加载后置 dirty；`ensureExecutionPlan()` 可显式编译，`invalidateExecutionPlan()` 可显式失效。有环时编译失败、`run()` 返回 false 且**一个工具都不执行**。需要旧"按配置顺序、不判环"语义的调用方改用 `runInConfiguredOrder()`。
+计划在 `appendTool/insertTool/removeTool`、`connect`、拓扑帧加载后置 dirty；`ensureExecutionPlan()` 可显式编译，`invalidateExecutionPlan()` 可显式失效。有环时编译失败、`run()` 返回 false 且**一个工具都不执行**。需要旧"按配置顺序、不判环"语义的调用方改用 `runInConfiguredOrder()`。
 
 代价：`run()` 首次执行会建一次图（O(V+E)），之后复用缓存；运行期不允许改拓扑（改动只会置 dirty，当前帧仍按已取出的计划执行）。
 
@@ -141,8 +141,8 @@ Solution::run()
 
 1. Status Pin 置 0（成功）。
 2. 作用域检查：`scope.isCancelled() || scope.isExpired()` 时置 Status=2 并跳过执行。
-3. `checkPinDataCompatible()`：遍历 Pin 字典，跳过非 Input 与 optional Pin；必选 InputPin 必须已绑定 producer，且 `DataSpec::compatibleWith()` 校验通过。失败则 Status=1 并返回 false。
-4. `requestOutputData(scope)`：派生类实现具体算法，经 InputPin 读取上游数据、写 OutputPin；`scope` 显式携带引擎、取消令牌与截止时间。失败则 Status=3 并返回 false。
+3. `checkPinDataCompatible()`：遍历 Pin 字典，跳过非 Input 与 optional Pin；必选 SinkPin 必须已绑定 source，且 `DataSpec::compatibleWith()` 校验通过。失败则 Status=1 并返回 false。
+4. `requestOutputData(scope)`：派生类实现具体算法，经 SinkPin 读取上游数据、写 SourcePin；`scope` 显式携带引擎、取消令牌与截止时间。失败则 Status=3 并返回 false。
 5. 返回 true。
 
 `Process::run()` 按序调用每个 `Tool::run()`，并以显式循环聚合结果：即使某个工具失败，其后的工具仍会继续执行，最终返回 false；失败工具不会被短路跳过。这一语义由冒烟用例 `Process runs all tools even if an earlier one fails` 守护。已执行的工具不会被回滚。

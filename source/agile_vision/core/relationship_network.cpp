@@ -76,7 +76,7 @@ namespace agv::core {
             addTool(tool);
         }
         for(const auto* tool : tools){
-            for(const auto& linkage : tool->collectPinLinkages()){
+            for(const auto& linkage : tool->collectLinks()){
                 makeRelationship(linkage);
             }
         }
@@ -221,10 +221,10 @@ namespace agv::core {
             return;
         }
         ArcData ad;
-        ad.produce_pin_key = linkage.produce_pin_key;
+        ad.source_key = linkage.source_key;
         ad.data_location = linkage.data_location;
-        ad.consume_pin_key = linkage.consume_pin_key;
-        dg_.addArc(linkage.producer->iid(), linkage.consumer->iid(), ad);
+        ad.sink_key = linkage.sink_key;
+        dg_.addArc(linkage.source->iid(), linkage.sink->iid(), ad);
     }
 
     void RelationshipNetwork::breakRelationship()
@@ -233,37 +233,37 @@ namespace agv::core {
         vertex_tools_.clear();
     }
 
-    bool RelationshipNetwork::getToolRelationships(ConstToolPtr t, ToolLinkageList* produce_linkages, ToolLinkageList* consume_linkages) const
+    bool RelationshipNetwork::getToolRelationships(ConstToolPtr t, ToolLinkageList* source_links, ToolLinkageList* sink_links) const
     {
         if(t == nullptr || !dg_.existVertex(t->iid())){
             return false;
         }
         DGType::ArcInfoList out_arc_infos, in_arc_infos;
         dg_.getVertexArcs(t->iid(), out_arc_infos, in_arc_infos);
-        if(produce_linkages){
+        if(source_links){
             for(const auto& out_arc_info : out_arc_infos){
                 ToolLinkage tl;
-                tl.producer = t;
-                tl.produce_pin_key = out_arc_info.data.produce_pin_key;
+                tl.source = t;
+                tl.source_key = out_arc_info.data.source_key;
                 tl.data_location = out_arc_info.data.data_location;
                 VertexData vd;
                 dg_.getVertexData(out_arc_info.target_vertex, vd);
-                tl.consumer = vd.t;
-                tl.consume_pin_key = out_arc_info.data.consume_pin_key;
-                produce_linkages->push_back(std::move(tl));
+                tl.sink = vd.t;
+                tl.sink_key = out_arc_info.data.sink_key;
+                source_links->push_back(std::move(tl));
             }
         }
-        if(consume_linkages){
+        if(sink_links){
             for(const auto& in_arc_info : in_arc_infos){
                 ToolLinkage tl;
                 VertexData vd;
                 dg_.getVertexData(in_arc_info.source_vertex, vd);
-                tl.producer = vd.t;
-                tl.produce_pin_key = in_arc_info.data.produce_pin_key;
+                tl.source = vd.t;
+                tl.source_key = in_arc_info.data.source_key;
                 tl.data_location = in_arc_info.data.data_location;
-                tl.consumer = t;
-                tl.consume_pin_key = in_arc_info.data.consume_pin_key;
-                consume_linkages->push_back(std::move(tl));
+                tl.sink = t;
+                tl.sink_key = in_arc_info.data.sink_key;
+                sink_links->push_back(std::move(tl));
             }
         }
         return true;

@@ -37,8 +37,8 @@
 #include <span>
 #include <string>
 #include <vector>
-#include "agile_vision/core/input_pin.h"
-#include "agile_vision/core/output_pin.h"
+#include "agile_vision/core/sink_pin.h"
+#include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/property.h"
 #include "agile_vision/core/tool_metadata.h"
 #include "agile_vision/core/process_manager.h"
@@ -52,9 +52,9 @@ namespace agv::core {
     /// @brief 反序列化后待由 Process 统一重连的输入引脚绑定描述。
     struct PinBinding
     {
-        std::string consume_pin_key;
-        std::string producer_iid;
-        std::string produce_pin_key;
+        std::string sink_key;
+        std::string source_iid;
+        std::string source_key;
         uint32_t data_location = 0;
     };
 
@@ -66,6 +66,8 @@ namespace agv::core {
         String alias{"null"};
         bool optional = false;
         bool deprecated = false;
+        /// @brief optional 输入的 fallback 默认值（可空）；未绑定时经 dataBuffer() 读取。
+        PropertyValue default_value;
     };
 
     class AGV_CORE_API Tool 
@@ -83,8 +85,8 @@ namespace agv::core {
         /// @brief 兼容门面：编解码实现位于 TopologyCodec，领域对象不再认识帧格式。
         virtual ByteBuffer serializeToBytes()const;
         virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
-        bool setPinConnection(const PinKey& consume_key, const ProduceInfo& pi);
-        ToolLinkageList collectPinLinkages()const;
+        bool connect(const PinKey& sink_key, const SourceRef& pi);
+        ToolLinkageList collectLinks()const;
         /// @brief 反射本工具全部 Pin 规格，供 UI 自动生成配置界面。
         std::vector<PinMetadata> pinMetadata()const;
         /// @brief 反射本工具声明的全部属性，与引脚分表。
@@ -108,8 +110,8 @@ namespace agv::core {
         /// @brief 复杂状态逃生口：以不透明字节承载工具私有结构，框架只负责存取。
         std::optional<ByteBuffer> propertyBytes(const PinKey& key, size_t idx = 0)const;
         bool setPropertyBytes(const PinKey& key, const ByteBuffer& value, size_t idx = 0);
-        const OutputPin* getOutputPin(const PinKey& key)const;
-        const InputPin* getInputPin(const PinKey& key)const;
+        const SourcePin* getSourcePin(const PinKey& key)const;
+        const SinkPin* getSinkPin(const PinKey& key)const;
         const std::string& iid()const{ return iid_; }
         void setName(const String& str);
         const auto& name()const{ return name_; }
@@ -120,7 +122,7 @@ namespace agv::core {
         ConstProcessPtr joinedProcess()const { return joined_process_; }
         virtual Tool* clone()const;
         /// @brief 封闭 Pin 布局：ToolFactory 在实例构造完成后调用，工具首次运行/连接时也会自动封闭。
-        /// 封闭后 declareInputPins/declareOutputPins/addInputPin/addOutputPin 一律拒绝，重复调用幂等。
+        /// 封闭后 declareSinkPins/declareSourcePins/addSinkPin/addSourcePin 一律拒绝，重复调用幂等。
         void sealPinLayout();
         Tool& operator=(const Tool&) = delete;
         explicit Tool(const std::string& iid);
@@ -130,21 +132,21 @@ namespace agv::core {
         virtual ~Tool();
 
     protected:
-        using InputPinSPtr = std::shared_ptr<InputPin>;
-        using OutputPinSPtr = std::shared_ptr<OutputPin>;
-        using InputPinDict = std::map<PinKey, InputPinSPtr>;
-        using OutputPinDict = std::map<PinKey, OutputPinSPtr>;
-        OutputPin* getOutputPin(const PinKey& key);
-        InputPin* getInputPin(const PinKey& key);    
+        using SinkPinSPtr = std::shared_ptr<SinkPin>;
+        using SourcePinSPtr = std::shared_ptr<SourcePin>;
+        using SinkPinDict = std::map<PinKey, SinkPinSPtr>;
+        using SourcePinDict = std::map<PinKey, SourcePinSPtr>;
+        SourcePin* getSourcePin(const PinKey& key);
+        SinkPin* getSinkPin(const PinKey& key);    
         bool checkPinDataCompatible()const;
         /// @brief 构造期一次性声明全部输入 Pin；已封闭、空 key、重复 key 或与输出重名时整批拒绝。
-        bool declareInputPins(std::span<const PinDecl> pins);
-        bool declareInputPins(std::initializer_list<PinDecl> pins);
-        /// @brief 构造期一次性声明全部输出 Pin；规则同 declareInputPins。
-        bool declareOutputPins(std::span<const PinDecl> pins);
-        bool declareOutputPins(std::initializer_list<PinDecl> pins);
-        void addInputPin(const PinKey& key, InputPinSPtr pin);
-        void addOutputPin(const PinKey& key, OutputPinSPtr pin);
+        bool declareSinkPins(std::span<const PinDecl> pins);
+        bool declareSinkPins(std::initializer_list<PinDecl> pins);
+        /// @brief 构造期一次性声明全部输出 Pin；规则同 declareSinkPins。
+        bool declareSourcePins(std::span<const PinDecl> pins);
+        bool declareSourcePins(std::initializer_list<PinDecl> pins);
+        void addSinkPin(const PinKey& key, SinkPinSPtr pin);
+        void addSourcePin(const PinKey& key, SourcePinSPtr pin);
         /// @brief 声明一个属性：重复 key 或非法规格返回 false，值容器按 spec 初始化。
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias = String());
         /// @brief 带默认值的声明：默认值仅支持定长标量（Single*），且必须与 spec 类型一致。
@@ -171,8 +173,8 @@ namespace agv::core {
         std::unique_ptr<ProcessManager> child_process_manager_;
         std::string iid_;
         String name_ = "unnamed";
-        InputPinDict input_pins_;
-        OutputPinDict output_pins_;
+        SinkPinDict sink_pins_;
+        SourcePinDict source_pins_;
         PropertyDict properties_;
         PropertyValidator property_validator_;
         PropertyChangedHandler property_changed_handler_;

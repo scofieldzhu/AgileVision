@@ -26,28 +26,59 @@
  *   SOFTWARE.
  */
  
-#include "input_pin.h"
+#include "sink_pin.h"
+#include "source_pin.h"
+#include "agile_vision/basic/log_service.h"
 
 namespace agv::core {
 
-    InputPin::InputPin(const DataSpec &ds, bool optional)
+    SinkPin::SinkPin(const DataSpec &ds, bool optional)
         : desc_(ds),
-        optional_(optional)
+        optional_(optional),
+        fallback_(ds)
     {
     }
 
-    InputPin::~InputPin()
+    SinkPin::~SinkPin()
     {
     }
 
-    void InputPin::bind(const ProduceInfo& pi)
+    void SinkPin::bind(const SourceRef& pi)
     {
-        produce_info_ = pi;
+        source_ref_ = pi;
     }
 
-    void InputPin::unbind()
+    void SinkPin::unbind()
     {
-        produce_info_.pin = nullptr;
+        source_ref_.pin = nullptr;
+    }
+
+    void SinkPin::setDefaultValue(const PropertyValue& v)
+    {
+        if(v.isNull()){
+            return;
+        }
+        if(v.type == DataType::kInt && desc_.spec.major_type == DataType::kInt){
+            fallback_.setIntValue(v.int_value);
+        }else if(v.type == DataType::kFloat && desc_.spec.major_type == DataType::kFloat){
+            fallback_.setFloatValue(v.float_value);
+        }else if(v.type == DataType::kString && desc_.spec.major_type == DataType::kString){
+            fallback_.setStringValue(v.string_value.c_str());
+        }else if(v.type == DataType::kBytes && desc_.spec.major_type == DataType::kBytes && !v.bytes_value.empty()){
+            fallback_.setBytesValue(v.bytes_value.data(), v.bytes_value.size());
+        }else{
+            AGV_LOG_WARN("Input pin fallback type mismatches its spec");
+            return;
+        }
+        has_fallback_ = true;
+    }
+
+    const DataBuffer& SinkPin::dataBuffer() const
+    {
+        if(source_ref_){
+            return source_ref_.pin->dataBuffer();
+        }
+        return fallback_;
     }
 
 }

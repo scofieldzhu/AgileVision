@@ -35,12 +35,12 @@ namespace agv::core {
 
     struct ToolLinkage 
     {
-        bool isValid()const{ return producer && !produce_pin_key.empty() && consumer && !consume_pin_key.empty(); }
-        ConstToolPtr producer = nullptr;
-        PinKey produce_pin_key;
+        bool isValid()const{ return source && !source_key.empty() && sink && !sink_key.empty(); }
+        ConstToolPtr source = nullptr;
+        PinKey source_key;
         unsigned int data_location = 0;
-        ConstToolPtr consumer = nullptr;
-        PinKey consume_pin_key;
+        ConstToolPtr sink = nullptr;
+        PinKey sink_key;
     };
 
     using ToolLinkageList = std::vector<ToolLinkage>;

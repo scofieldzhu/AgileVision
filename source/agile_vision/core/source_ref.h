@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: produce_info.h  
+ *   File: source_ref.h  
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -26,19 +26,19 @@
  *   SOFTWARE.
  */
 
-#ifndef __agile_vision_core_produce_info_h__
-#define __agile_vision_core_produce_info_h__
+#ifndef __agile_vision_core_source_ref_h__
+#define __agile_vision_core_source_ref_h__
 
 #include "agile_vision/core/core_typedef.h"
 
 namespace agv::core {
 
-    struct ProduceInfo 
+    struct SourceRef 
     {
         bool isNull()const{ return !(bool)(*this); }
         operator bool()const{ return pin != nullptr; }
-        bool operator==(const ProduceInfo& other)const{ return pin == other.pin; }
-        OutputPin* pin = nullptr;
+        bool operator==(const SourceRef& other)const{ return pin == other.pin; }
+        SourcePin* pin = nullptr;
         uint32_t data_location = 0;
     };
 

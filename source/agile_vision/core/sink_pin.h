@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: output_pin.h
+ *   File: sink_pin.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -26,35 +26,43 @@
  *   SOFTWARE.
  */
  
-#ifndef __agile_vision_core_output_pin_h__
-#define __agile_vision_core_output_pin_h__
+#ifndef __agile_vision_core_input_pin_h__
+#define __agile_vision_core_input_pin_h__
 
-#include <vector>
-#include "agile_vision/core/pin_desc.h"
 #include "agile_vision/core/data_buffer.h"
+#include "agile_vision/core/pin_desc.h"
+#include "agile_vision/core/source_ref.h"
+#include "agile_vision/core/property.h"
 
 namespace agv::core {
 
-    /// @brief 数据输出端口：持有数据缓冲，并登记引用自己的下游输入引脚。
-    class AGV_CORE_API OutputPin
+    /// @brief 数据输入端口：引用上游 SourcePin；可选携带 fallback 默认值，未绑定时可读。
+    class AGV_CORE_API SinkPin
     {
     public:
-        DataBuffer& mutableDataBuffer(){ return data_buffer_; }
-        const DataBuffer& dataBuffer()const{ return data_buffer_; }
-        /// @brief 登记消费者，重复登记被忽略；消费者生命周期由所属 Tool 保证。
-        void attach(InputPin* consumer);
-        void detach(InputPin* consumer);
-        void detachAll();
-        const std::vector<InputPin*>& consumers()const{ return consumers_; }
+        void bind(const SourceRef& pi);
+        void unbind();
+        const SourceRef& sourceRef()const{ return source_ref_; }
+        bool optional()const{ return optional_; }
+        void setOptional(bool s){ optional_ = s; }
+        /// @brief 安装 fallback 默认值（仅定长标量）；已绑定时不生效。
+        void setDefaultValue(const PropertyValue& v);
+        bool hasFallback()const{ return has_fallback_; }
+        /// @brief 有值可读：已绑定或安装了 fallback。
+        bool hasValue()const{ return static_cast<bool>(source_ref_) || has_fallback_; }
+        /// @brief 生效数据缓冲：已绑定读上游，未绑定读 fallback。
+        const DataBuffer& dataBuffer()const;
         const PinDesc& desc()const{ return desc_; }
         PinDesc& mutableDesc(){ return desc_; }
-        explicit OutputPin(const DataSpec& ds);
-        ~OutputPin();
+        explicit SinkPin(const DataSpec& ds, bool optional = false);
+        ~SinkPin();
 
     private:
         PinDesc desc_;
-        DataBuffer data_buffer_;
-        std::vector<InputPin*> consumers_; // 非拥有，指向下游 InputPin
+        bool optional_ = false;
+        bool has_fallback_ = false;
+        SourceRef source_ref_;
+        DataBuffer fallback_;
     };
 
 }

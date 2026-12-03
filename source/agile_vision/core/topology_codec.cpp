@@ -29,8 +29,8 @@
 #include "topology_codec.h"
 #include <memory>
 #include <string>
-#include "input_pin.h"
-#include "output_pin.h"
+#include "sink_pin.h"
+#include "source_pin.h"
 #include "procedure.h"
 #include "process.h"
 #include "process_manager.h"
@@ -74,20 +74,20 @@ namespace agv::core {
         const PinKey &key,
         PinDirection direction,
         const DataSpec &spec,
-        InputPin **out_input,
-        OutputPin **out_output)
+        SinkPin **out_input,
+        SourcePin **out_output)
     {
         *out_input = nullptr;
         *out_output = nullptr;
-        const auto input_it = tool.input_pins_.find(key);
-        const auto output_it = tool.output_pins_.find(key);
+        const auto input_it = tool.sink_pins_.find(key);
+        const auto output_it = tool.source_pins_.find(key);
         // Pin 布局由工具类型在构造期声明并封闭：帧只能校验/更新元数据，不能新增端口。
         if(direction == PinDirection::kIn){
-            if(output_it != tool.output_pins_.end()){
+            if(output_it != tool.source_pins_.end()){
                 AGV_LOG_ERROR("Pin:{} is declared as output but frame says input, tool:{}", key, tool.name_);
                 return false;
             }
-            if(input_it == tool.input_pins_.end()){
+            if(input_it == tool.sink_pins_.end()){
                 AGV_LOG_ERROR("Input pin:{} is not declared by tool:{}", key, tool.name_);
                 return false;
             }
@@ -98,11 +98,11 @@ namespace agv::core {
             *out_input = input_it->second.get();
             return true;
         }
-        if(input_it != tool.input_pins_.end()){
+        if(input_it != tool.sink_pins_.end()){
             AGV_LOG_ERROR("Pin:{} is declared as input but frame says output, tool:{}", key, tool.name_);
             return false;
         }
-        if(output_it == tool.output_pins_.end()){
+        if(output_it == tool.source_pins_.end()){
             AGV_LOG_ERROR("Output pin:{} is not declared by tool:{}", key, tool.name_);
             return false;
         }
@@ -227,24 +227,24 @@ namespace agv::core {
         detail::WriteString(payload, tool.getClsGuid());
         detail::WriteString(payload, tool.iid_);
         detail::WriteString(payload, tool.name_);
-        const size_t pin_count = tool.input_pins_.size() + tool.output_pins_.size();
+        const size_t pin_count = tool.sink_pins_.size() + tool.source_pins_.size();
         detail::WriteU32(payload, static_cast<uint32_t>(pin_count));
-        for(const auto& kv : tool.input_pins_){
+        for(const auto& kv : tool.sink_pins_){
             if(kv.second != nullptr){
                 WritePinRecord(payload, kv.first, PinDirection::kIn, kv.second->desc(), kv.second->optional());
             }
         }
-        for(const auto& kv : tool.output_pins_){
+        for(const auto& kv : tool.source_pins_){
             if(kv.second != nullptr){
                 WritePinRecord(payload, kv.first, PinDirection::kOut, kv.second->desc(), false);
             }
         }
-        const auto linkages = tool.collectPinLinkages();
+        const auto linkages = tool.collectLinks();
         detail::WriteU32(payload, static_cast<uint32_t>(linkages.size()));
         for(const auto& linkage : linkages){
-            detail::WriteString(payload, linkage.consume_pin_key);
-            detail::WriteString(payload, linkage.producer != nullptr ? linkage.producer->iid() : std::string());
-            detail::WriteString(payload, linkage.produce_pin_key);
+            detail::WriteString(payload, linkage.sink_key);
+            detail::WriteString(payload, linkage.source != nullptr ? linkage.source->iid() : std::string());
+            detail::WriteString(payload, linkage.source_key);
             detail::WriteU32(payload, linkage.data_location);
         }
         // 属性段：v2 起属性与引脚分表；v1 旧帧没有该段，属性写在旧的属性引脚记录里。
@@ -456,20 +456,20 @@ namespace agv::core {
         };
         for(size_t i = 0; i < new_tools.size(); ++i){
             for(const auto& binding : all_bindings[i]){
-                auto* producer = find_tool(binding.producer_iid);
-                if(producer == nullptr){
-                    AGV_LOG_ERROR("Producer:{} of pin:{} not found!", binding.producer_iid, binding.consume_pin_key);
+                auto* source = find_tool(binding.source_iid);
+                if(source == nullptr){
+                    AGV_LOG_ERROR("Producer:{} of pin:{} not found!", binding.source_iid, binding.sink_key);
                     return 0;
                 }
-                const auto* output = producer->getOutputPin(binding.produce_pin_key);
+                const auto* output = source->getSourcePin(binding.source_key);
                 if(output == nullptr){
-                    AGV_LOG_ERROR("Produce pin:{} of tool:{} not found!", binding.produce_pin_key, binding.producer_iid);
+                    AGV_LOG_ERROR("Produce pin:{} of tool:{} not found!", binding.source_key, binding.source_iid);
                     return 0;
                 }
-                ProduceInfo pi;
-                pi.pin = const_cast<OutputPin*>(output);
+                SourceRef pi;
+                pi.pin = const_cast<SourcePin*>(output);
                 pi.data_location = binding.data_location;
-                if(!new_tools[i]->setPinConnection(binding.consume_pin_key, pi)){
+                if(!new_tools[i]->connect(binding.sink_key, pi)){
                     return 0;
                 }
             }
@@ -565,8 +565,8 @@ namespace agv::core {
             switch(record_kind){
                 case detail::kPinRecordInput:
                 {
-                    InputPin* input = nullptr;
-                    OutputPin* output = nullptr;
+                    SinkPin* input = nullptr;
+                    SourcePin* output = nullptr;
                     if(!EnsurePin(out, key, PinDirection::kIn, spec, &input, &output) || input == nullptr){
                         return 0;
                     }
@@ -577,8 +577,8 @@ namespace agv::core {
                 }
                 case detail::kPinRecordOutput:
                 {
-                    InputPin* input = nullptr;
-                    OutputPin* output = nullptr;
+                    SinkPin* input = nullptr;
+                    SourcePin* output = nullptr;
                     if(!EnsurePin(out, key, PinDirection::kOut, spec, &input, &output) || output == nullptr){
                         return 0;
                     }
@@ -615,13 +615,13 @@ namespace agv::core {
         }
         for(uint32_t i = 0; i < link_count; ++i){
             PinBinding binding;
-            if(!detail::ReadString(cur, left, binding.consume_pin_key)){
+            if(!detail::ReadString(cur, left, binding.sink_key)){
                 return 0;
             }
-            if(!detail::ReadString(cur, left, binding.producer_iid)){
+            if(!detail::ReadString(cur, left, binding.source_iid)){
                 return 0;
             }
-            if(!detail::ReadString(cur, left, binding.produce_pin_key)){
+            if(!detail::ReadString(cur, left, binding.source_key)){
                 return 0;
             }
             if(!detail::ReadU32(cur, left, binding.data_location)){

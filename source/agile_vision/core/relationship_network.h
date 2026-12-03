@@ -48,7 +48,7 @@ namespace agv::core {
         bool existTool(ConstToolPtr t)const;
         void makeRelationship(const ToolLinkage& linkage);
         void breakRelationship();
-        bool getToolRelationships(ConstToolPtr t, ToolLinkageList* produce_linkages, ToolLinkageList* consume_linkages)const;
+        bool getToolRelationships(ConstToolPtr t, ToolLinkageList* source_links, ToolLinkageList* sink_links)const;
         RelationshipNetwork();
         ~RelationshipNetwork();
 
@@ -57,9 +57,9 @@ namespace agv::core {
             ConstToolPtr t = nullptr;
         };
         struct ArcData{
-            String produce_pin_key;
+            String source_key;
             unsigned int data_location = 0;
-            String consume_pin_key;
+            String sink_key;
         };
         using DGType = agv::DirectedGraph<VertexData, ArcData, std::string>;
         DGType dg_;

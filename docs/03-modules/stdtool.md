@@ -79,7 +79,7 @@
 - `getClsGuid()` — 返回类 GUID，供 `ToolFactory` 按 clsid 创建。
 - `requestOutputData(agv::core::ExecutionScope& scope)` — 实现算法，经 Pin 读写数据；`scope` 提供引擎与取消状态。
 
-基类提供的关键接口：`declareInputPins/declareOutputPins`（构造期一次性声明，之后封闭）、`declareProperty`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`autoCreateProcesManager`、`checkPinDataCompatible`、`getInputPin/getOutputPin`、`getMutableProcessManager`。工具类依赖 core 的 `DataSpec/DataBuffer/InputPin/OutputPin/ToolProperty/ProcessManager/Process/Engine` 与 basic 的 `AGV_LOG_*` 日志。
+基类提供的关键接口：`declareSinkPins/declareSourcePins`（构造期一次性声明，之后封闭）、`declareProperty`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`autoCreateProcesManager`、`checkPinDataCompatible`、`getSinkPin/getSourcePin`、`getMutableProcessManager`。工具类依赖 core 的 `DataSpec/DataBuffer/SinkPin/SourcePin/ToolProperty/ProcessManager/Process/Engine` 与 basic 的 `AGV_LOG_*` 日志。
 
 ## 扩展示例
 

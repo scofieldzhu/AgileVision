@@ -8,9 +8,10 @@
 2. **继承基类**：`class AGV_STDTOOL_API XxxTool : public agv::core::Tool`。
 3. **实现纯虚函数**：
    - `std::string getClsGuid() const override` — 返回唯一 GUID（用于 `ToolFactory::createTool` 的 clsid）。
-   - `bool requestOutputData(agv::core::ExecutionScope& scope) override` — 实现算法，经 InputPin 读上游数据、写 OutputPin；`scope` 携带本次执行的引擎、取消令牌与截止时间，长耗时算法应轮询 `scope.isCancelled()`。
-4. **构造函数中一次性声明端口**：输入用 `declareInputPins({{key, spec, alias, optional}})`，输出用 `declareOutputPins({{key, spec, alias}})`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），可直接带默认值（`declareProperty(key, spec, alias, 7)`）；若需子过程，调用 `autoCreateProcesManager()`。
-   端口布局是**工具类型的固有属性**：声明在构造期完成，`ToolFactory` 创建后立即 `sealPinLayout()`（直接运行/连接时也会自动封闭），之后不允许再增删；外部只能 `setPinConnection`。需要按配置决定端口数量的工具，在构造函数里生成 `std::vector<PinDecl>` 后一次性声明。
+   - `bool requestOutputData(agv::core::ExecutionScope& scope) override` — 实现算法，经 SinkPin 读上游数据、写 SourcePin；`scope` 携带本次执行的引擎、取消令牌与截止时间，长耗时算法应轮询 `scope.isCancelled()`。
+4. **构造函数中一次性声明端口**：输入用 `declareSinkPins({{key, spec, alias, optional}})`，输出用 `declareSourcePins({{key, spec, alias}})`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），可直接带默认值（`declareProperty(key, spec, alias, 7)`）；若需子过程，调用 `autoCreateProcesManager()`。
+   需要"参数既可写死又可被上游驱动"时，把它声明为**带 fallback 的 optional 输入**：`PinDecl` 的 `default_value` 字段填 `PropertyValue`，未绑定时经 `getSinkPin(key)->dataBuffer()` 读默认值，已绑定时读上游；Property 仍只做纯配置。
+   端口布局是**工具类型的固有属性**：声明在构造期完成，`ToolFactory` 创建后立即 `sealPinLayout()`（直接运行/连接时也会自动封闭），之后不允许再增删；外部只能 `connect`。需要按配置决定端口数量的工具，在构造函数里生成 `std::vector<PinDecl>` 后一次性声明。
    - 需要约束取值或写入后重算时，用 `setPropertyValidator` / `setPropertyChangedHandler` 安装回调（返回 false 的写入被拒绝，属性保持原值）。
    - 复杂结构（ROI、枚举组、矩阵）不必拆成多个属性：声明一个 `DataSpec::SingleBytes()` 属性，用 `setPropertyBytes/propertyBytes` 存自己的编码，框架只做持久化与反射。
    - `SAMPLE: ConstantIntTool 用默认值 + 非负校验演示了这套用法。`
@@ -27,7 +28,7 @@
    进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。
 6. **接入构建**：stdtool 内的工具由 GLOB 自动收集并编入 `agile_vision.stdtool`；可独立升级的算法应按 `sample_tool` 的方式做成独立插件 DLL，产物后缀 `.agvt`，由 `ToolFactory::loadToolFile` 加载。
 
-要点：Tool 基类构造时自动添加 `Status` OutputPin，`run(scope)` 会先做作用域检查与 Pin 兼容校验再调 `requestOutputData(scope)`，无需在派生类重复这些逻辑。
+要点：Tool 基类构造时自动添加 `Status` SourcePin，`run(scope)` 会先做作用域检查与 Pin 兼容校验再调 `requestOutputData(scope)`，无需在派生类重复这些逻辑。
 
 ### 10.1.1 参考实现：可加载插件（sample_tool）
 
@@ -67,7 +68,7 @@
 
 若需调整 Pin 连接机制：
 
-1. 连接入口是 `Tool::setPinConnection(consume_key, ProduceInfo)`，需保证 InputPin→OutputPin 引用与 OutputPin 侧 `consumers_` 登记双向一致。
+1. 连接入口是 `Tool::connect(sink_key, SourceRef)`，需保证 SinkPin→SourcePin 引用与 SourcePin 侧 `sinks_` 登记双向一致。
 2. 类型校验在 `Tool::checkPinDataCompatible()`，依赖 `DataSpec::compatibleWith()` 的三字段全等规则。
 3. 若启用 `RelationshipNetwork` 图联动，需在连接建立/断开时同步 `makeRelationship/breakRelationship`，并用 `checkCycle()` 防止数据流成环。
 4. 图网络与 Pin 连接已联动：`RelationshipNetwork::buildFrom()` 在流程执行前从 Pin 连接即时派生依赖图，图仅作只读校验/调度分析，Pin 直连仍是唯一运行时真相源，不要维护第二份连接状态。

@@ -58,7 +58,7 @@
 
 - `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 可以是四种类型之一。
 - 领域对象上的 `serializeToBytes()/loadBytes()` 保留为**兼容门面**，内部只有一行转发；新代码应直接用编解码器。
-- 编解码器是 `Tool/Process/Procedure/Solution` 的 friend，直接读取其私有结构；引脚数据（`OutputPin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
+- 编解码器是 `Tool/Process/Procedure/Solution` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
 - 这样替换后端（例如 protobuf）只需新增一个编解码器实现，不必改领域对象。
 
 ### 6.4.2 拓扑帧格式
@@ -67,7 +67,7 @@
 
 - 字符串与字节段：`[uint32 长度][字节]`，长度超过 64 MiB 或超出剩余缓冲区即判为畸形。
 - 工具帧的 Pin 表（只含输入/输出）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8]`。v1/v2 帧在该记录末尾还带一个 `[载荷字节段]`（v2 恒空，v1 用它存属性值），读取端按帧版本决定是否读它；v3 起彻底移除。
-- 工具帧的绑定表：`[consume_key][producer_iid][produce_pin_key][data_location:uint32]`，由所属 Process 在全部工具重建后统一调用 `setPinConnection` 重连。
+- 工具帧的绑定表：`[sink_key][source_iid][source_key][data_location:uint32]`，由所属 Process 在全部工具重建后统一调用 `connect` 重连。
 - 工具帧尾部的可选属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。v2 恒写（可为 0 条），v1 旧帧没有此段。
 - 工具帧尾部的可选子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`。
 - 尾部段按 magic 循环解析：遇到 PRPS 读属性、遇到 PCGM 读子过程，未知 magic 判为畸形，因此段顺序无关且便于后续追加新段。

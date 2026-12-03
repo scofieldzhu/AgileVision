@@ -48,32 +48,32 @@
 
 | Pin | 数据缓冲 | 上游引用 | 下游登记 | 持久化 |
 | --- | --- | --- | --- | --- |
-| `InputPin` | 无（只有引用） | `ProduceInfo produce_info_` | — | 仅元数据（spec/alias/optional/deprecated） |
-| `OutputPin` | `DataBuffer data_buffer_`（运行时值） | — | `vector<InputPin*> consumers_` | 仅元数据；**数据缓冲不落盘** |
+| `SinkPin` | 引用 + 可选 `DataBuffer fallback_` | `SourceRef source_ref_` | — | 仅元数据（spec/alias/optional/deprecated） |
+| `SourcePin` | `DataBuffer data_buffer_`（运行时值） | — | `vector<SinkPin*> sinks_` | 仅元数据；**数据缓冲不落盘** |
 
 - 两者**互不继承**，公共描述（`DataSpec`、别名、弃用标记、所属工具）由组合的 `PinDesc` 提供，统一经 `pin->desc()` 读取。
-- InputPin：`optional_` 标记可选；`bind/unbind` 管理上游绑定。
-- OutputPin：`attach`（去重追加）、`detach`、`detachAll`、`consumers`、`mutableDataBuffer/dataBuffer`。
+- SinkPin：`optional_` 标记可选；`bind/unbind` 管理上游绑定；`setDefaultValue` 安装 fallback，`dataBuffer()` 已绑定读上游、未绑定读 fallback（配置项既可写死也可被上游驱动）。
+- SourcePin：`attach`（去重追加）、`detach`、`detachAll`、`sinks`、`mutableDataBuffer/dataBuffer`。
 - 配置值不是引脚：见 `ToolProperty`（`property.h`），由 Tool 声明并独立成帧段，详见 [领域模型 3.7.1](domain-model.md)。
 
 ## 5.4 连接建立流程
 
-连接入口：`Tool::setPinConnection(const PinKey& consume_key, const ProduceInfo& pi)`。
+连接入口：`Tool::connect(const PinKey& sink_key, const SourceRef& pi)`。
 
-1. 通过 `getInputPin(consume_key)` 找到目标 InputPin（不存在则报错返回 false）。
-2. 若已绑定旧 producer，先 `detach` 从旧 OutputPin 的 `consumers_` 摘除本 Pin。
-3. `consume_pin->unbind()`；若 `pi.isNull()` 则完成断开并返回 true。
-4. 否则 `bind(pi)` 建立 InputPin → OutputPin 引用。
-5. 在 `pi.pin` 侧 `attach(consume_pin)` 登记消费者。
+1. 通过 `getSinkPin(sink_key)` 找到目标 SinkPin（不存在则报错返回 false）。
+2. 若已绑定旧 source，先 `detach` 从旧 SourcePin 的 `sinks_` 摘除本 Pin。
+3. `sink_pin->unbind()`；若 `pi.isNull()` 则完成断开并返回 true。
+4. 否则 `bind(pi)` 建立 SinkPin → SourcePin 引用。
+5. 在 `pi.pin` 侧 `attach(sink_pin)` 登记消费者。
 
-数据交换方式：下游工具在 `requestOutputData(scope)` 中经 `getInputPin(key)->produceInfo().pin` **直接读取上游 OutputPin 的 DataBuffer**（共享引用、无拷贝），`ProduceInfo::data_location` 指明取输出数组第几个元素。写入侧由 `OutputPin::mutableDataBuffer()` 提供。
+数据交换方式：下游工具在 `requestOutputData(scope)` 中经 `getSinkPin(key)->dataBuffer()` 读取生效数据缓冲（已绑定读上游、未绑定读 fallback；需"必须绑定"时仍可检查 `sourceRef()`），`SourceRef::data_location` 指明取输出数组第几个元素。写入侧由 `SourcePin::mutableDataBuffer()` 提供。
 
 ## 5.5 类型兼容校验
 
-`Tool::checkPinDataCompatible()` 遍历 `input_pins_`：
+`Tool::checkPinDataCompatible()` 遍历 `sink_pins_`：
 
 - 跳过 `optional()` 与 `deprecated()` 的输入 Pin。
-- 必选 InputPin 必须 `produceInfo()` 非空，否则 `AGV_LOG_WARN` 并返回 false。
+- 必选 SinkPin 必须 `sourceRef()` 非空，否则 `AGV_LOG_WARN` 并返回 false。
 - 用 `inputSpec.compatibleWith(outputSpec)` 校验规格一致。
 
 ## 5.6 关系网络（RelationshipNetwork）
@@ -83,22 +83,22 @@
 | 接口 | 说明 |
 | --- | --- |
 | `addTool(tool)` / `existTool(tool)` | 增删查顶点 |
-| `makeRelationship(linkage)` | 按 ToolLinkage 添加 producer → consumer 的弧，弧上携带 pin key 与 data_location |
+| `makeRelationship(linkage)` | 按 ToolLinkage 添加 source → sink 的弧，弧上携带 pin key 与 data_location |
 | `breakRelationship(linkage)` | 删除弧 |
 | `getToolRelationships(tool, produce_links, consume_links)` | 分别取出该工具的全部出弧（产出）与入弧（消费） |
 | `checkCycle()` | 转发 `DirectedGraph::checkCycle()`，DFS 判环，用于检测数据流回路 |
 
 当前架构已确立 **Pin 直连为唯一运行时真相源**，`RelationshipNetwork` 降级为从 Pin 连接派生的只读校验视图：
 
-- `Tool::collectPinLinkages()` 从本工具的 InputPin 绑定关系派生 `ToolLinkage` 列表（生产引脚键通过反查生产者字典得到）。
-- `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子过程的 `ProcessManager`），先登记所有工具顶点，再由各工具的 `collectPinLinkages()` 建立弧。
+- `Tool::collectLinks()` 从本工具的 SinkPin 绑定关系派生 `ToolLinkage` 列表（生产引脚键通过反查生产者字典得到）。
+- `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子过程的 `ProcessManager`），先登记所有工具顶点，再由各工具的 `collectLinks()` 建立弧。
 - `Procedure::checkDataflowCycle()` 基于派生图判环；`Procedure::run()` 在执行前调用它，检测到回路时记录错误并拒绝运行，避免数据流自引用导致的死锁或未定义行为。
 
 图不再单独维护连接状态，仅在执行前即时派生，因此不存在“图与 Pin 两份状态”不一致的风险。旧的基于图网络做兼容校验的代码保持注释。
 
 ### 5.8 拓扑调度（派生图的运行时复用）
 
-`RelationshipNetwork::topologicalSort()` 基于 Kahn 算法输出工具依赖顺序（producer 先于 consumer）；有环时返回 false。`buildFrom(root, recursive)` 支持递归开关，`recursive=false` 时只收集单个 Process 的直接工具，用于 Process 级调度。
+`RelationshipNetwork::topologicalSort()` 基于 Kahn 算法输出工具依赖顺序（source 先于 sink）；有环时返回 false。`buildFrom(root, recursive)` 支持递归开关，`recursive=false` 时只收集单个 Process 的直接工具，用于 Process 级调度。
 
 `Process::runInTopologicalOrder()` 是按依赖顺序执行的新入口：先判环，再按拓扑序调用工具，复用与 `run()` 相同的执行循环（同样具备失败不短路、原子中断语义）。默认 `run()` 仍按工具在 vector 中的配置顺序执行，保持向后兼容。调用方可在需要自动满足依赖顺序时改用拓扑入口。
 
@@ -106,7 +106,7 @@
 
 `RelationshipNetwork::topologicalLevels()` 基于 Kahn 算法逐层推进，把工具分成若干"互不依赖"的层。`Process::runInParallelLayers()` 对每层用 `std::async` 并发执行全部工具，并等待该层所有 future 完成后才进入下一层：
 
-- **同层无写冲突**：每个 OutputPin 只属于一个工具，同层工具互不依赖，因此不会出现两个工具同时写同一 DataBuffer；多个消费者并发读同一上游缓冲由 DataBuffer 的共享锁保护。
+- **同层无写冲突**：每个 SourcePin 只属于一个工具，同层工具互不依赖，因此不会出现两个工具同时写同一 DataBuffer；多个消费者并发读同一上游缓冲由 DataBuffer 的共享锁保护。
 - **层间 happens-before**：future 的完成建立跨阶段同步，下一层读取的一定是上一层写入完成后的数据。
 - **失败不短路**：同层所有工具都会执行，异常被隔离并记录，最终聚合失败状态；每层开始前检查原子 `interrupt_`，取消后跳出并复位。
 - 有环时先判环再拒绝执行；默认 `run()` 与 `runInTopologicalOrder()` 语义不变，并行是显式可选能力。
@@ -117,12 +117,12 @@
 
 ```
 Tool A                            Tool B
-  OutputPin("Result")              InputPin("Source")
-   ├─ DataBuffer[0..n]  <──produceInfo.pin──┐
-   └─ consumers()  ─────────attach─────────┘
+  SourcePin("Result")              SinkPin("Source")
+   ├─ DataBuffer[0..n]  <──sourceRef.pin──┐
+   └─ sinks()  ─────────attach─────────┘
                           data_location = 元素下标
 ```
 
-- 上游写：`A.getOutputPin("Result")->mutableDataBuffer().setXxxValue(...)`。
-- 下游读：`B.getInputPin("Source")->produceInfo().pin->dataBuffer().getXxxValue(loc)`。
-- 断开：`setPinConnection(key, ProduceInfo{})`，会同时清理双向引用。
+- 上游写：`A.getSourcePin("Result")->mutableDataBuffer().setXxxValue(...)`。
+- 下游读：`B.getSinkPin("Source")->dataBuffer().getXxxValue(loc)`（fallback 见上）。
+- 断开：`connect(key, SourceRef{})`，会同时清理双向引用。

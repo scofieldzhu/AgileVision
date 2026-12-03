@@ -36,7 +36,7 @@ namespace agv::sample {
     ConstantIntTool::ConstantIntTool(const std::string& iid)
         : Tool(iid)
     {
-        declareOutputPins({{kOutKey, DataSpec::SingleInt(), "Value"}});
+        declareSourcePins({{kOutKey, DataSpec::SingleInt(), "Value"}});
         declareProperty(kValueKey, DataSpec::SingleInt(), "Constant value", 7);
         // 校验归子类：值必须非负；拒绝后属性保持原值。
         setPropertyValidator(
@@ -62,7 +62,7 @@ namespace agv::sample {
     {
         (void)scope;
         const int value = propertyInt(kValueKey).value_or(0);
-        auto* out_pin = getOutputPin(kOutKey);
+        auto* out_pin = getSourcePin(kOutKey);
         if(out_pin == nullptr){
             AGV_LOG_ERROR("Output pin:{} is missing, tool:{}", kOutKey, iid());
             return false;

@@ -60,7 +60,7 @@ namespace agv::core {
     Tool::Tool(const std::string &iid)
         : iid_(iid)
     {
-        addOutputPin(kStatusPinKey, std::make_shared<OutputPin>(DataSpec::SingleInt()));
+        addSourcePin(kStatusPinKey, std::make_shared<SourcePin>(DataSpec::SingleInt()));
     }
 
     Tool::~Tool()
@@ -75,13 +75,13 @@ namespace agv::core {
     std::vector<PinMetadata> Tool::pinMetadata() const
     {
         std::vector<PinMetadata> metadata_list;
-        metadata_list.reserve(input_pins_.size() + output_pins_.size());
-        for(const auto& kv : input_pins_){
+        metadata_list.reserve(sink_pins_.size() + source_pins_.size());
+        for(const auto& kv : sink_pins_){
             if(kv.second != nullptr){
                 metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kIn, kv.second->desc(), kv.second->optional()));
             }
         }
-        for(const auto& kv : output_pins_){
+        for(const auto& kv : source_pins_){
             if(kv.second != nullptr){
                 metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kOut, kv.second->desc(), false));
             }
@@ -120,55 +120,55 @@ namespace agv::core {
         return TopologyCodec::Read(buffer, size, *this, nullptr);
     }
 
-    bool Tool::setPinConnection(const PinKey &consume_key, const ProduceInfo &pi)
+    bool Tool::connect(const PinKey &sink_key, const SourceRef &pi)
     {
         sealPinLayout();
-        auto consume_pin = getInputPin(consume_key);
-        if(consume_pin == nullptr){
-            AGV_LOG_ERROR("No such consume key:{} exists!", consume_key);
+        auto sink_pin = getSinkPin(sink_key);
+        if(sink_pin == nullptr){
+            AGV_LOG_ERROR("No such consume key:{} exists!", sink_key);
             return false;
         }
-        const auto& old_info = consume_pin->produceInfo();
+        const auto& old_info = sink_pin->sourceRef();
         if(old_info){
-            old_info.pin->detach(consume_pin);
+            old_info.pin->detach(sink_pin);
         }
-        consume_pin->unbind();
+        sink_pin->unbind();
         if(pi.isNull()){ //disconnect pin relationship.
             if(auto* process = joinedProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
             return true;
         }
-        consume_pin->bind(pi);
+        sink_pin->bind(pi);
         // 在生产者的输出引脚上登记消费者引脚，而非生产者自身
-        pi.pin->attach(consume_pin);
+        pi.pin->attach(sink_pin);
         if(auto* process = joinedProcess(); process != nullptr){
             process->invalidateExecutionPlan();
         }
         return true;
     }
 
-    ToolLinkageList Tool::collectPinLinkages() const
+    ToolLinkageList Tool::collectLinks() const
     {
         ToolLinkageList linkages;
-        for(const auto& kv : input_pins_){
+        for(const auto& kv : sink_pins_){
             const auto* input = kv.second.get();
             if(input == nullptr || input->desc().deprecated){
                 continue;
             }
-            const auto& produce = input->produceInfo();
-            ConstToolPtr producer = produce.isNull() ? nullptr : produce.pin->desc().owner;
-            if(producer == nullptr){
+            const auto& ref = input->sourceRef();
+            ConstToolPtr source = ref.isNull() ? nullptr : ref.pin->desc().owner;
+            if(source == nullptr){
                 continue;
             }
             ToolLinkage linkage;
-            linkage.consumer = this;
-            linkage.consume_pin_key = kv.first;
-            linkage.data_location = produce.data_location;
-            linkage.producer = producer;
-            for(const auto& producer_kv : producer->output_pins_){
-                if(producer_kv.second.get() == produce.pin){
-                    linkage.produce_pin_key = producer_kv.first;
+            linkage.sink = this;
+            linkage.sink_key = kv.first;
+            linkage.data_location = ref.data_location;
+            linkage.source = source;
+            for(const auto& source_kv : source->source_pins_){
+                if(source_kv.second.get() == ref.pin){
+                    linkage.source_key = source_kv.first;
                     break;
                 }
             }
@@ -187,7 +187,7 @@ namespace agv::core {
     bool Tool::run(ExecutionScope& scope)
     {
         sealPinLayout();
-        auto* status_pin = getOutputPin(kStatusPinKey);
+        auto* status_pin = getSourcePin(kStatusPinKey);
         if(status_pin == nullptr){
             // 帧里的弃用标记可以让 Status 引脚不可见，这里必须防御，否则解引用空指针。
             AGV_LOG_ERROR("Status pin is missing or deprecated, tool:{}", name_);
@@ -212,37 +212,37 @@ namespace agv::core {
         return true;
     }
 
-    const OutputPin* Tool::getOutputPin(const PinKey &key) const
+    const SourcePin* Tool::getSourcePin(const PinKey &key) const
     {
-        const auto it = output_pins_.find(key);
-        if(it == output_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        const auto it = source_pins_.find(key);
+        if(it == source_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
             return nullptr;
         }
         return it->second.get();
     }
 
-    const InputPin* Tool::getInputPin(const PinKey &key) const
+    const SinkPin* Tool::getSinkPin(const PinKey &key) const
     {
-        const auto it = input_pins_.find(key);
-        if(it == input_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        const auto it = sink_pins_.find(key);
+        if(it == sink_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
             return nullptr;
         }
         return it->second.get();
     }
 
-    OutputPin* Tool::getOutputPin(const PinKey &key)
+    SourcePin* Tool::getSourcePin(const PinKey &key)
     {
-        const auto it = output_pins_.find(key);
-        if(it == output_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        const auto it = source_pins_.find(key);
+        if(it == source_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
             return nullptr;
         }
         return it->second.get();
     }
 
-    InputPin* Tool::getInputPin(const PinKey &key) 
+    SinkPin* Tool::getSinkPin(const PinKey &key) 
     {
-        const auto it = input_pins_.find(key);
-        if(it == input_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        const auto it = sink_pins_.find(key);
+        if(it == sink_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
             return nullptr;
         }
         return it->second.get();
@@ -250,56 +250,56 @@ namespace agv::core {
 
     bool Tool::checkPinDataCompatible() const
     {
-        for(const auto& kv : input_pins_){
+        for(const auto& kv : sink_pins_){
             const auto* input_pin = kv.second.get();
             if(input_pin == nullptr || input_pin->optional() || input_pin->desc().deprecated){
                 continue;
             }
-            const auto& produce_info = input_pin->produceInfo();
-            if(produce_info.isNull()){
-                AGV_LOG_WARN("No producer bind at input pin:{}", kv.first);
+            const auto& source_ref = input_pin->sourceRef();
+            if(source_ref.isNull()){
+                AGV_LOG_WARN("No source bind at input pin:{}", kv.first);
                 return false;
             }
-            const auto& output_spec = produce_info.pin->desc().spec;
+            const auto& output_spec = source_ref.pin->desc().spec;
             if(!input_pin->desc().spec.compatibleWith(output_spec)){
-                AGV_LOG_WARN("Producer pin's data spec is not compatible with consumer pin's:{}", kv.first);
+                AGV_LOG_WARN("Producer pin's data spec is not compatible with sink pin's:{}", kv.first);
                 return false;
             }
         }
         return true;
     }
 
-    void Tool::addInputPin(const PinKey& key, InputPinSPtr pin)
+    void Tool::addSinkPin(const PinKey& key, SinkPinSPtr pin)
     {
         if(layout_sealed_){
             AGV_LOG_ERROR("Pin layout is sealed, cannot add input pin:{} , tool:{}", key, name_);
             return;
         }
-        if(pin != nullptr && input_pins_.find(key) == input_pins_.end()){
+        if(pin != nullptr && sink_pins_.find(key) == sink_pins_.end()){
             pin->mutableDesc().owner = this;
-            input_pins_[key] = std::move(pin);
+            sink_pins_[key] = std::move(pin);
             if(auto* process = joinedProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
         }
     }
 
-    void Tool::addOutputPin(const PinKey& key, OutputPinSPtr pin)
+    void Tool::addSourcePin(const PinKey& key, SourcePinSPtr pin)
     {
         if(layout_sealed_){
             AGV_LOG_ERROR("Pin layout is sealed, cannot add output pin:{} , tool:{}", key, name_);
             return;
         }
-        if(pin != nullptr && output_pins_.find(key) == output_pins_.end()){
+        if(pin != nullptr && source_pins_.find(key) == source_pins_.end()){
             pin->mutableDesc().owner = this;
-            output_pins_[key] = std::move(pin);
+            source_pins_[key] = std::move(pin);
             if(auto* process = joinedProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
         }
     }
 
-    bool Tool::declareInputPins(std::span<const PinDecl> pins)
+    bool Tool::declareSinkPins(std::span<const PinDecl> pins)
     {
         if(layout_sealed_){
             AGV_LOG_ERROR("Pin layout is sealed, cannot declare input pins, tool:{}", name_);
@@ -311,26 +311,29 @@ namespace agv::core {
                 AGV_LOG_ERROR("Empty input pin key, tool:{}", name_);
                 return false;
             }
-            if(!batch.insert(decl.key).second || input_pins_.find(decl.key) != input_pins_.end()){
+            if(!batch.insert(decl.key).second || sink_pins_.find(decl.key) != sink_pins_.end()){
                 AGV_LOG_ERROR("Duplicate input pin:{} , tool:{}", decl.key, name_);
                 return false;
             }
-            if(output_pins_.find(decl.key) != output_pins_.end()){
+            if(source_pins_.find(decl.key) != source_pins_.end()){
                 AGV_LOG_ERROR("Input pin:{} conflicts with an output pin, tool:{}", decl.key, name_);
                 return false;
             }
         }
         // 整批校验通过后再写入，避免留下半批布局。
         for(const auto& decl : pins){
-            auto pin = std::make_shared<InputPin>(decl.spec, decl.optional);
+            auto pin = std::make_shared<SinkPin>(decl.spec, decl.optional);
             pin->mutableDesc().alias = decl.alias;
             pin->mutableDesc().deprecated = decl.deprecated;
-            addInputPin(decl.key, std::move(pin));
+            if(!decl.default_value.isNull()){
+                pin->setDefaultValue(decl.default_value);
+            }
+            addSinkPin(decl.key, std::move(pin));
         }
         return true;
     }
 
-    bool Tool::declareOutputPins(std::span<const PinDecl> pins)
+    bool Tool::declareSourcePins(std::span<const PinDecl> pins)
     {
         if(layout_sealed_){
             AGV_LOG_ERROR("Pin layout is sealed, cannot declare output pins, tool:{}", name_);
@@ -342,32 +345,32 @@ namespace agv::core {
                 AGV_LOG_ERROR("Empty output pin key, tool:{}", name_);
                 return false;
             }
-            if(!batch.insert(decl.key).second || output_pins_.find(decl.key) != output_pins_.end()){
+            if(!batch.insert(decl.key).second || source_pins_.find(decl.key) != source_pins_.end()){
                 AGV_LOG_ERROR("Duplicate output pin:{} , tool:{}", decl.key, name_);
                 return false;
             }
-            if(input_pins_.find(decl.key) != input_pins_.end()){
+            if(sink_pins_.find(decl.key) != sink_pins_.end()){
                 AGV_LOG_ERROR("Output pin:{} conflicts with an input pin, tool:{}", decl.key, name_);
                 return false;
             }
         }
         for(const auto& decl : pins){
-            auto pin = std::make_shared<OutputPin>(decl.spec);
+            auto pin = std::make_shared<SourcePin>(decl.spec);
             pin->mutableDesc().alias = decl.alias;
             pin->mutableDesc().deprecated = decl.deprecated;
-            addOutputPin(decl.key, std::move(pin));
+            addSourcePin(decl.key, std::move(pin));
         }
         return true;
     }
 
-    bool Tool::declareInputPins(std::initializer_list<PinDecl> pins)
+    bool Tool::declareSinkPins(std::initializer_list<PinDecl> pins)
     {
-        return declareInputPins(std::span<const PinDecl>(pins.begin(), pins.size()));
+        return declareSinkPins(std::span<const PinDecl>(pins.begin(), pins.size()));
     }
 
-    bool Tool::declareOutputPins(std::initializer_list<PinDecl> pins)
+    bool Tool::declareSourcePins(std::initializer_list<PinDecl> pins)
     {
-        return declareOutputPins(std::span<const PinDecl>(pins.begin(), pins.size()));
+        return declareSourcePins(std::span<const PinDecl>(pins.begin(), pins.size()));
     }
 
     void Tool::sealPinLayout()

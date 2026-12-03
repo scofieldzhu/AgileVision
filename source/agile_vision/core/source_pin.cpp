@@ -26,43 +26,43 @@
  *   SOFTWARE.
  */
  
-#include "output_pin.h"
+#include "source_pin.h"
 #include <algorithm>
 
 namespace agv::core {
 
-    OutputPin::OutputPin(const DataSpec& ds)
+    SourcePin::SourcePin(const DataSpec& ds)
         : desc_(ds),
         data_buffer_(ds)
     {
     }
 
-    OutputPin::~OutputPin()
+    SourcePin::~SourcePin()
     {
     }
 
-    void OutputPin::attach(InputPin* consumer)
+    void SourcePin::attach(SinkPin* sink)
     {
-        if(consumer == nullptr){
+        if(sink == nullptr){
             return;
         }
-        if(std::find(consumers_.begin(), consumers_.end(), consumer) == consumers_.end()){
-            consumers_.push_back(consumer);
+        if(std::find(sinks_.begin(), sinks_.end(), sink) == sinks_.end()){
+            sinks_.push_back(sink);
         }
     }
 
-    void OutputPin::detach(InputPin* consumer)
+    void SourcePin::detach(SinkPin* sink)
     {
-        if(consumer == nullptr){
+        if(sink == nullptr){
             return;
         }
-        auto it = std::remove(consumers_.begin(), consumers_.end(), consumer);
-        consumers_.erase(it, consumers_.end());
+        auto it = std::remove(sinks_.begin(), sinks_.end(), sink);
+        sinks_.erase(it, sinks_.end());
     }
 
-    void OutputPin::detachAll()
+    void SourcePin::detachAll()
     {
-        consumers_.clear();
+        sinks_.clear();
     }
 
 }

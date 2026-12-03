@@ -39,7 +39,7 @@ namespace agv::stdtool {
         :Tool(iid)
     {
         autoCreateProcesManager();
-        declareInputPins({{"ReferenceString", DataSpec::SingleString(), "Reference string"}});
+        declareSinkPins({{"ReferenceString", DataSpec::SingleString(), "Reference string"}});
         declareProperty(kProcessIIDList, DataSpec::DynamicArray(DataType::kString));
         declareProperty(kTriggerStringList, DataSpec::DynamicArray(DataType::kString));
         declareProperty(kTriggerModeList, DataSpec::DynamicArray(DataType::kInt));
@@ -58,9 +58,9 @@ namespace agv::stdtool {
     {
         // 子过程经 ProcessRunner 执行，作用域由当前执行线程继承（与本 scope 相同）。
         (void)scope;
-        const auto* reference_pin = getInputPin("ReferenceString");
-        if(reference_pin == nullptr || reference_pin->produceInfo().isNull()){
-            AGV_LOG_ERROR("No producer bound at input pin:ReferenceString");
+        const auto* reference_pin = getSinkPin("ReferenceString");
+        if(reference_pin == nullptr || reference_pin->sourceRef().isNull()){
+            AGV_LOG_ERROR("No source bound at input pin:ReferenceString");
             return false;
         }
         const auto process_iid_list = propertyStrings(kProcessIIDList);
@@ -71,7 +71,7 @@ namespace agv::stdtool {
                 process_iid_list.size(), trigger_string_list.size(), trigger_mode_size);
             return false;
         }
-        const char* trigger_value = reference_pin->produceInfo().pin->dataBuffer().getStringValue();
+        const char* trigger_value = reference_pin->sourceRef().pin->dataBuffer().getStringValue();
         const String cur_trigger_string = trigger_value != nullptr ? trigger_value : "";
         for(size_t i = 0; i < trigger_string_list.size(); ++i){
             const String& cur_string = trigger_string_list[i];

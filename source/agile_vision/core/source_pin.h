@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: input_pin.h
+ *   File: source_pin.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -26,32 +26,35 @@
  *   SOFTWARE.
  */
  
-#ifndef __agile_vision_core_input_pin_h__
-#define __agile_vision_core_input_pin_h__
+#ifndef __agile_vision_core_output_pin_h__
+#define __agile_vision_core_output_pin_h__
 
+#include <vector>
 #include "agile_vision/core/pin_desc.h"
-#include "agile_vision/core/produce_info.h"
+#include "agile_vision/core/data_buffer.h"
 
 namespace agv::core {
 
-    /// @brief 数据输入端口：只负责引用上游 OutputPin，本身不存储数据缓冲。
-    class AGV_CORE_API InputPin
+    /// @brief 数据输出端口：持有数据缓冲，并登记引用自己的下游输入引脚。
+    class AGV_CORE_API SourcePin
     {
     public:
-        void bind(const ProduceInfo& pi);
-        void unbind();
-        const ProduceInfo& produceInfo()const{ return produce_info_; }
-        bool optional()const{ return optional_; }
-        void setOptional(bool s){ optional_ = s; }
+        DataBuffer& mutableDataBuffer(){ return data_buffer_; }
+        const DataBuffer& dataBuffer()const{ return data_buffer_; }
+        /// @brief 登记消费者，重复登记被忽略；消费者生命周期由所属 Tool 保证。
+        void attach(SinkPin* sink);
+        void detach(SinkPin* sink);
+        void detachAll();
+        const std::vector<SinkPin*>& sinks()const{ return sinks_; }
         const PinDesc& desc()const{ return desc_; }
         PinDesc& mutableDesc(){ return desc_; }
-        explicit InputPin(const DataSpec& ds, bool optional = false);
-        ~InputPin();
+        explicit SourcePin(const DataSpec& ds);
+        ~SourcePin();
 
     private:
         PinDesc desc_;
-        bool optional_ = false;
-        ProduceInfo produce_info_;
+        DataBuffer data_buffer_;
+        std::vector<SinkPin*> sinks_; // 非拥有，指向下游 SinkPin
     };
 
 }

@@ -97,8 +97,8 @@ namespace agv::core {
     using ProcedurePtr = Procedure*;
     using ConstProcedurePtr = const Procedure*;
 
-    class OutputPin;
-    class InputPin;
+    class SourcePin;
+    class SinkPin;
     class ToolProperty;
     class Engine;
 
