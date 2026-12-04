@@ -48,7 +48,7 @@
 
 | Pin | 数据缓冲 | 上游引用 | 下游登记 | 持久化 |
 | --- | --- | --- | --- | --- |
-| `SinkPin` | 引用 + 可选 `DataBuffer fallback_` | `SourceRef source_ref_` | — | 仅元数据（spec/alias/optional/deprecated） |
+| `SinkPin` | 引用 + 可选 `DataBuffer fallback_` | `SourcePin* source_` + `PinKey source_key_` | — | 仅元数据（spec/alias/optional/deprecated） |
 | `SourcePin` | `DataBuffer data_buffer_`（运行时值） | — | `vector<SinkPin*> sinks_` | 仅元数据；**数据缓冲不落盘** |
 
 - 两者**互不继承**，公共描述（`DataSpec`、别名、弃用标记、所属工具）由组合的 `PinDesc` 提供，统一经 `pin->desc()` 读取。
@@ -58,7 +58,7 @@
 
 ## 5.4 连接建立流程
 
-连接入口：`Tool::connect(const PinKey& sink_key, const SourceRef& pi)`。
+连接入口：`Tool::connect(const PinKey& sink_key, SourcePin* source)`（传 nullptr 断开）。
 
 1. 通过 `getSinkPin(sink_key)` 找到目标 SinkPin（不存在则报错返回 false）。
 2. 若已绑定旧 source，先 `detach` 从旧 SourcePin 的 `sinks_` 摘除本 Pin。
@@ -66,7 +66,7 @@
 4. 否则 `bind(pi)` 建立 SinkPin → SourcePin 引用。
 5. 在 `pi.pin` 侧 `attach(sink_pin)` 登记消费者。
 
-数据交换方式：下游工具在 `requestOutputData(scope)` 中经 `getSinkPin(key)->dataBuffer()` 读取生效数据缓冲（已绑定读上游、未绑定读 fallback；需"必须绑定"时仍可检查 `sourceRef()`），`SourceRef::data_location` 指明取输出数组第几个元素。写入侧由 `SourcePin::mutableDataBuffer()` 提供。
+数据交换方式：下游工具在 `requestOutputData(scope)` 中经 `getSinkPin(key)->dataBuffer()` 读取生效数据缓冲（已绑定读上游、未绑定读 fallback；需"必须绑定"时仍可检查 `source()`）。写入侧由 `SourcePin::mutableDataBuffer()` 提供。
 
 ## 5.5 类型兼容校验
 
@@ -83,7 +83,7 @@
 | 接口 | 说明 |
 | --- | --- |
 | `addTool(tool)` / `existTool(tool)` | 增删查顶点 |
-| `makeRelationship(linkage)` | 按 ToolLinkage 添加 source → sink 的弧，弧上携带 pin key 与 data_location |
+| `makeRelationship(linkage)` | 按 ToolLinkage 添加 source → sink 的弧，弧上携带 source/sink pin key |
 | `breakRelationship(linkage)` | 删除弧 |
 | `getToolRelationships(tool, produce_links, consume_links)` | 分别取出该工具的全部出弧（产出）与入弧（消费） |
 | `checkCycle()` | 转发 `DirectedGraph::checkCycle()`，DFS 判环，用于检测数据流回路 |
@@ -118,11 +118,11 @@
 ```
 Tool A                            Tool B
   SourcePin("Result")              SinkPin("Source")
-   ├─ DataBuffer[0..n]  <──sourceRef.pin──┐
+   ├─ DataBuffer[0..n]  <──source_ ─────┐
    └─ sinks()  ─────────attach─────────┘
-                          data_location = 元素下标
+                          source_key = "Result"
 ```
 
 - 上游写：`A.getSourcePin("Result")->mutableDataBuffer().setXxxValue(...)`。
 - 下游读：`B.getSinkPin("Source")->dataBuffer().getXxxValue(loc)`（fallback 见上）。
-- 断开：`connect(key, SourceRef{})`，会同时清理双向引用。
+- 断开：`connect(key, nullptr)`，会同时清理双向引用。

@@ -23,7 +23,7 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`connect`、`getSinkPin/getSourcePin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareSinkPins/declareSourcePins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
+| `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`connect(sink_key, SourcePin*)`、`getSinkPin/getSourcePin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareSinkPins/declareSourcePins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
 | `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`、`createTool(clsid, iid)`、`getToolAbiVersion`、`getToolLayoutVersion`、`unloadToolFile`、`unloadAll` |
 | `StringProcessTool` | `stdtool/string_process_tool.h` | 继承 Tool，字符串触发器 |
 | `WaitProcessTool` | `stdtool/wait_process_tool.h` | 继承 Tool，等待异步过程 |
@@ -33,13 +33,12 @@
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
 | `PinDesc` | `core/pin_desc.h` | 值对象 `spec/alias/deprecated/owner`，由三类引脚组合持有（无继承、无虚函数） |
-| `SinkPin` | `core/sink_pin.h` | `bind/unbind`、`sourceRef`、`optional`、`setDefaultValue`、`hasFallback`、`dataBuffer`、`desc` |
+| `SinkPin` | `core/sink_pin.h` | `bind(SourcePin*, PinKey)/unbind`、`source/sourceKey`、`optional`、`setDefaultValue`、`hasFallback`、`dataBuffer`、`desc` |
 | `SourcePin` | `core/source_pin.h` | `mutableDataBuffer/dataBuffer`、`attach/detach/sinks`、`desc` |
 | `PropertyDesc` / `ToolProperty` | `core/property.h` | 属性描述（spec/alias）与值容器；由 Tool 声明，不参与数据流连接 |
 | `DataSpec` | `core/data_spec.h` | `Single*/StaticArray/DynamicArray`、`compatibleWith`、`isStaticArray/isDynamicArray` |
 | `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`resize`、`valueSize`、`lastModifyTime` |
-| `SourceRef` | `core/source_ref.h` | `pin`、`data_location`、`isNull`、`operator bool` |
-| `ToolLinkage` | `core/tool_linkage.h` | `source`、`source_key`、`data_location`、`sink`、`sink_key`、`isValid` |
+| `ToolLinkage` | `core/tool_linkage.h` | `source`、`source_key`、`sink`、`sink_key`、`isValid` |
 
 ## 持久化
 
@@ -90,11 +89,11 @@ process->appendTool(tool);
 // 设置工具属性（属性由工具自身声明；未声明时返回 false）
 tool->setPropertyString("ImagePath", "ImageCalib.bmp");
 
-// 连接 Pin：下游 SinkPin 绑定上游 SourcePin
-agv::core::SourceRef pi{upstreamSourcePin, 0};   // data_location = 0
-downstreamTool->connect("Source", pi);
+// 连接 Pin：下游 SinkPin 绑定上游 SourcePin；传 nullptr 断开
+tool->connect("in", upstreamSourcePin);
+tool->connect("in", nullptr);
 
 // 异步提交与等待
-auto wid = engine.commit(process, [](agv::core::wkid_t id){ /* done */ });
+auto wid = engine.commit(process, [](agv::core::WkId id){ /* done */ });
 auto result = engine.wait(wid, std::chrono::milliseconds(2000));
 ```

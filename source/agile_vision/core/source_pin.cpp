@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: output_pin.cpp
+ *   File: source_pin.cpp
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -27,6 +27,7 @@
  */
  
 #include "source_pin.h"
+#include "sink_pin.h"
 #include <algorithm>
 
 namespace agv::core {
@@ -39,6 +40,15 @@ namespace agv::core {
 
     SourcePin::~SourcePin()
     {
+        // 上游先销毁时，清掉下游 SinkPin 里的悬垂引用。
+        // 先搬走列表：unbind() 内部会回调 detach(this)，直接遍历会被修改。
+        auto sinks = std::move(sinks_);
+        sinks_.clear();
+        for(auto* sink : sinks){
+            if(sink != nullptr){
+                sink->unbind();
+            }
+        }
     }
 
     void SourcePin::attach(SinkPin* sink)

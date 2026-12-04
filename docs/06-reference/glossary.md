@@ -22,8 +22,7 @@
 | --- | --- |
 | `DataSpec` | 引脚数据规格：主类型 + 子类型 + 数组长度（0=动态） |
 | `DataBuffer` | 按 DataSpec 存储实际数据的缓冲，Pin 间共享 |
-| `SourceRef` | 上游引用：`SourcePin* pin` + `data_location`（数组元素下标） |
-| `ToolLinkage` | 高层连接三元组：source → sink + 各自 pin key + data_location |
+| `ToolLinkage` | 高层连接三元组：source → sink + 各自 pin key |
 | Proxy | geometry 模块的序列化代理（Vec/Dict/Combine/Element/ArrayX） |
 | `Ref` 参数 | Proxy 模板的 bool 参数：false=拥有数据，true=引用宿主成员 |
 | `loadBytes` | 反序列化接口，返回已消费字节数，失败返回 0 |

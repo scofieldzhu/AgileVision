@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: input_pin.cpp
+ *   File: sink_pin.cpp
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -41,16 +41,35 @@ namespace agv::core {
 
     SinkPin::~SinkPin()
     {
+        // 归属 Tool 先于上游销毁时，必须把自己从上游的反向索引里摘掉。
+        if(source_ != nullptr){
+            source_->detach(this);
+        }
     }
 
-    void SinkPin::bind(const SourceRef& pi)
+    void SinkPin::bind(SourcePin* source, const PinKey& source_key)
     {
-        source_ref_ = pi;
+        if(source_ == source){
+            source_key_ = source_key;
+            return;
+        }
+        if(source_ != nullptr){
+            source_->detach(this);
+        }
+        source_ = source;
+        source_key_ = source_key;
+        if(source_ != nullptr){
+            source_->attach(this);
+        }
     }
 
     void SinkPin::unbind()
     {
-        source_ref_.pin = nullptr;
+        if(source_ != nullptr){
+            source_->detach(this);
+        }
+        source_ = nullptr;
+        source_key_.clear();
     }
 
     void SinkPin::setDefaultValue(const PropertyValue& v)
@@ -75,8 +94,8 @@ namespace agv::core {
 
     const DataBuffer& SinkPin::dataBuffer() const
     {
-        if(source_ref_){
-            return source_ref_.pin->dataBuffer();
+        if(source_ != nullptr){
+            return source_->dataBuffer();
         }
         return fallback_;
     }

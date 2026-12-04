@@ -38,7 +38,6 @@ namespace agv::core {
         bool isValid()const{ return source && !source_key.empty() && sink && !sink_key.empty(); }
         ConstToolPtr source = nullptr;
         PinKey source_key;
-        unsigned int data_location = 0;
         ConstToolPtr sink = nullptr;
         PinKey sink_key;
     };

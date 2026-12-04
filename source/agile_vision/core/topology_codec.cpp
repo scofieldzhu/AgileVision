@@ -245,7 +245,6 @@ namespace agv::core {
             detail::WriteString(payload, linkage.sink_key);
             detail::WriteString(payload, linkage.source != nullptr ? linkage.source->iid() : std::string());
             detail::WriteString(payload, linkage.source_key);
-            detail::WriteU32(payload, linkage.data_location);
         }
         // 属性段：v2 起属性与引脚分表；v1 旧帧没有该段，属性写在旧的属性引脚记录里。
         detail::WriteU32(payload, detail::kPropertySegmentMagic);
@@ -466,10 +465,7 @@ namespace agv::core {
                     AGV_LOG_ERROR("Produce pin:{} of tool:{} not found!", binding.source_key, binding.source_iid);
                     return 0;
                 }
-                SourceRef pi;
-                pi.pin = const_cast<SourcePin*>(output);
-                pi.data_location = binding.data_location;
-                if(!new_tools[i]->connect(binding.sink_key, pi)){
+                if(!new_tools[i]->connect(binding.sink_key, const_cast<SourcePin*>(output))){
                     return 0;
                 }
             }
@@ -624,8 +620,12 @@ namespace agv::core {
             if(!detail::ReadString(cur, left, binding.source_key)){
                 return 0;
             }
-            if(!detail::ReadU32(cur, left, binding.data_location)){
-                return 0;
+            // v3 及更早的链接记录尾部还有 data_location（从未被消费），读取后丢弃。
+            if(frame_version <= 3){
+                uint32_t legacy_data_location = 0;
+                if(!detail::ReadU32(cur, left, legacy_data_location)){
+                    return 0;
+                }
             }
             if(bindings != nullptr){
                 bindings->push_back(std::move(binding));

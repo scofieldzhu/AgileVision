@@ -34,7 +34,6 @@
 #include "agile_vision/core/procedure.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/process_runner.h"
-#include "agile_vision/core/source_ref.h"
 #include "agile_vision/core/relationship_network.h"
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/solution.h"
@@ -287,11 +286,11 @@ namespace {
         procedure.mutableRoot()->appendTool(tool_b);
         // B 的输出回连 B 的输入形成自环，用于验证环检测。
         tool_b->addTestSourcePin("self_out", std::make_shared<agv::core::SourcePin>(spec));
-        agv::core::SourceRef self_pi;
-        self_pi.pin = tool_b->sourcePin("self_out");
+        agv::core::SourcePin* self_pi;
+        self_pi = tool_b->sourcePin("self_out");
         Check(tool_b->connect("in", self_pi), "Self loop connection established");
         Check(procedure.checkDataflowCycle(), "Procedure detects dataflow cycle");
-        tool_b->connect("in", agv::core::SourceRef{});
+        tool_b->connect("in", nullptr);
         Check(!procedure.checkDataflowCycle(), "Procedure passes acyclic dataflow");
     }
 
@@ -307,11 +306,11 @@ namespace {
         tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
         tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         tool_c->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        agv::core::SourceRef a_to_b;
-        a_to_b.pin = tool_a->sourcePin("out");
+        agv::core::SourcePin* a_to_b;
+        a_to_b = tool_a->sourcePin("out");
         Check(tool_b->connect("in", a_to_b), "A->B connection for topo test");
-        agv::core::SourceRef b_to_c;
-        b_to_c.pin = tool_b->sourcePin("out");
+        agv::core::SourcePin* b_to_c;
+        b_to_c = tool_b->sourcePin("out");
         Check(tool_c->connect("in", b_to_c), "B->C connection for topo test");
 
         agv::core::Process proc("topo_root");
@@ -349,11 +348,11 @@ namespace {
             tool->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
             tool->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         }
-        agv::core::SourceRef a_to_b;
-        a_to_b.pin = tool_a->sourcePin("out");
+        agv::core::SourcePin* a_to_b;
+        a_to_b = tool_a->sourcePin("out");
         tool_b->connect("in", a_to_b);
-        agv::core::SourceRef b_to_a;
-        b_to_a.pin = tool_b->sourcePin("out");
+        agv::core::SourcePin* b_to_a;
+        b_to_a = tool_b->sourcePin("out");
         tool_a->connect("in", b_to_a);
         agv::core::Process proc("cyc_root");
         proc.appendTool(tool_a);
@@ -455,11 +454,11 @@ namespace {
         tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
         tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         tool_c->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        agv::core::SourceRef a_to_b;
-        a_to_b.pin = tool_a->sourcePin("out");
+        agv::core::SourcePin* a_to_b;
+        a_to_b = tool_a->sourcePin("out");
         tool_b->connect("in", a_to_b);
-        agv::core::SourceRef b_to_c;
-        b_to_c.pin = tool_b->sourcePin("out");
+        agv::core::SourcePin* b_to_c;
+        b_to_c = tool_b->sourcePin("out");
         tool_c->connect("in", b_to_c);
 
         std::vector<std::string> order;
@@ -506,8 +505,8 @@ namespace {
         tool_a->declareTestProperty("count", spec);
         tool_a->setPropertyInt("count", 42);
         tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        agv::core::SourceRef pi;
-        pi.pin = tool_a->sourcePin("out");
+        agv::core::SourcePin* pi;
+        pi = tool_a->sourcePin("out");
         Check(tool_b->connect("in", pi), "Pin connection before serialization");
 
         agv::core::Process src("ser_root");
@@ -546,7 +545,7 @@ namespace {
 
         auto* test_b = dynamic_cast<TestTool*>(rebuilt_b);
         const auto* rebound_pin = test_b != nullptr ? test_b->sinkPin("in") : nullptr;
-        const auto* source_pin = rebound_pin != nullptr ? rebound_pin->sourceRef().pin : nullptr;
+        const auto* source_pin = rebound_pin != nullptr ? rebound_pin->source() : nullptr;
         Check(source_pin != nullptr, "Input pin rebound to source after load");
         // 断言失败时不要解引用空指针，否则后续用例会被崩溃掩盖。
         Check(
@@ -839,18 +838,17 @@ namespace {
         agv::stdtool::ConditionProcessTool condition("condition");
         condition.getMutableProcessManager()->appendProcess(then_process);
         condition.getMutableProcessManager()->appendProcess(else_process);
-        auto source = std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleInt());
-        source->mutableDataBuffer().setIntValue(1);
-        agv::core::SourceRef pi;
-        pi.pin = source.get();
-        Check(condition.connect(agv::stdtool::ConditionProcessTool::kCondition, pi), "Condition pin bound");
+        // 连接必须指向某个工具拥有的源引脚，key 才能被唯一确定。
+        auto producer = std::make_shared<TestTool>("condition-source", true);
+        producer->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(condition.connect(agv::stdtool::ConditionProcessTool::kCondition, producer->sourcePin("out")), "Condition pin bound");
         auto scope = MakeTestScope();
         Check(condition.run(scope), "Condition true runs Then");
         Check(*then_counter == 1 && *else_counter == 0, "Then branch selected");
-        source->mutableDataBuffer().setIntValue(0);
+        producer->sourcePin("out")->mutableDataBuffer().setIntValue(0);
         Check(condition.run(scope), "Condition false runs Else");
         Check(*then_counter == 1 && *else_counter == 1, "Else branch selected");
-        condition.connect(agv::stdtool::ConditionProcessTool::kCondition, agv::core::SourceRef());
+        condition.connect(agv::stdtool::ConditionProcessTool::kCondition, nullptr);
     }
 
     void TestDefaultRunUsesTopologicalOrder()
@@ -864,8 +862,8 @@ namespace {
         sink->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         source->setOrderLog(&order, &order_mutex);
         sink->setOrderLog(&order, &order_mutex);
-        agv::core::SourceRef pi;
-        pi.pin = source->sourcePin("out");
+        agv::core::SourcePin* pi;
+        pi = source->sourcePin("out");
         Check(sink->connect("in", pi), "Reverse-order graph connection established");
         agv::core::Process process("topo-default");
         process.appendTool(sink); // 故意先入列消费者
@@ -904,11 +902,11 @@ namespace {
         tool_a->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
         tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        agv::core::SourceRef pa;
-        pa.pin = tool_a->sourcePin("out");
+        agv::core::SourcePin* pa;
+        pa = tool_a->sourcePin("out");
         Check(tool_b->connect("in", pa), "Cycle edge b<-a established");
-        agv::core::SourceRef pb;
-        pb.pin = tool_b->sourcePin("out");
+        agv::core::SourcePin* pb;
+        pb = tool_b->sourcePin("out");
         Check(tool_a->connect("in", pb), "Cycle edge a<-b established");
         agv::core::Process process("cycle-default");
         process.appendTool(tool_a);
@@ -934,8 +932,8 @@ namespace {
         process.appendTool(source);
         Check(process.run(), "First run without connection executes");
         Check(order == std::vector<std::string>({"early_sink", "late_source"}), "No dependency keeps configuration order");
-        agv::core::SourceRef pi;
-        pi.pin = source->sourcePin("out");
+        agv::core::SourcePin* pi;
+        pi = source->sourcePin("out");
         Check(sink->connect("in", pi), "Connection added after first run");
         order.clear();
         Check(process.run(), "Second run after topology change executes");
@@ -951,11 +949,11 @@ namespace {
         tool_a->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
         tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        agv::core::SourceRef pa;
-        pa.pin = tool_a->sourcePin("out");
+        agv::core::SourcePin* pa;
+        pa = tool_a->sourcePin("out");
         tool_b->connect("in", pa);
-        agv::core::SourceRef pb;
-        pb.pin = tool_b->sourcePin("out");
+        agv::core::SourcePin* pb;
+        pb = tool_b->sourcePin("out");
         tool_a->connect("in", pb);
         agv::core::Process process("configured-order");
         process.appendTool(tool_a);
@@ -1060,11 +1058,11 @@ namespace {
         tool_a->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
         tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        agv::core::SourceRef pa;
-        pa.pin = tool_a->sourcePin("out");
+        agv::core::SourcePin* pa;
+        pa = tool_a->sourcePin("out");
         tool_b->connect("in", pa);
-        agv::core::SourceRef pb;
-        pb.pin = tool_b->sourcePin("out");
+        agv::core::SourcePin* pb;
+        pb = tool_b->sourcePin("out");
         tool_a->connect("in", pb);
         procedure.mutableRoot()->appendTool(tool_a);
         procedure.mutableRoot()->appendTool(tool_b);
@@ -1116,9 +1114,9 @@ namespace {
 
         agv::core::SourcePin source(agv::core::DataSpec::SingleInt());
         source.mutableDataBuffer().setIntValue(7);
-        agv::core::SourceRef pi;
-        pi.pin = &source;
-        pin.bind(pi);
+        agv::core::SourcePin* pi;
+        pi = &source;
+        pin.bind(pi, "out");
         Check(pin.dataBuffer().getIntValue(0).value_or(-1) == 7, "Bound input reads the source, not the fallback");
     }
 

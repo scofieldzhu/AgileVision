@@ -93,11 +93,11 @@ namespace agv::core {
             in_degree[tool->iid()] = 0;
         }
         for(const auto* tool : vertex_tools_){
-            ToolLinkageList consume_links;
-            getToolRelationships(tool, nullptr, &consume_links);
+            ToolLinkageList sink_links;
+            getToolRelationships(tool, nullptr, &sink_links);
             const auto it = in_degree.find(tool->iid());
             if(it != in_degree.end()){
-                it->second = consume_links.size();
+                it->second = sink_links.size();
             }
         }
         std::queue<std::string> ready;
@@ -141,11 +141,11 @@ namespace agv::core {
             in_degree[tool->iid()] = 0;
         }
         for(const auto* tool : vertex_tools_){
-            ToolLinkageList consume_links;
-            getToolRelationships(tool, nullptr, &consume_links);
+            ToolLinkageList sink_links;
+            getToolRelationships(tool, nullptr, &sink_links);
             auto it = in_degree.find(tool->iid());
             if(it != in_degree.end()){
-                it->second = consume_links.size();
+                it->second = sink_links.size();
             }
         }
         std::vector<std::string> ready;
@@ -222,7 +222,6 @@ namespace agv::core {
         }
         ArcData ad;
         ad.source_key = linkage.source_key;
-        ad.data_location = linkage.data_location;
         ad.sink_key = linkage.sink_key;
         dg_.addArc(linkage.source->iid(), linkage.sink->iid(), ad);
     }
@@ -245,7 +244,7 @@ namespace agv::core {
                 ToolLinkage tl;
                 tl.source = t;
                 tl.source_key = out_arc_info.data.source_key;
-                tl.data_location = out_arc_info.data.data_location;
+
                 VertexData vd;
                 dg_.getVertexData(out_arc_info.target_vertex, vd);
                 tl.sink = vd.t;
@@ -260,7 +259,7 @@ namespace agv::core {
                 dg_.getVertexData(in_arc_info.source_vertex, vd);
                 tl.source = vd.t;
                 tl.source_key = in_arc_info.data.source_key;
-                tl.data_location = in_arc_info.data.data_location;
+
                 tl.sink = t;
                 tl.sink_key = in_arc_info.data.sink_key;
                 sink_links->push_back(std::move(tl));

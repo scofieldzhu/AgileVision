@@ -93,6 +93,8 @@
 
 - 第 31 组（source/sink 统一命名）：把方向味的 `InputPin/OutputPin` 改为职责味的 `SinkPin/SourcePin`，`ProduceInfo` 改为 `SourceRef`；连接与依赖图词汇从 produce/consume 收敛为 source/sink：`Tool::setPinConnection` → `connect`、`collectPinLinkages` → `collectLinks`、`consumers()` → `sinks()`、`ToolLinkage{producer, produce_pin_key, consumer, consume_pin_key}` → `{source, source_key, sink, sink_key}`、`getInputPin/getOutputPin/addInputPin/addOutputPin/declareInputPins/declareOutputPins` → `getSinkPin/getSourcePin/addSinkPin/addSourcePin/declareSinkPins/declareSourcePins`，对应文件 `input_pin → sink_pin`、`output_pin → source_pin`、`produce_info → source_ref`。纯改名不动布局/虚表，`kToolLayoutVersion` 保持 v4；旧插件因符号名变更需重编。Protobuf 契约 `pbInputPin/pbOutputPin/pbProduceInfo` 暂未同步改名（package 仍是占位、与 C++ 模型本就脱节）。Release/Debug 双配置构建与测试通过。
 
+- 第 32 组（移除 SourceRef POD，改用 SourcePin* + PinKey）：删除 `source_ref.h`/`SourceRef`；`SinkPin` 直接持有 `SourcePin* source_` 与 `PinKey source_key_`，`bind(SourcePin*, const PinKey&)`、`source()/sourceKey()/dataBuffer()`；`Tool::connect(sink_key, SourcePin*)` 通过源引脚所属 Tool 反查 key（Pin 布局封闭后映射稳定），`collectLinks` 不再扫描源工具；`ToolLinkage`/`PinBinding`/`ArcData` 去掉从未被任何工具消费的 `data_location`。拓扑帧升到 **v4**：绑定表变为 `[sink_key][source_iid][source_key]`，读取端对 v1–v3 仍消费并丢弃尾部 `data_location`。未归属任何工具的源引脚会被 `connect` 拒绝（key 无法唯一确定）。SinkPin 成员变化使 `kToolLayoutVersion` 升到 5，旧插件需重编。Protobuf 契约 `pbProduceInfo.data_location` 暂未同步（package 仍是占位）。Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

@@ -55,7 +55,6 @@ namespace agv::core {
         std::string sink_key;
         std::string source_iid;
         std::string source_key;
-        uint32_t data_location = 0;
     };
 
     /// @brief 子类在构造期一次性声明一个 Pin：key + 规格 + 显示名 + 标记。
@@ -85,7 +84,8 @@ namespace agv::core {
         /// @brief 兼容门面：编解码实现位于 TopologyCodec，领域对象不再认识帧格式。
         virtual ByteBuffer serializeToBytes()const;
         virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
-        bool connect(const PinKey& sink_key, const SourceRef& pi);
+        /// @brief 把 sink 绑定到上游源引脚；source 为 nullptr 时解除绑定。
+        bool connect(const PinKey& sink_key, SourcePin* source);
         ToolLinkageList collectLinks()const;
         /// @brief 反射本工具全部 Pin 规格，供 UI 自动生成配置界面。
         std::vector<PinMetadata> pinMetadata()const;

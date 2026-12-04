@@ -63,11 +63,11 @@
 
 ### 6.4.2 拓扑帧格式
 
-所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=3`，读取端接受 `[1, 3]` 区间：v1 把属性写在引脚记录里，v2 属性独立成段但引脚记录仍保留载荷槽，v3 起引脚记录只含元数据（**引脚数据是瞬时值，不落盘**）。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
+所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=4`，读取端接受 `[1, 4]` 区间：v1 把属性写在引脚记录里，v2 属性独立成段但引脚记录仍保留载荷槽，v3 起引脚记录只含元数据，v4 起绑定表去掉从未被消费的 `data_location`（**引脚数据是瞬时值，不落盘**）。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
 
 - 字符串与字节段：`[uint32 长度][字节]`，长度超过 64 MiB 或超出剩余缓冲区即判为畸形。
 - 工具帧的 Pin 表（只含输入/输出）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8]`。v1/v2 帧在该记录末尾还带一个 `[载荷字节段]`（v2 恒空，v1 用它存属性值），读取端按帧版本决定是否读它；v3 起彻底移除。
-- 工具帧的绑定表：`[sink_key][source_iid][source_key][data_location:uint32]`，由所属 Process 在全部工具重建后统一调用 `connect` 重连。
+- 工具帧的绑定表：`[sink_key][source_iid][source_key]`，由所属 Process 在全部工具重建后统一调用 `connect` 重连。v3 及更早的记录尾部还有一个 `data_location:uint32`，读取端按帧版本消费后丢弃。
 - 工具帧尾部的可选属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。v2 恒写（可为 0 条），v1 旧帧没有此段。
 - 工具帧尾部的可选子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`。
 - 尾部段按 magic 循环解析：遇到 PRPS 读属性、遇到 PCGM 读子过程，未知 magic 判为畸形，因此段顺序无关且便于后续追加新段。

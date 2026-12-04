@@ -68,8 +68,8 @@ namespace agv::stdtool {
                 break;
             }
             const auto* condition_pin = getSinkPin(kWhileCondition);
-            if(condition_pin != nullptr && !condition_pin->sourceRef().isNull()){
-                const auto condition = condition_pin->sourceRef().pin->dataBuffer().getIntValue(0);
+            if(condition_pin != nullptr && condition_pin->source() != nullptr){
+                const auto condition = condition_pin->dataBuffer().getIntValue(0);
                 if(!condition.has_value() || condition.value() == 0){
                     break;
                 }

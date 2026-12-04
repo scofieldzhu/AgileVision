@@ -120,28 +120,40 @@ namespace agv::core {
         return TopologyCodec::Read(buffer, size, *this, nullptr);
     }
 
-    bool Tool::connect(const PinKey &sink_key, const SourceRef &pi)
+    bool Tool::connect(const PinKey &sink_key, SourcePin* source)
     {
         sealPinLayout();
-        auto sink_pin = getSinkPin(sink_key);
+        auto* sink_pin = getSinkPin(sink_key);
         if(sink_pin == nullptr){
-            AGV_LOG_ERROR("No such consume key:{} exists!", sink_key);
+            AGV_LOG_ERROR("No such sink key:{} exists!", sink_key);
             return false;
         }
-        const auto& old_info = sink_pin->sourceRef();
-        if(old_info){
-            old_info.pin->detach(sink_pin);
-        }
         sink_pin->unbind();
-        if(pi.isNull()){ //disconnect pin relationship.
+        if(source == nullptr){ // disconnect pin relationship.
             if(auto* process = joinedProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
             return true;
         }
-        sink_pin->bind(pi);
-        // 在生产者的输出引脚上登记消费者引脚，而非生产者自身
-        pi.pin->attach(sink_pin);
+        // 源引脚必须归属于某个工具，key 才能被唯一确定（Pin 布局封闭后映射稳定）。
+        Tool* owner = source->desc().owner;
+        PinKey source_key;
+        bool found = false;
+        if(owner != nullptr){
+            for(const auto& kv : owner->source_pins_){
+                if(kv.second.get() == source){
+                    source_key = kv.first;
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if(!found){
+            AGV_LOG_ERROR("Source pin is not registered by any tool, sink:{}", sink_key);
+            return false;
+        }
+        // 绑定与反向登记由 SinkPin 自己维护，避免两处状态不一致。
+        sink_pin->bind(source, source_key);
         if(auto* process = joinedProcess(); process != nullptr){
             process->invalidateExecutionPlan();
         }
@@ -156,22 +168,15 @@ namespace agv::core {
             if(input == nullptr || input->desc().deprecated){
                 continue;
             }
-            const auto& ref = input->sourceRef();
-            ConstToolPtr source = ref.isNull() ? nullptr : ref.pin->desc().owner;
-            if(source == nullptr){
+            const auto* source_pin = input->source();
+            if(source_pin == nullptr){
                 continue;
             }
             ToolLinkage linkage;
             linkage.sink = this;
             linkage.sink_key = kv.first;
-            linkage.data_location = ref.data_location;
-            linkage.source = source;
-            for(const auto& source_kv : source->source_pins_){
-                if(source_kv.second.get() == ref.pin){
-                    linkage.source_key = source_kv.first;
-                    break;
-                }
-            }
+            linkage.source = source_pin->desc().owner;
+            linkage.source_key = input->sourceKey();
             linkages.push_back(std::move(linkage));
         }
         return linkages;
@@ -251,18 +256,18 @@ namespace agv::core {
     bool Tool::checkPinDataCompatible() const
     {
         for(const auto& kv : sink_pins_){
-            const auto* input_pin = kv.second.get();
-            if(input_pin == nullptr || input_pin->optional() || input_pin->desc().deprecated){
+            const auto* sink_pin = kv.second.get();
+            if(sink_pin == nullptr || sink_pin->optional() || sink_pin->desc().deprecated){
                 continue;
             }
-            const auto& source_ref = input_pin->sourceRef();
-            if(source_ref.isNull()){
-                AGV_LOG_WARN("No source bind at input pin:{}", kv.first);
+            const auto* source_pin = sink_pin->source();
+            if(source_pin == nullptr){
+                AGV_LOG_WARN("No source bound at sink pin:{}", kv.first);
                 return false;
             }
-            const auto& output_spec = source_ref.pin->desc().spec;
-            if(!input_pin->desc().spec.compatibleWith(output_spec)){
-                AGV_LOG_WARN("Producer pin's data spec is not compatible with sink pin's:{}", kv.first);
+            const auto& source_spec = source_pin->desc().spec;
+            if(!sink_pin->desc().spec.compatibleWith(source_spec)){
+                AGV_LOG_WARN("Source pin's data spec is not compatible with sink pin's:{}", kv.first);
                 return false;
             }
         }

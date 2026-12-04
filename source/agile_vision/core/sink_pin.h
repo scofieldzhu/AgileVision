@@ -26,12 +26,11 @@
  *   SOFTWARE.
  */
  
-#ifndef __agile_vision_core_input_pin_h__
-#define __agile_vision_core_input_pin_h__
+#ifndef __agile_vision_core_sink_pin_h__
+#define __agile_vision_core_sink_pin_h__
 
 #include "agile_vision/core/data_buffer.h"
 #include "agile_vision/core/pin_desc.h"
-#include "agile_vision/core/source_ref.h"
 #include "agile_vision/core/property.h"
 
 namespace agv::core {
@@ -40,16 +39,18 @@ namespace agv::core {
     class AGV_CORE_API SinkPin
     {
     public:
-        void bind(const SourceRef& pi);
+        /// @brief 绑定上游源引脚与其在源工具中的 key；传 nullptr 表示解除绑定。
+        void bind(SourcePin* source, const PinKey& source_key);
         void unbind();
-        const SourceRef& sourceRef()const{ return source_ref_; }
+        SourcePin* source()const{ return source_; }
+        const PinKey& sourceKey()const{ return source_key_; }
         bool optional()const{ return optional_; }
         void setOptional(bool s){ optional_ = s; }
         /// @brief 安装 fallback 默认值（仅定长标量）；已绑定时不生效。
         void setDefaultValue(const PropertyValue& v);
         bool hasFallback()const{ return has_fallback_; }
         /// @brief 有值可读：已绑定或安装了 fallback。
-        bool hasValue()const{ return static_cast<bool>(source_ref_) || has_fallback_; }
+        bool hasValue()const{ return source_ != nullptr || has_fallback_; }
         /// @brief 生效数据缓冲：已绑定读上游，未绑定读 fallback。
         const DataBuffer& dataBuffer()const;
         const PinDesc& desc()const{ return desc_; }
@@ -61,7 +62,8 @@ namespace agv::core {
         PinDesc desc_;
         bool optional_ = false;
         bool has_fallback_ = false;
-        SourceRef source_ref_;
+        SourcePin* source_ = nullptr; // 非拥有：源引脚归属其所在 Tool
+        PinKey source_key_;           // 源引脚在源工具中的 key，供连接表/持久化使用
         DataBuffer fallback_;
     };
 

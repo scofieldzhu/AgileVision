@@ -26,8 +26,8 @@
  *   SOFTWARE.
  */
  
-#ifndef __agile_vision_core_output_pin_h__
-#define __agile_vision_core_output_pin_h__
+#ifndef __agile_vision_core_source_pin_h__
+#define __agile_vision_core_source_pin_h__
 
 #include <vector>
 #include "agile_vision/core/pin_desc.h"
@@ -35,13 +35,13 @@
 
 namespace agv::core {
 
-    /// @brief 数据输出端口：持有数据缓冲，并登记引用自己的下游输入引脚。
+    /// @brief 数据源端口：持有数据缓冲，并登记引用自己的下游 SinkPin。
     class AGV_CORE_API SourcePin
     {
     public:
         DataBuffer& mutableDataBuffer(){ return data_buffer_; }
         const DataBuffer& dataBuffer()const{ return data_buffer_; }
-        /// @brief 登记消费者，重复登记被忽略；消费者生命周期由所属 Tool 保证。
+        /// @brief 登记 SinkPin，重复登记被忽略；归属与生命周期由 SinkPin 所属 Tool 保证。
         void attach(SinkPin* sink);
         void detach(SinkPin* sink);
         void detachAll();
@@ -54,7 +54,7 @@ namespace agv::core {
     private:
         PinDesc desc_;
         DataBuffer data_buffer_;
-        std::vector<SinkPin*> sinks_; // 非拥有，指向下游 SinkPin
+        std::vector<SinkPin*> sinks_; // 非拥有反向索引：所有权在 SinkPin 所属 Tool
     };
 
 }

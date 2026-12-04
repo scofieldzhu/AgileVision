@@ -68,7 +68,7 @@
 
 若需调整 Pin 连接机制：
 
-1. 连接入口是 `Tool::connect(sink_key, SourceRef)`，需保证 SinkPin→SourcePin 引用与 SourcePin 侧 `sinks_` 登记双向一致。
+1. 连接入口是 `Tool::connect(sink_key, SourcePin*)`（传 nullptr 断开），绑定与 SourcePin 侧 `sinks_` 登记由 SinkPin 内部维护，外部不要手工 attach/detach。
 2. 类型校验在 `Tool::checkPinDataCompatible()`，依赖 `DataSpec::compatibleWith()` 的三字段全等规则。
 3. 若启用 `RelationshipNetwork` 图联动，需在连接建立/断开时同步 `makeRelationship/breakRelationship`，并用 `checkCycle()` 防止数据流成环。
 4. 图网络与 Pin 连接已联动：`RelationshipNetwork::buildFrom()` 在流程执行前从 Pin 连接即时派生依赖图，图仅作只读校验/调度分析，Pin 直连仍是唯一运行时真相源，不要维护第二份连接状态。

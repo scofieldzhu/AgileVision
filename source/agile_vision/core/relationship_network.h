@@ -58,7 +58,6 @@ namespace agv::core {
         };
         struct ArcData{
             String source_key;
-            unsigned int data_location = 0;
             String sink_key;
         };
         using DGType = agv::DirectedGraph<VertexData, ArcData, std::string>;

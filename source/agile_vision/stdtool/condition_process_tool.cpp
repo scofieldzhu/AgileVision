@@ -54,11 +54,11 @@ namespace agv::stdtool {
     bool ConditionProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
         const auto* condition_pin = getSinkPin(kCondition);
-        if(condition_pin == nullptr || condition_pin->sourceRef().isNull()){
+        if(condition_pin == nullptr || condition_pin->source() == nullptr){
             AGV_LOG_ERROR("Condition tool:{} has no bound Condition pin", name());
             return false;
         }
-        const auto condition = condition_pin->sourceRef().pin->dataBuffer().getIntValue(0);
+        const auto condition = condition_pin->dataBuffer().getIntValue(0);
         if(!condition.has_value()){
             AGV_LOG_ERROR("Condition tool:{} reads an empty condition value", name());
             return false;
