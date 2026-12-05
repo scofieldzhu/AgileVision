@@ -114,8 +114,10 @@ namespace agv::core {
         void setName(const String& str);
         const auto& name()const{ return name_; }
         virtual std::string getClsGuid()const = 0;
-        ProcessPtr joinedProcess(){ return joined_process_; }
-        ConstProcessPtr joinedProcess()const { return joined_process_; }
+        /// @brief 所属 Process（非拥有）：由 Process::appendTool/removeTool 维护，
+        /// 控制流工具借此按 iid 解析所在进程的子过程，Pin 变更也用它失效父进程执行计划。
+        ProcessPtr hostProcess(){ return host_process_; }
+        ConstProcessPtr hostProcess()const { return host_process_; }
         virtual Tool* clone()const;
         /// @brief 封闭 Pin 布局：ToolFactory 在实例构造完成后调用，工具首次运行/连接时也会自动封闭。
         /// 封闭后 declareSinkPins/declareSourcePins/addSinkPin/addSourcePin 一律拒绝，重复调用幂等。
@@ -159,7 +161,7 @@ namespace agv::core {
         friend class TopologyCodec;
         using ToolPropertyUPtr = std::unique_ptr<ToolProperty>;
         using PropertyDict = std::map<PinKey, ToolPropertyUPtr>;
-        void setJoinedProcess(ProcessPtr p);
+        void setHostProcess(ProcessPtr p);
         ToolProperty* findProperty(const PinKey& key);
         const ToolProperty* findProperty(const PinKey& key)const;
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);
@@ -172,7 +174,7 @@ namespace agv::core {
         PropertyDict properties_;
         PropertyValidator property_validator_;
         PropertyChangedHandler property_changed_handler_;
-        ProcessPtr joined_process_ = nullptr;
+        ProcessPtr host_process_ = nullptr;
         bool layout_sealed_ = false;
     };
 

@@ -567,7 +567,7 @@ namespace {
     protected:
         bool requestOutputData(agv::core::ExecutionScope&) override
         {
-            auto* process = joinedProcess();
+            auto* process = hostProcess();
             if(engine_ != nullptr && process != nullptr){
                 engine_->cancel(process->lastWorkId(), true);
                 cancelled_self = true;

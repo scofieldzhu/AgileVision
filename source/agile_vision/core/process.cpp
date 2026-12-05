@@ -400,7 +400,7 @@ namespace agv::core {
     {
         if(t && !existsTool(t.get())){
             tools_.push_back(t);
-            t->setJoinedProcess(this);
+            t->setHostProcess(this);
             invalidateExecutionPlan();
         }
     }
@@ -409,7 +409,7 @@ namespace agv::core {
     {
         if(t && !existsTool(t.get())){
             tools_.insert(pos, t);
-            t->setJoinedProcess(this);
+            t->setHostProcess(this);
             invalidateExecutionPlan();
         }
     }
@@ -442,7 +442,7 @@ namespace agv::core {
     {
         auto it = findTool(t);
         if(it != end()){
-            t->setJoinedProcess(nullptr);
+            t->setHostProcess(nullptr);
             tools_.erase(it);
             invalidateExecutionPlan();
         }        
@@ -452,7 +452,7 @@ namespace agv::core {
     {
         if(pos != end()){
             auto t = *pos;
-            t->setJoinedProcess(nullptr);
+            t->setHostProcess(nullptr);
             tools_.erase(pos);
             invalidateExecutionPlan();
         }
@@ -462,7 +462,7 @@ namespace agv::core {
     {
         if(pos != end()){
             auto t = *pos;
-            t->setJoinedProcess(nullptr);
+            t->setHostProcess(nullptr);
             tools_.erase(pos);
         }
     }

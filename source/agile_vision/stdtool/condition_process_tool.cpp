@@ -65,7 +65,7 @@ namespace agv::stdtool {
             return false;
         }
         const bool take_then = condition.value() != 0;
-        auto* host = joinedProcess();
+        auto* host = hostProcess();
         ProcessPtr target = nullptr;
         if(host != nullptr){
             String iid;

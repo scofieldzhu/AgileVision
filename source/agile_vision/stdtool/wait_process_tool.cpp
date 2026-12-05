@@ -55,19 +55,19 @@ namespace agv::stdtool {
             AGV_LOG_WARN("No any process iid list bind!");
             return true;
         }
-        auto joined_process = joinedProcess();
-        if(joined_process == nullptr){
-            AGV_LOG_ERROR("This tool doesn't join any process at all!");
+        auto host = hostProcess();
+        if(host == nullptr){
+            AGV_LOG_ERROR("This tool has no host process!");
             return false;
         }
-        if(std::find(iid_str_list.begin(), iid_str_list.end(), joined_process->iid()) != iid_str_list.end()){
+        if(std::find(iid_str_list.begin(), iid_str_list.end(), host->iid()) != iid_str_list.end()){
             AGV_LOG_ERROR("Process iid list contain self!");
             return false;
         }
         const float timeout = propertyFloat(kMaxWaitTimeSeconds).value_or(2.0f);
         const auto timeout_ms = std::chrono::milliseconds(static_cast<int>(timeout * 1000));
         for(const auto& iid_str : iid_str_list){
-            auto cur_process = ProcessRunner::findChild(joined_process, iid_str);
+            auto cur_process = ProcessRunner::findChild(host, iid_str);
             if(cur_process == nullptr){
                 AGV_LOG_ERROR("Invalid process iid:{}", iid_str);
                 return false;

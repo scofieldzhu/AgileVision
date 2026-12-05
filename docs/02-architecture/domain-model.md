@@ -42,7 +42,7 @@ Solution  ──unique_ptr──> Engine
 - `Solution` 独占 `Engine` 与所有 `Procedure`（`unique_ptr`），禁止拷贝。
 - `Procedure` 以 `shared_ptr` 持有根 `Process`，根的 `iid` 与 Procedure 相同。
 - `Process` 以 `shared_ptr` 持有 `Tool` 列表与子 `Process` 列表；`Tool` 以 `shared_ptr` 持有各 Pin，不再持有子图容器。
-- `Process` 的 `parent_process_` 与 Tool 的 `joined_process_` 均为**非拥有反向指针**。
+- `Process` 的 `parent_process_` 与 Tool 的 `host_process_` 均为**非拥有反向指针**（前者指父 Process，后者指所属 Process）。
 
 ## 3.3 Solution（方案）
 
@@ -74,9 +74,9 @@ Solution  ──unique_ptr──> Engine
 | 项 | 内容 |
 | --- | --- |
 | 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessList child_processes_`、`Process* parent_process_` |
-| 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `joined_process_` |
+| 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `host_process_` |
 | 执行 | `run()`（无参）自建本地 scope 后走 `run(scope)`；后者在 `run_mutex_` 内编译执行计划、按稳定拓扑序调用 `Tool::run(scope)`，失败不短路；每轮检查 `interrupt_` 与 scope 取消状态 |
-| 层级寻址 | `findChildProcess`（递归）、`getRootProcess` 沿 `manager_->owner()->joinedProcess()` 回溯根 |
+| 层级寻址 | `findChildProcess`（递归，沿 `child_processes_` 下钻）、`getRootProcess` 沿 `parent_process_` 回溯根 |
 | 持久化 | 组合 iid、alias 与各 Tool 字节流 |
 
 ## 3.6 Tool（工具）
@@ -89,9 +89,9 @@ Solution  ──unique_ptr──> Engine
 | 纯虚接口 | `getClsGuid()`（类 GUID）、`requestOutputData(ExecutionScope&)`（派生类实现算法并产出数据） |
 | 布局封闭 | 端口在构造期声明，`sealPinLayout()` 后不可增删；拓扑帧只能校验/更新已声明端口的元数据，出现未声明端口即拒绝加载 |
 | 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
-| 公共接口 | `run()`、`connect(sink_key, SourcePin*)`、`getSourcePin/getSinkPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`joinedProcess` |
+| 公共接口 | `run()`、`connect(sink_key, SourcePin*)`、`getSourcePin/getSinkPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`hostProcess`（所属 Process） |
 | 保护接口 | `declareSinkPins/declareSourcePins`（构造期一次性声明）、`declareProperty`、`checkPinDataCompatible`；`addSinkPin/addSourcePin` 仅作为声明实现 |
-| 关键成员 | `string iid_`、`String name_`、`SinkPinDict sink_pins_`、`SourcePinDict source_pins_`、`PropertyDict properties_`、`ProcessPtr joined_process_` |
+| 关键成员 | `string iid_`、`String name_`、`SinkPinDict sink_pins_`、`SourcePinDict source_pins_`、`PropertyDict properties_`、`ProcessPtr host_process_` |
 
 `run(scope)` 流程：作用域已取消/超时（置 2 并跳过）→ Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData(scope)`（失败置 3）→ 返回成功。
 

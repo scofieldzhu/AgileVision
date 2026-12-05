@@ -67,9 +67,9 @@ namespace agv::core {
     {
     }
 
-    void Tool::setJoinedProcess(ProcessPtr p)
+    void Tool::setHostProcess(ProcessPtr p)
     {
-        joined_process_ = p;
+        host_process_ = p;
     }
 
     std::vector<PinMetadata> Tool::pinMetadata() const
@@ -130,7 +130,7 @@ namespace agv::core {
         }
         sink_pin->unbind();
         if(source == nullptr){ // disconnect pin relationship.
-            if(auto* process = joinedProcess(); process != nullptr){
+            if(auto* process = hostProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
             return true;
@@ -154,7 +154,7 @@ namespace agv::core {
         }
         // 绑定与反向登记由 SinkPin 自己维护，避免两处状态不一致。
         sink_pin->bind(source, source_key);
-        if(auto* process = joinedProcess(); process != nullptr){
+        if(auto* process = hostProcess(); process != nullptr){
             process->invalidateExecutionPlan();
         }
         return true;
@@ -283,7 +283,7 @@ namespace agv::core {
         if(pin != nullptr && sink_pins_.find(key) == sink_pins_.end()){
             pin->mutableDesc().owner = this;
             sink_pins_[key] = std::move(pin);
-            if(auto* process = joinedProcess(); process != nullptr){
+            if(auto* process = hostProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
         }
@@ -298,7 +298,7 @@ namespace agv::core {
         if(pin != nullptr && source_pins_.find(key) == source_pins_.end()){
             pin->mutableDesc().owner = this;
             source_pins_[key] = std::move(pin);
-            if(auto* process = joinedProcess(); process != nullptr){
+            if(auto* process = hostProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
         }

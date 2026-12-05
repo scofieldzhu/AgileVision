@@ -76,12 +76,12 @@ namespace agv::stdtool {
             if(cur_string == cur_trigger_string){
                 const std::string process_iid = process_iid_list[i];
                 const int trigger_mode = propertyInt(kTriggerModeList, i).value_or(0);
-                auto process = joinedProcess()->findMutableChildProcess(process_iid, false);
+                auto process = hostProcess()->findMutableChildProcess(process_iid, false);
                 if(process == nullptr){
                     AGV_LOG_ERROR("No process object exists with iid:{}", process_iid);
                     return false;
                 }
-                auto host = joinedProcess();
+                auto host = hostProcess();
                 if(trigger_mode){ // sync mode
                     if(!ProcessRunner::runSync(process, scope)){
                         AGV_LOG_ERROR("Sync run process:{} failed!", process->alias());

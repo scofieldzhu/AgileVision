@@ -55,7 +55,7 @@ namespace agv::stdtool {
 
     bool LoopProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        auto* host = joinedProcess();
+        auto* host = hostProcess();
         const auto body_iid = propertyString(kProcessIID).value_or(String());
         if(host == nullptr || body_iid.empty()){
             AGV_LOG_ERROR("Loop tool:{} has no child process iid configured", name());
