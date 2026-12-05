@@ -94,7 +94,7 @@ namespace agv::core {
     {
         std::string key;
         PinDirection direction = PinDirection::kIn;
-        DataType data_type = DataType::kUnk;
+        DataType data_type = kInvalidDataType;
         unsigned int subtype = 0;
         unsigned int array_size = 1;
         std::string alias;
@@ -106,7 +106,7 @@ namespace agv::core {
     struct PropertyMetadata
     {
         std::string key;
-        DataType data_type = DataType::kUnk;
+        DataType data_type = kInvalidDataType;
         unsigned int subtype = 0;
         unsigned int array_size = 1;
         std::string alias;

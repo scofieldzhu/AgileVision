@@ -85,6 +85,8 @@ namespace agv::core {
             fallback_.setStringValue(v.string_value.c_str());
         }else if(v.type == DataType::kBytes && desc_.spec.major_type == DataType::kBytes && !v.bytes_value.empty()){
             fallback_.setBytesValue(v.bytes_value.data(), v.bytes_value.size());
+        }else if(v.type == DataType::kBool && desc_.spec.major_type == DataType::kBool){
+            fallback_.setBoolValue(v.bool_value);
         }else{
             AGV_LOG_WARN("Input pin fallback type mismatches its spec");
             return;

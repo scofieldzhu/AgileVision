@@ -137,12 +137,12 @@ classDiagram
         }
         class DataType {
             <<enumeration>>
-            kUnk
             kInt
             kFloat
             kString
             kBytes
             kImage
+            kBool
         }
         class DataBuffer {
             -DataSpec ds_

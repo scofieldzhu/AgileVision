@@ -1508,6 +1508,19 @@ namespace {
         );
     }
 
+    void TestDataBufferBoolRoundTrip()
+    {
+        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kBool, 2));
+        buf.setBoolValue(true, 0);
+        buf.setBoolValue(false, 1);
+        auto bytes = buf.serializeToBytes();
+        agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kBool, 2));
+        const auto used = restored.loadBytes(bytes.data(), bytes.size());
+        const bool first = restored.getBoolValue(0).value_or(false);
+        const bool second = restored.getBoolValue(1).value_or(true);
+        Check(used == bytes.size() && first && !second, "DataBuffer bool payload round-trips");
+    }
+
     void TestGlobalVariablePortableFrame()
     {
         agv::core::GlobalVariable var(agv::core::GlobalVariable::DT_INT);
@@ -1541,6 +1554,7 @@ namespace {
         c_pins[0].optional = 1;
         c_pins[1].key = "out";
         c_pins[1].pin_type = static_cast<int32_t>(agv::core::PinDirection::kOut);
+        c_pins[1].data_type = static_cast<int32_t>(agv::core::DataType::kInt);
 
         agv::core::ToolMetaC c_meta;
         c_meta.abi_version = agv::core::kToolAbiCurrent;
@@ -1563,6 +1577,10 @@ namespace {
         c_pins[0].pin_type = 2;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects non-direction pin type");
         c_pins[0].pin_type = static_cast<int32_t>(agv::core::PinDirection::kIn);
+        // 非法/未赋值的数据类型必须被拒绝（0 为 kInvalidDataType）。
+        c_pins[0].data_type = 0;
+        Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects invalid data type");
+        c_pins[0].data_type = static_cast<int32_t>(agv::core::DataType::kFloat);
 
         // v3：属性清单同样立即拷贝，并带独立上限与空指针校验。
         agv::core::PropertyMetaC c_props[1] = {};
@@ -1819,6 +1837,7 @@ int main()
     TestDictProxyNestedFrameRoundTrip();
     TestDataBufferPortablePayload();
     TestDataBufferImageMetadataOnly();
+    TestDataBufferBoolRoundTrip();
     TestGlobalVariablePortableFrame();
     TestChildProcessTreeRoundTrip();
     TestChildProcessTreeDepthLimit();

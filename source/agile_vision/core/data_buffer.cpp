@@ -78,7 +78,7 @@ namespace agv::core {
                     float v = 0.0f;
                     std::memcpy(&v, raw, sizeof(v));
                     agv::detail::WriteScalar(fundamental_payload, v);
-                }else{
+                }else if(ds_.major_type == DataType::kImage){
                     ImageData img{};
                     std::memcpy(&img, raw, sizeof(img));
                     agv::detail::WriteU8(fundamental_payload, img.type);
@@ -87,6 +87,10 @@ namespace agv::core {
                     agv::detail::WriteU32(fundamental_payload, img.width);
                     agv::detail::WriteU32(fundamental_payload, img.height);
                     agv::detail::WriteU32(fundamental_payload, img.size);
+                }else if(ds_.major_type == DataType::kBool){
+                    bool flag = false;
+                    std::memcpy(&flag, raw, sizeof(flag));
+                    agv::detail::WriteU8(fundamental_payload, flag ? 1 : 0);
                 }
             }
         }
@@ -137,6 +141,8 @@ namespace agv::core {
             encoded_item_size = 4;
         }else if(ds_.major_type == DataType::kImage){
             encoded_item_size = 15;
+        }else if(ds_.major_type == DataType::kBool){
+            encoded_item_size = 1;
         }
         if(encoded_item_size != 0 && fundamental_size % encoded_item_size != 0){
             return 0;
@@ -196,6 +202,16 @@ namespace agv::core {
                 img.height = height;
                 img.size = image_size;
                 std::memcpy(fundamental_bytes_.data() + i * sizeof(img), &img, sizeof(img));
+            }
+        }else if(ds_.major_type == DataType::kBool){
+            fundamental_bytes_.resize(count * sizeof(bool), Byte{0});
+            for(size_t i = 0; i < count; ++i){
+                uint8_t b = 0;
+                if(!agv::detail::ReadU8(fund_cur, fund_left, b)){
+                    return 0;
+                }
+                bool flag = b != 0;
+                std::memcpy(fundamental_bytes_.data() + i * sizeof(flag), &flag, sizeof(flag));
             }
         }
         if(fund_left != 0){
@@ -427,6 +443,54 @@ namespace agv::core {
         return reinterpret_cast<const float*>(fundamental_bytes_.data());
     }
 
+    void DataBuffer::setBoolValue(bool v, size_t idx)
+    {
+        std::unique_lock lk(io_mutex_);
+        if(ds_.major_type != DataType::kBool){
+            AGV_LOG_ERROR("Data buffer is not bool type!");
+            return;
+        }
+        if(idx >= value_size_){
+            AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
+            return;
+        }
+        bool* pvalue = reinterpret_cast<bool*>(fundamental_bytes_.data());
+        *(pvalue + idx) = v;
+        version_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    std::optional<bool> DataBuffer::getBoolValue(size_t idx) const
+    {
+        std::shared_lock lk(io_mutex_);
+        if(ds_.major_type != DataType::kBool){
+            AGV_LOG_ERROR("Data buffer is not bool type!");
+            return std::nullopt;
+        }
+        if(idx >= value_size_){
+            AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
+            return std::nullopt;
+        }
+        const bool* pvalue = reinterpret_cast<const bool*>(fundamental_bytes_.data());
+        return std::optional<bool>(*(pvalue + idx));
+    }
+
+    bool* DataBuffer::getBoolPointer()
+    {
+        return const_cast<bool*>(const_cast<const DataBuffer*>(this)->getBoolPointer());
+    }
+
+    const bool* DataBuffer::getBoolPointer() const
+    {
+        if(ds_.major_type != DataType::kBool){
+            AGV_LOG_ERROR("Data buffer is not bool type!");
+            return nullptr;
+        }
+        if(fundamental_bytes_.empty()){
+            return nullptr;
+        }
+        return reinterpret_cast<const bool*>(fundamental_bytes_.data());
+    }
+
     void DataBuffer::setImageValue(const ImageData& v, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
@@ -637,6 +701,17 @@ namespace agv::core {
         }
         const auto* pvalue = reinterpret_cast<const float*>(fundamental_bytes_.data());
         return std::optional<float>(*(pvalue + idx));
+    }
+
+    std::optional<bool> DataBufferSnapshot::getBoolValue(size_t idx) const
+    {
+        const size_t element_size = sizeof(bool);
+        const size_t required_bytes = (idx + 1) * element_size;
+        if(ds_.major_type != DataType::kBool || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
+            return std::nullopt;
+        }
+        const auto* pvalue = reinterpret_cast<const bool*>(fundamental_bytes_.data());
+        return std::optional<bool>(*(pvalue + idx));
     }
 
     std::optional<ImageData> DataBufferSnapshot::getImageValue(size_t idx) const

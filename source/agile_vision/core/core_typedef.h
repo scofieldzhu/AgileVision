@@ -36,19 +36,28 @@
 
 namespace agv::core {
 
+    /// @brief 引脚/属性数据的主类型。数值 0 表示非法/未赋值，不设具名成员（见 kInvalidDataType）。
     enum class DataType
     {
-        kUnk,
-        kInt,
-        kFloat,
-        kString,
-        kBytes,
-        kImage
+        kInt = 1,
+        kFloat = 2,
+        kString = 3,
+        kBytes = 4,
+        kImage = 5,
+        kBool = 6
     };
+
+    /// @brief 非法/未赋值的数据类型哨兵，用作 DataSpec/PropertyValue/元数据的默认值。
+    constexpr DataType kInvalidDataType = static_cast<DataType>(0);
+
+    inline bool IsValidDataType(DataType t)
+    {
+        return t != kInvalidDataType;
+    }
 
     inline bool IsFundamentalType(DataType t)
     {
-        return t == DataType::kInt || t == DataType::kFloat || t == DataType::kImage;
+        return t == DataType::kInt || t == DataType::kFloat || t == DataType::kImage || t == DataType::kBool;
     }
 
     inline unsigned int GetFundamentalTypeSize(DataType t)
@@ -61,6 +70,9 @@ namespace agv::core {
         }
         if(t == DataType::kImage){
             return sizeof(ImageData);
+        }
+        if(t == DataType::kBool){
+            return sizeof(bool);
         }
         return 0;
     }

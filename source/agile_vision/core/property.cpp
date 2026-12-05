@@ -46,6 +46,14 @@ namespace agv::core {
         return value;
     }
 
+    PropertyValue PropertyValue::Bool(bool v)
+    {
+        PropertyValue value;
+        value.type = DataType::kBool;
+        value.bool_value = v;
+        return value;
+    }
+
     PropertyValue PropertyValue::Str(const String &s)
     {
         PropertyValue value;
@@ -72,6 +80,9 @@ namespace agv::core {
         }
         if(type == DataType::kString){
             return string_value;
+        }
+        if(type == DataType::kBool){
+            return bool_value ? "true" : "false";
         }
         if(type == DataType::kBytes){
             return "<" + std::to_string(bytes_value.size()) + " bytes>";

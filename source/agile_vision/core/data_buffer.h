@@ -50,6 +50,7 @@ namespace agv::core {
         const DataSpec& dataSpec()const{ return ds_; }
         std::optional<int> getIntValue(size_t idx = 0)const;
         std::optional<float> getFloatValue(size_t idx = 0)const;
+        std::optional<bool> getBoolValue(size_t idx = 0)const;
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
         std::optional<std::string> getStringValue(size_t idx = 0)const;
         std::optional<ByteBuffer> getBytesValue(size_t idx = 0)const;
@@ -83,6 +84,10 @@ namespace agv::core {
         std::optional<float> getFloatValue(size_t idx = 0)const;
         float* getFloatPointer();
         const float* getFloatPointer()const;
+        void setBoolValue(bool v, size_t idx = 0);
+        std::optional<bool> getBoolValue(size_t idx = 0)const;
+        bool* getBoolPointer();
+        const bool* getBoolPointer()const;
         void setImageValue(const ImageData& v, size_t idx = 0);
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
         ImageData* getImagePointer();

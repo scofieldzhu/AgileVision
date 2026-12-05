@@ -39,10 +39,10 @@
 
 `core_typedef.h`（`namespace agv::core`）定义：
 
-- `enum class DataType`：`kUnk/kInt/kFloat/kString/kBytes/kImage`。
+- `enum class DataType`：`kInt/kFloat/kString/kBytes/kImage/kBool`（显式数值 1..6，0 为非法位 `kInvalidDataType`）。
 - `enum class PinDirection`：`kIn/kOut`；属性不是引脚，不在此枚举内（帧内记录类型见 `serialization_frame.h` 的 `kPinRecord*`）。
 - `using PinKey = std::string`、`WkId = uint32_t`、`WkIdList`、`kNullId = 0`。
-- `IsFundamentalType(DataType)`、`GetFundamentalTypeSize(DataType)`。
+- `IsValidDataType(DataType)`、`IsFundamentalType(DataType)`、`GetFundamentalTypeSize(DataType)`、`kInvalidDataType`。
 - core 各类的前向声明与指针别名（`ToolSPtr/ToolPtr/ProcessPtr` 等）放在 `agv::core`。
 
 ## 值得关注的实现细节

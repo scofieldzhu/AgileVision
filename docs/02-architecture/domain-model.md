@@ -118,7 +118,7 @@ Solution  ──unique_ptr──> Engine
 
 ## 3.8 数据规格与数据缓冲
 
-**DataSpec**（`struct`）：`DataType major_type`（`kUnk/kInt/kFloat/kString/kBytes/kImage`）、`unsigned int subtype`、`unsigned int arry_size`（0 表示动态长度）。静态工厂 `Single* / StaticArray / DynamicArray`；`compatibleWith()` 要求三个字段**完全相等**。
+**DataSpec**（`struct`）：`DataType major_type`（`kInt/kFloat/kString/kBytes/kImage/kBool`，数值 0 为非法/未赋值）、`unsigned int subtype`（保留字段，必须为 0）、`unsigned int arry_size`（0 表示动态长度）。静态工厂 `Single* / StaticArray / DynamicArray`；`compatibleWith()` 要求三个字段**完全相等**，且任一侧类型非法即判不兼容。
 
 **DataBuffer**：按 DataSpec 存储实际数据。
 - `ByteBuffer fundamental_bytes_`：连续存储 `kInt/kFloat/kImage`。

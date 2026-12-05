@@ -44,6 +44,7 @@ namespace agv::core {
         static DataSpec SingleString(){ return StaticArray(DataType::kString); }
         static DataSpec SingleBytes(){ return StaticArray(DataType::kBytes); }
         static DataSpec SingleImage(){ return StaticArray(DataType::kImage); }
+        static DataSpec SingleBool(){ return StaticArray(DataType::kBool); }
         static DataSpec StaticArray(DataType type, unsigned int fixed_size = 1)
         { 
             assert(fixed_size);
@@ -53,7 +54,7 @@ namespace agv::core {
         bool isStaticArray()const{ return arry_size > 0; }
         bool isDynamicArray()const{ return arry_size == 0; }    
         bool compatibleWith(const DataSpec& ds)const;
-        DataType major_type = DataType::kUnk;
+        DataType major_type = kInvalidDataType;
         unsigned int subtype = 0;
         unsigned int arry_size = 1; // 0 means: size dynamic, other value means fix size
     };

@@ -10,6 +10,7 @@ enum pbDataType
     PB_DT_STRING = 3;
     PB_DT_BYTES = 4;
     PB_DT_IMAGE = 5;
+    PB_DT_BOOL = 6;
 }
 
 message pbDataSpec

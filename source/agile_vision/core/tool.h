@@ -96,10 +96,12 @@ namespace agv::core {
         size_t propertySize(const PinKey& key)const;
         std::optional<int> propertyInt(const PinKey& key, size_t idx = 0)const;
         std::optional<float> propertyFloat(const PinKey& key, size_t idx = 0)const;
+        std::optional<bool> propertyBool(const PinKey& key, size_t idx = 0)const;
         std::optional<String> propertyString(const PinKey& key, size_t idx = 0)const;
         MultiString propertyStrings(const PinKey& key)const;
         bool setPropertyInt(const PinKey& key, int v, size_t idx = 0);
         bool setPropertyFloat(const PinKey& key, float v, size_t idx = 0);
+        bool setPropertyBool(const PinKey& key, bool v, size_t idx = 0);
         bool setPropertyString(const PinKey& key, const String& v, size_t idx = 0);
         bool setPropertyStrings(const PinKey& key, const MultiString& values);
         bool resizeProperty(const PinKey& key, size_t size);
@@ -150,6 +152,7 @@ namespace agv::core {
         /// @brief 带默认值的声明：默认值仅支持定长标量（Single*），且必须与 spec 类型一致。
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, int default_value);
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, float default_value);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, bool default_value);
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const String& default_value);
         /// @brief 安装/替换写入前校验与写入后通知；两个钩子都可为空（默认接受一切、不通知）。
         void setPropertyValidator(PropertyValidator validator);

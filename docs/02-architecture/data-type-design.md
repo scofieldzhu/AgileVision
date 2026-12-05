@@ -1,0 +1,85 @@
+# 数据类型模型设计决策（DataType）
+
+> 本文件固化 `agv::core::DataType` 的取舍结论，作为后续实现的依据。结论以当前源码为准，落地后需与代码同步。
+> 相关源码：`core/core_typedef.h`、`core/data_spec.h`、`core/data_buffer.h/.cpp`、`core/property.h`、`core/tool_metadata.h`、`package/common.proto`。
+
+## 1. 背景
+
+当前 `DataType`（`core_typedef.h`）为：
+
+```
+kUnk, kInt, kFloat, kString, kBytes, kImage
+```
+
+`DataSpec` 另带一个 `unsigned int subtype` 字段。围绕「是否够通用、是否冗余、是否需要新增」的评审，形成以下决策。
+
+## 2. 决策总览
+
+| 编号 | 决策 | 说明 |
+| --- | --- | --- |
+| D1 | **不新增 `kDouble`** | 视觉测量/标定/3D 的数值范围下 `float`(32bit) 精度足够 |
+| D2 | **`subtype` 不用于表达图像格式** | 图像格式（位深/通道/伪彩色/容器）应归属 `ImageData` |
+| D3 | **新增 `kBool`** | 补 PASS/FAIL、条件判定引脚的语义空白 |
+| D4 | **移除 `kUnk`** | 它只是「未初始化」哨兵，不是合法数据类型；改为显式非法位 0 |
+| D5 | **冻结 `subtype`** | 约定其为保留字段（必须为 0），不再作为扩展点 |
+
+最终枚举：
+
+```
+kInt = 1, kFloat = 2, kString = 3, kBytes = 4, kImage = 5, kBool = 6
+```
+
+数值 0 保留为「非法/未赋值」，但不作为具名数据类型枚举成员存在。
+
+## 3. 各决策理由
+
+### D1 不引入 `kDouble`
+
+视觉测量、相机标定、3D 重建的数值量级与精度要求下，`float` 约 7 位有效数字已足够；实测项目极少需要双精度。长链路浮点累积误差、超大世界坐标属于**算法内部**用 `double` 中间量解决的问题，不应让 pin 类型体系背负一个几乎不用的类型。
+
+### D2 `subtype` 不用于图像格式
+
+用 `subtype` 补图像格式有四个结构性缺陷：
+
+1. **像素格式是多维属性**（元素类型 × 通道数 × 位深 × 通道顺序 × 色彩模型 × 调色板），单个 `uint32` 装不下，硬塞只会变成「魔法数字」。
+2. **两个真相源**：`ImageData` 已有 `type/channel/bits`，再在 `DataSpec.subtype` 存一份，必然漂移。
+3. **语义错位**：`subtype` 参与 `compatibleWith()` 三字段全等；一旦表达像素格式，就把「连接只判断是不是图像」和「运行时具体格式」耦合死。
+4. **容器与像素正交**：BMP/PNG/JPEG 是文件容器/编码，不是像素排布，混入同一字段会搅乱两层概念。
+
+**图像格式的正确归属**：
+
+- 像素格式放在 `ImageData`（`type` 元素类型 + `channel` 通道数 + `bits` 位深），已覆盖 24 位 RGB、32 位 BGRA 等常规格式。
+- 伪彩色/索引色若确有需求，应给 `ImageData` 增加 `kind`(direct/indexed) + palette 指针/长度，而不是塞 `subtype`。
+- 容器/编码字节流（BMP/PNG/JPEG 文件）本质是 `kBytes`，不塞 `kImage`。
+
+### D3 新增 `kBool`
+
+视觉流程中大量存在布尔语义：PASS/FAIL、OK/NG、条件判定、开关。当前只能用 `kInt` 0/1 退化表达，丢失类型语义、连接校验退化为「是 int 就能连」。新增 `kBool` 成本低（`fundamental_bytes_` 按 1 字节存储），收益明确。
+
+### D4 移除 `kUnk`
+
+`kUnk` 全库仅出现在 4 处**默认值/判空**：`DataSpec::major_type`、`PropertyValue::type`+isNull()、`PinMetadata/PropertyMetadata::data_type`；没有任何运行时路径用它承载数据。它是「未初始化」哨兵，不是合法数据类型。且当前无任何校验拒绝把 `kUnk` 声明为 pin 类型——`compatibleWith()` 只做全等比较，两个 `kUnk` 反而「兼容」，留了一个「声明了却没类型」的洞。
+
+**处理方式**：
+
+- 枚举中移除 `kUnk` 名字，**保留数值 0** 为非法位，并显式赋值 `kInt=1..kBool=6` 以保持既有数据/协议不漂移。
+- 新增 `constexpr DataType kInvalidDataType = static_cast<DataType>(0)` 与 `IsValidDataType()` 辅助。
+- `DataSpec/PropertyValue/元数据` 的默认值改为 `kInvalidDataType`，判空语义不变。
+- 在 `declareSinkPins/declareSourcePins` 与 `compatibleWith()` 增加非法类型守卫，声明/连接时直接拒绝类型 0。
+
+### D5 冻结 `subtype`
+
+`subtype` 已参与 `DataSpec` 序列化（`Arry3u` 的 3×uint32）、C ABI 元数据与 `pbDataSpec`，删除代价高。结论：**保留字段、约定必须为 0**，不再赋予语义，图像格式全部收敛进 `ImageData`；待后续确无用途再随一次 ABI 升级一并删除。
+
+## 4. 兼容性
+
+- **数值映射**：既有 `kInt..kImage` 仍为 1..5；新增 `kBool=6`。0 仍表示「未赋值/非法」，因此既有帧与 `pbDataType` 的 0..5 语义不变。
+- **帧/ABI**：`DataType` 的 `uint32` 序列化形态不变；`PinMetaC/PropertyMetaC` 的 `data_type` 为 int32，新增值 6 不改变布局，无需升 ABI/帧版本。
+- **Protobuf**：`common.proto` 增加 `PB_DT_BOOL = 6`。
+- **源码级**：移除 `kUnk` 引用，改用 `kInvalidDataType` / `IsValidDataType()`。
+
+## 5. 后续（不在本次范围）
+
+- `ImageData` 的伪彩色/索引色 palette 扩展。
+- `kInt64/kUInt`：仅当时间戳/大计数确有需求再议。
+- `GlobalVariable::DataType`（`DT_BOOLEAN/DT_INT/DT_FLOAT/DT_STRING`）与主 `DataType` 的合并或废弃，单独评估。

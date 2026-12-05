@@ -55,7 +55,11 @@ namespace agv::core {
     }
 
     bool DataSpec::compatibleWith(const DataSpec &ds) const
-    {        
+    {
+        // 非法/未赋值的类型不参与兼容判定，避免两个「无类型」规格互相连通。
+        if(!IsValidDataType(major_type) || !IsValidDataType(ds.major_type)){
+            return false;
+        }
         return ds.major_type == major_type && ds.subtype == subtype && ds.arry_size == arry_size;
     }
 

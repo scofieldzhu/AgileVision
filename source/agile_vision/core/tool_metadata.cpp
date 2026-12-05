@@ -64,6 +64,9 @@ namespace agv::core {
             if(c_pin.pin_type != static_cast<int32_t>(PinDirection::kIn) && c_pin.pin_type != static_cast<int32_t>(PinDirection::kOut)){
                 return false;
             }
+            if(!IsValidDataType(static_cast<DataType>(c_pin.data_type))){
+                return false;
+            }
             PinMetadata pin;
             pin.key = c_pin.key;
             pin.direction = static_cast<PinDirection>(c_pin.pin_type);
@@ -87,6 +90,9 @@ namespace agv::core {
             for(uint32_t i = 0; i < c_meta->property_count; ++i){
                 const auto& c_prop = c_meta->properties[i];
                 if(c_prop.key == nullptr){
+                    return false;
+                }
+                if(!IsValidDataType(static_cast<DataType>(c_prop.data_type))){
                     return false;
                 }
                 PropertyMetadata prop;

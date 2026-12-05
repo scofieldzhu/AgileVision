@@ -6,15 +6,15 @@
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| `major_type` | `DataType` | `kUnk / kInt / kFloat / kString / kBytes / kImage` |
-| `subtype` | `unsigned int` | 子类型，默认 0 |
+| `major_type` | `DataType` | `kInt / kFloat / kString / kBytes / kImage / kBool`（数值 0 为非法/未赋值） |
+| `subtype` | `unsigned int` | 保留字段，约定必须为 0（图像格式归属 `ImageData`，见 [数据类型设计决策](data-type-design.md)） |
 | `arry_size` | `unsigned int` | 元素个数，默认 1；**0 表示动态长度** |
 
 静态工厂：`Single(type)`、`SingleInt/SingleFloat/SingleString/SingleBytes/SingleImage`、`StaticArray(type, fixed_size=1)`、`DynamicArray(type)`；判定 `isStaticArray()` / `isDynamicArray()`。
 
 `compatibleWith(other)` 要求 `major_type`、`subtype`、`arry_size` **三者完全相等**才兼容。这是 Pin 连接时的类型校验依据——注意定长数组长度不同也会判为不兼容。
 
-基础类型判定：`IsFundamentalType(kInt/kFloat/kImage) == true`，它们用连续字节存储；`kString/kBytes` 走逐元素字节表。`GetFundamentalTypeSize()` 分别返回 4/4/`sizeof(ImageData)`。
+基础类型判定：`IsFundamentalType(kInt/kFloat/kImage/kBool) == true`，它们用连续字节存储；`kString/kBytes` 走逐元素字节表。`GetFundamentalTypeSize()` 分别返回 4/4/`sizeof(ImageData)`/`sizeof(bool)`。类型 0（`kInvalidDataType`）不是合法类型。
 
 ## 5.2 数据缓冲 DataBuffer
 

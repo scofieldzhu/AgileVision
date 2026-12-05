@@ -324,6 +324,10 @@ namespace agv::core {
                 AGV_LOG_ERROR("Input pin:{} conflicts with an output pin, tool:{}", decl.key, name_);
                 return false;
             }
+            if(!IsValidDataType(decl.spec.major_type)){
+                AGV_LOG_ERROR("Input pin:{} has invalid data type, tool:{}", decl.key, name_);
+                return false;
+            }
         }
         // 整批校验通过后再写入，避免留下半批布局。
         for(const auto& decl : pins){
@@ -356,6 +360,10 @@ namespace agv::core {
             }
             if(sink_pins_.find(decl.key) != sink_pins_.end()){
                 AGV_LOG_ERROR("Output pin:{} conflicts with an input pin, tool:{}", decl.key, name_);
+                return false;
+            }
+            if(!IsValidDataType(decl.spec.major_type)){
+                AGV_LOG_ERROR("Output pin:{} has invalid data type, tool:{}", decl.key, name_);
                 return false;
             }
         }
@@ -403,6 +411,11 @@ namespace agv::core {
         return declareProperty(key, spec, alias, PropertyValue::Str(default_value));
     }
 
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, bool default_value)
+    {
+        return declareProperty(key, spec, alias, PropertyValue::Bool(default_value));
+    }
+
     bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const PropertyValue &default_value)
     {
         if(key.empty() || properties_.find(key) != properties_.end()){
@@ -426,6 +439,8 @@ namespace agv::core {
                     buffer.setStringValue(default_value.string_value.c_str());
                 }else if(default_value.type == DataType::kBytes && spec.major_type == DataType::kBytes && !default_value.bytes_value.empty()){
                     buffer.setBytesValue(default_value.bytes_value.data(), default_value.bytes_value.size());
+                }else if(default_value.type == DataType::kBool && spec.major_type == DataType::kBool){
+                    buffer.setBoolValue(default_value.bool_value);
                 }else{
                     AGV_LOG_WARN("Property:{} default value type mismatches spec, tool:{}", key, name_);
                 }
@@ -504,6 +519,15 @@ namespace agv::core {
         return property->dataBuffer().getFloatValue(idx);
     }
 
+    std::optional<bool> Tool::propertyBool(const PinKey &key, size_t idx) const
+    {
+        const auto* property = findProperty(key);
+        if(property == nullptr){
+            return std::nullopt;
+        }
+        return property->dataBuffer().getBoolValue(idx);
+    }
+
     std::optional<String> Tool::propertyString(const PinKey &key, size_t idx) const
     {
         const auto* property = findProperty(key);
@@ -559,6 +583,26 @@ namespace agv::core {
             return false;
         }
         property->mutableDataBuffer().setFloatValue(v, idx);
+        notifyPropertyChanged(key);
+        return true;
+    }
+
+    bool Tool::setPropertyBool(const PinKey &key, bool v, size_t idx)
+    {
+        auto* property = findProperty(key);
+        if(property == nullptr || property->desc().spec.major_type != DataType::kBool){
+            AGV_LOG_WARN("Property:{} is not declared as bool, tool:{}", key, name_);
+            return false;
+        }
+        if(idx >= property->dataBuffer().valueSize()){
+            AGV_LOG_ERROR("Property:{} index:{} out of range, size:{}, tool:{}", key, idx, property->dataBuffer().valueSize(), name_);
+            return false;
+        }
+        if(!validatePropertyValue(key, PropertyValue::Bool(v))){
+            AGV_LOG_WARN("Property:{} rejected value:{}, tool:{}", key, v, name_);
+            return false;
+        }
+        property->mutableDataBuffer().setBoolValue(v, idx);
         notifyPropertyChanged(key);
         return true;
     }
@@ -679,6 +723,8 @@ namespace agv::core {
             buffer.setStringValue(default_value.string_value.c_str());
         }else if(default_value.type == DataType::kBytes && property->desc().spec.major_type == DataType::kBytes){
             buffer.setBytesValue(default_value.bytes_value.data(), default_value.bytes_value.size());
+        }else if(default_value.type == DataType::kBool && property->desc().spec.major_type == DataType::kBool){
+            buffer.setBoolValue(default_value.bool_value);
         }else{
             AGV_LOG_WARN("Property:{} default value mismatches declared type, tool:{}", key, name_);
             return false;
