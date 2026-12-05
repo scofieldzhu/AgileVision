@@ -9,7 +9,7 @@
 | `Solution` | `core/solution.h` | `Solution(max_threads)`、`createProcedure(iid)`、`findProcedure`、`removeProcedure`、`run()`、`serializeToBytes/loadBytes` |
 | `Procedure` | `core/procedure.h` | `mutableRoot()/root()`、`run()`、`setActiveRun`、`serializeToBytes/loadBytes` |
 | `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`run()`（稳定拓扑序）、`runInConfiguredOrder()`、`runInParallelLayers(scope)`、`ensureExecutionPlan()`、`invalidateExecutionPlan()`、`lastWorkId()`、`setInterrupt`、`findChildProcess`、`getRootProcess` |
-| `ProcessManager` | `core/process_manager.h` | `appendProcess/insertProcess`、`findProcess(iid, recursive)`、`removeProcess`、`getActiveProcess` |
+| `Process` 子图 | `core/process.h` | `appendChildProcess`、`removeChildProcess`、`findChildProcess(iid, recursive)`、`getActiveChildProcess`、`setActiveChildIid`、`parentProcess` |
 
 ## 执行引擎
 

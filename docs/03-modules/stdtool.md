@@ -13,7 +13,7 @@
 | 项 | 内容 |
 | --- | --- |
 | GUID | `6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF` |
-| 构造 | `autoCreateProcesManager()`；输入 Pin `ReferenceString`（SingleString）；属性 Pin `PK_P_ProcessIIDList`、`PK_P_TriggerStringList`、`PK_P_TriggerModeList`（均为动态数组） |
+| 构造 | 输入 Pin `ReferenceString`（SingleString）；属性 `ProcessIIDList`、`TriggerStringList`、`TriggerModeList`（均为动态数组）；子过程按 `ProcessIIDList` 里的 iid 引用所在 Process 的子图 |
 | 功能 | 读取 `ReferenceString`，与 `TriggerStringList` 逐项匹配；命中后按 `TriggerModeList` 决定以同步（`Engine::syncRunProcess`）或异步（`Engine::commit`，work_id 写回 process 上下文）方式运行 `process_iid_list` 指定流程 |
 | 校验 | 三个列表长度一致性校验，失败记日志 |
 
@@ -48,7 +48,7 @@
 | 输入 | `WhileCondition`（SingleInt，optional）：已绑定时每轮读取，0 退出；未绑定则按次数循环 |
 | 输出 | `IterationIndex`（SingleInt）：实际执行的轮数 |
 | 属性 | `MaxIterations`（SingleInt，默认 100）：同时防止死循环 |
-| 构造 | `autoCreateProcesManager()`，子过程由外部 `appendProcess` 加入，第一个即循环体 |
+| 构造 | `WhileCondition`（可选输入）、`IterationIndex`（输出）、`MaxIterations`、`ProcessIID`（子过程 iid，指向所在 Process 的子图） |
 | 功能 | 每轮为子过程创建独立的 `ExecutionScope`（继承引擎/取消令牌/截止时间，换新的 `LoopControl`），执行后检查 break |
 
 ### ConditionProcessTool（`condition_process_tool.h/.cpp`）
@@ -60,7 +60,7 @@
 | GUID | `condition-process-tool` |
 | 输入 | `Condition`（SingleInt，必选）：非 0 走 Then，0 走 Else |
 | 子过程 | 第 1 个为 Then，第 2 个为 Else；Else 缺省时条件为假直接跳过（不算失败） |
-| 构造 | `autoCreateProcesManager()` |
+| 构造 | `Condition`（输入）、`ThenProcessIID` / `ElseProcessIID`（子过程 iid，指向所在 Process 的子图） |
 | 功能 | 选中的子过程以同一个 `ExecutionScope` 同步执行，因此循环体内的 Break 仍然有效 |
 
 ## 占位类（未实现）
@@ -79,7 +79,7 @@
 - `getClsGuid()` — 返回类 GUID，供 `ToolFactory` 按 clsid 创建。
 - `requestOutputData(agv::core::ExecutionScope& scope)` — 实现算法，经 Pin 读写数据；`scope` 提供引擎与取消状态。
 
-基类提供的关键接口：`declareSinkPins/declareSourcePins`（构造期一次性声明，之后封闭）、`declareProperty`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`autoCreateProcesManager`、`checkPinDataCompatible`、`getSinkPin/getSourcePin`、`getMutableProcessManager`。工具类依赖 core 的 `DataSpec/DataBuffer/SinkPin/SourcePin/ToolProperty/ProcessManager/Process/Engine` 与 basic 的 `AGV_LOG_*` 日志。
+基类提供的关键接口：`declareSinkPins/declareSourcePins`（构造期一次性声明，之后封闭）、`declareProperty`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`checkPinDataCompatible`、`getSinkPin/getSourcePin`。工具类依赖 core 的 `DataSpec/DataBuffer/SinkPin/SourcePin/ToolProperty/Process/Engine` 与 basic 的 `AGV_LOG_*` 日志。
 
 ## 扩展示例
 

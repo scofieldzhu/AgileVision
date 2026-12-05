@@ -63,9 +63,50 @@ namespace agv::core {
     {
     }
 
-    void Process::setManager(ProcessManager* t)
+    void Process::appendChildProcess(ProcessSPtr p)
     {
-        manager_ = t;
+        if(p && std::find(child_processes_.begin(), child_processes_.end(), p) == child_processes_.end()){
+            child_processes_.push_back(p);
+            p->setParentProcess(this);
+        }
+    }
+
+    void Process::removeChildProcess(const std::string& iid)
+    {
+        auto it = std::find_if(child_processes_.begin(), child_processes_.end(), [&iid](const auto& p){
+            return p != nullptr && p->iid() == iid;
+        });
+        if(it != child_processes_.end()){
+            (*it)->setParentProcess(nullptr);
+            child_processes_.erase(it);
+        }
+    }
+
+    void Process::clearChildProcesses()
+    {
+        for(const auto& p : child_processes_){
+            if(p != nullptr){
+                p->setParentProcess(nullptr);
+            }
+        }
+        child_processes_.clear();
+        active_child_iid_.clear();
+    }
+
+    ConstProcessPtr Process::getActiveChildProcess() const
+    {
+        return const_cast<Process*>(this)->getActiveChildProcess();
+    }
+
+    ProcessPtr Process::getActiveChildProcess()
+    {
+        if(active_child_iid_.empty()){
+            return nullptr;
+        }
+        auto it = std::find_if(child_processes_.begin(), child_processes_.end(), [this](const auto& p){
+            return p != nullptr && p->iid() == active_child_iid_;
+        });
+        return it != child_processes_.end() ? it->get() : nullptr;
     }
 
     void Process::setAlias(const String& s)
@@ -185,18 +226,9 @@ namespace agv::core {
         std::vector<ProcessPtr> children;
         {
             std::lock_guard lk(run_mutex_);
-            for(const auto& tool : tools_){
-                if(tool == nullptr){
-                    continue;
-                }
-                const auto* manager = tool->getProcessManager();
-                if(manager == nullptr){
-                    continue;
-                }
-                for(const auto& child : *manager){
-                    if(child != nullptr){
-                        children.push_back(child.get());
-                    }
+            for(const auto& child : child_processes_){
+                if(child != nullptr){
+                    children.push_back(child.get());
                 }
             }
         }
@@ -447,15 +479,18 @@ namespace agv::core {
 
     ConstProcessPtr Process::findChildProcess(const std::string &iid, bool recursive) const
     {
-        if(!recursive){
-            return this->iid() == iid ? this : nullptr;
+        for(const auto& child : child_processes_){
+            if(child != nullptr && child->iid() == iid){
+                return child.get();
+            }
         }
-        for(auto t : tools_){
-            auto mgr = t->getMutableProcessManager();
-            if(mgr){
-                auto target_proc = mgr->findProcess(iid, recursive);
-                if(target_proc){
-                    return target_proc;
+        if(recursive){
+            for(const auto& child : child_processes_){
+                if(child == nullptr){
+                    continue;
+                }
+                if(auto found = child->findChildProcess(iid, true)){
+                    return found;
                 }
             }
         }
@@ -469,17 +504,11 @@ namespace agv::core {
 
     const Process* Process::getRootProcess() const
     {
-        if(manager_ == nullptr){
-            return this;
+        const Process* current = this;
+        while(current->parent_process_ != nullptr){
+            current = current->parent_process_;
         }
-        auto parent = manager_->owner()->joinedProcess();
-        while(parent){
-            if(parent->manager_ == nullptr){
-                return parent;
-            }
-            parent = parent->manager_->owner()->joinedProcess();
-        }
-        return nullptr;
+        return current;
     }
 
 }

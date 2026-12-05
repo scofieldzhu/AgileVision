@@ -28,7 +28,6 @@
 #ifndef __agile_vision_core_tool_h__
 #define __agile_vision_core_tool_h__
 
-#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <map>
@@ -41,7 +40,6 @@
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/property.h"
 #include "agile_vision/core/tool_metadata.h"
-#include "agile_vision/core/process_manager.h"
 #include "agile_vision/core/tool_linkage.h"
 
 namespace agv::core {
@@ -116,8 +114,6 @@ namespace agv::core {
         void setName(const String& str);
         const auto& name()const{ return name_; }
         virtual std::string getClsGuid()const = 0;
-        const ProcessManager* getProcessManager()const{ return child_process_manager_.get(); }
-        ProcessManager* getMutableProcessManager(){ return child_process_manager_.get(); }
         ProcessPtr joinedProcess(){ return joined_process_; }
         ConstProcessPtr joinedProcess()const { return joined_process_; }
         virtual Tool* clone()const;
@@ -156,7 +152,6 @@ namespace agv::core {
         /// @brief 安装/替换写入前校验与写入后通知；两个钩子都可为空（默认接受一切、不通知）。
         void setPropertyValidator(PropertyValidator validator);
         void setPropertyChangedHandler(PropertyChangedHandler handler);
-        void autoCreateProcesManager();    
         virtual bool requestOutputData(ExecutionScope& scope) = 0;
 
     private:
@@ -170,7 +165,6 @@ namespace agv::core {
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);
         bool validatePropertyValue(const PinKey& key, const PropertyValue& value)const;
         void notifyPropertyChanged(const PinKey& key);
-        std::unique_ptr<ProcessManager> child_process_manager_;
         std::string iid_;
         String name_ = "unnamed";
         SinkPinDict sink_pins_;

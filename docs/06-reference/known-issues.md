@@ -95,6 +95,8 @@
 
 - 第 32 组（移除 SourceRef POD，改用 SourcePin* + PinKey）：删除 `source_ref.h`/`SourceRef`；`SinkPin` 直接持有 `SourcePin* source_` 与 `PinKey source_key_`，`bind(SourcePin*, const PinKey&)`、`source()/sourceKey()/dataBuffer()`；`Tool::connect(sink_key, SourcePin*)` 通过源引脚所属 Tool 反查 key（Pin 布局封闭后映射稳定），`collectLinks` 不再扫描源工具；`ToolLinkage`/`PinBinding`/`ArcData` 去掉从未被任何工具消费的 `data_location`。拓扑帧升到 **v4**：绑定表变为 `[sink_key][source_iid][source_key]`，读取端对 v1–v3 仍消费并丢弃尾部 `data_location`。未归属任何工具的源引脚会被 `connect` 拒绝（key 无法唯一确定）。SinkPin 成员变化使 `kToolLayoutVersion` 升到 5，旧插件需重编。Protobuf 契约 `pbProduceInfo.data_location` 暂未同步（package 仍是占位）。Release/Debug 双配置构建与测试通过。
 
+- 第 33 组（子图从 Tool 移到 Process，删除 ProcessManager）：`Process` 直接拥有 `child_processes_` / `active_child_iid_` / `parent_process_`，新增 `appendChildProcess/removeChildProcess/clearChildProcesses/findChildProcess/getActiveChildProcess/setActiveChildIid/parentProcess`；`Tool` 删除 `child_process_manager_` 与 `getProcessManager/getMutableProcessManager/autoCreateProcesManager`，删除 `ProcessManager` 类。控制流工具改为按 iid 引用所在 Process 的子过程（Loop 的 `ProcessIID`、Condition 的 `ThenProcessIID/ElseProcessIID`、StringProcessTool 沿用 `ProcessIIDList`）。拓扑帧升到 v5：子过程段 `PCGM` 从工具帧移到进程帧；读取端对旧帧工具内的 PCGM 消费后丢弃（子图不再恢复）。`kToolLayoutVersion` 升到 6（Tool 成员变化）。树遍历 `findChildProcess/getRootProcess` 改为沿 `child_processes_` 下钻 / 沿 `parent_process_` 回溯。新增/调整用例：Loop/Condition 改为"宿主 Process + appendChildProcess + iid 属性"，子过程树往返与深度上限用例改为 Process 子图。Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

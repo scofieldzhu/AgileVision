@@ -34,12 +34,14 @@
 
 namespace agv::stdtool {
 
-    /// @brief 按 Condition 输入选择子过程：第 1 个子过程为 Then，第 2 个为 Else。
-    /// Condition 非 0 走 Then；为 0 走 Else，没有 Else 时直接跳过。
+    /// @brief 按 Condition 输入选择子过程：ThenProcessIID / ElseProcessIID 指定两个子过程。
+    /// 子过程由所在 Process 拥有，这里按 iid 引用；Condition 非 0 走 Then，为 0 走 Else，Else 未配置则跳过。
     class AGV_STDTOOL_API ConditionProcessTool : public agv::core::Tool
     {
     public:
         inline static const agv::core::PinKey kCondition{"Condition"};
+        inline static const agv::core::PinKey kThenProcessIID{"ThenProcessIID"};
+        inline static const agv::core::PinKey kElseProcessIID{"ElseProcessIID"};
         std::string getClsGuid()const override;
         ConditionProcessTool(const std::string& iid);
         ~ConditionProcessTool();

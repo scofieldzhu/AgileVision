@@ -46,7 +46,7 @@
 | `Solution` | 拓扑帧：流程数量 + 每个流程帧（带长度前缀） |
 | `Procedure` | 拓扑帧：iid、alias、`active_run` + 根 Process 帧 |
 | `Process` | 拓扑帧：iid、alias + 每个工具帧（带长度前缀） |
-| `Tool` | 拓扑帧：clsid、iid、name + 全部 Pin 规格（类型/DataSpec/alias/deprecated/optional）+ 输入引脚绑定表 + 属性段（`PRPS`）+ 可选子过程段（递归 Process 帧） |
+| `Tool` | 拓扑帧：clsid、iid、name + 全部 Pin 规格（类型/DataSpec/alias/deprecated/optional）+ 输入引脚绑定表 + 属性段（`PRPS`） |
 | `ToolProperty` | 直接转发 `data_buffer_.serializeToBytes()`，作为属性段的载荷 |
 | `DataBuffer` | `DATB` 帧：`[DataSpec 帧][uint32 基础段字节数][基础段][字节表帧][uint32 value_size]`；int/float 按小端逐元素编码，ImageData 仅存元数据（不写入进程内 `data` 指针） |
 | `DataSpec` | `ARRX` 帧打包 `{major_type, subtype, arry_size}` 三个 `uint32` 小端值 |
@@ -69,7 +69,7 @@
 - 工具帧的 Pin 表（只含输入/输出）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8]`。v1/v2 帧在该记录末尾还带一个 `[载荷字节段]`（v2 恒空，v1 用它存属性值），读取端按帧版本决定是否读它；v3 起彻底移除。
 - 工具帧的绑定表：`[sink_key][source_iid][source_key]`，由所属 Process 在全部工具重建后统一调用 `connect` 重连。v3 及更早的记录尾部还有一个 `data_location:uint32`，读取端按帧版本消费后丢弃。
 - 工具帧尾部的可选属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。v2 恒写（可为 0 条），v1 旧帧没有此段。
-- 工具帧尾部的可选子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`。
+- 进程帧尾部的子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`（v5 起；旧帧的子过程段在工具帧内，读取时消费后丢弃）。
 - 尾部段按 magic 循环解析：遇到 PRPS 读属性、遇到 PCGM 读子过程，未知 magic 判为畸形，因此段顺序无关且便于后续追加新段。
 - 递归防护：`TopologyContext` 限制子过程树深度 16 层、节点总数 256；超限在序列化与反序列化两端均拒绝，避免畸形帧导致栈溢出或超大分配。
 - 帧总大小上限 256 MiB；版本/魔数不匹配返回 0。
@@ -78,7 +78,7 @@
 
 ## 6.5 持久化边界与缺口
 
-当前覆盖链路：`Solution → Procedure → Process → Tool → {Pin | ToolProperty} → DataBuffer → DataSpec`，并递归覆盖 `Tool → ProcessManager → Process` 子过程树（任意层级）。
+当前覆盖链路：`Solution → Procedure → Process → Tool → {Pin | ToolProperty} → DataBuffer → DataSpec`，并递归覆盖 `Process → 子 Process` 子过程树（任意层级）。
 
 未覆盖 / 需注意：
 

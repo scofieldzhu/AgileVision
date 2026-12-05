@@ -2,7 +2,7 @@
 
 ## 3.1 模型总览
 
-框架的核心领域概念自上而下为：**方案（Solution）→ 流程（Procedure）→ 过程（Process）→ 工具（Tool）→ 引脚（Pin）**。其中 Process 与 Tool 通过 ProcessManager 形成可递归的树结构，Tool 之间通过 Pin 形成数据流图。
+框架的核心领域概念自上而下为：**方案（Solution）→ 流程（Procedure）→ 过程（Process）→ 工具（Tool）→ 引脚（Pin）**。其中 Process 通过其子 Process 列表形成可递归的树结构（子图由 Process 拥有、工具按 iid 引用），Tool 之间通过 Pin 形成数据流图。
 
 | 概念 | 类名 | 命名空间 | 语义 |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@
 | 数据规格 | `DataSpec` | `agv::core` | 描述 Pin 的主类型、子类型、数组形态 |
 | 数据缓冲 | `DataBuffer` | `agv::core` | 按 DataSpec 存储实际数据，Pin 间共享的数据载体 |
 | 引擎 | `Engine` | `agv::core` | 基于线程池的同步/异步调度器 |
-| 子过程容器 | `ProcessManager` | `agv::core` | Tool 持有的子 Process 列表，实现树形嵌套 |
+| 子图 | `Process`（`child_processes_`） | `agv::core` | Process 直接持有的子 Process 列表，工具按 iid 引用，实现树形嵌套 |
 | 连接描述 | `ToolLinkage` | `agv::core` | 高层连接三元组：source → sink + 各自 pin key |
 | 依赖图 | `RelationshipNetwork` | `agv::core` | 基于有向图的工具依赖关系，支持环检测 |
 | 执行作用域 | `ExecutionScope` | `agv::core` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
@@ -32,17 +32,17 @@ Solution  ──unique_ptr──> Engine
                                                       │                         ├──map<PinKey, shared_ptr>──> SinkPin*
                                                       │                         ├──map<PinKey, shared_ptr>──> SourcePin*
                                                       │                         └──map<PinKey, unique_ptr>──> ToolProperty*
-                                                      │                         └──unique_ptr──> ProcessManager
+                                                      │                         └──（工具不再持有子图容器）
                                                       │                                            └──vector<shared_ptr>──> Process*（递归）
-                                                      └──ProcessManager*（非拥有，指回父管理器）
+                                                      └──Process*（非拥有，指回父 Process）
 ```
 
 关键所有权约定：
 
 - `Solution` 独占 `Engine` 与所有 `Procedure`（`unique_ptr`），禁止拷贝。
 - `Procedure` 以 `shared_ptr` 持有根 `Process`，根的 `iid` 与 Procedure 相同。
-- `Process` 以 `shared_ptr` 持有 `Tool` 列表；`Tool` 以 `shared_ptr` 持有各 Pin 与懒创建的 `ProcessManager`。
-- `ProcessManager` 的 `owner_` 与 `Process` 的 `manager_`、Tool 的 `joined_process_` 均为**非拥有反向指针**。
+- `Process` 以 `shared_ptr` 持有 `Tool` 列表与子 `Process` 列表；`Tool` 以 `shared_ptr` 持有各 Pin，不再持有子图容器。
+- `Process` 的 `parent_process_` 与 Tool 的 `joined_process_` 均为**非拥有反向指针**。
 
 ## 3.3 Solution（方案）
 
@@ -73,7 +73,7 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessManager* manager_` |
+| 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessList child_processes_`、`Process* parent_process_` |
 | 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `joined_process_` |
 | 执行 | `run()`（无参）自建本地 scope 后走 `run(scope)`；后者在 `run_mutex_` 内编译执行计划、按稳定拓扑序调用 `Tool::run(scope)`，失败不短路；每轮检查 `interrupt_` 与 scope 取消状态 |
 | 层级寻址 | `findChildProcess`（递归）、`getRootProcess` 沿 `manager_->owner()->joinedProcess()` 回溯根 |
@@ -90,8 +90,8 @@ Solution  ──unique_ptr──> Engine
 | 布局封闭 | 端口在构造期声明，`sealPinLayout()` 后不可增删；拓扑帧只能校验/更新已声明端口的元数据，出现未声明端口即拒绝加载 |
 | 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
 | 公共接口 | `run()`、`connect(sink_key, SourcePin*)`、`getSourcePin/getSinkPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`joinedProcess` |
-| 保护接口 | `declareSinkPins/declareSourcePins`（构造期一次性声明）、`declareProperty`、`autoCreateProcesManager`、`checkPinDataCompatible`；`addSinkPin/addSourcePin` 仅作为声明实现 |
-| 关键成员 | `string iid_`、`String name_`、`SinkPinDict sink_pins_`、`SourcePinDict source_pins_`、`PropertyDict properties_`、`unique_ptr<ProcessManager> child_process_manager_`、`ProcessPtr joined_process_` |
+| 保护接口 | `declareSinkPins/declareSourcePins`（构造期一次性声明）、`declareProperty`、`checkPinDataCompatible`；`addSinkPin/addSourcePin` 仅作为声明实现 |
+| 关键成员 | `string iid_`、`String name_`、`SinkPinDict sink_pins_`、`SourcePinDict source_pins_`、`PropertyDict properties_`、`ProcessPtr joined_process_` |
 
 `run(scope)` 流程：作用域已取消/超时（置 2 并跳过）→ Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData(scope)`（失败置 3）→ 返回成功。
 
@@ -147,4 +147,4 @@ Solution  ──unique_ptr──> Engine
 
 ## 3.11 持久化的边界
 
-持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Solution → Procedure → Process → Tool` 的结构、引脚元数据（spec/alias/deprecated/optional）、连接表（sink key → source iid + source key）与属性值。**引脚数据（SourcePin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；工具帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Tool → ProcessManager → Process` 树均可往返，深度上限 16 层、节点上限 256。`ExecutionScope` 与 `GlobalVariable` 不参与方案持久化。
+持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Solution → Procedure → Process → Tool` 的结构、引脚元数据（spec/alias/deprecated/optional）、连接表（sink key → source iid + source key）与属性值。**引脚数据（SourcePin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；进程帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Process → 子 Process` 树均可往返，深度上限 16 层、节点上限 256。`ExecutionScope` 与 `GlobalVariable` 不参与方案持久化。

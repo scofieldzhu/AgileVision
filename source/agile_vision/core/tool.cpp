@@ -687,13 +687,6 @@ namespace agv::core {
         return true;
     }
 
-    void Tool::autoCreateProcesManager()
-    {
-        if(child_process_manager_ == nullptr){
-            child_process_manager_ = std::make_unique<ProcessManager>(this);
-        }
-    }
-
     Tool* Tool::clone()const
     {
         // 默认不支持克隆：基类无法通用复制派生行为与引脚连接，由需要的派生类重写。

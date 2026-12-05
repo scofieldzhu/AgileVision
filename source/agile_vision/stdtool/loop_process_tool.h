@@ -34,14 +34,15 @@
 
 namespace agv::stdtool {
 
-    /// @brief 重复执行第一个子过程：固定 MaxIterations 次，或按 WhileCondition 输入循环；
-    /// 循环体内的 BreakTool 可提前跳出，嵌套循环各自独立。
+    /// @brief 重复执行 ProcessIID 指定的子过程：固定 MaxIterations 次，或按 WhileCondition 输入循环；
+    /// 子过程由所在 Process 拥有，这里按 iid 引用；循环体内的 BreakTool 可提前跳出，嵌套循环各自独立。
     class AGV_STDTOOL_API LoopProcessTool : public agv::core::Tool
     {
     public:
         inline static const agv::core::PinKey kWhileCondition{"WhileCondition"};
         inline static const agv::core::PinKey kIterationIndex{"IterationIndex"};
         inline static const agv::core::PinKey kMaxIterations{"MaxIterations"};
+        inline static const agv::core::PinKey kProcessIID{"ProcessIID"};
         std::string getClsGuid()const override;
         LoopProcessTool(const std::string& iid);
         ~LoopProcessTool();

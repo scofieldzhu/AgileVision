@@ -91,8 +91,6 @@ namespace agv::core {
     using ProcessPtr = Process*;
     using ConstProcessPtr = const Process*;
 
-    class ProcessManager;
-
     class Procedure;
     using ProcedurePtr = Procedure*;
     using ConstProcedurePtr = const Procedure*;

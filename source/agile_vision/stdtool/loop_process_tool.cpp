@@ -38,10 +38,10 @@ namespace agv::stdtool {
     LoopProcessTool::LoopProcessTool(const std::string& iid)
         : Tool(iid)
     {
-        autoCreateProcesManager();
         declareSinkPins({{kWhileCondition, DataSpec::SingleInt(), "While condition", true}});
         declareSourcePins({{kIterationIndex, DataSpec::SingleInt(), "Iteration index"}});
         declareProperty(kMaxIterations, DataSpec::SingleInt(), "Max iterations", 100);
+        declareProperty(kProcessIID, DataSpec::SingleString(), "Child process iid");
     }
 
     LoopProcessTool::~LoopProcessTool()
@@ -55,12 +55,17 @@ namespace agv::stdtool {
 
     bool LoopProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        auto* manager = getMutableProcessManager();
-        if(manager == nullptr || manager->size() == 0){
-            AGV_LOG_ERROR("Loop tool:{} has no child process to run", name());
+        auto* host = joinedProcess();
+        const auto body_iid = propertyString(kProcessIID).value_or(String());
+        if(host == nullptr || body_iid.empty()){
+            AGV_LOG_ERROR("Loop tool:{} has no child process iid configured", name());
             return false;
         }
-        auto* body = manager->begin()->get();
+        auto* body = host->findMutableChildProcess(body_iid, false);
+        if(body == nullptr){
+            AGV_LOG_ERROR("Loop tool:{} cannot find child process:{}", name(), body_iid);
+            return false;
+        }
         const int max_iterations = propertyInt(kMaxIterations).value_or(0);
         int iterations = 0;
         for(int i = 0; i < max_iterations; ++i){

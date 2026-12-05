@@ -10,7 +10,7 @@
 | 工具 | `Tool` | 抽象算法单元，由插件 DLL 实现，持有 Pin 字典 |
 | 引脚 / Pin | `SinkPin` / `SourcePin` | 工具的数据端口，两类互不继承，公共描述由 `PinDesc` 组合提供 |
 | 属性 / Property | `ToolProperty` | 工具自身的配置值，由 Tool 声明，独立于引脚表，随 `PRPS` 段持久化 |
-| 子过程管理器 | `ProcessManager` | Tool 持有的子 Process 容器，实现递归树 |
+| 子过程 | `Process::child_processes_` | Process 直接持有的子图列表；工具按 iid 引用，实现递归树 |
 | 工作 ID | `wkid_t` | Engine 分配的异步任务标识，`kNullId=0` 为空值 |
 | 执行作用域 | `ExecutionScope` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
 | 关系网络 | `RelationshipNetwork` | 基于有向图的工具依赖关系，支持判环 |

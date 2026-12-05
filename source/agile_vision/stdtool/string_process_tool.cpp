@@ -28,7 +28,6 @@
 
 #include "string_process_tool.h"
 #include "agile_vision/core/process.h"
-#include "agile_vision/core/process_manager.h"
 #include "agile_vision/core/process_runner.h"
 #include "agile_vision/basic/log_service.h"
 
@@ -38,7 +37,6 @@ namespace agv::stdtool {
     StringProcessTool::StringProcessTool(const std::string& iid)
         :Tool(iid)
     {
-        autoCreateProcesManager();
         declareSinkPins({{"ReferenceString", DataSpec::SingleString(), "Reference string"}});
         declareProperty(kProcessIIDList, DataSpec::DynamicArray(DataType::kString));
         declareProperty(kTriggerStringList, DataSpec::DynamicArray(DataType::kString));
@@ -78,7 +76,7 @@ namespace agv::stdtool {
             if(cur_string == cur_trigger_string){
                 const std::string process_iid = process_iid_list[i];
                 const int trigger_mode = propertyInt(kTriggerModeList, i).value_or(0);
-                auto process = getMutableProcessManager()->findProcess(process_iid, false);
+                auto process = joinedProcess()->findMutableChildProcess(process_iid, false);
                 if(process == nullptr){
                     AGV_LOG_ERROR("No process object exists with iid:{}", process_iid);
                     return false;

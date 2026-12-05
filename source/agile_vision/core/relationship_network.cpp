@@ -28,7 +28,6 @@
 
 #include "relationship_network.h"
 #include "process.h"
-#include "process_manager.h"
 #include "tool.h"
 #include <queue>
 #include <unordered_map>
@@ -43,18 +42,13 @@ namespace agv::core {
                 return;
             }
             for(const auto& tool : *proc){
-                if(tool == nullptr){
-                    continue;
+                if(tool != nullptr){
+                    out.push_back(tool.get());
                 }
-                out.push_back(tool.get());
-                if(!recursive){
-                    continue;
-                }
-                const auto* manager = tool->getProcessManager();
-                if(manager == nullptr){
-                    continue;
-                }
-                for(const auto& child : *manager){
+            }
+            if(recursive){
+                // 子图挂在 Process 上，直接枚举其子过程，不再穿过工具。
+                for(const auto& child : proc->childProcesses()){
                     CollectTools(child.get(), true, out);
                 }
             }

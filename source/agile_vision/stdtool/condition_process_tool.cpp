@@ -38,8 +38,9 @@ namespace agv::stdtool {
     ConditionProcessTool::ConditionProcessTool(const std::string& iid)
         : Tool(iid)
     {
-        autoCreateProcesManager();
         declareSinkPins({{kCondition, DataSpec::SingleInt(), "Condition"}});
+        declareProperty(kThenProcessIID, DataSpec::SingleString(), "Then child process iid");
+        declareProperty(kElseProcessIID, DataSpec::SingleString(), "Else child process iid");
     }
 
     ConditionProcessTool::~ConditionProcessTool()
@@ -64,16 +65,16 @@ namespace agv::stdtool {
             return false;
         }
         const bool take_then = condition.value() != 0;
-        auto* manager = getMutableProcessManager();
+        auto* host = joinedProcess();
         ProcessPtr target = nullptr;
-        if(manager != nullptr && manager->size() > 0){
-            auto it = manager->begin();
-            if(!take_then){
-                ++it;
+        if(host != nullptr){
+            String iid;
+            if(take_then){
+                iid = propertyString(kThenProcessIID).value_or(String());
+            }else{
+                iid = propertyString(kElseProcessIID).value_or(String());
             }
-            if(it != manager->end()){
-                target = it->get();
-            }
+            target = iid.empty() ? nullptr : host->findMutableChildProcess(iid, false);
         }
         if(target == nullptr){
             if(take_then){

@@ -25,7 +25,7 @@
 | `Tool` | 抽象工具基类，Status Pin 状态机，Pin 兼容校验 | [领域模型](../02-architecture/domain-model.md) |
 | `ToolFactory` | 动态加载工具 DLL 或注册进程内构造器，供反序列化重建工具；类布局校验、ABI 协商与元数据发现 | [序列化体系](../02-architecture/serialization.md) |
 | `ToolMetadata` / `PinMetadata` / `PropertyMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC`（v3 含属性数组）立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
-| `ProcessManager` | Tool 的子过程容器，实现递归树；支持递归拓扑帧的重建 | 同上 |
+| `Process` 子图 | Process 直接持有子 Process 列表（appendChildProcess/findChildProcess），工具按 iid 引用 | 同上 |
 | `ProcessRunner` | 子过程统一执行入口：同步/异步提交、等待、按 iid 查找 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `PinDesc` / `SinkPin` / `SourcePin` | 两类互不继承的端口 + 组合的描述值对象；Tool 以两张类型化字典持有 |
 | `ToolProperty` / `PropertyDesc` | 工具属性：值容器 + 描述，独立于引脚表，按 `PRPS` 段持久化 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
@@ -47,7 +47,7 @@
 
 ## 值得关注的实现细节
 
-1. **递归组合**：Process → Tool → ProcessManager → Process 形成树，`findChildProcess(iid, recursive)` 递归下钻，`getRootProcess()` 向上回溯。
+1. **递归组合**：Process → {Tools} ∪ {子 Process} 形成树，`findChildProcess(iid, recursive)` 递归下钻，`getRootProcess()` 沿 `parentProcess()` 向上回溯。
 2. **插件化**：Tool 抽象 + ToolFactory 动态加载，DLL 销毁函数作 shared_ptr 删除器。
 3. **弱引用数据流**：Pin 间通过裸指针互连，共享 DataBuffer，低拷贝。
 4. **协作式中断**：Engine::cancel 设置 Process::interrupt_，由 Process::run 检查。
@@ -56,5 +56,5 @@
 ## 已发现的问题
 
 - `relationship_network.cpp` 中 `if(sink_links)` 分支曾误写 `source_links->push_back`，已修正。
-- `Process::setManager` 仅 `friend ProcessManager` 可访问，反向指针维护需谨慎。
+- `Process::setParentProcess` 维护子过程回指父 Process 的反向指针，增删子过程时需成对维护。
 - 全局变量的序列化为空实现；Pin 连接关系未持久化。详见 [序列化体系](../02-architecture/serialization.md) 与 [已知问题](../06-reference/known-issues.md)。

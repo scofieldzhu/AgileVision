@@ -213,11 +213,6 @@ namespace {
         }
         agv::core::SourcePin* sourcePin(const agv::core::PinKey& key){ return getSourcePin(key); }
         agv::core::SinkPin* sinkPin(const agv::core::PinKey& key){ return getSinkPin(key); }
-        agv::core::ProcessManager* ensureChildManager()
-        {
-            autoCreateProcesManager();
-            return getMutableProcessManager();
-        }
         void setOrderLog(std::vector<std::string>* log, std::mutex* mutex)
         {
             order_log_ = log;
@@ -774,11 +769,14 @@ namespace {
         auto counter = std::make_shared<int>(0);
         auto body = std::make_shared<agv::core::Process>("loop-body");
         body->appendTool(std::make_shared<CountingTool>("loop-count", counter));
-        agv::stdtool::LoopProcessTool loop("loop");
-        loop.getMutableProcessManager()->appendProcess(body);
-        loop.setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 3);
+        auto loop = std::make_shared<agv::stdtool::LoopProcessTool>("loop");
+        agv::core::Process host("loop-host");
+        host.appendTool(loop);
+        host.appendChildProcess(body);
+        loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
+        loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 3);
         auto scope = MakeTestScope();
-        Check(loop.run(scope), "Loop runs");
+        Check(loop->run(scope), "Loop runs");
         Check(*counter == 3, "Loop body runs MaxIterations times");
     }
 
@@ -788,11 +786,14 @@ namespace {
         auto body = std::make_shared<agv::core::Process>("break-body");
         body->appendTool(std::make_shared<CountingTool>("break-count", counter));
         body->appendTool(std::make_shared<agv::stdtool::BreakTool>("break-tool"));
-        agv::stdtool::LoopProcessTool loop("break-loop");
-        loop.getMutableProcessManager()->appendProcess(body);
-        loop.setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
+        auto loop = std::make_shared<agv::stdtool::LoopProcessTool>("break-loop");
+        agv::core::Process host("break-host");
+        host.appendTool(loop);
+        host.appendChildProcess(body);
+        loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
+        loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
         auto scope = MakeTestScope();
-        Check(loop.run(scope), "Loop with break runs");
+        Check(loop->run(scope), "Loop with break runs");
         Check(*counter == 1, "Break stops the loop after the first iteration");
     }
 
@@ -803,16 +804,21 @@ namespace {
         inner_body->appendTool(std::make_shared<CountingTool>("inner-count", inner_counter));
         inner_body->appendTool(std::make_shared<agv::stdtool::BreakTool>("inner-break"));
         auto inner_loop = std::make_shared<agv::stdtool::LoopProcessTool>("inner-loop");
-        inner_loop->getMutableProcessManager()->appendProcess(inner_body);
+        inner_loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, inner_body->iid());
         inner_loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
 
         auto outer_counter = std::make_shared<int>(0);
         auto outer_body = std::make_shared<agv::core::Process>("outer-body");
         outer_body->appendTool(inner_loop);
+        outer_body->appendChildProcess(inner_body);
         outer_body->appendTool(std::make_shared<CountingTool>("outer-count", outer_counter));
         auto outer_loop = std::make_shared<agv::stdtool::LoopProcessTool>("outer-loop");
-        outer_loop->getMutableProcessManager()->appendProcess(outer_body);
+        outer_loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, outer_body->iid());
         outer_loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 2);
+
+        agv::core::Process host("outer-host");
+        host.appendTool(outer_loop);
+        host.appendChildProcess(outer_body);
 
         auto scope = MakeTestScope();
         Check(outer_loop->run(scope), "Nested loops run");
@@ -835,20 +841,24 @@ namespace {
         then_process->appendTool(std::make_shared<CountingTool>("then-count", then_counter));
         auto else_process = std::make_shared<agv::core::Process>("else-process");
         else_process->appendTool(std::make_shared<CountingTool>("else-count", else_counter));
-        agv::stdtool::ConditionProcessTool condition("condition");
-        condition.getMutableProcessManager()->appendProcess(then_process);
-        condition.getMutableProcessManager()->appendProcess(else_process);
+        auto condition = std::make_shared<agv::stdtool::ConditionProcessTool>("condition");
+        agv::core::Process host("condition-host");
+        host.appendTool(condition);
+        host.appendChildProcess(then_process);
+        host.appendChildProcess(else_process);
+        condition->setPropertyString(agv::stdtool::ConditionProcessTool::kThenProcessIID, then_process->iid());
+        condition->setPropertyString(agv::stdtool::ConditionProcessTool::kElseProcessIID, else_process->iid());
         // 连接必须指向某个工具拥有的源引脚，key 才能被唯一确定。
         auto producer = std::make_shared<TestTool>("condition-source", true);
         producer->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(condition.connect(agv::stdtool::ConditionProcessTool::kCondition, producer->sourcePin("out")), "Condition pin bound");
+        Check(condition->connect(agv::stdtool::ConditionProcessTool::kCondition, producer->sourcePin("out")), "Condition pin bound");
         auto scope = MakeTestScope();
-        Check(condition.run(scope), "Condition true runs Then");
+        Check(condition->run(scope), "Condition true runs Then");
         Check(*then_counter == 1 && *else_counter == 0, "Then branch selected");
         producer->sourcePin("out")->mutableDataBuffer().setIntValue(0);
-        Check(condition.run(scope), "Condition false runs Else");
+        Check(condition->run(scope), "Condition false runs Else");
         Check(*then_counter == 1 && *else_counter == 1, "Else branch selected");
-        condition.connect(agv::stdtool::ConditionProcessTool::kCondition, nullptr);
+        condition->connect(agv::stdtool::ConditionProcessTool::kCondition, nullptr);
     }
 
     void TestDefaultRunUsesTopologicalOrder()
@@ -1252,23 +1262,22 @@ namespace {
 
     void TestChildProcessTreeRoundTrip()
     {
-        auto parent_tool = std::make_shared<TestTool>("tree_parent", true);
-        auto* level1_manager = parent_tool->ensureChildManager();
-        Check(level1_manager != nullptr, "Tool creates child process manager");
+        // 方案 B：子图由 Process 直接拥有，工具只作为其中的节点。
+        auto root = std::make_shared<agv::core::Process>("tree_root");
+        root->appendTool(std::make_shared<TestTool>("tree_parent", true));
+
         auto child_process = std::make_shared<agv::core::Process>("tree_child");
         child_process->setAlias("child-alias");
-        auto child_tool = std::make_shared<TestTool>("tree_child_tool", true);
-        auto* level2_manager = child_tool->ensureChildManager();
+        child_process->appendTool(std::make_shared<TestTool>("tree_child_tool", true));
+
         auto grandchild = std::make_shared<agv::core::Process>("tree_grandchild");
         grandchild->appendTool(std::make_shared<TestTool>("tree_grandchild_tool", true));
-        level2_manager->appendProcess(grandchild);
-        child_process->appendTool(child_tool);
-        level1_manager->appendProcess(child_process);
-        level1_manager->setActiveProcessIid("tree_child");
 
-        agv::core::Process root("tree_root");
-        root.appendTool(parent_tool);
-        const auto bytes = root.serializeToBytes();
+        child_process->appendChildProcess(grandchild);
+        root->appendChildProcess(child_process);
+        root->setActiveChildIid("tree_child");
+
+        const auto bytes = root->serializeToBytes();
         Check(!bytes.empty(), "Root process with nested tree serializes");
 
         agv::core::ToolFactory factory;
@@ -1281,55 +1290,38 @@ namespace {
         agv::core::Process restored("tree_restored");
         Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Nested tree frame loads");
         Check(restored.sizeOfTools() == 1, "Root tool rebuilt");
-        const auto* rebuilt_parent = dynamic_cast<TestTool*>(restored.begin()->get());
-        Check(rebuilt_parent != nullptr && rebuilt_parent->getProcessManager() != nullptr, "Parent tool owns rebuilt child manager");
-        if(rebuilt_parent == nullptr || rebuilt_parent->getProcessManager() == nullptr){
+        Check(restored.sizeOfChildProcesses() == 1, "Child process rebuilt");
+        Check(restored.activeChildIid() == "tree_child", "Active child iid survives round-trip");
+        if(restored.sizeOfChildProcesses() != 1){
             return;
         }
-        const auto* rebuilt_manager = rebuilt_parent->getProcessManager();
-        Check(rebuilt_manager->size() == 1, "Child process rebuilt");
-        Check(rebuilt_manager->activeProcessIid() == "tree_child", "Active child iid survives round-trip");
-        if(rebuilt_manager->begin() == rebuilt_manager->end()){
-            return;
-        }
-        const agv::core::Process* rebuilt_child = rebuilt_manager->begin()->get();
+        const auto* rebuilt_child = restored.childProcesses().front().get();
         Check(rebuilt_child->iid() == "tree_child", "Child process identity survives");
         Check(rebuilt_child->alias() == "child-alias", "Child process alias survives");
-        Check(rebuilt_child->manager() == rebuilt_manager, "Child process manager back-pointer correct");
+        Check(rebuilt_child->parentProcess() == &restored, "Child process parent back-pointer correct");
         Check(rebuilt_child->sizeOfTools() == 1, "Child process tool rebuilt");
-        if(rebuilt_child->begin() == rebuilt_child->end()){
+        Check(rebuilt_child->sizeOfChildProcesses() == 1, "Grandchild process rebuilt");
+        if(rebuilt_child->sizeOfChildProcesses() != 1){
             return;
         }
-        const auto* rebuilt_child_tool = dynamic_cast<TestTool*>(rebuilt_child->begin()->get());
-        Check(rebuilt_child_tool != nullptr && rebuilt_child_tool->getProcessManager() != nullptr, "Child tool owns rebuilt grandchild manager");
-        if(rebuilt_child_tool == nullptr || rebuilt_child_tool->getProcessManager() == nullptr){
-            return;
-        }
-        const auto* child_tool_manager = rebuilt_child_tool->getProcessManager();
-        Check(child_tool_manager->size() == 1, "Grandchild process rebuilt");
-        if(child_tool_manager->begin() == child_tool_manager->end()){
-            return;
-        }
-        const agv::core::Process* rebuilt_grandchild = child_tool_manager->begin()->get();
+        const auto* rebuilt_grandchild = rebuilt_child->childProcesses().front().get();
         Check(rebuilt_grandchild->iid() == "tree_grandchild", "Grandchild identity survives two-level nesting");
         Check(rebuilt_grandchild->sizeOfTools() == 1, "Grandchild tool rebuilt");
     }
 
     void TestChildProcessTreeDepthLimit()
     {
-        // 自底向上构造超过深度上限的工具/子过程链，序列化应返回空帧拒绝生成不可加载文件。
-        auto leaf = std::make_shared<TestTool>("depth_leaf", true);
+        // 自底向上构造超过深度上限的 Process 子图链，序列化应返回空帧拒绝生成不可加载文件。
+        auto leaf = std::make_shared<agv::core::Process>("depth_leaf");
+        leaf->appendTool(std::make_shared<TestTool>("depth_leaf_tool", true));
         auto current = leaf;
         for(int i = 0; i < agv::core::detail::kMaxTreeDepth + 2; ++i){
-            auto wrapper = std::make_shared<TestTool>("depth_" + std::to_string(i), true);
             auto proc = std::make_shared<agv::core::Process>("depth_proc_" + std::to_string(i));
-            proc->appendTool(current);
-            wrapper->ensureChildManager()->appendProcess(proc);
-            current = wrapper;
+            proc->appendTool(std::make_shared<TestTool>("depth_tool_" + std::to_string(i), true));
+            proc->appendChildProcess(current);
+            current = proc;
         }
-        agv::core::Process root("depth_root");
-        root.appendTool(current);
-        Check(root.serializeToBytes().empty(), "Over-deep child tree is rejected on serialize");
+        Check(current->serializeToBytes().empty(), "Over-deep child tree is rejected on serialize");
     }
 
     void TestTopologyFrameRejectsMalformed()

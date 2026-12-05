@@ -39,8 +39,8 @@ namespace agv::core {
 
     /// @brief Tool 的类布局版本（vtable + 成员布局 + Pin/Property 对象布局）。
     /// 任何会让既有插件二进制不兼容的改动都必须 +1；宿主要求插件精确匹配。
-    /// v5：SinkPin 用 SourcePin* + PinKey 取代 SourceRef，去掉 data_location。
-    constexpr int32_t kToolLayoutVersion = 5;
+    /// v6：Tool 不再持有 ProcessManager（子图移到 Process），去掉 child_process_manager_。
+    constexpr int32_t kToolLayoutVersion = 6;
     /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值。
     constexpr int kToolAbiV1 = 1;
     constexpr int kToolAbiV2 = 2;

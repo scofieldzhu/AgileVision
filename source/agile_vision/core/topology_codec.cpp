@@ -33,7 +33,6 @@
 #include "source_pin.h"
 #include "procedure.h"
 #include "process.h"
-#include "process_manager.h"
 #include "property.h"
 #include "solution.h"
 #include "tool.h"
@@ -210,6 +209,23 @@ namespace agv::core {
             }
             detail::WriteBytes(payload, bytes.data(), bytes.size());
         }
+        // 子过程段：子图由 Process 直接拥有（方案 B，v5）。
+        detail::WriteU32(payload, detail::kChildProcessSegmentMagic);
+        const bool has_children = !process.child_processes_.empty();
+        detail::WriteU8(payload, has_children ? 1 : 0);
+        if(has_children){
+            detail::WriteString(payload, process.active_child_iid_);
+            detail::WriteU32(payload, static_cast<uint32_t>(process.child_processes_.size()));
+            ++ctx.depth;
+            for(const auto& child : process.child_processes_){
+                const auto child_bytes = child == nullptr ? ByteBuffer() : WriteProcess(*child, ctx);
+                if(child_bytes.empty()){
+                    return ByteBuffer();
+                }
+                detail::WriteBytes(payload, child_bytes.data(), child_bytes.size());
+            }
+            --ctx.depth;
+        }
         ByteBuffer out;
         detail::WriteFrameHeader(out, detail::kProcessFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
@@ -255,23 +271,6 @@ namespace agv::core {
             }
         }
         // 可选子过程段：带独立 magic，旧帧无此段也能按原有字段解析。
-        const auto* manager = tool.getProcessManager();
-        const bool has_children = manager != nullptr && manager->size() > 0;
-        detail::WriteU32(payload, detail::kChildProcessSegmentMagic);
-        detail::WriteU8(payload, has_children ? 1 : 0);
-        if(has_children){
-            detail::WriteString(payload, manager->activeProcessIid());
-            detail::WriteU32(payload, static_cast<uint32_t>(manager->size()));
-            ++ctx.depth;
-            for(const auto& child : *manager){
-                const auto child_bytes = child == nullptr ? ByteBuffer() : WriteProcess(*child, ctx);
-                if(child_bytes.empty()){
-                    return ByteBuffer();
-                }
-                detail::WriteBytes(payload, child_bytes.data(), child_bytes.size());
-            }
-            --ctx.depth;
-        }
         ByteBuffer out;
         detail::WriteFrameHeader(out, detail::kToolFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
@@ -406,6 +405,44 @@ namespace agv::core {
             }
             tool_frames.emplace_back(data, data + data_size);
         }
+        // 子过程段（v5 起）：本过程直接拥有的子图；旧帧此处 left == 0。
+        std::vector<Process::ProcessSPtr> restored_children;
+        std::string active_child_iid;
+        if(left > 0){
+            uint32_t child_magic = 0;
+            if(!detail::ReadU32(cur, left, child_magic) || child_magic != detail::kChildProcessSegmentMagic){
+                AGV_LOG_ERROR("Unexpected process frame segment magic:{:#x}", child_magic);
+                return 0;
+            }
+            uint8_t has_children = 0;
+            if(!detail::ReadU8(cur, left, has_children)){
+                return 0;
+            }
+            if(has_children != 0){
+                uint32_t child_count = 0;
+                if(!detail::ReadString(cur, left, active_child_iid) || !detail::ReadU32(cur, left, child_count)){
+                    return 0;
+                }
+                if(child_count > detail::kMaxTreeNodes){
+                    return 0;
+                }
+                restored_children.reserve(child_count);
+                ctx.depth = ctx.depth + 1;
+                for(uint32_t i = 0; i < child_count; ++i){
+                    ConsBytePtr data = nullptr;
+                    size_t data_size = 0;
+                    if(!detail::ReadBytes(cur, left, data, data_size)){
+                        return 0;
+                    }
+                    auto child = std::make_shared<Process>("");
+                    if(ReadProcess(data, data_size, *child, factory, ctx) == 0){
+                        return 0;
+                    }
+                    restored_children.push_back(std::move(child));
+                }
+                ctx.depth = ctx.depth - 1;
+            }
+        }
         std::vector<ToolSPtr> new_tools;
         std::vector<std::vector<PinBinding>> all_bindings;
         new_tools.reserve(tool_frames.size());
@@ -473,6 +510,13 @@ namespace agv::core {
         out.iid_ = loaded_iid;
         out.alias_ = loaded_alias;
         out.tools_ = std::move(new_tools);
+        out.child_processes_ = std::move(restored_children);
+        out.active_child_iid_ = std::move(active_child_iid);
+        for(auto& child : out.child_processes_){
+            if(child != nullptr){
+                child->setParentProcess(&out);
+            }
+        }
         out.invalidateExecutionPlan();
         for(auto& tool : out.tools_){
             tool->setJoinedProcess(&out);
@@ -676,51 +720,28 @@ namespace agv::core {
                 continue;
             }
             if(magic == detail::kChildProcessSegmentMagic){
+                // v5 起子过程段已移到进程帧；旧帧里的子过程在此消费后丢弃（工具已不再持有子图容器）。
                 uint8_t has_children = 0;
                 if(!detail::ReadU8(cur, left, has_children)){
                     return 0;
                 }
                 if(has_children != 0){
-                    if(ctx.depth >= detail::kMaxTreeDepth){
-                        AGV_LOG_ERROR("Child process tree depth limit exceeded at tool:{}", out.iid_);
-                        return 0;
-                    }
-                    std::string active_iid;
+                    std::string legacy_active_iid;
                     uint32_t child_count = 0;
-                    if(!detail::ReadString(cur, left, active_iid) || !detail::ReadU32(cur, left, child_count)){
+                    if(!detail::ReadString(cur, left, legacy_active_iid) || !detail::ReadU32(cur, left, child_count)){
                         return 0;
                     }
                     if(child_count > detail::kMaxTreeNodes){
                         return 0;
                     }
-                    std::vector<ByteBuffer> child_frames;
-                    child_frames.reserve(child_count);
                     for(uint32_t i = 0; i < child_count; ++i){
                         ConsBytePtr data = nullptr;
                         size_t data_size = 0;
                         if(!detail::ReadBytes(cur, left, data, data_size)){
                             return 0;
                         }
-                        child_frames.emplace_back(data, data + data_size);
                     }
-                    auto* manager = out.getMutableProcessManager();
-                    if(manager == nullptr){
-                        out.autoCreateProcesManager();
-                        manager = out.getMutableProcessManager();
-                    }
-                    if(manager == nullptr){
-                        return 0;
-                    }
-                    manager->clear();
-                    ctx.depth = ctx.depth + 1;
-                    for(const auto& frame : child_frames){
-                        auto child = std::make_shared<Process>("");
-                        if(ReadProcess(frame.data(), frame.size(), *child, factory, ctx) == 0){
-                            return 0;
-                        }
-                        manager->appendProcess(std::move(child));
-                    }
-                    manager->setActiveProcessIid(active_iid);
+                    AGV_LOG_WARN("Dropped legacy child processes of tool:{} (children moved to process frame in v5)", out.iid_);
                 }
                 continue;
             }

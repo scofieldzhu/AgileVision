@@ -91,7 +91,7 @@
 当前架构已确立 **Pin 直连为唯一运行时真相源**，`RelationshipNetwork` 降级为从 Pin 连接派生的只读校验视图：
 
 - `Tool::collectLinks()` 从本工具的 SinkPin 绑定关系派生 `ToolLinkage` 列表（生产引脚键通过反查生产者字典得到）。
-- `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子过程的 `ProcessManager`），先登记所有工具顶点，再由各工具的 `collectLinks()` 建立弧。
+- `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子 Process），先登记所有工具顶点，再由各工具的 `collectLinks()` 建立弧。
 - `Procedure::checkDataflowCycle()` 基于派生图判环；`Procedure::run()` 在执行前调用它，检测到回路时记录错误并拒绝运行，避免数据流自引用导致的死锁或未定义行为。
 
 图不再单独维护连接状态，仅在执行前即时派生，因此不存在“图与 Pin 两份状态”不一致的风险。旧的基于图网络做兼容校验的代码保持注释。

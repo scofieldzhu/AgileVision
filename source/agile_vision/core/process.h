@@ -89,28 +89,41 @@ namespace agv::core {
         void setAlias(const String& s);
         const String& alias()const{ return alias_; }
         const std::string& iid()const{ return iid_; }
-        ProcessManager* manager(){ return manager_; }
-        const ProcessManager* manager()const{ return manager_; }
+        // ---- 子过程：Process 直接拥有子图，工具按 iid 引用（方案 B） ----
+        using ProcessSPtr = std::shared_ptr<Process>;
+        using ProcessList = std::vector<ProcessSPtr>;
+        size_t sizeOfChildProcesses()const{ return child_processes_.size(); }
+        const ProcessList& childProcesses()const{ return child_processes_; }
+        void appendChildProcess(ProcessSPtr p);
+        void removeChildProcess(const std::string& iid);
+        void clearChildProcesses();
         ProcessPtr findMutableChildProcess(const std::string& iid, bool recursive);
         ConstProcessPtr findChildProcess(const std::string& iid, bool recursive)const;
+        void setActiveChildIid(const std::string& iid){ active_child_iid_ = iid; }
+        const std::string& activeChildIid()const{ return active_child_iid_; }
+        ConstProcessPtr getActiveChildProcess()const;
+        ProcessPtr getActiveChildProcess();
+        ConstProcessPtr parentProcess()const{ return parent_process_; }
+        ProcessPtr parentProcess(){ return parent_process_; }
         Process* getMutableRootProcess();
         const Process* getRootProcess()const;
         explicit Process(const std::string& iid);
         ~Process();
 
     private:
-        friend class ProcessManager;
         friend class Tool;
         friend class TopologyCodec;
         friend class Engine;
         void setLastWorkId(WkId w){ last_work_id_.store(w); }
-        void setManager(ProcessManager* t);
+        void setParentProcess(Process* p){ parent_process_ = p; }
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
         /// @brief 调用方须持有 run_mutex_。
         bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope);
         /// @brief 调用方须持有 run_mutex_；按稳定 Kahn 分层生成计划。
         bool compileExecutionPlanLocked();
-        ProcessManager* manager_ = nullptr;
+        ProcessList child_processes_;
+        std::string active_child_iid_;
+        Process* parent_process_ = nullptr;
         std::string iid_;
         String alias_{"null"};
         ToolList tools_;
