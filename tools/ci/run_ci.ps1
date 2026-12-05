@@ -48,23 +48,62 @@ function Invoke-Step {
     }
 }
 
+# 选择本机已安装的 Visual Studio 生成器：GitHub Actions 的 windows-2025 镜像已切到
+# VS 2026（v18），写死 VS 2022 会导致 "could not find any instance of Visual Studio"。
+function Get-VisualStudioGenerator {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if(-not (Test-Path $vswhere)){ return $null }
+    $version = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion 2>$null
+    if(-not $version){ return $null }
+    $major = [int]([string]$version).Split('.')[0]
+    if($major -ge 18){ return 'Visual Studio 18 2026' }
+    if($major -eq 17){ return 'Visual Studio 17 2022' }
+    return $null
+}
+
 if($Clean -and (Test-Path $BuildDir)){
     Remove-Item -Recurse -Force $BuildDir
 }
 
-$configureArgs = @(
+$baseConfigureArgs = @(
     '-S', '.',
     '-B', $BuildDir,
-    '-G', 'Visual Studio 17 2022',
-    '-A', 'x64',
     '-DAGV_BUILD_TESTS=ON'
 )
 if($VcpkgRoot){
-    $configureArgs += "-DCMAKE_TOOLCHAIN_FILE=$VcpkgRoot/scripts/buildsystems/vcpkg.cmake"
-    $configureArgs += '-DVCPKG_TARGET_TRIPLET=x64-windows'
+    $baseConfigureArgs += "-DCMAKE_TOOLCHAIN_FILE=$VcpkgRoot/scripts/buildsystems/vcpkg.cmake"
+    $baseConfigureArgs += '-DVCPKG_TARGET_TRIPLET=x64-windows'
 }
 
-Invoke-Step 'Configure' { cmake @configureArgs }
+# 依次尝试：本机检测到的 VS 生成器 -> CMake 默认生成器；任一成功即继续。
+$generatorCandidates = @()
+$vsGenerator = Get-VisualStudioGenerator
+if($vsGenerator){ $generatorCandidates += $vsGenerator }
+$generatorCandidates += $null
+
+$configured = $false
+foreach($generator in $generatorCandidates){
+    $configureArgs = $baseConfigureArgs
+    if($generator){
+        $configureArgs += @('-G', $generator, '-A', 'x64')
+        $label = $generator
+    } else {
+        $label = 'CMake default generator'
+    }
+    Write-Host "==> Configure ($label)" -ForegroundColor Cyan
+    cmake @configureArgs
+    if($LASTEXITCODE -eq 0){
+        $configured = $true
+        break
+    }
+    Write-Host "Configure failed with: $label; retrying" -ForegroundColor Yellow
+    if(Test-Path $BuildDir){
+        Remove-Item -Recurse -Force $BuildDir -ErrorAction SilentlyContinue
+    }
+}
+if(-not $configured){
+    throw 'Configure failed for all generator candidates'
+}
 
 foreach($config in $Configs){
     Invoke-Step "Build $config" { cmake --build $BuildDir --config $config --parallel }
