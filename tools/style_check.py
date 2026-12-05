@@ -12,6 +12,14 @@ import os
 import re
 import sys
 
+# Windows 控制台默认代码页（如 GitHub Actions 的 cp1252）可能无法编码中文，
+# 打印汇总时会抛 UnicodeEncodeError；统一按 UTF-8 输出，无法编码的字符替换掉。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 EXT = ('.h', '.hpp', '.cpp')
 MAX_COL = 160
 PLATFORM_HEADERS = {'cross_platform.h', 'win_header.h', 'export_macro.h'}
