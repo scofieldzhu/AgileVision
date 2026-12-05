@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: async_process.h  
+ *   File: async_process_tool.cpp  
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -26,7 +26,45 @@
  *   SOFTWARE.
  */
 
-#ifndef __agile_vision_stdtool_async_process_h__
-#define __agile_vision_stdtool_async_process_h__
+#include "async_process_tool.h"
+#include "agile_vision/basic/log_service.h"
+#include "agile_vision/core/execution_scope.h"
+#include "agile_vision/core/process.h"
+#include "agile_vision/core/process_runner.h"
 
-#endif
+namespace agv::stdtool {
+
+    using namespace agv::core;
+
+    AsyncProcessTool::AsyncProcessTool(const std::string& iid)
+        : Tool(iid)
+    {
+        declareProperty(kProcessIID, DataSpec::SingleString(), "Child process iid");
+    }
+
+    AsyncProcessTool::~AsyncProcessTool()
+    {
+    }
+
+    std::string AsyncProcessTool::getClsGuid() const
+    {
+        return "async-process-tool";
+    }
+
+    bool AsyncProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
+    {
+        auto* host = hostProcess();
+        const auto iid = propertyString(kProcessIID).value_or(String());
+        auto* target = (host == nullptr || iid.empty()) ? nullptr : host->findMutableChildProcess(iid, false);
+        if(target == nullptr){
+            AGV_LOG_ERROR("Async process tool:{} cannot find child process:{}", name(), iid);
+            return false;
+        }
+        if(ProcessRunner::runAsync(target, scope) == kNullId){
+            AGV_LOG_ERROR("Async process tool:{} failed to submit child process:{}", name(), iid);
+            return false;
+        }
+        return true;
+    }
+
+}

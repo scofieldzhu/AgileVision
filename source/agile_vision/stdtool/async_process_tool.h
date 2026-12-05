@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: async_process.cpp  
+ *   File: async_process_tool.h  
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -26,3 +26,29 @@
  *   SOFTWARE.
  */
 
+#ifndef __agile_vision_stdtool_async_process_tool_h__
+#define __agile_vision_stdtool_async_process_tool_h__
+
+#include "agile_vision/core/tool.h"
+#include "agile_vision/stdtool/stdtool_export.h"
+
+namespace agv::stdtool {
+
+    /// @brief 把 ProcessIID 指定的子过程提交为异步工作（挂到父取消令牌上），不等待其完成。
+    /// 子过程由所在 Process 拥有，这里按 iid 引用；需要等待时配合 WaitProcessTool 使用。
+    class AGV_STDTOOL_API AsyncProcessTool : public agv::core::Tool
+    {
+    public:
+        inline static const agv::core::PinKey kProcessIID{"ProcessIID"};
+        std::string getClsGuid()const override;
+        AsyncProcessTool(const std::string& iid);
+        ~AsyncProcessTool();
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope& scope) override;
+
+    };
+
+}
+
+#endif

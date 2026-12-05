@@ -27,6 +27,7 @@
 #include "agile_vision/basic/portable_stream.h"
 #include "agile_vision/core/data_buffer.h"
 #include "agile_vision/core/data_spec.h"
+#include "agile_vision/core/engine.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/global_variable.h"
 #include "agile_vision/core/sink_pin.h"
@@ -46,6 +47,8 @@
 #include "agile_vision/geometry/dict_proxy.hpp"
 #include "agile_vision/geometry/line.hpp"
 #include "agile_vision/geometry/vec_proxy.hpp"
+#include "agile_vision/stdtool/async_process_tool.h"
+#include "agile_vision/stdtool/branch_process_tool.h"
 #include "agile_vision/stdtool/break_tool.h"
 #include "agile_vision/stdtool/condition_process_tool.h"
 #include "agile_vision/stdtool/loop_process_tool.h"
@@ -859,6 +862,69 @@ namespace {
         Check(condition->run(scope), "Condition false runs Else");
         Check(*then_counter == 1 && *else_counter == 1, "Else branch selected");
         condition->connect(agv::stdtool::ConditionProcessTool::kCondition, nullptr);
+    }
+
+    void TestBranchSelectsChild()
+    {
+        auto first_counter = std::make_shared<int>(0);
+        auto second_counter = std::make_shared<int>(0);
+        auto first_process = std::make_shared<agv::core::Process>("branch-first");
+        first_process->appendTool(std::make_shared<CountingTool>("first-count", first_counter));
+        auto second_process = std::make_shared<agv::core::Process>("branch-second");
+        second_process->appendTool(std::make_shared<CountingTool>("second-count", second_counter));
+
+        auto branch = std::make_shared<agv::stdtool::BranchProcessTool>("branch");
+        agv::core::Process host("branch-host");
+        host.appendTool(branch);
+        host.appendChildProcess(first_process);
+        host.appendChildProcess(second_process);
+        branch->setPropertyStrings(
+            agv::stdtool::BranchProcessTool::kBranchProcessIIDList,
+            {"branch-first", "branch-second"});
+
+        auto producer = std::make_shared<TestTool>("branch-selector", true);
+        producer->sourcePin("out")->mutableDataBuffer().setIntValue(0);
+        Check(branch->connect(agv::stdtool::BranchProcessTool::kBranchSelector, producer->sourcePin("out")), "Branch selector bound");
+
+        auto scope = MakeTestScope();
+        Check(branch->run(scope), "Branch 0 runs");
+        Check(*first_counter == 1 && *second_counter == 0, "Branch 0 selects first child");
+        producer->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(branch->run(scope), "Branch 1 runs");
+        Check(*first_counter == 1 && *second_counter == 1, "Branch 1 selects second child");
+        producer->sourcePin("out")->mutableDataBuffer().setIntValue(2);
+        Check(!branch->run(scope), "Out-of-range branch selector fails");
+
+        // 多个分支指向同一 iid：共享同一子图。
+        branch->setPropertyStrings(agv::stdtool::BranchProcessTool::kBranchProcessIIDList, {"branch-first", "branch-first"});
+        producer->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(branch->run(scope), "Shared branch runs");
+        Check(*first_counter == 2 && *second_counter == 1, "Shared iid reuses the same child process");
+    }
+
+    void TestAsyncProcessSubmitsChild()
+    {
+        auto counter = std::make_shared<int>(0);
+        auto child = std::make_shared<agv::core::Process>("async-child");
+        child->appendTool(std::make_shared<CountingTool>("async-count", counter));
+
+        auto async_tool = std::make_shared<agv::stdtool::AsyncProcessTool>("async");
+        agv::core::Process host("async-host");
+        host.appendTool(async_tool);
+        host.appendChildProcess(child);
+        async_tool->setPropertyString(agv::stdtool::AsyncProcessTool::kProcessIID, "async-child");
+
+        agv::core::Engine engine(1);
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        Check(host.run(scope), "Host with async tool runs");
+        const auto work_id = child->lastWorkId();
+        Check(work_id != agv::core::kNullId, "Async child is submitted");
+        if(work_id == agv::core::kNullId){
+            return;
+        }
+        Check(engine.wait(work_id, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Async child completes");
+        Check(*counter == 1, "Async child body ran");
     }
 
     void TestDefaultRunUsesTopologicalOrder()
@@ -1736,6 +1802,8 @@ int main()
     TestNestedLoopsBreakInnerOnly();
     TestBreakOutsideLoopFails();
     TestConditionSelectsBranch();
+    TestBranchSelectsChild();
+    TestAsyncProcessSubmitsChild();
     TestSealedPinLayoutRejectsNewPin();
     TestFrameWithUndeclaredPinRejected();
     TestSinkPinFallbackValue();

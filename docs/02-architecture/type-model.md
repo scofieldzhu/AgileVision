@@ -160,6 +160,8 @@ classDiagram
     namespace agv_stdtool {
         class LoopProcessTool
         class ConditionProcessTool
+        class BranchProcessTool
+        class AsyncProcessTool
         class StringProcessTool
         class WaitProcessTool
         class BreakTool
@@ -198,6 +200,8 @@ classDiagram
     Tool <|-- ConditionProcessTool
     Tool <|-- StringProcessTool
     Tool <|-- WaitProcessTool
+    Tool <|-- BranchProcessTool
+    Tool <|-- AsyncProcessTool
     Tool <|-- BreakTool
     Tool <|-- ConstantIntTool
 ```

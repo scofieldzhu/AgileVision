@@ -97,6 +97,8 @@
 
 - 第 33 组（子图从 Tool 移到 Process，删除 ProcessManager）：`Process` 直接拥有 `child_processes_` / `active_child_iid_` / `parent_process_`，新增 `appendChildProcess/removeChildProcess/clearChildProcesses/findChildProcess/getActiveChildProcess/setActiveChildIid/parentProcess`；`Tool` 删除 `child_process_manager_` 与 `getProcessManager/getMutableProcessManager/autoCreateProcesManager`，删除 `ProcessManager` 类。控制流工具改为按 iid 引用所在 Process 的子过程（Loop 的 `ProcessIID`、Condition 的 `ThenProcessIID/ElseProcessIID`、StringProcessTool 沿用 `ProcessIIDList`）。拓扑帧升到 v5：子过程段 `PCGM` 从工具帧移到进程帧；读取端对旧帧工具内的 PCGM 消费后丢弃（子图不再恢复）。`kToolLayoutVersion` 升到 6（Tool 成员变化）。树遍历 `findChildProcess/getRootProcess` 改为沿 `child_processes_` 下钻 / 沿 `parent_process_` 回溯。新增/调整用例：Loop/Condition 改为"宿主 Process + appendChildProcess + iid 属性"，子过程树往返与深度上限用例改为 Process 子图。Release/Debug 双配置构建与测试通过。
 
+- 第 34 组（分支与异步触发工具）：新增 `BranchProcessTool`（`BranchSelector` 输入 + `BranchProcessIIDList` 属性，按索引选择所在 Process 的子图；多个表项可指向同一 iid，实现共享子图）与 `AsyncProcessTool`（`ProcessIID` 属性，经 `ProcessRunner::runAsync` 提交子过程、挂父取消令牌，不等待完成）；删除实现后遗留的空占位 `async_process.h/.cpp`，`sync_procedure_tool.*` 仍为占位。新增用例 12 项断言（分支 0/1、越界、共享 iid、异步提交与等待完成），总计 252 项；style 零违规，Release/Debug 双配置构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。
