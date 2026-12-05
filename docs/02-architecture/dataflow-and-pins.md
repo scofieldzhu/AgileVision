@@ -60,21 +60,23 @@
 
 连接入口：`Tool::connect(const PinKey& sink_key, SourcePin* source)`（传 nullptr 断开）。
 
-1. 通过 `getSinkPin(sink_key)` 找到目标 SinkPin（不存在则报错返回 false）。
-2. 若已绑定旧 source，先 `detach` 从旧 SourcePin 的 `sinks_` 摘除本 Pin。
-3. `sink_pin->unbind()`；若 `pi.isNull()` 则完成断开并返回 true。
-4. 否则 `bind(pi)` 建立 SinkPin → SourcePin 引用。
-5. 在 `pi.pin` 侧 `attach(sink_pin)` 登记消费者。
+1. `sealPinLayout()` 封闭布局；通过 `getSinkPin(sink_key)` 找到目标 SinkPin（不存在则报错返回 false）。
+2. 传入 `nullptr` 时执行 `unbind()` 解除绑定并失效执行计划，返回 true。
+3. 否则反查源引脚所属工具以确定 `source_key`（源引脚无归属则拒绝）。
+4. **数据规格兼容校验**：`sink.spec.compatibleWith(source.spec)`，不兼容直接返回 false，且**保留原有绑定**（先校验、后改绑定）。
+5. `sink_pin->bind(source, source_key)`：SinkPin 内部先 `detach` 旧源、再 `attach` 新源，并失效执行计划。
 
 数据交换方式：下游工具在 `requestOutputData(scope)` 中经 `getSinkPin(key)->dataBuffer()` 读取生效数据缓冲（已绑定读上游、未绑定读 fallback；需"必须绑定"时仍可检查 `source()`）。写入侧由 `SourcePin::mutableDataBuffer()` 提供。
 
 ## 5.5 类型兼容校验
 
-`Tool::checkPinDataCompatible()` 遍历 `sink_pins_`：
+分两级：
 
-- 跳过 `optional()` 与 `deprecated()` 的输入 Pin。
-- 必选 SinkPin 必须 `sourceRef()` 非空，否则 `AGV_LOG_WARN` 并返回 false。
-- 用 `inputSpec.compatibleWith(outputSpec)` 校验规格一致。
+- **建边时**：`Tool::connect()` 对单条边先做 `sink.spec.compatibleWith(source.spec)`，不兼容直接返回 false 并保留原有绑定（见 5.4）。
+- **运行前**：`Tool::checkPinDataCompatible()` 再遍历 `sink_pins_` 做整工具闸门：
+  - 跳过 `optional()` 与 `deprecated()` 的输入 Pin。
+  - 必选 SinkPin 必须 `source()` 非空，否则 `AGV_LOG_WARN` 并返回 false。
+  - 用 `inputSpec.compatibleWith(outputSpec)` 校验规格一致。
 
 ## 5.6 关系网络（RelationshipNetwork）
 

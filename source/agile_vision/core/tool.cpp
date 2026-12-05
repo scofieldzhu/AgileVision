@@ -128,8 +128,8 @@ namespace agv::core {
             AGV_LOG_ERROR("No such sink key:{} exists!", sink_key);
             return false;
         }
-        sink_pin->unbind();
         if(source == nullptr){ // disconnect pin relationship.
+            sink_pin->unbind();
             if(auto* process = hostProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
             }
@@ -137,19 +137,14 @@ namespace agv::core {
         }
         // 源引脚必须归属于某个工具，key 才能被唯一确定（Pin 布局封闭后映射稳定）。
         Tool* owner = source->desc().owner;
-        PinKey source_key;
-        bool found = false;
-        if(owner != nullptr){
-            for(const auto& kv : owner->source_pins_){
-                if(kv.second.get() == source){
-                    source_key = kv.first;
-                    found = true;
-                    break;
-                }
-            }
-        }
-        if(!found){
+        PinKey source_key = owner ? owner->getSourcePinKey(source) : "";
+        if(source_key.empty()){
             AGV_LOG_ERROR("Source pin is not registered by any tool, sink:{}", sink_key);
+            return false;
+        }
+        // 连接前先做数据规格兼容校验：不兼容直接拒绝，且保留既有绑定（先校验、后改绑定）。
+        if(!sink_pin->desc().spec.compatibleWith(source->desc().spec)){
+            AGV_LOG_ERROR("Source pin's data spec is not compatible with sink pin:{}", sink_key);
             return false;
         }
         // 绑定与反向登记由 SinkPin 自己维护，避免两处状态不一致。
@@ -160,7 +155,7 @@ namespace agv::core {
         return true;
     }
 
-    ToolLinkageList Tool::collectLinks() const
+    ToolLinkageList Tool::collectSinkLinkages() const
     {
         ToolLinkageList linkages;
         for(const auto& kv : sink_pins_){
@@ -472,6 +467,16 @@ namespace agv::core {
         }
     }
 
+    PinKey Tool::getSourcePinKey(const SourcePin *pin) const
+    {
+        for(const auto& kv : source_pins_){
+            if(kv.second.get() == pin){
+                return kv.first;
+            }
+        }
+        return "";
+    }
+
     ToolProperty* Tool::findProperty(const PinKey &key)
     {
         const auto it = properties_.find(key);
@@ -541,10 +546,10 @@ namespace agv::core {
         return String(value);
     }
 
-    MultiString Tool::propertyStrings(const PinKey &key) const
+    MultiStrings Tool::propertyStrings(const PinKey &key) const
     {
         const auto* property = findProperty(key);
-        return property != nullptr ? property->dataBuffer().getAllStringValues() : MultiString();
+        return property != nullptr ? property->dataBuffer().getAllStringValues() : MultiStrings();
     }
 
     bool Tool::setPropertyInt(const PinKey &key, int v, size_t idx)
@@ -627,7 +632,7 @@ namespace agv::core {
         return true;
     }
 
-    bool Tool::setPropertyStrings(const PinKey &key, const MultiString &values)
+    bool Tool::setPropertyStrings(const PinKey &key, const MultiStrings &values)
     {
         auto* property = findProperty(key);
         if(property == nullptr || property->desc().spec.major_type != DataType::kString){

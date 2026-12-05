@@ -70,7 +70,7 @@ namespace agv::core {
             addTool(tool);
         }
         for(const auto* tool : tools){
-            for(const auto& linkage : tool->collectLinks()){
+            for(const auto& linkage : tool->collectSinkLinkages()){
                 makeRelationship(linkage);
             }
         }

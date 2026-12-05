@@ -118,7 +118,7 @@ namespace {
     {
         // 定长为 2 的字符串缓冲写入 5 个元素，必须截断而不越界。
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kString, 2));
-        agv::MultiString values = {"a", "b", "c", "d", "e"};
+        agv::MultiStrings values = {"a", "b", "c", "d", "e"};
         buf.setStringValue(values);
         auto stored = buf.getAllStringValues();
         Check(stored.size() == 2, "DataBuffer fixed-size string write is bounded");
@@ -290,6 +290,19 @@ namespace {
         Check(procedure.checkDataflowCycle(), "Procedure detects dataflow cycle");
         tool_b->connect("in", nullptr);
         Check(!procedure.checkDataflowCycle(), "Procedure passes acyclic dataflow");
+    }
+
+    void TestConnectRejectsIncompatibleSpec()
+    {
+        // 布局封闭前追加一个 float 输出，用于制造类型不兼容的连接。
+        auto producer = std::make_shared<TestTool>("compat_producer", true);
+        auto consumer = std::make_shared<TestTool>("compat_consumer", true);
+        producer->addTestSourcePin("fout", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleFloat()));
+        auto* int_source = producer->sourcePin("out");
+        auto* float_source = producer->sourcePin("fout");
+        Check(consumer->connect("in", int_source), "Compatible connection accepted");
+        Check(!consumer->connect("in", float_source), "Incompatible connection rejected");
+        Check(consumer->sinkPin("in")->source() == int_source, "Rejected connection keeps the previous binding");
     }
 
     void TestTopologicalOrder()
@@ -1823,6 +1836,7 @@ int main()
     TestBranchSelectsChild();
     TestAsyncProcessSubmitsChild();
     TestSealedPinLayoutRejectsNewPin();
+    TestConnectRejectsIncompatibleSpec();
     TestFrameWithUndeclaredPinRejected();
     TestSinkPinFallbackValue();
     TestDeclareSinkPinsWithDefault();

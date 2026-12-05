@@ -84,7 +84,7 @@ namespace agv::core {
         virtual size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 把 sink 绑定到上游源引脚；source 为 nullptr 时解除绑定。
         bool connect(const PinKey& sink_key, SourcePin* source);
-        ToolLinkageList collectLinks()const;
+        ToolLinkageList collectSinkLinkages()const;
         /// @brief 反射本工具全部 Pin 规格，供 UI 自动生成配置界面。
         std::vector<PinMetadata> pinMetadata()const;
         /// @brief 反射本工具声明的全部属性，与引脚分表。
@@ -98,12 +98,12 @@ namespace agv::core {
         std::optional<float> propertyFloat(const PinKey& key, size_t idx = 0)const;
         std::optional<bool> propertyBool(const PinKey& key, size_t idx = 0)const;
         std::optional<String> propertyString(const PinKey& key, size_t idx = 0)const;
-        MultiString propertyStrings(const PinKey& key)const;
+        MultiStrings propertyStrings(const PinKey& key)const;
         bool setPropertyInt(const PinKey& key, int v, size_t idx = 0);
         bool setPropertyFloat(const PinKey& key, float v, size_t idx = 0);
         bool setPropertyBool(const PinKey& key, bool v, size_t idx = 0);
         bool setPropertyString(const PinKey& key, const String& v, size_t idx = 0);
-        bool setPropertyStrings(const PinKey& key, const MultiString& values);
+        bool setPropertyStrings(const PinKey& key, const MultiStrings& values);
         bool resizeProperty(const PinKey& key, size_t size);
         /// @brief 恢复到声明时的默认值；未声明默认值返回 false。
         bool resetProperty(const PinKey& key);
@@ -170,6 +170,7 @@ namespace agv::core {
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);
         bool validatePropertyValue(const PinKey& key, const PropertyValue& value)const;
         void notifyPropertyChanged(const PinKey& key);
+        PinKey getSourcePinKey(const SourcePin* pin)const;
         std::string iid_;
         String name_ = "unnamed";
         SinkPinDict sink_pins_;

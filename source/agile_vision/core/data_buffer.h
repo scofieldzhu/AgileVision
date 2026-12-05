@@ -93,9 +93,9 @@ namespace agv::core {
         ImageData* getImagePointer();
         const ImageData* getImagePointer()const;
         void setStringValue(const char* s, size_t idx = 0);
-        void setStringValue(const MultiString& strs);
+        void setStringValue(const MultiStrings& strs);
         const char* getStringValue(size_t idx = 0)const;
-        MultiString getAllStringValues()const;
+        MultiStrings getAllStringValues()const;
         void setBytesValue(const Byte* bytes, size_t byte_size, size_t idx = 0);
         std::optional<ByteBuffer> getBytesValue(size_t idx = 0)const;
         const MultiByteBuffers& getAllBytesValues()const;

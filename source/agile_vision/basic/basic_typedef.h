@@ -56,7 +56,7 @@ namespace agv {
     using Time = uint64_t;
     using MultiByteBuffers = std::vector<ByteBuffer>;
     using String = std::string;
-    using MultiString = std::vector<String>;
+    using MultiStrings = std::vector<String>;
 }
 
 #endif // __agile_vision_basic_typedef_h__

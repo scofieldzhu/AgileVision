@@ -563,7 +563,7 @@ namespace agv::core {
         version_.fetch_add(1, std::memory_order_relaxed);
     }
 
-    void DataBuffer::setStringValue(const MultiString& strs)
+    void DataBuffer::setStringValue(const MultiStrings& strs)
     {
         std::unique_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kString){
@@ -601,14 +601,14 @@ namespace agv::core {
         return (const char*)bytes_table_[idx].data();
     }
 
-    MultiString DataBuffer::getAllStringValues() const
+    MultiStrings DataBuffer::getAllStringValues() const
     {
         std::shared_lock lk(io_mutex_);
         if(ds_.major_type != DataType::kString){
             AGV_LOG_ERROR("Data buffer is not 'string' type!");
             return {};
         }
-        MultiString strs;
+        MultiStrings strs;
         std::for_each(bytes_table_.begin(), bytes_table_.end(), [&strs](const auto& it){
             strs.push_back((const char*)it.data());
         });

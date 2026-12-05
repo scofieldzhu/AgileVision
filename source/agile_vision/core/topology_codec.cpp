@@ -255,7 +255,7 @@ namespace agv::core {
                 WritePinRecord(payload, kv.first, PinDirection::kOut, kv.second->desc(), false);
             }
         }
-        const auto linkages = tool.collectLinks();
+        const auto linkages = tool.collectSinkLinkages();
         detail::WriteU32(payload, static_cast<uint32_t>(linkages.size()));
         for(const auto& linkage : linkages){
             detail::WriteString(payload, linkage.sink_key);

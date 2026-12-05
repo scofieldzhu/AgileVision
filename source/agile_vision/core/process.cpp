@@ -267,7 +267,7 @@ namespace agv::core {
         std::vector<size_t> indegree(tool_count, 0);
         std::vector<std::vector<size_t>> sinks(tool_count);
         for(size_t i = 0; i < tool_count; ++i){
-            for(const auto& linkage : tools[i]->collectLinks()){
+            for(const auto& linkage : tools[i]->collectSinkLinkages()){
                 const auto source = index.find(linkage.source);
                 if(source == index.end()){
                     // 生产者不在本过程内：视为外部数据源，不参与本层排序。
