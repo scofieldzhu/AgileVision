@@ -17,7 +17,7 @@
 | 构建系统 | CMake ≥ 3.21 + Visual Studio 17 2022（MSVC）x64 多配置生成器；预设 version 6 |
 | 包管理 | vcpkg，根目录 `E:/Code/vcpkg`，triplet `x64-windows` |
 | 日志 | spdlog，统一经 `source/agile_vision/basic/log_service.h` 的 `AGV_LOG_TRACE/DEBUG/INFO/WARN/ERROR/CRITICAL` 宏使用 |
-| Qt | 6.8.3，本机预设仅配置 `CMAKE_PREFIX_PATH`（`D:/Qt68/6.8.3/msvc2022_64`），当前源码未实际引用 |
+| Qt | 6.8.3（`D:/Qt68/6.8.3/msvc2022_64`）；`source/agv_studio` 的 AGV Studio 使用 Qt Quick/QML，框架模块本身不依赖 Qt |
 | 序列化 | 自研二进制协议（geometry Proxy 系列，默认）；Protobuf 契约已定义但代码未接入构建 |
 | 产物形态 | 各模块 SHARED 库（DLL），Debug 加 `_d` 后缀；`agv_demo` / `agv_smoke_test` 为可执行程序 |
 | 外部依赖 | 已完全移除 Ratel，源码按模块并入本仓库，命名空间统一为 `agv`，导出宏统一为 `AGV_*_API` |
@@ -51,6 +51,8 @@
 | `package/` | 打包模块（占位）+ 7 个 Protobuf 契约 | `agile_vision.package`（SHARED，占位无导出符号，`NO_EXPORT`） | `agv` | `AGV_PACKAGE_API` |
 | `test/`、`smoke_test/` | 演示程序 `agv_demo` 与冒烟测试 `agv_smoke_test` | 可执行程序，由 `AGV_BUILD_TESTS` 控制 | 全局（`using agv`、`agv::core`） | — |
 | `sample_tool/` | 示例插件（`.agvt`）：插件 ABI、静态元数据与加载链路的参考实现与测试夹具 | `agv_sample_tool`（SHARED，后缀 `.agvt`） | `agv::sample` | `AGV_SAMPLE_TOOL_API` |
+
+`source/agv_studio/` 是 Qt/QML 流程工作台（可执行程序，非框架模块），由 `AGV_BUILD_STUDIO` 控制，详见其 README。
 
 辅助目录：`tools/`（规范检查/修复脚本，见第 7 节）、`docs/`（知识库）、`cmake/`（包配置模板）、`build/` `install/`（产物，已 gitignore）。
 

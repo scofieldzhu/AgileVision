@@ -1,0 +1,252 @@
+import QtQuick
+
+// 工具箱：分组工具库 + 搜索 + 拖拽入画布。
+PanelFrame {
+    id: panel
+    title: "工具箱"
+    sideText: "拖入画布"
+    property string searchText: ""
+    property bool dragActive: false
+    signal addRequested(string type, string name, string prefix, int x, int y)
+
+    readonly property var library: [
+        { group: "采集", type: "capture", name: "图像采集", prefix: "CAPTURE" },
+        { group: "定位与匹配", type: "locate", name: "模板匹配", prefix: "LOCATE" },
+        { group: "定位与匹配", type: "locate", name: "特征定位", prefix: "FEATURE" },
+        { group: "检测与测量", type: "measure", name: "尺寸测量", prefix: "MEASURE" },
+        { group: "检测与测量", type: "defect", name: "缺陷检测", prefix: "DEFECT" },
+        { group: "检测与测量", type: "ocr", name: "字符识别", prefix: "OCR" },
+        { group: "逻辑与输出", type: "logic", name: "逻辑判断", prefix: "LOGIC" },
+        { group: "逻辑与输出", type: "output", name: "结果输出", prefix: "OUTPUT" }
+    ]
+
+    readonly property var visibleGroups: {
+        var query = panel.searchText.trim().toLowerCase()
+        var groups = []
+        for(var i = 0; i < panel.library.length; ++i){
+            var entry = panel.library[i]
+            if(query.length > 0 && entry.name.toLowerCase().indexOf(query) < 0)
+                continue
+            var group = null
+            for(var j = 0; j < groups.length; ++j){
+                if(groups[j].title === entry.group)
+                    group = groups[j]
+            }
+            if(group === null){
+                group = { title: entry.group, items: [] }
+                groups.push(group)
+            }
+            group.items.push(entry)
+        }
+        return groups
+    }
+
+    readonly property int visibleCount: {
+        var n = 0
+        for(var i = 0; i < panel.visibleGroups.length; ++i)
+            n += panel.visibleGroups[i].items.length
+        return n
+    }
+
+    Rectangle {
+        id: searchBar
+        anchors.top: parent.top
+        width: parent.width
+        height: 54
+        color: "transparent"
+        border.width: 0
+        StyledField {
+            id: searchField
+            x: 10
+            y: 10
+            width: parent.width - 20
+            height: 34
+            leftPadding: 30
+            placeholder: "搜索工具"
+            onTextEdited: panel.searchText = text
+        }
+        AgvIcon {
+            x: 21
+            y: 20
+            width: 13
+            height: 13
+            name: "search"
+            color: Theme.fgMuted
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            height: 2
+            color: Theme.strokeBase
+        }
+    }
+
+    Flickable {
+        id: flick
+        anchors.top: searchBar.bottom
+        anchors.bottom: foot.top
+        width: parent.width
+        contentWidth: width
+        contentHeight: listColumn.height + 18
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        Column {
+            id: listColumn
+            x: 8
+            y: 6
+            width: flick.width - 16
+            spacing: 2
+
+            Repeater {
+                model: panel.visibleGroups
+                delegate: Column {
+                    id: groupColumn
+                    property var groupData: modelData
+                    width: listColumn.width
+                    spacing: 2
+
+                    Text {
+                        height: 28
+                        verticalAlignment: Text.AlignBottom
+                        leftPadding: 6
+                        text: groupColumn.groupData.title
+                        color: Theme.fgFaint
+                        font.family: Theme.fontMono
+                        font.pixelSize: Theme.fs2xs
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.2
+                    }
+
+                    Repeater {
+                        model: groupColumn.groupData.items
+                        delegate: Item {
+                            id: toolItem
+                            property var itemData: modelData
+                            property bool hovered: false
+                            property bool dragging: false
+                            width: groupColumn.width
+                            height: 36
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: Theme.rMd
+                                color: toolItem.hovered ? Theme.bgHover : "transparent"
+                                border.width: 2
+                                border.color: toolItem.hovered ? Theme.strokeBase : "transparent"
+                                Behavior on color { ColorAnimation { duration: Theme.tFast } }
+                                Rectangle {
+                                    width: 2
+                                    height: 20
+                                    y: 8
+                                    radius: 1
+                                    color: Theme.brand
+                                    visible: toolItem.hovered
+                                }
+                            }
+                            Row {
+                                x: 9
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 9
+                                AgvIcon {
+                                    width: 16
+                                    height: 16
+                                    y: (parent.height - height) / 2
+                                    name: toolItem.itemData.type
+                                    color: Theme.brand
+                                }
+                                Text {
+                                    text: toolItem.itemData.name
+                                    color: toolItem.hovered ? Theme.fgStrong : Theme.fgBase
+                                    font.family: Theme.fontUi
+                                    font.pixelSize: Theme.fsSm
+                                    font.weight: Font.Medium
+                                }
+                            }
+                            Text {
+                                anchors.right: parent.right
+                                anchors.rightMargin: 10
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "⠿"
+                                color: Theme.fgFaint
+                                opacity: 0.5
+                                font.family: Theme.fontMono
+                                font.pixelSize: 11
+                            }
+
+                            Drag.dragType: Drag.Automatic
+                            Drag.supportedActions: Qt.CopyAction
+                            Drag.hotSpot: Qt.point(52, 18)
+                            Drag.mimeData: ({
+                                "application/x-agv-tool": JSON.stringify({
+                                    type: toolItem.itemData.type,
+                                    name: toolItem.itemData.name,
+                                    prefix: toolItem.itemData.prefix
+                                })
+                            })
+
+                            MouseArea {
+                                id: toolMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                property point pressPoint
+                                property bool dragStarted: false
+
+                                onPressed: function(m) {
+                                    pressPoint = Qt.point(m.x, m.y)
+                                    dragStarted = false
+                                }
+                                onPositionChanged: function(m) {
+                                    if(!pressed || dragStarted)
+                                        return
+                                    if(Math.abs(m.x - pressPoint.x) + Math.abs(m.y - pressPoint.y) > 8){
+                                        dragStarted = true
+                                        toolItem.dragging = true
+                                        toolItem.Drag.startDrag()
+                                    }
+                                }
+                                onReleased: toolItem.dragging = false
+                                onDoubleClicked: panel.addRequested(toolItem.itemData.type, toolItem.itemData.name, toolItem.itemData.prefix, 328, 140)
+                            }
+
+                            Keys.onReturnPressed: panel.addRequested(toolItem.itemData.type, toolItem.itemData.name, toolItem.itemData.prefix, 328, 140)
+                            Keys.onEnterPressed: panel.addRequested(toolItem.itemData.type, toolItem.itemData.name, toolItem.itemData.prefix, 328, 140)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: foot
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 34
+        color: "transparent"
+        Rectangle {
+            anchors.top: parent.top
+            width: parent.width
+            height: 2
+            color: Theme.strokeBase
+        }
+        Text {
+            x: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: panel.visibleCount + " 个工具"
+            color: Theme.fgMuted
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.fs2xs
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: "拖拽添加"
+            color: Theme.fgMuted
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.fs2xs
+        }
+    }
+}

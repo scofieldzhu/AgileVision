@@ -1,0 +1,156 @@
+/* 
+ *   AgileVison is a generic vision framework, which provides some functional modules
+ *   to make you more easier to fast construct your project vison solution implementation.
+ *  
+ *   File: studio_controller.h  
+ *   Copyright (c) 2024-2024 scofieldzhu
+ *  
+ *   MIT License
+ *  
+ *   Permission is hereby granted, free of charge, to any person obtaining a copy
+ *   of this software and associated documentation files (the "Software"), to deal
+ *   in the Software without restriction, including without limitation the rights
+ *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ *   copies of the Software, and to permit persons to whom the Software is
+ *   furnished to do so, subject to the following conditions:
+ *  
+ *   The above copyright notice and this permission notice shall be included in all
+ *   copies or substantial portions of the Software.
+ *  
+ *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ *   SOFTWARE.
+ */
+
+#ifndef __studio_controller_h__
+#define __studio_controller_h__
+
+#include <QObject>
+#include <QString>
+#include <QTimer>
+#include <QVariantList>
+#include <QVariantMap>
+#include <memory>
+#include "studio_document.h"
+
+namespace agv::core {
+    class Tool;
+}
+
+namespace agv::studio {
+
+    class StudioTool;
+
+    /// @brief QML 侧的文档门面：把 AGV 的 Process/Tool 拓扑投影成节点、连线与参数，
+    /// 并把画布编辑动作翻译回框架 API。界面不直接持有任何 core 对象。
+    class StudioController final : public QObject
+    {
+        Q_OBJECT
+        Q_PROPERTY(QVariantList nodes READ nodes NOTIFY nodesChanged)
+        Q_PROPERTY(QVariantList edges READ edges NOTIFY edgesChanged)
+        Q_PROPERTY(QVariantList paramFields READ paramFields NOTIFY paramsChanged)
+        Q_PROPERTY(QVariantMap selectedTool READ selectedTool NOTIFY selectedChanged)
+        Q_PROPERTY(QString selectedId READ selectedId NOTIFY selectedChanged)
+        Q_PROPERTY(int paramTab READ paramTab NOTIFY tabChanged)
+        Q_PROPERTY(QVariantMap frame READ frame NOTIFY frameChanged)
+        Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
+        Q_PROPERTY(QVariantMap stats READ stats NOTIFY statsChanged)
+        Q_PROPERTY(bool running READ running NOTIFY runningChanged)
+        Q_PROPERTY(QString runState READ runState NOTIFY runStateChanged)
+        Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
+        Q_PROPERTY(QString projectName READ projectName NOTIFY projectChanged)
+        Q_PROPERTY(QString projectPath READ projectPath NOTIFY projectChanged)
+
+    public:
+        explicit StudioController(QObject* parent = nullptr);
+        ~StudioController() override;
+
+        QVariantList nodes() const;
+        QVariantList edges() const;
+        QVariantList paramFields() const;
+        QVariantMap selectedTool() const;
+        QString selectedId() const{ return selected_id_; }
+        int paramTab() const{ return param_tab_; }
+        QVariantMap frame() const;
+        QVariantList history() const{ return history_; }
+        QVariantMap stats() const;
+        bool running() const{ return running_; }
+        QString runState() const{ return run_state_; }
+        bool dirty() const{ return dirty_; }
+        QString projectName() const{ return project_name_; }
+        QString projectPath() const{ return project_path_; }
+
+        Q_INVOKABLE void selectNode(const QString& id);
+        Q_INVOKABLE void moveNode(const QString& id, int x, int y);
+        Q_INVOKABLE void addTool(const QString& type, const QString& title, const QString& prefix, int x, int y);
+        Q_INVOKABLE void deleteSelected();
+        Q_INVOKABLE void autoLayout();
+        Q_INVOKABLE void setParamTab(int tab);
+        Q_INVOKABLE void setParamValue(const QString& key, const QVariant& value);
+        Q_INVOKABLE void resetParams();
+        Q_INVOKABLE void applyParams();
+        Q_INVOKABLE void toggleRun();
+        Q_INVOKABLE void stopRun();
+        Q_INVOKABLE void newProject();
+        Q_INVOKABLE bool saveProject(const QString& path);
+        Q_INVOKABLE bool openProject(const QString& path);
+        Q_INVOKABLE QVariantMap nodeById(const QString& id) const;
+        Q_INVOKABLE void notify(const QString& text);
+
+    signals:
+        void nodesChanged();
+        void edgesChanged();
+        void selectedChanged();
+        void paramsChanged();
+        void tabChanged();
+        void frameChanged();
+        void historyChanged();
+        void statsChanged();
+        void runningChanged();
+        void runStateChanged();
+        void dirtyChanged();
+        void projectChanged();
+        void toastRequested(const QString& text);
+
+    private slots:
+        void advanceFrame();
+
+    private:
+        agv::core::Tool* selectedToolPtr() const;
+        const ToolSchema* selectedSchema() const;
+        StudioTool* selectedStudioTool() const;
+        QString displayNameOf(const agv::core::Tool& tool, const ToolSchema& schema) const;
+        void markDirty();
+        void emitDocumentChanged();
+        void resetRunStats();
+        void pushHistoryRow(const FrameResult& result, bool fresh);
+
+        StudioDocument document_;
+        QString selected_id_;
+        int param_tab_ = 0;
+        bool running_ = false;
+        bool dirty_ = true;
+        QString run_state_ = QStringLiteral("就绪");
+        QString project_name_ = QStringLiteral("连接器检测");
+        QString project_path_;
+        int frame_no_ = 1284;
+        int count_ok_ = 1256;
+        int count_ng_ = 28;
+        bool last_ok_ = true;
+        double last_score_ = 0.97;
+        int last_x_ = 326;
+        int last_y_ = 142;
+        int last_defects_ = 1;
+        double last_elapsed_ms_ = 23.4;
+        bool frame_valid_ = true;
+        QVariantList history_;
+        QTimer tick_timer_;
+    };
+
+}
+
+#endif

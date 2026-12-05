@@ -72,6 +72,11 @@ namespace agv::core {
         host_process_ = p;
     }
 
+    void Tool::setName(const String& str)
+    {
+        name_ = str;
+    }
+
     std::vector<PinMetadata> Tool::pinMetadata() const
     {
         std::vector<PinMetadata> metadata_list;

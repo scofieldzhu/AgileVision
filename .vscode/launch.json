@@ -1,0 +1,57 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "AGV Studio (Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/vs2022-local/bin/Debug/agv_studio_d.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "environment": [
+                {
+                    "name": "PATH",
+                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                }
+            ],
+            "stopAtEntry": false,
+            "preLaunchTask": "AGV Studio: build (Debug)",
+            "symbolSearchPath": "${workspaceFolder}/build/vs2022-local/bin/Debug"
+        },
+        {
+            "name": "AGV Studio (Release)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/vs2022-local/bin/Release/agv_studio.exe",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "environment": [
+                {
+                    "name": "PATH",
+                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                }
+            ],
+            "stopAtEntry": false,
+            "preLaunchTask": "AGV Studio: build (Release)",
+            "symbolSearchPath": "${workspaceFolder}/build/vs2022-local/bin/Release"
+        },
+        {
+            "name": "AGV Studio selftest (Debug)",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/vs2022-local/bin/Debug/agv_studio_d.exe",
+            "args": [
+                "--selftest"
+            ],
+            "cwd": "${workspaceFolder}",
+            "environment": [
+                {
+                    "name": "PATH",
+                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                }
+            ],
+            "stopAtEntry": false,
+            "preLaunchTask": "AGV Studio: build (Debug)"
+        }
+    ]
+}

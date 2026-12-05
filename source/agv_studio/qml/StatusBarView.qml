@@ -1,0 +1,133 @@
+import QtQuick
+
+// 底部状态条：运行态 / 帧率 / 计数 / PLC / 时钟。
+Rectangle {
+    id: bar
+    height: 34
+    color: Theme.bgPanel
+    gradient: Gradient {
+        GradientStop { position: 0; color: Theme.bgPanel }
+        GradientStop { position: 1; color: Theme.bgSubtle }
+    }
+
+    property string clockText: ""
+
+    Rectangle {
+        anchors.top: parent.top
+        width: parent.width
+        height: 2
+        color: Theme.strokeBase
+    }
+
+    Row {
+        x: 16
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 14
+
+        Row {
+            spacing: 6
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
+                width: 6
+                height: 6
+                radius: 3
+                anchors.verticalCenter: parent.verticalCenter
+                color: studio.running ? Theme.brand : (studio.runState === "已停止" ? Theme.danger : Theme.success)
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: studio.runState
+                color: Theme.fgMuted
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fs2xs
+            }
+        }
+        Rectangle { width: 2; height: 12; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "帧 " + studio.stats.frame
+            color: Theme.fgMuted
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.fs2xs
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: studio.stats.fps + " fps"
+            color: Theme.fgMuted
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.fs2xs
+        }
+        Rectangle { width: 2; height: 12; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "计数 " + studio.stats.total.toLocaleString(Qt.locale("en_US"), "f", 0)
+            color: Theme.fgMuted
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.fs2xs
+        }
+    }
+
+    Row {
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 14
+
+        Row {
+            spacing: 6
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle { width: 6; height: 6; radius: 3; color: Theme.success; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "OK " + studio.stats.ok.toLocaleString(Qt.locale("en_US"), "f", 0)
+                color: Theme.fgMuted
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fs2xs
+            }
+        }
+        Row {
+            spacing: 6
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle { width: 6; height: 6; radius: 3; color: Theme.danger; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "NG " + studio.stats.ng.toLocaleString(Qt.locale("en_US"), "f", 0)
+                color: Theme.fgMuted
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fs2xs
+            }
+        }
+        Rectangle { width: 2; height: 12; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
+        Row {
+            spacing: 6
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle { width: 6; height: 6; radius: 3; color: Theme.brand; anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "PLC 已连接"
+                color: Theme.fgMuted
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fs2xs
+            }
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: bar.clockText
+            color: Theme.fgMuted
+            font.family: Theme.fontMono
+            font.pixelSize: Theme.fs2xs
+        }
+    }
+
+    function updateClock() {
+        var d = new Date()
+        clockText = ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2)
+    }
+    Component.onCompleted: updateClock()
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: bar.updateClock()
+    }
+}

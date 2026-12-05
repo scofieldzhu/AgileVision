@@ -1,0 +1,9 @@
+{
+    "cmake.useCMakePresets": "always",
+    "cmake.configurePreset": "vs2022-local",
+    "cmake.exportCompileCommandsFile": true,
+    "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+    "files.associations": {
+        "*.qml": "qml"
+    }
+}

@@ -9,6 +9,7 @@ enable_testing()
 # 构建选项（集中声明于顶层）
 # ---------------------------------------------------------------------------
 option(AGV_BUILD_TESTS "Build the test executable" ON)
+option(AGV_BUILD_STUDIO "Build the AGV Studio QML workbench" ON)
 option(AGV_REQUIRE_PROTOBUF "Fail configuration when Protobuf is not found" OFF)
 # 序列化后端固定为内嵌几何代理（proxy），无外部依赖；Protobuf 契约仍在 package/ 中，尚未接入。
 
@@ -105,6 +106,11 @@ add_subdirectory(source/agile_vision/basic)
 add_subdirectory(source/agile_vision/core)
 add_subdirectory(source/agile_vision/stdtool)
 add_subdirectory(source/agile_vision/package)
+
+# AGV Studio 是框架的可视化前端，依赖 Qt 6.8；关闭该选项可保持纯框架构建。
+if(AGV_BUILD_STUDIO)
+    add_subdirectory(source/agv_studio)
+endif()
 
 if(AGV_BUILD_TESTS)
     add_subdirectory(source/agile_vision/test)

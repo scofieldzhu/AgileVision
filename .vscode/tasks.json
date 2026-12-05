@@ -1,0 +1,97 @@
+{
+    "version": "2.0.0",
+    "options": {
+        "cwd": "${workspaceFolder}"
+    },
+    "tasks": [
+        {
+            "label": "AGV Studio: configure",
+            "detail": "cmake --preset vs2022-local（读取 CMakePresets.json / CMakeUserPresets.json）",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "vs2022-local"
+            ],
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared",
+                "clear": false
+            }
+        },
+        {
+            "label": "AGV Studio: build (Debug)",
+            "detail": "cmake --build --preset build-debug-local --target agv_studio",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "build-debug-local",
+                "--target",
+                "agv_studio"
+            ],
+            "dependsOn": [
+                "AGV Studio: configure"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": "$msCompile",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        },
+        {
+            "label": "AGV Studio: build (Release)",
+            "detail": "cmake --build --preset build-release-local --target agv_studio",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "build-release-local",
+                "--target",
+                "agv_studio"
+            ],
+            "dependsOn": [
+                "AGV Studio: configure"
+            ],
+            "group": "build",
+            "problemMatcher": "$msCompile",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        },
+        {
+            "label": "AGV Studio: selftest (Debug)",
+            "detail": "运行无界面自检：一帧 Process + 拓扑序列化往返",
+            "type": "shell",
+            "command": "${workspaceFolder}/build/vs2022-local/bin/Debug/agv_studio_d.exe",
+            "args": [
+                "--selftest"
+            ],
+            "options": {
+                "env": {
+                    "PATH": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                }
+            },
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared",
+                "clear": true
+            }
+        }
+    ]
+}
