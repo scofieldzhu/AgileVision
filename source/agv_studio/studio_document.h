@@ -29,6 +29,7 @@
 #ifndef __studio_document_h__
 #define __studio_document_h__
 
+#include <map>
 #include <memory>
 #include <mutex>
 #include <random>
@@ -46,6 +47,31 @@ namespace agv::core {
 }
 
 namespace agv::studio {
+
+    /// @brief 流程级元数据（画布流程列表/流程属性面板）：随工程保存，不属于 Tool 属性。
+    struct FlowMeta
+    {
+        std::string version{"v1.0"};
+        std::string mode{"连续运行"};
+        std::string desc;
+        int retry = 2;
+        bool timeout = true;
+    };
+
+    /// @brief 方案级元数据（方案属性面板）：流程统计由文档实时汇总，不在此结构中。
+    struct SchemeMeta
+    {
+        std::string name{"AGV 视觉检测方案"};
+        std::string version{"V1.0"};
+        std::string desc{"连接器 / 外观 / 尺寸一体化视觉检测"};
+        std::string created;
+        std::string pc_ip{"192.168.1.10"};
+        std::string plc_ip{"192.168.1.20"};
+        int port = 502;
+        int slave_id = 1;
+        int cycle = 120;
+        bool auto_save = true;
+    };
 
     /// @brief 一帧演示结果；由工具沿拓扑序写入，UI 只读。
     struct FrameResult
@@ -83,8 +109,8 @@ namespace agv::studio {
         std::mt19937 rng_{20261205u};
     };
 
-    /// @brief 工作台文档：拥有 Solution → Procedure → Process，画布节点即 Process 里的 Tool，
-    /// 连线即 Tool 的 SinkPin 绑定。保存/打开走 AGV 拓扑序列化，参数走 Tool 属性表。
+    /// @brief 工作台文档：拥有 Solution → 多个 Procedure（即画布上的“流程”）→ Process。
+    /// 节点是 Process 里的 Tool，连线是 SinkPin 绑定；保存/打开走 Solution 拓扑序列化。
     class StudioDocument
     {
     public:
@@ -97,11 +123,30 @@ namespace agv::studio {
         void buildBlankProject();
         void clear();
 
+        int flowCount() const;
+        int currentFlowIndex() const{ return current_flow_; }
+        std::string flowName(int index) const;
+        int flowNodeCount(int index) const;
+        int flowEdgeCount(int index) const;
+        int totalToolCount() const;
+        bool setCurrentFlow(int index);
+        int createFlow(const std::string& name);
+        bool deleteFlow(int index);
+        void setFlowName(int index, const std::string& name);
+
+        const SchemeMeta& schemeMeta() const{ return scheme_meta_; }
+        void setSchemeMeta(const SchemeMeta& meta);
+        void resetSchemeMeta();
+        FlowMeta flowMeta(int index) const;
+        void setFlowMeta(int index, const FlowMeta& meta);
+        void resetFlowMeta(int index);
+
+        agv::core::Procedure* currentProcedure() const;
         agv::core::Process* process() const;
         std::vector<agv::core::Tool*> tools() const;
         agv::core::Tool* findTool(const std::string& iid) const;
-        agv::core::ToolSPtr createTool(const ToolSchema& schema, const std::string& iid, int x, int y);
-        agv::core::ToolSPtr addTool(const ToolSchema& schema, int x, int y);
+        agv::core::Tool* createTool(const ToolSchema& schema, const std::string& iid, int x, int y);
+        agv::core::Tool* addTool(const ToolSchema& schema, int x, int y);
         void removeTool(const std::string& iid);
         bool connectTools(const std::string& from_id, const std::string& to_id);
         void disconnectTools(const std::string& from_id, const std::string& to_id);
@@ -114,12 +159,17 @@ namespace agv::studio {
     private:
         void initializeFactory();
         void connectByIndex(int from_index, int to_index);
+        agv::core::Procedure* procedureAt(int index) const;
+        agv::core::Procedure* appendFlow(const std::string& name);
+        void ensureFlowMeta();
 
         FrameSimulator simulator_;
         agv::core::ToolFactory factory_;
         std::unique_ptr<agv::core::Solution> solution_;
-        agv::core::Procedure* procedure_ = nullptr;
-        agv::core::Process* process_ = nullptr;
+        std::map<std::string, FlowMeta> flow_meta_;
+        SchemeMeta scheme_meta_;
+        int current_flow_ = 0;
+        int flow_seed_ = 0;
         int iid_seed_ = 0;
     };
 

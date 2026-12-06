@@ -67,10 +67,10 @@ Solution（方案）
  ├─ Engine（线程池调度器）
  └─ Procedure*（流程，多个）
       └─ Process root（根过程）
-           ├─ Tool*（工具，多个）
-           │    ├─ Pin 字典（Sink/Source）
-           │    └─ 子 Process（子图，Process 直接拥有）
-           │         └─ Process*（子过程）→ 递归
+           ├─ Tool*（工具，多个，组合：随过程销毁）
+           │    └─ Pin 字典（Sink/Source）
+           ├─ 子 Process（子图，聚合引用：工具按 iid 引用）
+           │    └─ Process*（子过程）→ 递归
            └─ 每次执行一个 ExecutionScope（引擎 / 工作号 / 取消令牌 / 截止时间 / 循环控制）
 ```
 

@@ -35,7 +35,7 @@ Solution::run()
 | `bool runBatch(const TaskBatch& tasks)` | 提交一批任务并阻塞至全部完成；在池线程内调用会退化为顺序执行，避免同池等待造成线程饥饿 |
 | `wkid_t get(ProcessPtr p) const` | 查询某过程当前的工作 ID，未找到返回 `kNullId` |
 | `bool exist(wkid_t w) const` | 判断工作是否仍在运行表中 |
-| `void cancel(WkId w, bool wait_infinite)` | 协作式取消：置 `interrupt_` 并标记 Work 的 `cancelled`；若在目标工作自己的工作线程内调用，会跳过阻塞等待（自等必然死锁） |
+| `void cancel(WkId w, bool wait_infinite)` | 协作式取消：取消 Work 的共享 `AbortToken` 并标记 `cancelled`；若在目标工作自己的工作线程内调用，会跳过阻塞等待（自等必然死锁） |
 | `WaitResult wait(wkid_t w, chrono::milliseconds timeout)` | 等待工作完成，返回 `kOk / kTimeout / kNotFound / kUnk` |
 | `bool getResult(wkid_t w, WorkResult* out) const` | 查询已完成工作的结果；不消费结果 |
 | `using FinishCallback = std::function<void(wkid_t)>` | 旧完成回调签名，保留兼容 |
@@ -63,15 +63,15 @@ Solution::run()
 - 工作完成后 `RunThreadTask` 先置 promise 值、再触发回调（避免回调内 `wait()` 等自身），最后持锁登记结果并从运行表移除。
 - `commit()` 在入队失败（池已停止）时会回滚工作表并返回 `kNullId`，避免调用方永远等不到结果。
 
-## 4.4 协作式中断
+## 4.4 协作式取消
 
-`Engine::cancel(w, wait_infinite)` 不强制终止线程，而是设置目标 `Process` 的 `interrupt_ = true`，同时把对应 `Work` 的 `cancelled` 原子标志置位，使完成回调可区分“正常结束”与“被取消”。`Process::run()` 在每个 Tool 执行间隙检查该标志，为 `true` 则跳出循环并复位。这是一种安全的协作式取消，避免跨线程强杀带来的资源不一致。
+`Engine::cancel(w, wait_infinite)` 不强制终止线程，而是取消目标 `Work` 所属 `ExecutionScope` 的共享 `AbortToken`，同时把 `cancelled` 原子标志置位，使完成回调可区分“正常结束”与“被取消”。`Process::run()` 在每个 Tool 执行间隙、并行入口在每层开始前检查 scope 的取消/超时状态，命中则跳出循环。这是一种安全的协作式取消，避免跨线程强杀带来的资源不一致。
 
-`interrupt_` 声明为 `std::atomic_bool`：`cancel()` 由调用方线程写入、`run()` 在工作线程读取，普通 bool 会构成数据竞争（未定义行为）。复位由 `run()` 自身完成，保证下一轮执行不受上一轮取消影响。
+早期实现另有 `Process::interrupt_`（`std::atomic_bool`）与 `setInterrupt()` 逐过程中断标志；由于第 24/28 组把取消统一收敛到 `ExecutionScope`，该标志只与 scope 检查重复，已删除。取消状态只有一个真相源：Work 的 `AbortToken`。
 
 **自等检测**：`cancel(w, true)` 在目标工作自己的工作线程里调用时，等待自己的 future 会永久阻塞。`Work::runner_id` 记录了执行线程 id，`cancel()` 命中时只置标志、跳过阻塞等待并记一条告警——工具在自己的 `requestOutputData(scope)` 里取消自身所属工作不再死锁。
 
-**取消的传播**：`cancel()` 同时置 Work 所属 `ExecutionScope` 的共享 `AbortToken`。父子过程与工具看到的是同一个令牌，因此父级取消会被子过程（含同步拉起的子过程）立即感知，不再依赖逐层 `setInterrupt`。
+**取消的传播**：父子过程与工具看到的是同一个 `AbortToken`，因此父级取消会被子过程（含同步拉起的子过程）立即感知；不再有 `Process::setInterrupt` 这类逐过程标志。
 
 **异步子过程的级联**：在某个执行作用域内 `commit` 出去的异步子工作，会把新工作的令牌挂到父令牌上（`AbortToken::setParent`）。父级取消沿链向下生效，子级取消**不影响**父级；`WorkResult::cancelled` 同时反映直接取消与级联取消。链只在工作创建阶段建立，运行期只读。
 

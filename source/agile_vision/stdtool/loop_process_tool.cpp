@@ -61,7 +61,7 @@ namespace agv::stdtool {
             AGV_LOG_ERROR("Loop tool:{} has no child process iid configured", name());
             return false;
         }
-        auto* body = host->findMutableChildProcess(body_iid, false);
+        auto* body = host->findChild(body_iid, false);
         if(body == nullptr){
             AGV_LOG_ERROR("Loop tool:{} cannot find child process:{}", name(), body_iid);
             return false;

@@ -4,6 +4,7 @@ import QtQuick
 Rectangle {
     id: root
     property string title: ""
+    property string collapsedTitle: title
     property string sideText: ""
     property bool collapsed: false
     property bool showHeader: true
@@ -129,7 +130,7 @@ Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 2
                 Repeater {
-                    model: root.title.split("")
+                    model: root.collapsedTitle.split("")
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: modelData

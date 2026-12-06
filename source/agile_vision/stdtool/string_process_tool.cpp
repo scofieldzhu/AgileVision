@@ -76,7 +76,7 @@ namespace agv::stdtool {
             if(cur_string == cur_trigger_string){
                 const std::string process_iid = process_iid_list[i];
                 const int trigger_mode = propertyInt(kTriggerModeList, i).value_or(0);
-                auto process = hostProcess()->findMutableChildProcess(process_iid, false);
+                auto process = hostProcess()->findChild(process_iid, false);
                 if(process == nullptr){
                     AGV_LOG_ERROR("No process object exists with iid:{}", process_iid);
                     return false;

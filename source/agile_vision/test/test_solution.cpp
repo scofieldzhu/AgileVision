@@ -68,14 +68,14 @@ void InitProcess(ProcessPtr p)
     path img_path = stExecDir;
     img_path /= "ImageCalib.bmp";
     UIDGen iid_gen;
-    ToolSPtr local_image = stToolFactory.createTool(stLocalImage2dClsId, iid_gen.NewUID().stdStr());
+    ToolUPtr local_image = stToolFactory.createTool(stLocalImage2dClsId, iid_gen.NewUID().stdStr());
     // 属性由工具自身声明；外部插件尚未迁移到属性 API 时这里返回 false，只记录不阻断演示。
     const bool path_ok = local_image->setPropertyString(kImagePath, img_path.string());
     const bool dir_ok = local_image->setPropertyInt(kDirType, 0);
     if(!path_ok || !dir_ok){
         AGV_LOG_WARN("LocalImage2d doesn't declare ImagePath/DirType properties yet");
     }
-    p->appendTool(local_image);
+    p->appendTool(std::move(local_image));
 }
 
 void InitProcedure(Solution* sln)

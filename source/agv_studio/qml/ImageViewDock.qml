@@ -7,6 +7,8 @@ DockFrame {
     title: "图像视窗"
     sideText: "帧 " + studio.frame.frame + " · " + (viewMode === "3d" ? "CAM 03" : "CAM 01")
     sideDotColor: Theme.brand
+    property bool fullscreen: false
+    signal fullscreenToggled()
 
     property string viewMode: "2d"
     property real zoom: 1.0
@@ -142,6 +144,11 @@ DockFrame {
                 dock.viewMode = index === 1 ? "3d" : "2d"
                 dock.coordText = dock.viewMode === "3d" ? "X 326  Y 142  Z 1.42" : "X 326  Y 142"
             }
+        }
+        Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
+        ChipButton {
+            text: dock.fullscreen ? "退出全屏" : "全屏"
+            onClicked: dock.fullscreenToggled()
         }
     }
 }

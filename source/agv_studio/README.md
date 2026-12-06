@@ -1,8 +1,9 @@
 # AGV Studio
 
 基于 **Qt 6.8 / QML** 的流程编排工作台，界面按 [`docs/design/agv-studio-impact.html`](../../docs/design/agv-studio-impact.html)
-1:1 还原；数据层直接使用 **AgileVision** 的领域对象（`Solution → Procedure → Process → Tool`），
-画布节点就是 Process 里的工具实例，连线就是 Pin 绑定，参数就是 Tool 属性。
+1:1 还原；数据层直接使用 **AgileVision** 的领域对象（`Solution → Procedure（流程）→ Process → Tool`），
+画布节点就是 Process 里的工具实例，连线就是 Pin 绑定，参数就是 Tool 属性；
+流程/方案属性面板编辑的是 Procedure 与方案级元数据，随工程一起保存。
 
 ![AGV Studio 深色主界面](docs/studio-dark.png)
 
@@ -61,33 +62,43 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 | `.panel` / `.panel-head` | `qml/PanelFrame.qml` |
 | `.dock` / `.dock-head` | `qml/DockFrame.qml` |
 | `.btn` / `.tool-btn` | `qml/AppButton.qml` / `qml/ChipButton.qml` |
+| `.flow-stage` / `.canvas-frame` / `.flow-switch` | `qml/FlowCanvasPanel.qml`（缩放/平移/全屏/流程切换） |
 | `.flow-canvas` / `.fnode` / `.flow-wires` | `qml/FlowCanvasPanel.qml` / `qml/FlowNode.qml` |
+| `.dock--verdict` 折叠态 | `qml/DockFrame.qml`（38px 竖排标题） |
+| `.canvas-empty` 方案视图空状态 | `qml/FlowCanvasPanel.qml`（layers 图标 + 提示） |
+| `.flow-props` 方案/流程属性 | `qml/SchemeProps.qml` / `qml/FlowProps.qml` |
+| 选中节点 `--sel` 琥珀色 | `qml/FlowNode.qml` + `Theme.selection`（其余节点统一品牌青） |
 | `.input` / `.range-row` / `.switch` | `qml/StyledField.qml`、`StyledSlider.qml`、`StyledSwitch.qml`、`StyledCombo.qml` |
 | `#inspect-image` / `#inspect-3d` | `qml/InspectionCanvas.qml`（Canvas 复刻 2D/3D 取景器） |
 | 内联 SVG 图标 | `qml/AgvIcon.qml`（Canvas + SVG path，颜色随主题） |
 
-关键尺寸与设计稿一致：应用栏 60、主区标题栏 42、画布 760×340、节点 104×58、
-结果坞 318、状态条 34；配色、2px 描边、发光与三色信号系统均使用同一组令牌。
+关键尺寸与设计稿一致：应用栏 60、主区标题栏 42、画布世界基准 760×340（随视口与缩放扩展）、
+节点 104×58、结果坞 318、判定坞 260（折叠 38）、状态条 34；配色、2px 描边、发光与
+三色信号系统均使用同一组令牌。
 设计稿使用 IBM Plex 字体，本机未安装时按 CSS 回退栈落到
 `Microsoft YaHei UI / Arial / Consolas`（`Theme.qml` 顶部有说明）。
 
-已实现的交互：运行/暂停/停止（画布连线流动、判定与历史更新）、工具搜索、拖拽入画布、
-节点拖拽与键盘微调、侧栏折叠与自动收起、参数基本/高级/通信三页、滑块/下拉/开关/XYWH 编辑、
-重置与应用、2D/3D 切换、十字线/检测框开关、缩放、深浅主题、文件菜单与工程存取。
+已实现的交互：多流程新建/删除/切换、方案视图（清空画板 + 方案属性）、流程属性（名称/版本/模式/重试/超时）、
+方案属性（Modbus TCP/节拍/自动保存/统计）、点击画布空白取消选中、工具箱拖拽（幽灵跟随 + 世界坐标落点）、
+画布平移（平移时节点不响应拖拽）、运行/暂停/停止（连线流动、判定与计数更新）、工具搜索、
+拖拽入画布、节点拖拽与键盘微调、画布滚轮缩放与平移、画布/图像视窗全屏、判定坞折叠、
+侧栏折叠与自动收起、参数基本/高级/通信三页、滑块/下拉/开关/XYWH 编辑、重置与应用、
+2D/3D 切换、十字线/检测框开关、图像缩放、深浅主题、文件菜单与工程存取。
 
 ## AGV 框架集成点
 
 | 界面概念 | 框架对象 / API |
 | --- | --- |
-| 工程 | `agv::core::Solution`（2 线程 Engine） |
-| 流程 | `agv::core::Procedure` |
+| 工程 | `agv::core::Solution`（2 线程 Engine，持有全部流程） |
+| 流程（画布下拉项） | `agv::core::Procedure`，别名即流程名；每个流程一个 root Process |
 | 画布容器 | `agv::core::Process`（root process） |
 | 节点 | `agv::studio::StudioTool`（`agv::core::Tool` 子类，7 种 clsid） |
 | 连线 | `Tool::connect(sink, SourcePin*)`，节点带两个可选输入 `In` / `In2` |
 | 参数 | `Tool::declareProperty / propertyInt / setPropertyFloat …` |
 | 节点位置 | 隐藏属性 `ui.x` / `ui.y`（随拓扑持久化） |
-| 保存/打开 | `Process::serializeToBytes` / `loadBytes(..., ToolFactory*)`，扩展名 `.agvflow` |
-| 运行 | `Process::run(ExecutionScope&)`，每帧同步执行一次完整拓扑 |
+| 保存/打开 | `Solution::serializeToBytes` / `loadBytes(..., ToolFactory*)` + JSON 元数据头，一次保存全部流程，扩展名 `.agvflow` |
+| 流程/方案属性 | `Procedure` 别名 + 文档级 `FlowMeta` / `SchemeMeta`（JSON 段随工程持久化） |
+| 运行 | 当前流程的 `Process::run(ExecutionScope&)`，每帧同步执行一次完整拓扑 |
 | 参数面板 | `studio_schema.cpp` 静态 schema + Tool 属性反射 |
 
 演示工具（`studio_tool.cpp`）只负责按拓扑序调用 `FrameSimulator` 产生一帧的
@@ -98,11 +109,21 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 
 | 参数 | 作用 |
 | --- | --- |
-| `--selftest` | 无界面自检：跑一帧 Process + 拓扑序列化往返，输出 PASS/FAIL 并以退出码返回 |
+| `--selftest` | 无界面自检：跑一帧 Process + 多流程 Solution 序列化往返 + 流程增删，输出 PASS/FAIL |
 | `--shot <png>` | 启动后抓取窗口截图并退出（用于视觉回归） |
 | `--shot-delay <ms>` | 截图延迟，默认 1400 |
 | `--autoplay` | 启动后自动进入运行态（截图验证用） |
 | `--light` | 以浅色主题启动 |
+| `--flow <index>` | 启动后切换到指定流程（视觉回归） |
+| `--scheme` | 启动后进入方案视图 |
+| `--click <x,y>` | 注入一次窗口内点击（DIP 坐标，视觉回归） |
+| `--hold` | 配合 `--click` 保持按下，用于光标/拖拽回归 |
+| `--flow-menu` | 启动后展开流程下拉（视觉回归） |
+| `--canvas-zoom <factor>` | 启动后设置画布缩放（0.4–2.0） |
+| `--pan` | 以平移模式启动画布 |
+| `--collapse-verdict` | 以折叠状态启动本帧判定坞 |
+| `--full-panel <canvas\|image>` | 启动后进入指定面板全屏 |
+| `--fullscreen-exit` | 配合 `--full-panel`：进入后再退出，验证布局还原 |
 
 ## 快捷键
 
@@ -110,6 +131,8 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 | --- | --- |
 | Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+W | 新建 / 打开 / 保存 / 另存为 / 关闭 |
 | Ctrl+B / Ctrl+I | 折叠工具箱 / 工具属性 |
+| Ctrl + = / Ctrl + - / Ctrl + 0 | 画布放大 / 缩小 / 适应 |
+| Esc | 退出全屏 / 退出平移模式 |
 
 ## 目录
 
@@ -127,7 +150,11 @@ source/agv_studio/
 
 - 当前 UI 未开放“手动拉线”交互：默认 6 节点拓扑与新增节点的连线由文档层维护，
   新增节点会提示“节点未连接”；连线编辑属于下一阶段。
+- 指针语义：普通模式画布为箭头、节点为 `Qt::SizeAllCursor`、捉住节点时握拳；平移模式下画布与节点均为
+  张开手掌，按下拖动立即握拳；退出平移后恢复箭头与 `SizeAll`。
 - “更换模板图像”是占位提示；模板图像尚未接入方案资源库。
 - 演示结果为确定性随机模拟，不代表真实视觉算法精度。
+- 工程文件为“JSON 元数据头 + Solution 拓扑”：可保存多流程与方案/流程属性；上一版仅保存 `Solution` 的
+  `.agvflow` 仍可打开，但最早只保存单条 Process 的文件不兼容。
 - 为对齐设计稿，界面文案为中文；当前未建立翻译工程，这与仓库“英文源文 + tr()”的
   约定存在偏差，属于本项目的明确取舍。

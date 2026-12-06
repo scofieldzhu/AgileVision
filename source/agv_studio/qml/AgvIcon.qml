@@ -59,6 +59,14 @@ Canvas {
             { d: "M10 4a6 6 0 1 1 0 12a6 6 0 1 1 0-12z", mode: "stroke" },
             { d: "M14.5 14.5L20 20", mode: "stroke" }
         ]},
+        "layers": { view: 24, paths: [
+            { d: "M12 3l9 5-9 5-9-5 9-5z", mode: "stroke" },
+            { d: "M3 12l9 5 9-5", mode: "stroke" },
+            { d: "M3 16l9 5 9-5", mode: "stroke" }
+        ]},
+        "pan": { view: 24, paths: [
+            { d: "M9 11V5.5a1.5 1.5 0 0 1 3 0V10M12 10V4.5a1.5 1.5 0 0 1 3 0V10M15 10V6a1.5 1.5 0 0 1 3 0v7c0 4-2.4 7-6.4 7-3 0-4.6-1.5-5.8-3.7L4 13.3a1.6 1.6 0 0 1 2.5-2L9 14", mode: "stroke" }
+        ]},
         "grid": { view: 24, paths: [ { d: "M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18", mode: "stroke" } ] },
         "fit": { view: 24, paths: [ { d: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", mode: "stroke" } ] }
     })

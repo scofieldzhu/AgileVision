@@ -17,10 +17,31 @@ Window {
 
     property bool toolsCollapsed: false
     property bool propsCollapsed: false
+    property bool verdictCollapsed: startVerdictCollapsed
+    property string fullPanel: ""
+    property var dragTool: ({})
+    property point dragPos: Qt.point(0, 0)
+    property bool toolDragging: false
+    property real verdictWidth: verdictCollapsed ? 38 : 260
+    Behavior on verdictWidth { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
     Component.onCompleted: {
         if(startLight)
             Theme.dark = false
+    }
+
+    // 截图/回归测试用：启动后直接进入指定全屏面板。
+    Timer {
+        interval: 400
+        running: startFullPanel.length > 0
+        repeat: false
+        onTriggered: window.toggleFullscreen(startFullPanel)
+    }
+    Timer {
+        interval: 1100
+        running: startFullPanel.length > 0 && startFullExit
+        repeat: false
+        onTriggered: window.exitFullscreen()
     }
 
     function saveProjectAction() {
@@ -28,6 +49,29 @@ Window {
             studio.saveProject(studio.projectPath)
         else
             saveDialog.open()
+    }
+
+    function toggleFullscreen(name) {
+        if(fullPanel === name){
+            exitFullscreen()
+            return
+        }
+        exitFullscreen()
+        var target = name === "canvas" ? flow : imageDock
+        target.fullscreen = true
+        target.parent = fullLayer
+        fullPanel = name
+    }
+
+    function exitFullscreen() {
+        if(fullPanel === "")
+            return
+        var name = fullPanel
+        var target = name === "canvas" ? flow : imageDock
+        var host = name === "canvas" ? flowHost : imageHost
+        target.fullscreen = false
+        target.parent = host
+        fullPanel = ""
     }
 
     Canvas {
@@ -96,24 +140,43 @@ Window {
                 onAddRequested: function(type, name, prefix, x, y) {
                     flow.addTool(type, name, prefix, x, y)
                 }
+                onToolDragStarted: function(type, name, prefix, sceneX, sceneY) {
+                    window.dragTool = { type: type, name: name, prefix: prefix }
+                    window.dragPos = Qt.point(sceneX, sceneY)
+                    window.toolDragging = true
+                }
+                onToolDragMoved: function(sceneX, sceneY) {
+                    window.dragPos = Qt.point(sceneX, sceneY)
+                }
+                onToolDragFinished: function(sceneX, sceneY) {
+                    window.dragPos = Qt.point(sceneX, sceneY)
+                    window.toolDragging = false
+                    if(!flow.dropToolAtScene(sceneX, sceneY, window.dragTool))
+                        studio.notify("请将工具拖入流程画布")
+                }
+                onToolDragCanceled: window.toolDragging = false
             }
 
-            FlowCanvasPanel {
-                id: flow
+            Item {
+                id: flowHost
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumWidth: 320
-                running: studio.running
-                onNodeSelected: {
-                    if(flow.autoFold)
-                        window.propsCollapsed = false
+
+                FlowCanvasPanel {
+                    id: flow
+                    width: parent.width
+                    height: parent.height
+                    running: studio.running
+                    fullscreen: window.fullPanel === "canvas"
+                    onCanvasClicked: {
+                        if(flow.autoFold)
+                            window.propsCollapsed = true
+                    }
+                    onToolsShouldCollapse: window.toolsCollapsed = true
+                    onPropsShouldExpand: window.propsCollapsed = false
+                    onFullscreenToggled: window.toggleFullscreen("canvas")
                 }
-                onCanvasClicked: {
-                    if(flow.autoFold)
-                        window.propsCollapsed = true
-                }
-                onToolsShouldCollapse: window.toolsCollapsed = true
-                onPropsShouldExpand: window.propsCollapsed = false
             }
 
             PropertyPanel {
@@ -135,18 +198,26 @@ Window {
             height: 318
             spacing: 8
 
-            ImageViewDock {
-                // 图像坞按 13:10 分配弹性宽度，与设计稿的 minmax 比例一致。
-                Layout.preferredWidth: Math.round((dockRow.width - 16 - 218) * 13 / 23)
-                Layout.fillHeight: true
-            }
-            VerdictDock {
-                Layout.preferredWidth: 218
-                Layout.fillHeight: true
-            }
-            HistoryDock {
+            Item {
+                id: imageHost
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+
+                ImageViewDock {
+                    id: imageDock
+                    width: parent.width
+                    height: parent.height
+                    fullscreen: window.fullPanel === "image"
+                    onFullscreenToggled: window.toggleFullscreen("image")
+                }
+            }
+
+            VerdictDock {
+                id: verdictDock
+                Layout.preferredWidth: window.verdictWidth
+                Layout.fillHeight: true
+                collapsed: window.verdictCollapsed
+                onCollapseClicked: window.verdictCollapsed = !window.verdictCollapsed
             }
         }
 
@@ -158,13 +229,76 @@ Window {
             height: 34
         }
 
+        // 全屏面板层：把同一个面板实例移入/移出，保留缩放、选中与视图状态。
+        Item {
+            id: fullLayer
+            anchors.fill: parent
+            anchors.margins: 12
+            z: 300
+            visible: window.fullPanel !== ""
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -3
+                radius: 16
+                color: "transparent"
+                border.width: 1
+                border.color: Theme.alpha(Theme.brand, 0.35)
+            }
+        }
+
+        // 工具箱拖拽跟随幽灵
+        Item {
+            id: dragGhost
+            visible: window.toolDragging
+            z: 600
+            width: 142
+            height: 36
+            x: window.dragPos.x - appCard.x - width / 2
+            y: window.dragPos.y - appCard.y - height / 2
+
+            Rectangle {
+                anchors.fill: parent
+                radius: 8
+                color: Theme.bgPanel
+                border.width: 2
+                border.color: Theme.brand
+                opacity: 0.96
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -3
+                    radius: 10
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Theme.alpha(Theme.brand, 0.3)
+                }
+            }
+            Row {
+                anchors.centerIn: parent
+                spacing: 8
+                AgvIcon {
+                    width: 16
+                    height: 16
+                    name: window.dragTool.type !== undefined ? window.dragTool.type : "capture"
+                    color: Theme.brand
+                }
+                Text {
+                    text: window.dragTool.name !== undefined ? window.dragTool.name : ""
+                    color: Theme.fgStrong
+                    font.family: Theme.fontUi
+                    font.pixelSize: Theme.fsXs
+                    font.weight: Font.DemiBold
+                }
+            }
+        }
+
         ToastBanner {
             id: toast
             anchors.right: parent.right
             anchors.rightMargin: 20
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 48
-            z: 100
+            z: 400
         }
     }
 
@@ -180,6 +314,15 @@ Window {
     Shortcut { sequence: "Ctrl+S"; onActivated: window.saveProjectAction() }
     Shortcut { sequence: "Ctrl+Shift+S"; onActivated: saveDialog.open() }
     Shortcut { sequence: "Ctrl+W"; onActivated: window.close() }
+    Shortcut {
+        sequence: "Escape"
+        onActivated: {
+            if(window.fullPanel !== "")
+                window.exitFullscreen()
+            else if(flow.panMode)
+                flow.setPanMode(false)
+        }
+    }
 
     FileDialog {
         id: openDialog

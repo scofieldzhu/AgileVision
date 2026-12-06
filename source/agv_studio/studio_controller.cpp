@@ -28,6 +28,7 @@
 
 #include "studio_controller.h"
 #include "studio_tool.h"
+#include "agile_vision/core/procedure.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"
@@ -46,10 +47,7 @@ namespace agv::studio {
 
     namespace
     {
-        constexpr int kCanvasWidth = 760;
-        constexpr int kCanvasHeight = 340;
-        constexpr int kNodeWidth = 104;
-        constexpr int kNodeHeight = 58;
+        constexpr int kMaxWorld = 8192;
 
         QVariantList ToStringList(const std::vector<std::string>& values)
         {
@@ -68,35 +66,6 @@ namespace agv::studio {
         tick_timer_.setInterval(900);
         connect(&tick_timer_, &QTimer::timeout, this, &StudioController::advanceFrame);
         resetRunStats();
-
-        QVariantList seeds;
-        struct Seed
-        {
-            int frame;
-            bool ok;
-            const char* score;
-            const char* defects;
-            const char* elapsed;
-        };
-        const Seed kSeeds[] = {
-            {1284, false, "0.97", "1", "23.4 ms"},
-            {1283, true, "0.96", "0", "22.8 ms"},
-            {1282, true, "0.98", "0", "23.1 ms"},
-            {1281, true, "0.95", "0", "22.6 ms"},
-            {1280, true, "0.97", "0", "23.0 ms"},
-            {1279, true, "0.96", "0", "22.9 ms"},
-            {1278, true, "0.98", "0", "23.3 ms"},
-        };
-        for(const auto& seed : kSeeds){
-            QVariantMap row;
-            row["frame"] = seed.frame;
-            row["ok"] = seed.ok;
-            row["score"] = QString::fromLatin1(seed.score);
-            row["defects"] = QString::fromLatin1(seed.defects);
-            row["time"] = QString::fromLatin1(seed.elapsed);
-            row["fresh"] = false;
-            history_.append(row);
-        }
     }
 
     StudioController::~StudioController()
@@ -135,6 +104,9 @@ namespace agv::studio {
     QVariantList StudioController::nodes() const
     {
         QVariantList list;
+        if(scheme_view_){
+            return list;
+        }
         for(const auto* tool : document_.tools()){
             const auto* studio_tool = dynamic_cast<const StudioTool*>(tool);
             if(studio_tool == nullptr){
@@ -161,6 +133,9 @@ namespace agv::studio {
     QVariantList StudioController::edges() const
     {
         QVariantList list;
+        if(scheme_view_){
+            return list;
+        }
         for(auto* tool : document_.tools()){
             // 同 document：非 const 的 getSinkPin 是 protected，这里走 const 重载。
             const auto* const_tool = static_cast<const Tool*>(tool);
@@ -252,7 +227,7 @@ namespace agv::studio {
     QVariantMap StudioController::selectedTool() const
     {
         QVariantMap map;
-        agv::core::Tool* tool = selectedToolPtr();
+        agv::core::Tool* tool = scheme_view_ ? nullptr : selectedToolPtr();
         const ToolSchema* schema = selectedSchema();
         if(tool == nullptr || schema == nullptr){
             map["valid"] = false;
@@ -307,6 +282,75 @@ namespace agv::studio {
         return map;
     }
 
+    QVariantList StudioController::flows() const
+    {
+        QVariantList list;
+        const int current = document_.currentFlowIndex();
+        for(int i = 0; i < document_.flowCount(); ++i){
+            QVariantMap flow;
+            flow["index"] = i;
+            flow["name"] = QString::fromStdString(document_.flowName(i));
+            flow["nodeCount"] = document_.flowNodeCount(i);
+            flow["current"] = !scheme_view_ && i == current;
+            list.append(flow);
+        }
+        return list;
+    }
+
+    int StudioController::currentFlowIndex() const
+    {
+        return scheme_view_ ? -1 : document_.currentFlowIndex();
+    }
+
+    QVariantMap StudioController::scheme() const
+    {
+        const SchemeMeta& meta = document_.schemeMeta();
+        QVariantMap map;
+        map["name"] = QString::fromStdString(meta.name);
+        map["version"] = QString::fromStdString(meta.version);
+        map["desc"] = QString::fromStdString(meta.desc);
+        map["created"] = QString::fromStdString(meta.created);
+        map["pcIp"] = QString::fromStdString(meta.pc_ip);
+        map["plcIp"] = QString::fromStdString(meta.plc_ip);
+        map["port"] = meta.port;
+        map["slaveId"] = meta.slave_id;
+        map["cycle"] = meta.cycle;
+        map["autoSave"] = meta.auto_save;
+        map["flowCount"] = document_.flowCount();
+        map["toolCount"] = document_.totalToolCount();
+        return map;
+    }
+
+    QVariantMap StudioController::flowMeta() const
+    {
+        QVariantMap map;
+        if(scheme_view_ || document_.currentFlowIndex() < 0){
+            const FlowMeta defaults;
+            map["id"] = "SCHEME";
+            map["name"] = QString();
+            map["version"] = QString::fromStdString(defaults.version);
+            map["mode"] = QString::fromStdString(defaults.mode);
+            map["desc"] = QString();
+            map["retry"] = defaults.retry;
+            map["timeout"] = defaults.timeout;
+            map["toolCount"] = 0;
+            map["edgeCount"] = 0;
+            return map;
+        }
+        const int index = document_.currentFlowIndex();
+        const FlowMeta meta = document_.flowMeta(index);
+        map["id"] = QStringLiteral("F%1").arg(index + 1);
+        map["name"] = QString::fromStdString(document_.flowName(index));
+        map["version"] = QString::fromStdString(meta.version);
+        map["mode"] = QString::fromStdString(meta.mode);
+        map["desc"] = QString::fromStdString(meta.desc);
+        map["retry"] = meta.retry;
+        map["timeout"] = meta.timeout;
+        map["toolCount"] = document_.flowNodeCount(index);
+        map["edgeCount"] = document_.flowEdgeCount(index);
+        return map;
+    }
+
     void StudioController::notify(const QString& text)
     {
         emit toastRequested(text);
@@ -314,6 +358,13 @@ namespace agv::studio {
 
     void StudioController::selectNode(const QString& id)
     {
+        if(scheme_view_){
+            return;
+        }
+        if(id.isEmpty()){
+            clearSelection();
+            return;
+        }
         if(id == selected_id_){
             if(param_tab_ != 0){
                 param_tab_ = 0;
@@ -333,14 +384,31 @@ namespace agv::studio {
         emit nodesChanged();
     }
 
+    void StudioController::clearSelection()
+    {
+        if(selected_id_.isEmpty()){
+            return;
+        }
+        selected_id_.clear();
+        param_tab_ = 0;
+        emit selectedChanged();
+        emit paramsChanged();
+        emit nodesChanged();
+        emit tabChanged();
+        emit flowMetaChanged();
+    }
+
     void StudioController::moveNode(const QString& id, int x, int y)
     {
+        if(scheme_view_){
+            return;
+        }
         agv::core::Tool* tool = document_.findTool(id.toStdString());
         if(tool == nullptr){
             return;
         }
-        const int clamped_x = std::clamp(x, 0, kCanvasWidth - kNodeWidth);
-        const int clamped_y = std::clamp(y, 0, kCanvasHeight - kNodeHeight);
+        const int clamped_x = std::clamp(x, 0, kMaxWorld);
+        const int clamped_y = std::clamp(y, 0, kMaxWorld);
         if(tool->propertyInt("ui.x").value_or(0) == clamped_x && tool->propertyInt("ui.y").value_or(0) == clamped_y){
             return;
         }
@@ -351,6 +419,10 @@ namespace agv::studio {
 
     void StudioController::addTool(const QString& type, const QString& title, const QString& prefix, int x, int y)
     {
+        if(scheme_view_){
+            emit toastRequested(QStringLiteral("当前为方案视图，请先选择流程"));
+            return;
+        }
         const ToolSchema* schema = FindSchemaByType(type.toStdString());
         if(schema == nullptr){
             return;
@@ -375,7 +447,7 @@ namespace agv::studio {
 
     void StudioController::deleteSelected()
     {
-        if(document_.tools().size() <= 1){
+        if(scheme_view_ || document_.tools().size() <= 1){
             emit toastRequested(QStringLiteral("至少保留一个工具"));
             return;
         }
@@ -395,18 +467,196 @@ namespace agv::studio {
         emit toastRequested(QStringLiteral("已删除 %1").arg(removed));
     }
 
-    void StudioController::autoLayout()
+    void StudioController::autoLayout(int columns)
     {
         const auto tools = document_.tools();
+        if(tools.empty()){
+            emit toastRequested(QStringLiteral("当前没有可排列的工具"));
+            return;
+        }
+        const int cols = std::clamp(columns, 2, 6);
         for(size_t i = 0; i < tools.size(); ++i){
-            const int column = static_cast<int>(i) % 3;
-            const int row = static_cast<int>(i) / 3;
+            const int column = static_cast<int>(i) % cols;
+            const int row = static_cast<int>(i) / cols;
             tools[i]->setPropertyInt("ui.x", 16 + column * 148);
             tools[i]->setPropertyInt("ui.y", 16 + row * 90);
         }
         markDirty();
         emit nodesChanged();
         emit toastRequested(QStringLiteral("已自动排列节点"));
+    }
+
+    void StudioController::switchFlow(int index)
+    {
+        if(index < 0){
+            if(scheme_view_){
+                return;
+            }
+            scheme_view_ = true;
+        }else{
+            if(!scheme_view_ && index == document_.currentFlowIndex() && selected_id_.isEmpty()){
+                return;
+            }
+            if(!document_.setCurrentFlow(index)){
+                return;
+            }
+            scheme_view_ = false;
+        }
+        selected_id_.clear();
+        param_tab_ = 0;
+        if(scheme_view_ && running_){
+            tick_timer_.stop();
+            running_ = false;
+            run_state_ = QStringLiteral("已停止");
+            emit runningChanged();
+            emit runStateChanged();
+            emit statsChanged();
+        }
+        emitDocumentChanged();
+        emit tabChanged();
+        if(scheme_view_){
+            emit toastRequested(QStringLiteral("已切换到方案视图 · 流程画板已清空"));
+        }else{
+            emit toastRequested(QStringLiteral("已切换到 %1").arg(QString::fromStdString(document_.flowName(index))));
+        }
+    }
+
+    void StudioController::createFlow()
+    {
+        scheme_view_ = false;
+        const QString name = QStringLiteral("未命名流程 %1").arg(document_.flowCount() + 1);
+        const int index = document_.createFlow(name.toStdString());
+        if(index < 0){
+            return;
+        }
+        selected_id_.clear();
+        param_tab_ = 0;
+        markDirty();
+        emitDocumentChanged();
+        emit tabChanged();
+        emit toastRequested(QStringLiteral("已创建流程：%1").arg(name));
+    }
+
+    void StudioController::deleteFlow()
+    {
+        if(scheme_view_){
+            emit toastRequested(QStringLiteral("当前为方案视图，请先选择流程"));
+            return;
+        }
+        if(document_.flowCount() <= 1){
+            emit toastRequested(QStringLiteral("至少保留一个流程"));
+            return;
+        }
+        const QString removed = QString::fromStdString(document_.flowName(document_.currentFlowIndex()));
+        if(!document_.deleteFlow(document_.currentFlowIndex())){
+            return;
+        }
+        selected_id_.clear();
+        param_tab_ = 0;
+        markDirty();
+        emitDocumentChanged();
+        emit tabChanged();
+        emit toastRequested(QStringLiteral("已删除流程：%1").arg(removed));
+    }
+
+    void StudioController::setSchemeValue(const QString& key, const QVariant& value)
+    {
+        SchemeMeta meta = document_.schemeMeta();
+        const std::string field_key = key.toStdString();
+        if(field_key == "name"){
+            meta.name = value.toString().toStdString();
+        }else if(field_key == "version"){
+            meta.version = value.toString().toStdString();
+        }else if(field_key == "desc"){
+            meta.desc = value.toString().toStdString();
+        }else if(field_key == "pcIp"){
+            meta.pc_ip = value.toString().toStdString();
+        }else if(field_key == "plcIp"){
+            meta.plc_ip = value.toString().toStdString();
+        }else if(field_key == "port"){
+            meta.port = value.toInt();
+        }else if(field_key == "slaveId"){
+            meta.slave_id = value.toInt();
+        }else if(field_key == "cycle"){
+            meta.cycle = value.toInt();
+        }else if(field_key == "autoSave"){
+            meta.auto_save = value.toBool();
+        }else{
+            return;
+        }
+        document_.setSchemeMeta(meta);
+        markDirty();
+        emit schemeChanged();
+    }
+
+    void StudioController::setFlowMetaValue(const QString& key, const QVariant& value)
+    {
+        if(scheme_view_ || document_.currentFlowIndex() < 0){
+            return;
+        }
+        const int index = document_.currentFlowIndex();
+        const std::string field_key = key.toStdString();
+        if(field_key == "name"){
+            QString name = value.toString().trimmed();
+            if(name.isEmpty()){
+                name = QStringLiteral("未命名流程");
+            }
+            document_.setFlowName(index, name.toStdString());
+            emit flowsChanged();
+        }else{
+            FlowMeta meta = document_.flowMeta(index);
+            if(field_key == "version"){
+                meta.version = value.toString().toStdString();
+            }else if(field_key == "mode"){
+                meta.mode = value.toString().toStdString();
+            }else if(field_key == "desc"){
+                meta.desc = value.toString().toStdString();
+            }else if(field_key == "retry"){
+                meta.retry = value.toInt();
+            }else if(field_key == "timeout"){
+                meta.timeout = value.toBool();
+            }else{
+                return;
+            }
+            document_.setFlowMeta(index, meta);
+        }
+        markDirty();
+        emit flowMetaChanged();
+    }
+
+    void StudioController::resetScheme()
+    {
+        document_.resetSchemeMeta();
+        markDirty();
+        emit schemeChanged();
+        emit toastRequested(QStringLiteral("方案属性已重置"));
+    }
+
+    void StudioController::resetFlowMeta()
+    {
+        if(scheme_view_ || document_.currentFlowIndex() < 0){
+            return;
+        }
+        document_.resetFlowMeta(document_.currentFlowIndex());
+        markDirty();
+        emit flowMetaChanged();
+        emit toastRequested(QStringLiteral("流程属性已重置"));
+    }
+
+    void StudioController::applyScheme()
+    {
+        markDirty();
+        emit toastRequested(QStringLiteral("方案属性已应用：%1").arg(QString::fromStdString(document_.schemeMeta().name)));
+    }
+
+    void StudioController::applyFlowMeta()
+    {
+        if(scheme_view_ || document_.currentFlowIndex() < 0){
+            return;
+        }
+        markDirty();
+        const QString name = QString::fromStdString(document_.flowName(document_.currentFlowIndex()));
+        emit toastRequested(QStringLiteral("流程属性已应用：%1").arg(name));
     }
 
     void StudioController::setParamTab(int tab)
@@ -497,6 +747,10 @@ namespace agv::studio {
 
     void StudioController::toggleRun()
     {
+        if(scheme_view_){
+            emit toastRequested(QStringLiteral("当前为方案视图，请先选择流程"));
+            return;
+        }
         if(running_){
             running_ = false;
             tick_timer_.stop();
@@ -534,6 +788,9 @@ namespace agv::studio {
 
     void StudioController::advanceFrame()
     {
+        if(scheme_view_){
+            return;
+        }
         if(!document_.runFrame()){
             tick_timer_.stop();
             running_ = false;
@@ -558,34 +815,17 @@ namespace agv::studio {
         }else{
             ++count_ng_;
         }
-        pushHistoryRow(result, true);
         emit frameChanged();
         emit statsChanged();
-    }
-
-    void StudioController::pushHistoryRow(const FrameResult& result, bool fresh)
-    {
-        QVariantMap row;
-        row["frame"] = result.frame;
-        row["ok"] = result.ok;
-        row["score"] = QString::number(result.score, 'f', 2);
-        row["defects"] = QString::number(result.defects);
-        row["time"] = QString::number(result.elapsed_ms, 'f', 1) + QStringLiteral(" ms");
-        row["fresh"] = fresh;
-        history_.prepend(row);
-        while(history_.size() > 7){
-            history_.removeLast();
-        }
-        emit historyChanged();
     }
 
     void StudioController::newProject()
     {
         tick_timer_.stop();
         running_ = false;
+        scheme_view_ = false;
         document_.buildBlankProject();
-        const auto tools = document_.tools();
-        selected_id_ = tools.empty() ? QString() : QString::fromStdString(tools.front()->iid());
+        selected_id_.clear();
         param_tab_ = 0;
         project_name_ = QStringLiteral("未命名方案");
         project_path_.clear();
@@ -597,12 +837,10 @@ namespace agv::studio {
         last_defects_ = 0;
         last_elapsed_ms_ = 0.0;
         frame_valid_ = false;
-        history_.clear();
         run_state_ = QStringLiteral("就绪");
         dirty_ = true;
         emitDocumentChanged();
         emit tabChanged();
-        emit historyChanged();
         emit frameChanged();
         emit statsChanged();
         emit runningChanged();
@@ -672,8 +910,8 @@ namespace agv::studio {
             emit toastRequested(QStringLiteral("打开失败：不是有效的 AGV 拓扑文件"));
             return false;
         }
-        const auto tools = document_.tools();
-        selected_id_ = tools.empty() ? QString() : QString::fromStdString(tools.front()->iid());
+        scheme_view_ = false;
+        selected_id_.clear();
         param_tab_ = 0;
         project_path_ = path;
         project_name_ = QFileInfo(path).completeBaseName();
@@ -692,6 +930,9 @@ namespace agv::studio {
         emit edgesChanged();
         emit selectedChanged();
         emit paramsChanged();
+        emit flowsChanged();
+        emit schemeChanged();
+        emit flowMetaChanged();
     }
 
     void StudioController::markDirty()

@@ -35,7 +35,7 @@
 
 - `GetToolClsID` — 取工具类 ID
 - `CreateToolInstance` — 创建工具实例
-- `DestroyToolInstance` — 销毁工具实例（作为 shared_ptr 删除器）
+- `DestroyToolInstance` — 销毁工具实例（由 `ToolDeleter` 调用）
 - `GetToolLayoutVersion`（**必须**）— 声明类布局版本；宿主对 `kToolLayoutVersion` 做精确匹配，缺失或不一致直接拒绝加载
 - `GetToolABIVersion`（可选）— 声明元数据格式版本；缺失按 v1 解析，宿主支持 v1–v4
 - `GetToolMeta`（v2 必需）— 返回 `ToolMetaC`（clsid + Pin 清单 + 属性清单 + v4 默认值），宿主立即拷贝为值语义结构

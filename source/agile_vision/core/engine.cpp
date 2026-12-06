@@ -193,8 +193,7 @@ namespace agv::core {
             work = it->second;
         }
         work->cancelled.store(true);
-        work->process->setInterrupt(true);
-        // 共享令牌：父子过程与工具都会立即看到取消（不再只置根过程的 interrupt_）。
+        // 共享令牌：父子过程与工具都会立即看到取消，无需额外的逐过程中断标志。
         if(work->scope.abort != nullptr){
             work->scope.abort->cancel();
         }

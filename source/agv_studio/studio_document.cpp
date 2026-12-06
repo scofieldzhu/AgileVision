@@ -35,6 +35,13 @@
 #include "agile_vision/core/solution.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"
+#include <QDataStream>
+#include <QIODevice>
+#include <QDate>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 
@@ -42,10 +49,14 @@ namespace agv::studio {
 
     namespace
     {
-        constexpr int kNodeWidth = 104;
-        constexpr int kNodeHeight = 58;
-        constexpr int kCanvasWidth = 760;
-        constexpr int kCanvasHeight = 340;
+        constexpr int kMaxWorld = 8192;
+        constexpr char kStudioFileMagic[] = "AGVSTUDIO3";
+        constexpr int kStudioFileMagicSize = 10;
+
+        std::string TodayText()
+        {
+            return QDate::currentDate().toString(Qt::ISODate).toStdString();
+        }
 
         struct SeedNode
         {
@@ -56,7 +67,7 @@ namespace agv::studio {
             int y;
         };
 
-        const SeedNode kDefaultNodes[] = {
+        const SeedNode kConnectorNodes[] = {
             {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 110},
             {ToolKind::kLocate, "n2", "LOCATE_01", 158, 110},
             {ToolKind::kMeasure, "n3", "MEASURE_01", 302, 38},
@@ -64,6 +75,23 @@ namespace agv::studio {
             {ToolKind::kLogic, "n5", "LOGIC_01", 448, 110},
             {ToolKind::kOutput, "n6", "OUTPUT_01", 596, 110},
         };
+        const int kConnectorLinks[][2] = {{0, 1}, {1, 2}, {1, 3}, {2, 4}, {3, 4}, {4, 5}};
+
+        const SeedNode kAppearanceNodes[] = {
+            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 110},
+            {ToolKind::kLocate, "n2", "LOCATE_01", 158, 110},
+            {ToolKind::kDefect, "n3", "DEFECT_01", 302, 110},
+            {ToolKind::kOutput, "n4", "OUTPUT_01", 448, 110},
+        };
+        const int kAppearanceLinks[][2] = {{0, 1}, {1, 2}, {2, 3}};
+
+        const SeedNode kDimensionNodes[] = {
+            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 110},
+            {ToolKind::kLocate, "n2", "LOCATE_01", 158, 110},
+            {ToolKind::kMeasure, "n3", "MEASURE_01", 302, 110},
+            {ToolKind::kOutput, "n4", "OUTPUT_01", 448, 110},
+        };
+        const int kDimensionLinks[][2] = {{0, 1}, {1, 2}, {2, 3}};
 
         int ClampInt(int value, int low, int high)
         {
@@ -145,7 +173,7 @@ namespace agv::studio {
         for(const auto& schema : ToolSchemas()){
             const ToolKind kind = schema.kind;
             factory_.registerCreator(schema.clsid, [this, kind](const std::string& iid){
-                return std::make_shared<StudioTool>(kind, iid, &simulator_);
+                return agv::core::MakeTool<StudioTool>(kind, iid, &simulator_);
             });
             agv::core::ToolMetadata metadata;
             metadata.clsid = schema.clsid;
@@ -156,46 +184,97 @@ namespace agv::studio {
 
     void StudioDocument::clear()
     {
-        process_ = nullptr;
-        procedure_ = nullptr;
         solution_.reset();
+        flow_meta_.clear();
+        scheme_meta_ = SchemeMeta{};
+        current_flow_ = 0;
+        flow_seed_ = 0;
         iid_seed_ = 0;
+    }
+
+    agv::core::Procedure* StudioDocument::appendFlow(const std::string& name)
+    {
+        if(solution_ == nullptr){
+            return nullptr;
+        }
+        std::string iid;
+        ++flow_seed_;
+        iid = "flow_" + std::to_string(flow_seed_);
+        while(solution_->findProcedure(iid) != nullptr){
+            ++flow_seed_;
+            iid = "flow_" + std::to_string(flow_seed_);
+        }
+        agv::core::Procedure* procedure = solution_->createProcedure(iid);
+        if(procedure == nullptr){
+            return nullptr;
+        }
+        procedure->setAlias(name);
+        procedure->mutableRoot()->setAlias(name);
+        flow_meta_[iid] = FlowMeta{};
+        current_flow_ = flowCount() - 1;
+        return procedure;
     }
 
     void StudioDocument::buildDefaultProject()
     {
         clear();
         solution_ = std::make_unique<agv::core::Solution>(2);
-        procedure_ = solution_->createProcedure("procedure_main");
-        if(procedure_ == nullptr){
-            return;
-        }
-        process_ = procedure_->mutableRoot();
-        for(const auto& seed : kDefaultNodes){
-            const ToolSchema* schema = FindSchema(seed.kind);
-            if(schema == nullptr){
-                continue;
+        SchemeMeta scheme;
+        scheme.created = TodayText();
+        scheme_meta_ = scheme;
+
+        auto seed_flow = [this](const SeedNode* nodes, size_t count){
+            for(size_t i = 0; i < count; ++i){
+                const SeedNode& node = nodes[i];
+                const ToolSchema* schema = FindSchema(node.kind);
+                if(schema == nullptr){
+                    continue;
+                }
+                auto tool = createTool(*schema, node.iid, node.x, node.y);
+                if(tool != nullptr){
+                    tool->setName(node.name);
+                }
             }
-            auto tool = createTool(*schema, seed.iid, seed.x, seed.y);
-            if(tool != nullptr){
-                tool->setName(seed.name);
+        };
+        auto link_flow = [this](const int (*links)[2], size_t count){
+            for(size_t i = 0; i < count; ++i){
+                connectByIndex(links[i][0], links[i][1]);
             }
+        };
+
+        appendFlow("连接器检测 · v1.2");
+        seed_flow(kConnectorNodes, std::size(kConnectorNodes));
+        link_flow(kConnectorLinks, std::size(kConnectorLinks));
+        {
+            FlowMeta meta = flowMeta(current_flow_);
+            meta.version = "v1.2";
+            setFlowMeta(current_flow_, meta);
         }
-        const int links[][2] = {{0, 1}, {1, 2}, {1, 3}, {2, 4}, {3, 4}, {4, 5}};
-        for(const auto& link : links){
-            connectByIndex(link[0], link[1]);
+
+        appendFlow("外观检测 · v1.0");
+        seed_flow(kAppearanceNodes, std::size(kAppearanceNodes));
+        link_flow(kAppearanceLinks, std::size(kAppearanceLinks));
+
+        appendFlow("尺寸复检 · v0.9");
+        seed_flow(kDimensionNodes, std::size(kDimensionNodes));
+        link_flow(kDimensionLinks, std::size(kDimensionLinks));
+        {
+            FlowMeta meta = flowMeta(current_flow_);
+            meta.version = "v0.9";
+            setFlowMeta(current_flow_, meta);
         }
+
+        current_flow_ = 0;
     }
 
     void StudioDocument::buildBlankProject()
     {
         clear();
         solution_ = std::make_unique<agv::core::Solution>(2);
-        procedure_ = solution_->createProcedure("procedure_main");
-        if(procedure_ == nullptr){
-            return;
-        }
-        process_ = procedure_->mutableRoot();
+        SchemeMeta scheme;
+        scheme.created = TodayText();
+        scheme_meta_ = scheme;
+        appendFlow("未命名方案");
         const ToolSchema* capture = FindSchema(ToolKind::kCapture);
         const ToolSchema* output = FindSchema(ToolKind::kOutput);
         if(capture == nullptr || output == nullptr){
@@ -208,18 +287,200 @@ namespace agv::studio {
         }
     }
 
+    int StudioDocument::flowCount() const
+    {
+        return solution_ != nullptr ? static_cast<int>(solution_->numberOfProcedures()) : 0;
+    }
+
+    agv::core::Procedure* StudioDocument::procedureAt(int index) const
+    {
+        if(solution_ == nullptr || index < 0){
+            return nullptr;
+        }
+        int current = 0;
+        for(auto it = solution_->begin(); it != solution_->end(); ++it, ++current){
+            if(current == index){
+                return it->get();
+            }
+        }
+        return nullptr;
+    }
+
+    std::string StudioDocument::flowName(int index) const
+    {
+        agv::core::Procedure* procedure = procedureAt(index);
+        if(procedure == nullptr){
+            return std::string();
+        }
+        const std::string& alias = procedure->alias();
+        if(alias.empty() || alias == "unnamed"){
+            return "流程 " + std::to_string(index + 1);
+        }
+        return alias;
+    }
+
+    int StudioDocument::flowNodeCount(int index) const
+    {
+        agv::core::Procedure* procedure = procedureAt(index);
+        if(procedure == nullptr || procedure->root() == nullptr){
+            return 0;
+        }
+        return static_cast<int>(procedure->root()->sizeOfTools());
+    }
+
+    bool StudioDocument::setCurrentFlow(int index)
+    {
+        if(procedureAt(index) == nullptr){
+            return false;
+        }
+        current_flow_ = index;
+        return true;
+    }
+
+    int StudioDocument::createFlow(const std::string& name)
+    {
+        if(solution_ == nullptr){
+            return -1;
+        }
+        agv::core::Procedure* procedure = appendFlow(name.empty() ? std::string("未命名流程") : name);
+        if(procedure == nullptr){
+            return -1;
+        }
+        const ToolSchema* capture = FindSchema(ToolKind::kCapture);
+        if(capture != nullptr){
+            addTool(*capture, 16, 110);
+        }
+        return current_flow_;
+    }
+
+    bool StudioDocument::deleteFlow(int index)
+    {
+        if(solution_ == nullptr || flowCount() <= 1){
+            return false;
+        }
+        agv::core::Procedure* procedure = procedureAt(index);
+        if(procedure == nullptr){
+            return false;
+        }
+        const std::string iid = procedure->iid();
+        solution_->removeProcedure(iid);
+        flow_meta_.erase(iid);
+        if(current_flow_ >= flowCount()){
+            current_flow_ = flowCount() - 1;
+        }
+        if(current_flow_ < 0){
+            current_flow_ = 0;
+        }
+        return true;
+    }
+
+    void StudioDocument::setFlowName(int index, const std::string& name)
+    {
+        agv::core::Procedure* procedure = procedureAt(index);
+        if(procedure == nullptr){
+            return;
+        }
+        procedure->setAlias(name);
+        procedure->mutableRoot()->setAlias(name);
+    }
+
+    int StudioDocument::flowEdgeCount(int index) const
+    {
+        agv::core::Procedure* procedure = procedureAt(index);
+        agv::core::Process* root = procedure != nullptr ? procedure->mutableRoot() : nullptr;
+        if(root == nullptr){
+            return 0;
+        }
+        int count = 0;
+        for(auto it = root->begin(); it != root->end(); ++it){
+            const agv::core::Tool* tool = it->get();
+            for(const char* key : {"In", "In2"}){
+                const agv::core::SinkPin* sink = tool->getSinkPin(key);
+                if(sink != nullptr && sink->source() != nullptr){
+                    ++count;
+                }
+            }
+        }
+        return count;
+    }
+
+    int StudioDocument::totalToolCount() const
+    {
+        int total = 0;
+        for(int i = 0; i < flowCount(); ++i){
+            total += flowNodeCount(i);
+        }
+        return total;
+    }
+
+    void StudioDocument::setSchemeMeta(const SchemeMeta& meta)
+    {
+        scheme_meta_ = meta;
+    }
+
+    void StudioDocument::resetSchemeMeta()
+    {
+        scheme_meta_ = SchemeMeta{};
+        scheme_meta_.created = TodayText();
+    }
+
+    FlowMeta StudioDocument::flowMeta(int index) const
+    {
+        agv::core::Procedure* procedure = procedureAt(index);
+        if(procedure == nullptr){
+            return FlowMeta{};
+        }
+        const auto it = flow_meta_.find(procedure->iid());
+        return it != flow_meta_.end() ? it->second : FlowMeta{};
+    }
+
+    void StudioDocument::setFlowMeta(int index, const FlowMeta& meta)
+    {
+        agv::core::Procedure* procedure = procedureAt(index);
+        if(procedure == nullptr){
+            return;
+        }
+        flow_meta_[procedure->iid()] = meta;
+    }
+
+    void StudioDocument::resetFlowMeta(int index)
+    {
+        agv::core::Procedure* procedure = procedureAt(index);
+        if(procedure == nullptr){
+            return;
+        }
+        flow_meta_[procedure->iid()] = FlowMeta{};
+    }
+
+    void StudioDocument::ensureFlowMeta()
+    {
+        for(int i = 0; i < flowCount(); ++i){
+            agv::core::Procedure* procedure = procedureAt(i);
+            if(procedure != nullptr && flow_meta_.find(procedure->iid()) == flow_meta_.end()){
+                flow_meta_[procedure->iid()] = FlowMeta{};
+            }
+        }
+    }
+
+    agv::core::Procedure* StudioDocument::currentProcedure() const
+    {
+        return procedureAt(current_flow_);
+    }
+
     agv::core::Process* StudioDocument::process() const
     {
-        return process_;
+        agv::core::Procedure* procedure = currentProcedure();
+        return procedure != nullptr ? procedure->mutableRoot() : nullptr;
     }
 
     std::vector<agv::core::Tool*> StudioDocument::tools() const
     {
         std::vector<agv::core::Tool*> list;
-        if(process_ == nullptr){
+        agv::core::Process* current = process();
+        if(current == nullptr){
             return list;
         }
-        for(auto it = process_->begin(); it != process_->end(); ++it){
+        for(auto it = current->begin(); it != current->end(); ++it){
             list.push_back(it->get());
         }
         return list;
@@ -227,10 +488,11 @@ namespace agv::studio {
 
     agv::core::Tool* StudioDocument::findTool(const std::string& iid) const
     {
-        if(process_ == nullptr){
+        agv::core::Process* current = process();
+        if(current == nullptr){
             return nullptr;
         }
-        for(auto it = process_->begin(); it != process_->end(); ++it){
+        for(auto it = current->begin(); it != current->end(); ++it){
             if((*it)->iid() == iid){
                 return it->get();
             }
@@ -258,24 +520,25 @@ namespace agv::studio {
         }
     }
 
-    agv::core::ToolSPtr StudioDocument::createTool(const ToolSchema& schema, const std::string& iid, int x, int y)
+    agv::core::Tool* StudioDocument::createTool(const ToolSchema& schema, const std::string& iid, int x, int y)
     {
-        if(process_ == nullptr){
+        agv::core::Process* current = process();
+        if(current == nullptr){
             return nullptr;
         }
-        auto tool = std::make_shared<StudioTool>(schema.kind, iid, &simulator_);
-        tool->setPropertyInt("ui.x", ClampInt(x, 0, kCanvasWidth - kNodeWidth));
-        tool->setPropertyInt("ui.y", ClampInt(y, 0, kCanvasHeight - kNodeHeight));
+        auto tool = std::make_unique<StudioTool>(schema.kind, iid, &simulator_);
+        tool->setPropertyInt("ui.x", ClampInt(x, 0, kMaxWorld));
+        tool->setPropertyInt("ui.y", ClampInt(y, 0, kMaxWorld));
         tool->setPropertyString("ui.title", agv::String());
         tool->setName(uniqueName(schema.sub_prefix));
-        process_->appendTool(tool);
-        // appendTool 只接受 shared_ptr，这里返回同一实例的弱化引用供调用方补名字。
-        return tool;
+        auto* raw = tool.get();
+        current->appendTool(std::move(tool));
+        return raw;
     }
 
-    agv::core::ToolSPtr StudioDocument::addTool(const ToolSchema& schema, int x, int y)
+    agv::core::Tool* StudioDocument::addTool(const ToolSchema& schema, int x, int y)
     {
-        if(process_ == nullptr){
+        if(process() == nullptr){
             return nullptr;
         }
         std::string iid;
@@ -290,11 +553,12 @@ namespace agv::studio {
 
     void StudioDocument::removeTool(const std::string& iid)
     {
+        agv::core::Process* current = process();
         agv::core::Tool* tool = findTool(iid);
-        if(process_ == nullptr || tool == nullptr){
+        if(current == nullptr || tool == nullptr){
             return;
         }
-        process_->removeTool(tool);
+        current->removeTool(tool);
     }
 
     bool StudioDocument::connectTools(const std::string& from_id, const std::string& to_id)
@@ -348,13 +612,14 @@ namespace agv::studio {
 
     bool StudioDocument::runFrame()
     {
-        if(process_ == nullptr){
+        agv::core::Process* current = process();
+        if(current == nullptr){
             return false;
         }
         simulator_.beginFrame();
         agv::core::ExecutionScope scope;
         scope.abort = std::make_shared<agv::core::AbortToken>();
-        const bool ok = process_->run(scope);
+        const bool ok = current->run(scope);
         simulator_.finishFrame();
         return ok;
     }
@@ -366,21 +631,125 @@ namespace agv::studio {
 
     QByteArray StudioDocument::serialize() const
     {
-        if(process_ == nullptr){
+        if(solution_ == nullptr){
             return QByteArray();
         }
-        const agv::ByteBuffer buffer = process_->serializeToBytes();
-        return QByteArray(reinterpret_cast<const char*>(buffer.data()), static_cast<int>(buffer.size()));
+        QJsonObject scheme_object;
+        scheme_object["name"] = QString::fromStdString(scheme_meta_.name);
+        scheme_object["version"] = QString::fromStdString(scheme_meta_.version);
+        scheme_object["desc"] = QString::fromStdString(scheme_meta_.desc);
+        scheme_object["created"] = QString::fromStdString(scheme_meta_.created);
+        scheme_object["pcIp"] = QString::fromStdString(scheme_meta_.pc_ip);
+        scheme_object["plcIp"] = QString::fromStdString(scheme_meta_.plc_ip);
+        scheme_object["port"] = scheme_meta_.port;
+        scheme_object["slaveId"] = scheme_meta_.slave_id;
+        scheme_object["cycle"] = scheme_meta_.cycle;
+        scheme_object["autoSave"] = scheme_meta_.auto_save;
+
+        QJsonArray flows_array;
+        for(int i = 0; i < flowCount(); ++i){
+            agv::core::Procedure* procedure = procedureAt(i);
+            if(procedure == nullptr){
+                continue;
+            }
+            const FlowMeta meta = flowMeta(i);
+            QJsonObject flow_object;
+            flow_object["iid"] = QString::fromStdString(procedure->iid());
+            flow_object["version"] = QString::fromStdString(meta.version);
+            flow_object["mode"] = QString::fromStdString(meta.mode);
+            flow_object["desc"] = QString::fromStdString(meta.desc);
+            flow_object["retry"] = meta.retry;
+            flow_object["timeout"] = meta.timeout;
+            flows_array.append(flow_object);
+        }
+        QJsonObject root;
+        root["scheme"] = scheme_object;
+        root["flows"] = flows_array;
+        const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
+
+        const agv::ByteBuffer buffer = solution_->serializeToBytes();
+        QByteArray output;
+        QDataStream stream(&output, QIODevice::WriteOnly);
+        stream.setVersion(QDataStream::Qt_6_5);
+        stream.writeRawData(kStudioFileMagic, kStudioFileMagicSize);
+        stream << static_cast<quint32>(json.size());
+        output.append(json);
+        output.append(reinterpret_cast<const char*>(buffer.data()), static_cast<int>(buffer.size()));
+        return output;
     }
 
     bool StudioDocument::load(const QByteArray& data)
     {
-        if(process_ == nullptr || data.isEmpty()){
+        if(solution_ == nullptr || data.isEmpty()){
             return false;
         }
-        const auto* bytes = reinterpret_cast<const std::byte*>(data.constData());
-        const size_t consumed = process_->loadBytes(bytes, static_cast<size_t>(data.size()), &factory_);
-        return consumed != 0 && consumed == static_cast<size_t>(data.size());
+        const QByteArray magic(kStudioFileMagic, kStudioFileMagicSize);
+        QByteArray solution_bytes = data;
+        QByteArray json;
+        if(data.startsWith(magic)){
+            constexpr int kHeaderSize = kStudioFileMagicSize + 4;
+            if(data.size() < kHeaderSize){
+                return false;
+            }
+            QDataStream stream(data);
+            stream.setVersion(QDataStream::Qt_6_5);
+            char header[kStudioFileMagicSize] = {0};
+            if(stream.readRawData(header, kStudioFileMagicSize) != kStudioFileMagicSize){
+                return false;
+            }
+            quint32 json_size = 0;
+            stream >> json_size;
+            if(json_size > static_cast<quint32>(data.size() - kHeaderSize)){
+                return false;
+            }
+            json = data.mid(kHeaderSize, static_cast<int>(json_size));
+            solution_bytes = data.mid(kHeaderSize + static_cast<int>(json_size));
+        }
+
+        const auto* bytes = reinterpret_cast<const std::byte*>(solution_bytes.constData());
+        const size_t consumed = solution_->loadBytes(bytes, static_cast<size_t>(solution_bytes.size()), &factory_);
+        if(consumed == 0 || consumed != static_cast<size_t>(solution_bytes.size()) || flowCount() <= 0){
+            return false;
+        }
+
+        resetSchemeMeta();
+        flow_meta_.clear();
+        if(!json.isEmpty()){
+            const QJsonObject root = QJsonDocument::fromJson(json).object();
+            const QJsonObject scheme_object = root.value("scheme").toObject();
+            const SchemeMeta defaults = scheme_meta_;
+            SchemeMeta scheme;
+            scheme.name = scheme_object.value("name").toString(QString::fromStdString(defaults.name)).toStdString();
+            scheme.version = scheme_object.value("version").toString(QString::fromStdString(defaults.version)).toStdString();
+            scheme.desc = scheme_object.value("desc").toString(QString::fromStdString(defaults.desc)).toStdString();
+            scheme.created = scheme_object.value("created").toString(QString::fromStdString(defaults.created)).toStdString();
+            scheme.pc_ip = scheme_object.value("pcIp").toString(QString::fromStdString(defaults.pc_ip)).toStdString();
+            scheme.plc_ip = scheme_object.value("plcIp").toString(QString::fromStdString(defaults.plc_ip)).toStdString();
+            scheme.port = scheme_object.value("port").toInt(defaults.port);
+            scheme.slave_id = scheme_object.value("slaveId").toInt(defaults.slave_id);
+            scheme.cycle = scheme_object.value("cycle").toInt(defaults.cycle);
+            scheme.auto_save = scheme_object.value("autoSave").toBool(defaults.auto_save);
+            scheme_meta_ = scheme;
+
+            const QJsonArray flows_array = root.value("flows").toArray();
+            for(const auto& value : flows_array){
+                const QJsonObject flow_object = value.toObject();
+                const std::string iid = flow_object.value("iid").toString().toStdString();
+                if(iid.empty()){
+                    continue;
+                }
+                FlowMeta meta;
+                meta.version = flow_object.value("version").toString("v1.0").toStdString();
+                meta.mode = flow_object.value("mode").toString("连续运行").toStdString();
+                meta.desc = flow_object.value("desc").toString().toStdString();
+                meta.retry = flow_object.value("retry").toInt(2);
+                meta.timeout = flow_object.value("timeout").toBool(true);
+                flow_meta_[iid] = meta;
+            }
+        }
+        ensureFlowMeta();
+        current_flow_ = 0;
+        return true;
     }
 
 }

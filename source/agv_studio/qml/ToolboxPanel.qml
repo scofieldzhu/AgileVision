@@ -8,6 +8,10 @@ PanelFrame {
     property string searchText: ""
     property bool dragActive: false
     signal addRequested(string type, string name, string prefix, int x, int y)
+    signal toolDragStarted(string type, string name, string prefix, real sceneX, real sceneY)
+    signal toolDragMoved(real sceneX, real sceneY)
+    signal toolDragFinished(real sceneX, real sceneY)
+    signal toolDragCanceled()
 
     readonly property var library: [
         { group: "采集", type: "capture", name: "图像采集", prefix: "CAPTURE" },
@@ -127,6 +131,8 @@ PanelFrame {
                             property bool dragging: false
                             width: groupColumn.width
                             height: 36
+                            opacity: dragging ? 0.4 : 1
+                            Behavior on opacity { NumberAnimation { duration: Theme.tFast } }
 
                             Rectangle {
                                 anchors.fill: parent
@@ -174,39 +180,46 @@ PanelFrame {
                                 font.pixelSize: 11
                             }
 
-                            Drag.dragType: Drag.Automatic
-                            Drag.supportedActions: Qt.CopyAction
-                            Drag.hotSpot: Qt.point(52, 18)
-                            Drag.mimeData: ({
-                                "application/x-agv-tool": JSON.stringify({
-                                    type: toolItem.itemData.type,
-                                    name: toolItem.itemData.name,
-                                    prefix: toolItem.itemData.prefix
-                                })
-                            })
-
                             MouseArea {
                                 id: toolMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                property point pressPoint
+                                preventStealing: true
+                                cursorShape: toolItem.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                property point pressScene
                                 property bool dragStarted: false
 
                                 onPressed: function(m) {
-                                    pressPoint = Qt.point(m.x, m.y)
+                                    var p = mapToItem(null, m.x, m.y)
+                                    pressScene = Qt.point(p.x, p.y)
                                     dragStarted = false
                                 }
                                 onPositionChanged: function(m) {
-                                    if(!pressed || dragStarted)
+                                    if(!pressed)
                                         return
-                                    if(Math.abs(m.x - pressPoint.x) + Math.abs(m.y - pressPoint.y) > 8){
+                                    var p = mapToItem(null, m.x, m.y)
+                                    if(!dragStarted && Math.abs(p.x - pressScene.x) + Math.abs(p.y - pressScene.y) > 8){
                                         dragStarted = true
                                         toolItem.dragging = true
-                                        toolItem.Drag.startDrag()
+                                        toolItem.hovered = false
+                                        panel.toolDragStarted(toolItem.itemData.type, toolItem.itemData.name, toolItem.itemData.prefix, p.x, p.y)
                                     }
+                                    if(dragStarted)
+                                        panel.toolDragMoved(p.x, p.y)
                                 }
-                                onReleased: toolItem.dragging = false
+                                onReleased: function(m) {
+                                    var p = mapToItem(null, m.x, m.y)
+                                    if(dragStarted)
+                                        panel.toolDragFinished(p.x, p.y)
+                                    dragStarted = false
+                                    toolItem.dragging = false
+                                }
+                                onCanceled: {
+                                    if(dragStarted)
+                                        panel.toolDragCanceled()
+                                    dragStarted = false
+                                    toolItem.dragging = false
+                                }
                                 onDoubleClicked: panel.addRequested(toolItem.itemData.type, toolItem.itemData.name, toolItem.itemData.prefix, 328, 140)
                             }
 

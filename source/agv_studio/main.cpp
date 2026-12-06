@@ -16,6 +16,7 @@
 #include "studio_document.h"
 #include "agile_vision/core/tool.h"
 #include <QQuickWindow>
+#include <QMouseEvent>
 #include <QTimer>
 #include <QImage>
 #include <QDir>
@@ -59,6 +60,16 @@ namespace
         bool self_test = false;
         bool autoplay = false;
         bool light_theme = false;
+        int flow_index = -1;
+        QString full_panel;
+        bool collapse_verdict = false;
+        double canvas_zoom = 0.0;
+        bool pan_mode = false;
+        bool fullscreen_exit = false;
+        bool flow_menu = false;
+        bool scheme_view = false;
+        QPoint ui_click{-1, -1};
+        bool hold_click = false;
     };
 
     /// @brief 无界面自检：跑一帧真实 Process，再做拓扑序列化往返。
@@ -71,6 +82,17 @@ namespace
         const bool frame_ok = document.runFrame();
         const FrameResult frame = document.lastFrame();
         const int tool_count = static_cast<int>(document.tools().size());
+        const int flow_count = document.flowCount();
+        const std::string flow_two_name = document.flowName(1);
+        const int flow_two_nodes = document.flowNodeCount(1);
+        agv::studio::SchemeMeta scheme = document.schemeMeta();
+        scheme.name = "自检方案";
+        document.setSchemeMeta(scheme);
+        agv::studio::FlowMeta flow_meta = document.flowMeta(1);
+        flow_meta.retry = 4;
+        document.setFlowMeta(1, flow_meta);
+        const int total_tools = document.totalToolCount();
+        const int first_edges = document.flowEdgeCount(0);
         const QByteArray data = document.serialize();
 
         StudioDocument restored;
@@ -89,14 +111,28 @@ namespace
         const int locate_x = locate != nullptr ? locate->propertyInt("ui.x").value_or(-1) : -1;
         const std::string locate_name = locate != nullptr ? locate->name() : std::string();
 
+        // 多流程：新增 / 删除一个流程，切回索引 0 后确认节点仍可访问。
+        const int before_flow_count = restored.flowCount();
+        const int created_index = restored.createFlow("自检流程");
+        const bool flow_index_ok = created_index == before_flow_count && restored.flowCount() == before_flow_count + 1;
+        const bool flow_created = flow_index_ok && restored.flowNodeCount(created_index) == 1;
+        const bool flow_deleted = restored.deleteFlow(created_index) && restored.flowCount() == before_flow_count;
+        restored.setCurrentFlow(0);
+
         const bool frame_pass = frame_ok && frame.valid && frame.frame == 1285 && tool_count == 6;
         const bool data_pass = !data.isEmpty() && loaded && restored.tools().size() == 6;
         const bool edge_pass = restored_edges == 6 && locate_x == 158 && locate_name == "LOCATE_01";
-        const bool pass = frame_pass && data_pass && edge_pass;
-        std::fprintf(stderr, "[selftest] frame=%d ok=%d score=%.2f tools=%d bytes=%d loaded=%d restored=%d edges=%d name=%s x=%d -> %s\n",
-            frame.frame, frame.ok ? 1 : 0, frame.score, tool_count, static_cast<int>(data.size()), loaded ? 1 : 0,
-            static_cast<int>(restored.tools().size()), restored_edges, locate_name.c_str(), locate_x,
-            pass ? "PASS" : "FAIL");
+        const bool flow_names_ok = flow_two_name == "外观检测 · v1.0" && restored.flowName(1) == "外观检测 · v1.0";
+        const bool flow_counts_ok = flow_count == 3 && flow_two_nodes == 4 && restored.flowCount() == 3 && restored.flowNodeCount(0) == 6;
+        const bool meta_name_ok = restored.schemeMeta().name == "自检方案";
+        const bool meta_stats_ok = restored.flowMeta(1).retry == 4 && total_tools == 14 && first_edges == 6;
+        const bool meta_ok = meta_name_ok && meta_stats_ok;
+        const bool flows_pass = flow_names_ok && flow_counts_ok && meta_ok;
+        const bool pass = frame_pass && data_pass && edge_pass && flows_pass && flow_created && flow_deleted;
+        std::fprintf(stderr, "[selftest] frame=%d ok=%d tools=%d flows=%d(%s:%d) bytes=%d loaded=%d edges=%d name=%s x=%d flow_crud=%d -> %s\n",
+            frame.frame, frame.ok ? 1 : 0, tool_count, flow_count, flow_two_name.c_str(), flow_two_nodes,
+            static_cast<int>(data.size()), loaded ? 1 : 0, restored_edges, locate_name.c_str(), locate_x,
+            (flow_created && flow_deleted) ? 1 : 0, pass ? "PASS" : "FAIL");
         return pass ? 0 : 1;
     }
 
@@ -117,6 +153,29 @@ namespace
                 options.autoplay = true;
             }else if(arg == "--light"){
                 options.light_theme = true;
+            }else if(arg == "--flow" && i + 1 < args.size()){
+                options.flow_index = args.at(i + 1).toInt();
+            }else if(arg == "--full-panel" && i + 1 < args.size()){
+                options.full_panel = args.at(i + 1);
+            }else if(arg == "--collapse-verdict"){
+                options.collapse_verdict = true;
+            }else if(arg == "--canvas-zoom" && i + 1 < args.size()){
+                options.canvas_zoom = args.at(i + 1).toDouble();
+            }else if(arg == "--pan"){
+                options.pan_mode = true;
+            }else if(arg == "--fullscreen-exit"){
+                options.fullscreen_exit = true;
+            }else if(arg == "--flow-menu"){
+                options.flow_menu = true;
+            }else if(arg == "--scheme"){
+                options.scheme_view = true;
+            }else if(arg == "--hold"){
+                options.hold_click = true;
+            }else if(arg == "--click" && i + 1 < args.size()){
+                const QStringList parts = args.at(i + 1).split(',');
+                if(parts.size() == 2){
+                    options.ui_click = QPoint(parts.at(0).toInt(), parts.at(1).toInt());
+                }
             }
         }
         return options;
@@ -151,6 +210,12 @@ int main(int argc, char* argv[])
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("studio", &controller);
     engine.rootContext()->setContextProperty("startLight", options.light_theme);
+    engine.rootContext()->setContextProperty("startFullPanel", options.full_panel);
+    engine.rootContext()->setContextProperty("startVerdictCollapsed", options.collapse_verdict);
+    engine.rootContext()->setContextProperty("startCanvasZoom", options.canvas_zoom);
+    engine.rootContext()->setContextProperty("startPanMode", options.pan_mode);
+    engine.rootContext()->setContextProperty("startFullExit", options.fullscreen_exit);
+    engine.rootContext()->setContextProperty("startFlowMenu", options.flow_menu);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
         [](){ QCoreApplication::exit(-1); },
         Qt::QueuedConnection);
@@ -159,6 +224,30 @@ int main(int argc, char* argv[])
         return -1;
     }
 
+    if(options.scheme_view){
+        controller.switchFlow(-1);
+    }
+    if(options.flow_index >= 0){
+        controller.switchFlow(options.flow_index);
+    }
+    if(options.ui_click.x() >= 0){
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        if(window != nullptr){
+            const QPoint point = options.ui_click;
+            const bool hold = options.hold_click;
+            QTimer::singleShot(1200, &app, [window, point, hold](){
+                QMouseEvent press(QEvent::MouseButtonPress, QPointF(point), QPointF(point), QPointF(point),
+                    Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                if(hold){
+                    return;
+                }
+                QMouseEvent release(QEvent::MouseButtonRelease, QPointF(point), QPointF(point), QPointF(point),
+                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &release);
+            });
+        }
+    }
     if(options.autoplay){
         QTimer::singleShot(350, &app, [&controller](){ controller.toggleRun(); });
     }

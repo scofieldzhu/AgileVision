@@ -69,7 +69,7 @@
 - 工具帧的 Pin 表（只含输入/输出）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8]`。v1/v2 帧在该记录末尾还带一个 `[载荷字节段]`（v2 恒空，v1 用它存属性值），读取端按帧版本决定是否读它；v3 起彻底移除。
 - 工具帧的绑定表：`[sink_key][source_iid][source_key]`，由所属 Process 在全部工具重建后统一调用 `connect` 重连。v3 及更早的记录尾部还有一个 `data_location:uint32`，读取端按帧版本消费后丢弃。
 - 工具帧尾部的可选属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。v2 恒写（可为 0 条），v1 旧帧没有此段。
-- 进程帧尾部的子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[active_iid][uint32 child_count][Process 帧...]`（v5 起；旧帧的子过程段在工具帧内，读取时消费后丢弃）。
+- 进程帧尾部的子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[uint32 child_count][Process 帧...]`（v6 起；v5 帧此处还多一个从未被消费的 `active_iid`，读取端消费后丢弃；旧帧的子过程段在工具帧内，同样消费后丢弃）。
 - 尾部段按 magic 循环解析：遇到 PRPS 读属性、遇到 PCGM 读子过程，未知 magic 判为畸形，因此段顺序无关且便于后续追加新段。
 - 递归防护：`TopologyContext` 限制子过程树深度 16 层、节点总数 256；超限在序列化与反序列化两端均拒绝，避免畸形帧导致栈溢出或超大分配。
 - 帧总大小上限 256 MiB；版本/魔数不匹配返回 0。

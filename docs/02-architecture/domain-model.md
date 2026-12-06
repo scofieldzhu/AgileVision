@@ -2,20 +2,20 @@
 
 ## 3.1 模型总览
 
-框架的核心领域概念自上而下为：**方案（Solution）→ 流程（Procedure）→ 过程（Process）→ 工具（Tool）→ 引脚（Pin）**。其中 Process 通过其子 Process 列表形成可递归的树结构（子图由 Process 拥有、工具按 iid 引用），Tool 之间通过 Pin 形成数据流图。
+框架的核心领域概念自上而下为：**方案（Solution）→ 流程（Procedure）→ 过程（Process）→ 工具（Tool）→ 引脚（Pin）**。其中 Process 通过其子 Process 列表形成可递归的树结构（子图由 Process 聚合引用、工具按 iid 引用），Tool 之间通过 Pin 形成数据流图。
 
 | 概念 | 类名 | 命名空间 | 语义 |
 | --- | --- | --- | --- |
 | 方案 | `Solution` | `agv::core` | 顶层容器与运行入口，持有一个 Engine 与多个 Procedure |
 | 流程 | `Procedure` | `agv::core` | 一个可执行流程单元，持有一个根 Process |
 | 过程 | `Process` | `agv::core` | 基本执行单元，持有多个 Tool，可嵌套子 Process |
-| 工具 | `Tool` | `agv::core` | 抽象算法工具，由插件 DLL 实现，持有 Pin 字典与子过程管理器 |
+| 工具 | `Tool` | `agv::core` | 抽象算法工具，由插件 DLL 实现，持有 Pin 字典与属性表 |
 | 引脚 | `SinkPin` / `SourcePin`（互不继承） | `agv::core` | 工具的数据输入/输出端口，公共描述由 `PinDesc` 组合持有 |
 | 属性 | `ToolProperty` / `PropertyDesc` | `agv::core` | 工具自身的可持久化配置值，不属于引脚、不参与数据流连接 |
 | 数据规格 | `DataSpec` | `agv::core` | 描述 Pin 的主类型、子类型、数组形态 |
 | 数据缓冲 | `DataBuffer` | `agv::core` | 按 DataSpec 存储实际数据，Pin 间共享的数据载体 |
 | 引擎 | `Engine` | `agv::core` | 基于线程池的同步/异步调度器 |
-| 子图 | `Process`（`child_processes_`） | `agv::core` | Process 直接持有的子 Process 列表，工具按 iid 引用，实现树形嵌套 |
+| 子图 | `Process`（`child_processes_`） | `agv::core` | Process 聚合引用的子 Process 列表（`shared_ptr` 共享持有），工具按 iid 引用，实现树形嵌套 |
 | 连接描述 | `ToolLinkage` | `agv::core` | 高层连接三元组：source → sink + 各自 pin key |
 | 依赖图 | `RelationshipNetwork` | `agv::core` | 基于有向图的工具依赖关系，支持环检测 |
 | 执行作用域 | `ExecutionScope` | `agv::core` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
@@ -28,12 +28,11 @@
 Solution  ──unique_ptr──> Engine
          └──vector<unique_ptr>──> Procedure*
                                    └──shared_ptr──> Process(root)
-                                                      ├──vector<shared_ptr>──> Tool*
+                                                      ├──vector<unique_ptr>──> Tool*（组合：随过程销毁）
                                                       │                         ├──map<PinKey, shared_ptr>──> SinkPin*
                                                       │                         ├──map<PinKey, shared_ptr>──> SourcePin*
                                                       │                         └──map<PinKey, unique_ptr>──> ToolProperty*
-                                                      │                         └──（工具不再持有子图容器）
-                                                      │                                            └──vector<shared_ptr>──> Process*（递归）
+                                                      ├──vector<shared_ptr>──> Process*（聚合：共享引用，递归）
                                                       └──Process*（非拥有，指回父 Process）
 ```
 
@@ -41,7 +40,8 @@ Solution  ──unique_ptr──> Engine
 
 - `Solution` 独占 `Engine` 与所有 `Procedure`（`unique_ptr`），禁止拷贝。
 - `Procedure` 以 `shared_ptr` 持有根 `Process`，根的 `iid` 与 Procedure 相同。
-- `Process` 以 `shared_ptr` 持有 `Tool` 列表与子 `Process` 列表；`Tool` 以 `shared_ptr` 持有各 Pin，不再持有子图容器。
+- `Process` 与 `Tool` 是组合：工具由 `Process` 独占负责、随过程销毁（`tools_` 为 `unique_ptr`）。
+- `Process` 与子 `Process` 是聚合：`child_processes_` 是共享引用（`shared_ptr`），子过程可被多处引用、也可独立于引用存在。`Tool` 以 `shared_ptr` 持有各 Pin，不再持有子图容器。
 - `Process` 的 `parent_process_` 与 Tool 的 `host_process_` 均为**非拥有反向指针**（前者指父 Process，后者指所属 Process）。
 
 ## 3.3 Solution（方案）
@@ -73,10 +73,10 @@ Solution  ──unique_ptr──> Engine
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `vector<ToolSPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`bool interrupt_`、`mutex run_mutex_`、`ProcessList child_processes_`、`Process* parent_process_` |
+| 关键成员 | `vector<ToolUPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`mutex run_mutex_`、`ProcessList child_processes_`（`vector<shared_ptr<Process>>`）、`Process* parent_process_` |
 | 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `host_process_` |
-| 执行 | `run()`（无参）自建本地 scope 后走 `run(scope)`；后者在 `run_mutex_` 内编译执行计划、按稳定拓扑序调用 `Tool::run(scope)`，失败不短路；每轮检查 `interrupt_` 与 scope 取消状态 |
-| 层级寻址 | `findChildProcess`（递归，沿 `child_processes_` 下钻）、`getRootProcess` 沿 `parent_process_` 回溯根 |
+| 执行 | `run()`（无参）自建本地 scope 后走 `run(scope)`；后者在 `run_mutex_` 内编译执行计划、按稳定拓扑序调用 `Tool::run(scope)`，失败不短路；每轮检查 scope 的取消/超时状态 |
+| 层级寻址 | `findChild`（递归，沿 `child_processes_` 下钻）、`getRoot` 沿 `parent_process_` 回溯根 |
 | 持久化 | 组合 iid、alias 与各 Tool 字节流 |
 
 ## 3.6 Tool（工具）
@@ -141,7 +141,7 @@ Solution  ──unique_ptr──> Engine
 `ToolFactory`（`core/tool_factory.h/.cpp`）通过 `DynamicLibraryLoader` 加载工具 DLL：
 
 1. `loadToolFile(path)`：`load()` 后解析 `GetToolClsID`、`CreateToolInstance`、`DestroyToolInstance` 三个基础符号；随后做**类布局校验**——`GetToolLayoutVersion` 必须导出且等于 `kToolLayoutVersion`，否则拒绝加载（C++ 布局无法跨版本兼容）。最后做元数据协商：可选 `GetToolABIVersion` 缺失时按 v1 兼容，超出宿主支持范围拒绝；v2 起要求 `GetToolMeta` 并校验 clsid/版本一致性、Pin 与属性数量上限，元数据立即拷贝为值语义结构。
-2. `createTool(clsid, iid)`：按 clsid 找到 DllInfo，调用创建函数生成 `Tool*`，用 `shared_ptr<Tool>(instance, destroy_func)` 包装——**将 DLL 的销毁函数作为删除器**，保证跨模块正确释放。
+2. `createTool(clsid, iid)`：按 clsid 找到 DllInfo，调用创建函数生成 `Tool*`，用 `ToolUPtr(instance, ToolDeleter{destroy, loader})` 包装——**将 DLL 的销毁函数作为删除器**，并持有 loader，保证跨模块正确释放。
 3. `getToolMeta(clsid, out)`：查询优先级为显式注册（`registerMetadata`）> DLL v2 元数据 > 创建临时实例反射（`Tool::pinMetadata()`）；`getAllToolMetas()` 按 clsid 去重枚举，供 UI 自动生成配置界面。
 4. `unloadAll()`（析构时自动调用）：卸载所有 DLL 并清空字典。
 

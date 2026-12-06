@@ -251,83 +251,81 @@ namespace {
     void TestProcessRunsAllToolsOnFailure()
     {
         // 首个工具失败不得短路跳过后续工具（原 s = s && t->run() 的行为）。
-        auto fail_tool = std::make_shared<TestTool>("fail", false);
-        auto ok_tool = std::make_shared<TestTool>("ok", true);
+        auto fail_tool = std::make_unique<TestTool>("fail", false);
+        auto* fail_tool_p = fail_tool.get();
+        auto ok_tool = std::make_unique<TestTool>("ok", true);
+        auto* ok_tool_p = ok_tool.get();
         agv::core::Process proc("p");
-        proc.appendTool(fail_tool);
-        proc.appendTool(ok_tool);
+        proc.appendTool(std::move(fail_tool));
+        proc.appendTool(std::move(ok_tool));
         const bool run_result = proc.run();
-        Check(!run_result && fail_tool->runCount() == 1 && ok_tool->runCount() == 1, "Process runs all tools even if an earlier one fails");
-    }
-
-    void TestInterruptFlagAtomic()
-    {
-        // 置位中断后 run 应跳过全部工具并复位标志，便于下一轮正常执行。
-        auto tool = std::make_shared<TestTool>("t", true);
-        agv::core::Process proc("p_int");
-        proc.appendTool(tool);
-        proc.setInterrupt(true);
-        Check(proc.run() && tool->runCount() == 0, "Interrupt skips remaining tools");
-        Check(proc.run() && tool->runCount() == 1, "Interrupt flag resets after run");
+        Check(!run_result && fail_tool_p->runCount() == 1 && ok_tool_p->runCount() == 1, "Process runs all tools even if an earlier one fails");
     }
 
     void TestDataflowCycleDetection()
     {
         // A -> B -> A 的环必须被判出；断开一条边后应无环。
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("a", true);
-        auto tool_b = std::make_shared<TestTool>("b", true);
-        tool_a->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        auto tool_a = std::make_unique<TestTool>("a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("b", true);
+        auto* tool_b_p = tool_b.get();
+        tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         agv::core::Procedure procedure("cyc");
-        procedure.mutableRoot()->appendTool(tool_a);
-        procedure.mutableRoot()->appendTool(tool_b);
+        procedure.mutableRoot()->appendTool(std::move(tool_a));
+        procedure.mutableRoot()->appendTool(std::move(tool_b));
         // B 的输出回连 B 的输入形成自环，用于验证环检测。
-        tool_b->addTestSourcePin("self_out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSourcePin("self_out", std::make_shared<agv::core::SourcePin>(spec));
         agv::core::SourcePin* self_pi;
-        self_pi = tool_b->sourcePin("self_out");
-        Check(tool_b->connect("in", self_pi), "Self loop connection established");
+        self_pi = tool_b_p->sourcePin("self_out");
+        Check(tool_b_p->connect("in", self_pi), "Self loop connection established");
         Check(procedure.checkDataflowCycle(), "Procedure detects dataflow cycle");
-        tool_b->connect("in", nullptr);
+        tool_b_p->connect("in", nullptr);
         Check(!procedure.checkDataflowCycle(), "Procedure passes acyclic dataflow");
     }
 
     void TestConnectRejectsIncompatibleSpec()
     {
         // 布局封闭前追加一个 float 输出，用于制造类型不兼容的连接。
-        auto producer = std::make_shared<TestTool>("compat_producer", true);
-        auto consumer = std::make_shared<TestTool>("compat_consumer", true);
-        producer->addTestSourcePin("fout", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleFloat()));
-        auto* int_source = producer->sourcePin("out");
-        auto* float_source = producer->sourcePin("fout");
-        Check(consumer->connect("in", int_source), "Compatible connection accepted");
-        Check(!consumer->connect("in", float_source), "Incompatible connection rejected");
-        Check(consumer->sinkPin("in")->source() == int_source, "Rejected connection keeps the previous binding");
+        auto producer = std::make_unique<TestTool>("compat_producer", true);
+        auto* producer_p = producer.get();
+        auto consumer = std::make_unique<TestTool>("compat_consumer", true);
+        auto* consumer_p = consumer.get();
+        producer_p->addTestSourcePin("fout", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleFloat()));
+        auto* int_source = producer_p->sourcePin("out");
+        auto* float_source = producer_p->sourcePin("fout");
+        Check(consumer_p->connect("in", int_source), "Compatible connection accepted");
+        Check(!consumer_p->connect("in", float_source), "Incompatible connection rejected");
+        Check(consumer_p->sinkPin("in")->source() == int_source, "Rejected connection keeps the previous binding");
     }
 
     void TestTopologicalOrder()
     {
         // 构造 A -> B -> C 链，但按 C、A、B 的顺序插入工具，验证拓扑序恢复依赖顺序。
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("topo_a", true);
-        auto tool_b = std::make_shared<TestTool>("topo_b", true);
-        auto tool_c = std::make_shared<TestTool>("topo_c", true);
+        auto tool_a = std::make_unique<TestTool>("topo_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("topo_b", true);
+        auto* tool_b_p = tool_b.get();
+        auto tool_c = std::make_unique<TestTool>("topo_c", true);
+        auto* tool_c_p = tool_c.get();
         // A 作为链头只需输出引脚；B、C 各需输入引脚。避免未绑定的必选输入导致兼容校验失败。
-        tool_a->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        tool_c->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_c_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         agv::core::SourcePin* a_to_b;
-        a_to_b = tool_a->sourcePin("out");
-        Check(tool_b->connect("in", a_to_b), "A->B connection for topo test");
+        a_to_b = tool_a_p->sourcePin("out");
+        Check(tool_b_p->connect("in", a_to_b), "A->B connection for topo test");
         agv::core::SourcePin* b_to_c;
-        b_to_c = tool_b->sourcePin("out");
-        Check(tool_c->connect("in", b_to_c), "B->C connection for topo test");
+        b_to_c = tool_b_p->sourcePin("out");
+        Check(tool_c_p->connect("in", b_to_c), "B->C connection for topo test");
 
         agv::core::Process proc("topo_root");
-        proc.appendTool(tool_c);
-        proc.appendTool(tool_a);
-        proc.appendTool(tool_b);
+        proc.appendTool(std::move(tool_c));
+        proc.appendTool(std::move(tool_a));
+        proc.appendTool(std::move(tool_b));
         agv::core::RelationshipNetwork network;
         network.buildFrom(&proc, false);
         Check(!network.checkCycle(), "Topological graph is acyclic");
@@ -353,21 +351,23 @@ namespace {
     void TestTopologicalSortRejectsCycle()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("cyc_a", true);
-        auto tool_b = std::make_shared<TestTool>("cyc_b", true);
-        for(auto* tool : {tool_a.get(), tool_b.get()}){
+        auto tool_a = std::make_unique<TestTool>("cyc_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("cyc_b", true);
+        auto* tool_b_p = tool_b.get();
+        for(auto* tool : {tool_a_p, tool_b_p}){
             tool->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
             tool->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         }
         agv::core::SourcePin* a_to_b;
-        a_to_b = tool_a->sourcePin("out");
-        tool_b->connect("in", a_to_b);
+        a_to_b = tool_a_p->sourcePin("out");
+        tool_b_p->connect("in", a_to_b);
         agv::core::SourcePin* b_to_a;
-        b_to_a = tool_b->sourcePin("out");
-        tool_a->connect("in", b_to_a);
+        b_to_a = tool_b_p->sourcePin("out");
+        tool_a_p->connect("in", b_to_a);
         agv::core::Process proc("cyc_root");
-        proc.appendTool(tool_a);
-        proc.appendTool(tool_b);
+        proc.appendTool(std::move(tool_a));
+        proc.appendTool(std::move(tool_b));
         agv::core::RelationshipNetwork network;
         network.buildFrom(&proc, false);
         std::vector<agv::core::ConstToolPtr> order;
@@ -381,14 +381,15 @@ namespace {
         agv::core::Engine engine(2);
         agv::core::Process host("runner_host");
         agv::core::Process child("runner_child");
-        auto tool = std::make_shared<TestTool>("runner_tool", true);
-        child.appendTool(tool);
+        auto tool = std::make_unique<TestTool>("runner_tool", true);
+        auto* tool_p = tool.get();
+        child.appendTool(std::move(tool));
 
         agv::core::ExecutionScope scope;
         scope.engine = &engine;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         Check(agv::core::ProcessRunner::runSync(&child, scope), "ProcessRunner sync run succeeds");
-        Check(tool->runCount() == 1, "ProcessRunner sync run executes child tool");
+        Check(tool_p->runCount() == 1, "ProcessRunner sync run executes child tool");
         agv::core::ExecutionScope empty_scope;
         Check(agv::core::ProcessRunner::runAsync(&child, empty_scope) == agv::core::kNullId, "ProcessRunner rejects a scope without engine");
     }
@@ -397,11 +398,11 @@ namespace {
     {
         agv::core::Engine engine(1);
         agv::core::Process fail_proc("sync_fail");
-        fail_proc.appendTool(std::make_shared<TestTool>("sync_fail_tool", false));
+        fail_proc.appendTool(std::make_unique<TestTool>("sync_fail_tool", false));
         Check(!engine.syncRunProcess(&fail_proc), "syncRunProcess propagates tool failure");
 
         agv::core::Process ok_proc("sync_ok");
-        ok_proc.appendTool(std::make_shared<TestTool>("sync_ok_tool", true));
+        ok_proc.appendTool(std::make_unique<TestTool>("sync_ok_tool", true));
         Check(engine.syncRunProcess(&ok_proc), "syncRunProcess reports success");
     }
 
@@ -409,7 +410,7 @@ namespace {
     {
         agv::core::Engine engine(2);
         agv::core::Process proc("async_result");
-        proc.appendTool(std::make_shared<TestTool>("async_result_tool", true));
+        proc.appendTool(std::make_unique<TestTool>("async_result_tool", true));
         std::promise<agv::core::WorkResult> captured;
         auto captured_future = captured.get_future();
         const auto wid = engine.commit(
@@ -434,7 +435,7 @@ namespace {
         auto* procedure = solution.createProcedure("agg_proc");
         Check(procedure != nullptr, "Solution creates procedure for aggregation");
         procedure->setActiveRun(true);
-        procedure->mutableRoot()->appendTool(std::make_shared<TestTool>("agg_tool", true));
+        procedure->mutableRoot()->appendTool(std::make_unique<TestTool>("agg_tool", true));
         solution.run();
         Check(solution.waitAll(std::chrono::seconds(2)), "Solution waitAll completes submitted work");
         agv::core::WorkResult result;
@@ -456,33 +457,37 @@ namespace {
     void TestParallelLayersRespectDependencies()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("par_a", true);
-        auto tool_b = std::make_shared<TestTool>("par_b", true);
-        auto tool_c = std::make_shared<TestTool>("par_c", true);
-        auto tool_d = std::make_shared<TestTool>("par_d", true);
+        auto tool_a = std::make_unique<TestTool>("par_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("par_b", true);
+        auto* tool_b_p = tool_b.get();
+        auto tool_c = std::make_unique<TestTool>("par_c", true);
+        auto* tool_c_p = tool_c.get();
+        auto tool_d = std::make_unique<TestTool>("par_d", true);
+        auto* tool_d_p = tool_d.get();
         // A -> B -> C 构成依赖链；D 无依赖，应与 A 处于同一层。
-        tool_a->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        tool_c->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_c_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         agv::core::SourcePin* a_to_b;
-        a_to_b = tool_a->sourcePin("out");
-        tool_b->connect("in", a_to_b);
+        a_to_b = tool_a_p->sourcePin("out");
+        tool_b_p->connect("in", a_to_b);
         agv::core::SourcePin* b_to_c;
-        b_to_c = tool_b->sourcePin("out");
-        tool_c->connect("in", b_to_c);
+        b_to_c = tool_b_p->sourcePin("out");
+        tool_c_p->connect("in", b_to_c);
 
         std::vector<std::string> order;
         std::mutex order_mutex;
-        for(auto* tool : {tool_a.get(), tool_b.get(), tool_c.get(), tool_d.get()}){
+        for(auto* tool : {tool_a_p, tool_b_p, tool_c_p, tool_d_p}){
             tool->setOrderLog(&order, &order_mutex);
         }
         agv::core::Process proc("par_root");
         // 故意打乱插入顺序，验证顺序由依赖而非配置顺序决定。
-        proc.appendTool(tool_c);
-        proc.appendTool(tool_d);
-        proc.appendTool(tool_b);
-        proc.appendTool(tool_a);
+        proc.appendTool(std::move(tool_c));
+        proc.appendTool(std::move(tool_d));
+        proc.appendTool(std::move(tool_b));
+        proc.appendTool(std::move(tool_a));
 
         agv::core::RelationshipNetwork network;
         network.buildFrom(&proc, false);
@@ -499,31 +504,35 @@ namespace {
 
     void TestParallelLayersPropagateFailure()
     {
-        auto tool_a = std::make_shared<TestTool>("pf_a", false);
-        auto tool_b = std::make_shared<TestTool>("pf_b", true);
+        auto tool_a = std::make_unique<TestTool>("pf_a", false);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("pf_b", true);
+        auto* tool_b_p = tool_b.get();
         agv::core::Process proc("pf_root");
-        proc.appendTool(tool_a);
-        proc.appendTool(tool_b);
-        Check(!proc.runInParallelLayers() && tool_a->runCount() == 1 && tool_b->runCount() == 1, "Parallel layers run all tools and aggregate failure");
+        proc.appendTool(std::move(tool_a));
+        proc.appendTool(std::move(tool_b));
+        Check(!proc.runInParallelLayers() && tool_a_p->runCount() == 1 && tool_b_p->runCount() == 1, "Parallel layers run all tools and aggregate failure");
     }
 
     void TestTopologySerializationRoundTrip()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("ser_a", true);
-        auto tool_b = std::make_shared<TestTool>("ser_b", true);
-        tool_a->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_a->declareTestProperty("count", spec);
-        tool_a->setPropertyInt("count", 42);
-        tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        auto tool_a = std::make_unique<TestTool>("ser_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("ser_b", true);
+        auto* tool_b_p = tool_b.get();
+        tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_a_p->declareTestProperty("count", spec);
+        tool_a_p->setPropertyInt("count", 42);
+        tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         agv::core::SourcePin* pi;
-        pi = tool_a->sourcePin("out");
-        Check(tool_b->connect("in", pi), "Pin connection before serialization");
+        pi = tool_a_p->sourcePin("out");
+        Check(tool_b_p->connect("in", pi), "Pin connection before serialization");
 
         agv::core::Process src("ser_root");
         src.setAlias("serialized");
-        src.appendTool(tool_a);
-        src.appendTool(tool_b);
+        src.appendTool(std::move(tool_a));
+        src.appendTool(std::move(tool_b));
         const auto bytes = src.serializeToBytes();
 
         agv::core::ToolFactory factory;
@@ -531,7 +540,7 @@ namespace {
             factory.registerCreator(
                 "test-tool",
                 [](const std::string& iid){
-                    return std::make_shared<TestTool>(iid, true);
+                    return agv::core::MakeTool<TestTool>(iid, true);
                 }
             ),
             "ToolFactory registers in-process creator"
@@ -617,41 +626,45 @@ namespace {
     void TestSyncRunInjectsEngine()
     {
         agv::core::Engine engine(2);
-        auto tool = std::make_shared<EngineProbeTool>("sync-probe");
+        auto tool = std::make_unique<EngineProbeTool>("sync-probe");
+        auto* tool_p = tool.get();
         auto process = std::make_shared<agv::core::Process>("sync-injected");
-        process->appendTool(tool);
+        process->appendTool(std::move(tool));
         Check(engine.syncRunProcess(process.get()), "syncRunProcess runs the process");
-        Check(tool->seen_engine == &engine, "syncRunProcess provides the engine to tools");
+        Check(tool_p->seen_engine == &engine, "syncRunProcess provides the engine to tools");
     }
 
     void TestParallelLayersUseEnginePool()
     {
         agv::core::Engine engine(2);
         auto process = std::make_shared<agv::core::Process>("pool-parallel");
-        auto tool_a = std::make_shared<TestTool>("pool_a", true);
-        auto tool_b = std::make_shared<TestTool>("pool_b", true);
-        process->appendTool(tool_a);
-        process->appendTool(tool_b);
+        auto tool_a = std::make_unique<TestTool>("pool_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("pool_b", true);
+        auto* tool_b_p = tool_b.get();
+        process->appendTool(std::move(tool_a));
+        process->appendTool(std::move(tool_b));
         agv::core::ExecutionScope scope;
         scope.engine = &engine;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         Check(process->runInParallelLayers(scope), "Parallel layers run through the engine pool");
-        Check(tool_a->runCount() == 1 && tool_b->runCount() == 1, "Engine pool executes each tool exactly once");
+        Check(tool_a_p->runCount() == 1 && tool_b_p->runCount() == 1, "Engine pool executes each tool exactly once");
     }
 
     void TestCancelFromWorkingThreadDoesNotDeadlock()
     {
         agv::core::Engine engine(2);
         auto process = std::make_shared<agv::core::Process>("cancel-self");
-        auto tool = std::make_shared<CancelSelfTool>("cancel-self-tool", &engine);
-        process->appendTool(tool);
+        auto tool = std::make_unique<CancelSelfTool>("cancel-self-tool", &engine);
+        auto* tool_p = tool.get();
+        process->appendTool(std::move(tool));
         const agv::core::WkId wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
         Check(wid != agv::core::kNullId, "Cancel-self work commits");
         const auto status = engine.wait(wid, std::chrono::seconds(2));
         Check(status == agv::core::Engine::WaitResult::kOk, "cancel(wait) inside the work's own thread does not deadlock");
         agv::core::WorkResult result;
         Check(engine.getResult(wid, &result) && result.cancelled, "Self-cancel is recorded in the work result");
-        Check(tool->cancelled_self, "Tool observed the cancel call");
+        Check(tool_p->cancelled_self, "Tool observed the cancel call");
     }
 
     // 记录当前线程可见的 scope/engine；可选地在内部同步拉起一个子过程。
@@ -784,15 +797,16 @@ namespace {
     {
         auto counter = std::make_shared<int>(0);
         auto body = std::make_shared<agv::core::Process>("loop-body");
-        body->appendTool(std::make_shared<CountingTool>("loop-count", counter));
-        auto loop = std::make_shared<agv::stdtool::LoopProcessTool>("loop");
+        body->appendTool(std::make_unique<CountingTool>("loop-count", counter));
+        auto loop = std::make_unique<agv::stdtool::LoopProcessTool>("loop");
+        auto* loop_p = loop.get();
         agv::core::Process host("loop-host");
-        host.appendTool(loop);
-        host.appendChildProcess(body);
-        loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
-        loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 3);
+        host.appendTool(std::move(loop));
+        host.appendChild(body);
+        loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
+        loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 3);
         auto scope = MakeTestScope();
-        Check(loop->run(scope), "Loop runs");
+        Check(loop_p->run(scope), "Loop runs");
         Check(*counter == 3, "Loop body runs MaxIterations times");
     }
 
@@ -800,16 +814,17 @@ namespace {
     {
         auto counter = std::make_shared<int>(0);
         auto body = std::make_shared<agv::core::Process>("break-body");
-        body->appendTool(std::make_shared<CountingTool>("break-count", counter));
-        body->appendTool(std::make_shared<agv::stdtool::BreakTool>("break-tool"));
-        auto loop = std::make_shared<agv::stdtool::LoopProcessTool>("break-loop");
+        body->appendTool(std::make_unique<CountingTool>("break-count", counter));
+        body->appendTool(std::make_unique<agv::stdtool::BreakTool>("break-tool"));
+        auto loop = std::make_unique<agv::stdtool::LoopProcessTool>("break-loop");
+        auto* loop_p = loop.get();
         agv::core::Process host("break-host");
-        host.appendTool(loop);
-        host.appendChildProcess(body);
-        loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
-        loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
+        host.appendTool(std::move(loop));
+        host.appendChild(body);
+        loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
+        loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
         auto scope = MakeTestScope();
-        Check(loop->run(scope), "Loop with break runs");
+        Check(loop_p->run(scope), "Loop with break runs");
         Check(*counter == 1, "Break stops the loop after the first iteration");
     }
 
@@ -817,27 +832,29 @@ namespace {
     {
         auto inner_counter = std::make_shared<int>(0);
         auto inner_body = std::make_shared<agv::core::Process>("inner-body");
-        inner_body->appendTool(std::make_shared<CountingTool>("inner-count", inner_counter));
-        inner_body->appendTool(std::make_shared<agv::stdtool::BreakTool>("inner-break"));
-        auto inner_loop = std::make_shared<agv::stdtool::LoopProcessTool>("inner-loop");
-        inner_loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, inner_body->iid());
-        inner_loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
+        inner_body->appendTool(std::make_unique<CountingTool>("inner-count", inner_counter));
+        inner_body->appendTool(std::make_unique<agv::stdtool::BreakTool>("inner-break"));
+        auto inner_loop = std::make_unique<agv::stdtool::LoopProcessTool>("inner-loop");
+        auto* inner_loop_p = inner_loop.get();
+        inner_loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, inner_body->iid());
+        inner_loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
 
         auto outer_counter = std::make_shared<int>(0);
         auto outer_body = std::make_shared<agv::core::Process>("outer-body");
-        outer_body->appendTool(inner_loop);
-        outer_body->appendChildProcess(inner_body);
-        outer_body->appendTool(std::make_shared<CountingTool>("outer-count", outer_counter));
-        auto outer_loop = std::make_shared<agv::stdtool::LoopProcessTool>("outer-loop");
-        outer_loop->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, outer_body->iid());
-        outer_loop->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 2);
+        outer_body->appendTool(std::move(inner_loop));
+        outer_body->appendChild(inner_body);
+        outer_body->appendTool(std::make_unique<CountingTool>("outer-count", outer_counter));
+        auto outer_loop = std::make_unique<agv::stdtool::LoopProcessTool>("outer-loop");
+        auto* outer_loop_p = outer_loop.get();
+        outer_loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, outer_body->iid());
+        outer_loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 2);
 
         agv::core::Process host("outer-host");
-        host.appendTool(outer_loop);
-        host.appendChildProcess(outer_body);
+        host.appendTool(std::move(outer_loop));
+        host.appendChild(outer_body);
 
         auto scope = MakeTestScope();
-        Check(outer_loop->run(scope), "Nested loops run");
+        Check(outer_loop_p->run(scope), "Nested loops run");
         Check(*outer_counter == 2, "Outer loop is not stopped by the inner break");
         Check(*inner_counter == 2, "Inner loop breaks once per outer iteration");
     }
@@ -854,27 +871,29 @@ namespace {
         auto then_counter = std::make_shared<int>(0);
         auto else_counter = std::make_shared<int>(0);
         auto then_process = std::make_shared<agv::core::Process>("then-process");
-        then_process->appendTool(std::make_shared<CountingTool>("then-count", then_counter));
+        then_process->appendTool(std::make_unique<CountingTool>("then-count", then_counter));
         auto else_process = std::make_shared<agv::core::Process>("else-process");
-        else_process->appendTool(std::make_shared<CountingTool>("else-count", else_counter));
-        auto condition = std::make_shared<agv::stdtool::ConditionProcessTool>("condition");
+        else_process->appendTool(std::make_unique<CountingTool>("else-count", else_counter));
+        auto condition = std::make_unique<agv::stdtool::ConditionProcessTool>("condition");
+        auto* condition_p = condition.get();
         agv::core::Process host("condition-host");
-        host.appendTool(condition);
-        host.appendChildProcess(then_process);
-        host.appendChildProcess(else_process);
-        condition->setPropertyString(agv::stdtool::ConditionProcessTool::kThenProcessIID, then_process->iid());
-        condition->setPropertyString(agv::stdtool::ConditionProcessTool::kElseProcessIID, else_process->iid());
+        host.appendTool(std::move(condition));
+        host.appendChild(then_process);
+        host.appendChild(else_process);
+        condition_p->setPropertyString(agv::stdtool::ConditionProcessTool::kThenProcessIID, then_process->iid());
+        condition_p->setPropertyString(agv::stdtool::ConditionProcessTool::kElseProcessIID, else_process->iid());
         // 连接必须指向某个工具拥有的源引脚，key 才能被唯一确定。
-        auto producer = std::make_shared<TestTool>("condition-source", true);
-        producer->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(condition->connect(agv::stdtool::ConditionProcessTool::kCondition, producer->sourcePin("out")), "Condition pin bound");
+        auto producer = std::make_unique<TestTool>("condition-source", true);
+        auto* producer_p = producer.get();
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(condition_p->connect(agv::stdtool::ConditionProcessTool::kCondition, producer_p->sourcePin("out")), "Condition pin bound");
         auto scope = MakeTestScope();
-        Check(condition->run(scope), "Condition true runs Then");
+        Check(condition_p->run(scope), "Condition true runs Then");
         Check(*then_counter == 1 && *else_counter == 0, "Then branch selected");
-        producer->sourcePin("out")->mutableDataBuffer().setIntValue(0);
-        Check(condition->run(scope), "Condition false runs Else");
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
+        Check(condition_p->run(scope), "Condition false runs Else");
         Check(*then_counter == 1 && *else_counter == 1, "Else branch selected");
-        condition->connect(agv::stdtool::ConditionProcessTool::kCondition, nullptr);
+        condition_p->connect(agv::stdtool::ConditionProcessTool::kCondition, nullptr);
     }
 
     void TestBranchSelectsChild()
@@ -882,36 +901,38 @@ namespace {
         auto first_counter = std::make_shared<int>(0);
         auto second_counter = std::make_shared<int>(0);
         auto first_process = std::make_shared<agv::core::Process>("branch-first");
-        first_process->appendTool(std::make_shared<CountingTool>("first-count", first_counter));
+        first_process->appendTool(std::make_unique<CountingTool>("first-count", first_counter));
         auto second_process = std::make_shared<agv::core::Process>("branch-second");
-        second_process->appendTool(std::make_shared<CountingTool>("second-count", second_counter));
+        second_process->appendTool(std::make_unique<CountingTool>("second-count", second_counter));
 
-        auto branch = std::make_shared<agv::stdtool::BranchProcessTool>("branch");
+        auto branch = std::make_unique<agv::stdtool::BranchProcessTool>("branch");
+        auto* branch_p = branch.get();
         agv::core::Process host("branch-host");
-        host.appendTool(branch);
-        host.appendChildProcess(first_process);
-        host.appendChildProcess(second_process);
-        branch->setPropertyStrings(
+        host.appendTool(std::move(branch));
+        host.appendChild(first_process);
+        host.appendChild(second_process);
+        branch_p->setPropertyStrings(
             agv::stdtool::BranchProcessTool::kBranchProcessIIDList,
             {"branch-first", "branch-second"});
 
-        auto producer = std::make_shared<TestTool>("branch-selector", true);
-        producer->sourcePin("out")->mutableDataBuffer().setIntValue(0);
-        Check(branch->connect(agv::stdtool::BranchProcessTool::kBranchSelector, producer->sourcePin("out")), "Branch selector bound");
+        auto producer = std::make_unique<TestTool>("branch-selector", true);
+        auto* producer_p = producer.get();
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
+        Check(branch_p->connect(agv::stdtool::BranchProcessTool::kBranchSelector, producer_p->sourcePin("out")), "Branch selector bound");
 
         auto scope = MakeTestScope();
-        Check(branch->run(scope), "Branch 0 runs");
+        Check(branch_p->run(scope), "Branch 0 runs");
         Check(*first_counter == 1 && *second_counter == 0, "Branch 0 selects first child");
-        producer->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(branch->run(scope), "Branch 1 runs");
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(branch_p->run(scope), "Branch 1 runs");
         Check(*first_counter == 1 && *second_counter == 1, "Branch 1 selects second child");
-        producer->sourcePin("out")->mutableDataBuffer().setIntValue(2);
-        Check(!branch->run(scope), "Out-of-range branch selector fails");
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(2);
+        Check(!branch_p->run(scope), "Out-of-range branch selector fails");
 
         // 多个分支指向同一 iid：共享同一子图。
-        branch->setPropertyStrings(agv::stdtool::BranchProcessTool::kBranchProcessIIDList, {"branch-first", "branch-first"});
-        producer->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(branch->run(scope), "Shared branch runs");
+        branch_p->setPropertyStrings(agv::stdtool::BranchProcessTool::kBranchProcessIIDList, {"branch-first", "branch-first"});
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(branch_p->run(scope), "Shared branch runs");
         Check(*first_counter == 2 && *second_counter == 1, "Shared iid reuses the same child process");
     }
 
@@ -919,13 +940,14 @@ namespace {
     {
         auto counter = std::make_shared<int>(0);
         auto child = std::make_shared<agv::core::Process>("async-child");
-        child->appendTool(std::make_shared<CountingTool>("async-count", counter));
+        child->appendTool(std::make_unique<CountingTool>("async-count", counter));
 
-        auto async_tool = std::make_shared<agv::stdtool::AsyncProcessTool>("async");
+        auto async_tool = std::make_unique<agv::stdtool::AsyncProcessTool>("async");
+        auto* async_tool_p = async_tool.get();
         agv::core::Process host("async-host");
-        host.appendTool(async_tool);
-        host.appendChildProcess(child);
-        async_tool->setPropertyString(agv::stdtool::AsyncProcessTool::kProcessIID, "async-child");
+        host.appendTool(std::move(async_tool));
+        host.appendChild(child);
+        async_tool_p->setPropertyString(agv::stdtool::AsyncProcessTool::kProcessIID, "async-child");
 
         agv::core::Engine engine(1);
         auto scope = MakeTestScope();
@@ -945,18 +967,20 @@ namespace {
         const auto spec = agv::core::DataSpec::SingleInt();
         std::vector<std::string> order;
         std::mutex order_mutex;
-        auto sink = std::make_shared<TestTool>("sink", true);
-        auto source = std::make_shared<TestTool>("source", true);
-        source->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        sink->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        source->setOrderLog(&order, &order_mutex);
-        sink->setOrderLog(&order, &order_mutex);
+        auto sink = std::make_unique<TestTool>("sink", true);
+        auto* sink_p = sink.get();
+        auto source = std::make_unique<TestTool>("source", true);
+        auto* source_p = source.get();
+        source_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        sink_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        source_p->setOrderLog(&order, &order_mutex);
+        sink_p->setOrderLog(&order, &order_mutex);
         agv::core::SourcePin* pi;
-        pi = source->sourcePin("out");
-        Check(sink->connect("in", pi), "Reverse-order graph connection established");
+        pi = source_p->sourcePin("out");
+        Check(sink_p->connect("in", pi), "Reverse-order graph connection established");
         agv::core::Process process("topo-default");
-        process.appendTool(sink); // 故意先入列消费者
-        process.appendTool(source);
+        process.appendTool(std::move(sink)); // 故意先入列消费者
+        process.appendTool(std::move(source));
         Check(process.run(), "Default run executes a reverse-ordered graph");
         const std::vector<std::string> expected{"source", "sink"};
         Check(order == expected, "Default run reorders tools by dataflow dependency");
@@ -966,17 +990,20 @@ namespace {
     {
         std::vector<std::string> order;
         std::mutex order_mutex;
-        auto first = std::make_shared<TestTool>("first", true);
-        auto second = std::make_shared<TestTool>("second", true);
-        auto third = std::make_shared<TestTool>("third", true);
-        const std::vector<std::shared_ptr<TestTool>> tools{first, second, third};
-        for(const auto& tool : tools){
+        auto first = std::make_unique<TestTool>("first", true);
+        auto* first_p = first.get();
+        auto second = std::make_unique<TestTool>("second", true);
+        auto* second_p = second.get();
+        auto third = std::make_unique<TestTool>("third", true);
+        auto* third_p = third.get();
+        const std::vector<TestTool*> tools{first_p, second_p, third_p};
+        for(auto* tool : tools){
             tool->setOrderLog(&order, &order_mutex);
         }
         agv::core::Process process("independent");
-        process.appendTool(second);
-        process.appendTool(third);
-        process.appendTool(first);
+        process.appendTool(std::move(second));
+        process.appendTool(std::move(third));
+        process.appendTool(std::move(first));
         Check(process.run(), "Default run executes independent tools");
         const std::vector<std::string> expected{"second", "third", "first"};
         Check(order == expected, "Independent tools keep configuration order");
@@ -985,23 +1012,25 @@ namespace {
     void TestDefaultRunRejectsCycle()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("cycle_a", true);
-        auto tool_b = std::make_shared<TestTool>("cycle_b", true);
-        tool_a->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_a->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        auto tool_a = std::make_unique<TestTool>("cycle_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("cycle_b", true);
+        auto* tool_b_p = tool_b.get();
+        tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_a_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_b_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         agv::core::SourcePin* pa;
-        pa = tool_a->sourcePin("out");
-        Check(tool_b->connect("in", pa), "Cycle edge b<-a established");
+        pa = tool_a_p->sourcePin("out");
+        Check(tool_b_p->connect("in", pa), "Cycle edge b<-a established");
         agv::core::SourcePin* pb;
-        pb = tool_b->sourcePin("out");
-        Check(tool_a->connect("in", pb), "Cycle edge a<-b established");
+        pb = tool_b_p->sourcePin("out");
+        Check(tool_a_p->connect("in", pb), "Cycle edge a<-b established");
         agv::core::Process process("cycle-default");
-        process.appendTool(tool_a);
-        process.appendTool(tool_b);
+        process.appendTool(std::move(tool_a));
+        process.appendTool(std::move(tool_b));
         Check(!process.run(), "Default run rejects a cyclic graph");
-        Check(tool_a->runCount() == 0 && tool_b->runCount() == 0, "No tool runs when the plan is rejected");
+        Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when the plan is rejected");
     }
 
     void TestPlanInvalidatedByNewConnection()
@@ -1009,21 +1038,23 @@ namespace {
         const auto spec = agv::core::DataSpec::SingleInt();
         std::vector<std::string> order;
         std::mutex order_mutex;
-        auto source = std::make_shared<TestTool>("late_source", true);
-        auto sink = std::make_shared<TestTool>("early_sink", true);
-        source->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        auto source = std::make_unique<TestTool>("late_source", true);
+        auto* source_p = source.get();
+        auto sink = std::make_unique<TestTool>("early_sink", true);
+        auto* sink_p = sink.get();
+        source_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
         // 输入设为 optional：未连接时也能先跑一次，便于验证"连接后计划失效"。
-        sink->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec, true));
-        source->setOrderLog(&order, &order_mutex);
-        sink->setOrderLog(&order, &order_mutex);
+        sink_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec, true));
+        source_p->setOrderLog(&order, &order_mutex);
+        sink_p->setOrderLog(&order, &order_mutex);
         agv::core::Process process("plan-invalidate");
-        process.appendTool(sink);
-        process.appendTool(source);
+        process.appendTool(std::move(sink));
+        process.appendTool(std::move(source));
         Check(process.run(), "First run without connection executes");
         Check(order == std::vector<std::string>({"early_sink", "late_source"}), "No dependency keeps configuration order");
         agv::core::SourcePin* pi;
-        pi = source->sourcePin("out");
-        Check(sink->connect("in", pi), "Connection added after first run");
+        pi = source_p->sourcePin("out");
+        Check(sink_p->connect("in", pi), "Connection added after first run");
         order.clear();
         Check(process.run(), "Second run after topology change executes");
         Check(order == std::vector<std::string>({"late_source", "early_sink"}), "New connection invalidates the cached plan");
@@ -1032,24 +1063,26 @@ namespace {
     void TestRunInConfiguredOrderKeepsLegacySemantics()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("legacy_a", true);
-        auto tool_b = std::make_shared<TestTool>("legacy_b", true);
-        tool_a->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_a->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        auto tool_a = std::make_unique<TestTool>("legacy_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("legacy_b", true);
+        auto* tool_b_p = tool_b.get();
+        tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_a_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_b_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         agv::core::SourcePin* pa;
-        pa = tool_a->sourcePin("out");
-        tool_b->connect("in", pa);
+        pa = tool_a_p->sourcePin("out");
+        tool_b_p->connect("in", pa);
         agv::core::SourcePin* pb;
-        pb = tool_b->sourcePin("out");
-        tool_a->connect("in", pb);
+        pb = tool_b_p->sourcePin("out");
+        tool_a_p->connect("in", pb);
         agv::core::Process process("configured-order");
-        process.appendTool(tool_a);
-        process.appendTool(tool_b);
+        process.appendTool(std::move(tool_a));
+        process.appendTool(std::move(tool_b));
         // 旧语义逃生口：不建图、不判环，按配置顺序执行（即便图里有环）。
         Check(process.runInConfiguredOrder(), "Configured-order entry ignores cycles");
-        Check(tool_a->runCount() == 1 && tool_b->runCount() == 1, "Configured-order entry runs every tool once");
+        Check(tool_a_p->runCount() == 1 && tool_b_p->runCount() == 1, "Configured-order entry runs every tool once");
     }
 
     // 轮询等待某个原子标志，避免用固定 sleep 猜测线程启动时机。
@@ -1068,56 +1101,61 @@ namespace {
     void TestScopeAbortStopsRun()
     {
         auto process = std::make_shared<agv::core::Process>("scope-abort");
-        auto tool = std::make_shared<TestTool>("scope-abort-tool", true);
-        process->appendTool(tool);
+        auto tool = std::make_unique<TestTool>("scope-abort-tool", true);
+        auto* tool_p = tool.get();
+        process->appendTool(std::move(tool));
         agv::core::ExecutionScope scope;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         scope.abort->cancel();
         Check(!process->run(scope), "Cancelled scope refuses to run");
-        Check(tool->runCount() == 0, "Cancelled scope runs no tool");
+        Check(tool_p->runCount() == 0, "Cancelled scope runs no tool");
     }
 
     void TestScopeDeadlineStopsRun()
     {
         auto process = std::make_shared<agv::core::Process>("scope-deadline");
-        auto tool = std::make_shared<TestTool>("scope-deadline-tool", true);
-        process->appendTool(tool);
+        auto tool = std::make_unique<TestTool>("scope-deadline-tool", true);
+        auto* tool_p = tool.get();
+        process->appendTool(std::move(tool));
         agv::core::ExecutionScope scope;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         scope.has_deadline = true;
         scope.deadline = std::chrono::steady_clock::now() - std::chrono::milliseconds(1);
         Check(!process->run(scope), "Expired scope refuses to run");
-        Check(tool->runCount() == 0, "Expired scope runs no tool");
+        Check(tool_p->runCount() == 0, "Expired scope runs no tool");
     }
 
     void TestEngineVisibleInTool()
     {
         agv::core::Engine engine(2);
-        auto tool = std::make_shared<ScopeProbeTool>("probe", nullptr);
+        auto tool = std::make_unique<ScopeProbeTool>("probe", nullptr);
+        auto* tool_p = tool.get();
         auto process = std::make_shared<agv::core::Process>("probe-process");
-        process->appendTool(tool);
+        process->appendTool(std::move(tool));
         const auto wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
         Check(wid != agv::core::kNullId, "Probe work commits");
         Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Probe work completes");
-        Check(tool->seen_engine == &engine, "Tool sees the engine through the execution scope");
-        Check(tool->passed_scope != nullptr, "Tool receives a bound execution scope");
-        Check(!tool->seen_cancelled, "Scope is not cancelled during a normal run");
+        Check(tool_p->seen_engine == &engine, "Tool sees the engine through the execution scope");
+        Check(tool_p->passed_scope != nullptr, "Tool receives a bound execution scope");
+        Check(!tool_p->seen_cancelled, "Scope is not cancelled during a normal run");
     }
 
     void TestSyncChildInheritsScope()
     {
         agv::core::Engine engine(2);
-        auto child_tool = std::make_shared<ScopeProbeTool>("child-probe", nullptr);
+        auto child_tool = std::make_unique<ScopeProbeTool>("child-probe", nullptr);
+        auto* child_tool_p = child_tool.get();
         auto child = std::make_shared<agv::core::Process>("child-process");
-        child->appendTool(child_tool);
-        auto parent_tool = std::make_shared<ScopeProbeTool>("parent-probe", child.get());
+        child->appendTool(std::move(child_tool));
+        auto parent_tool = std::make_unique<ScopeProbeTool>("parent-probe", child.get());
+        auto* parent_tool_p = parent_tool.get();
         auto parent = std::make_shared<agv::core::Process>("parent-process");
-        parent->appendTool(parent_tool);
+        parent->appendTool(std::move(parent_tool));
         const auto wid = engine.commit(parent.get(), agv::core::Engine::ResultCallback());
         Check(wid != agv::core::kNullId, "Parent work commits");
         Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Parent work with a synchronous child completes");
         Check(
-            child_tool->passed_scope == parent_tool->passed_scope && child_tool->seen_engine == &engine,
+            child_tool_p->passed_scope == parent_tool_p->passed_scope && child_tool_p->seen_engine == &engine,
             "Synchronously-run child inherits the parent execution scope"
         );
     }
@@ -1125,15 +1163,16 @@ namespace {
     void TestCancelPropagatesThroughScope()
     {
         agv::core::Engine engine(2);
-        auto tool = std::make_shared<SlowProbeTool>("slow-probe");
+        auto tool = std::make_unique<SlowProbeTool>("slow-probe");
+        auto* tool_p = tool.get();
         auto process = std::make_shared<agv::core::Process>("slow-process");
-        process->appendTool(tool);
+        process->appendTool(std::move(tool));
         const auto wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
         Check(wid != agv::core::kNullId, "Slow work commits");
-        Check(WaitUntil(tool->started, std::chrono::seconds(1)), "Slow work starts before cancel");
+        Check(WaitUntil(tool_p->started, std::chrono::seconds(1)), "Slow work starts before cancel");
         engine.cancel(wid, false);
         Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Slow work still completes after cancel");
-        Check(tool->seen_cancelled, "cancel() reaches the running tool through the shared abort token");
+        Check(tool_p->seen_cancelled, "cancel() reaches the running tool through the shared abort token");
     }
 
     void TestProcedureRejectsCycleBeforeCommit()
@@ -1141,57 +1180,64 @@ namespace {
         agv::core::Engine engine(2);
         agv::core::Procedure procedure("cycle-procedure");
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool_a = std::make_shared<TestTool>("proc_cycle_a", true);
-        auto tool_b = std::make_shared<TestTool>("proc_cycle_b", true);
-        tool_a->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_a->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        tool_b->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool_b->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        auto tool_a = std::make_unique<TestTool>("proc_cycle_a", true);
+        auto* tool_a_p = tool_a.get();
+        auto tool_b = std::make_unique<TestTool>("proc_cycle_b", true);
+        auto* tool_b_p = tool_b.get();
+        tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_a_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_b_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
         agv::core::SourcePin* pa;
-        pa = tool_a->sourcePin("out");
-        tool_b->connect("in", pa);
+        pa = tool_a_p->sourcePin("out");
+        tool_b_p->connect("in", pa);
         agv::core::SourcePin* pb;
-        pb = tool_b->sourcePin("out");
-        tool_a->connect("in", pb);
-        procedure.mutableRoot()->appendTool(tool_a);
-        procedure.mutableRoot()->appendTool(tool_b);
+        pb = tool_b_p->sourcePin("out");
+        tool_a_p->connect("in", pb);
+        procedure.mutableRoot()->appendTool(std::move(tool_a));
+        procedure.mutableRoot()->appendTool(std::move(tool_b));
         const auto wid = procedure.run(engine, true);
         Check(wid == agv::core::kNullId, "Procedure refuses to commit a cyclic graph");
-        Check(tool_a->runCount() == 0 && tool_b->runCount() == 0, "No tool runs when Procedure rejects the cycle");
+        Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when Procedure rejects the cycle");
     }
 
     void TestAsyncChildCancelledWithParent()
     {
         agv::core::Engine engine(3);
-        auto child_tool = std::make_shared<SlowProbeTool>("async-child-slow");
+        auto child_tool = std::make_unique<SlowProbeTool>("async-child-slow");
+        auto* child_tool_p = child_tool.get();
         auto child = std::make_shared<agv::core::Process>("async-child");
-        child->appendTool(child_tool);
-        auto spawn = std::make_shared<AsyncSpawnTool>("async-spawn", &engine, child.get());
+        child->appendTool(std::move(child_tool));
+        auto spawn = std::make_unique<AsyncSpawnTool>("async-spawn", &engine, child.get());
+        auto* spawn_p = spawn.get();
         auto parent = std::make_shared<agv::core::Process>("async-parent");
-        parent->appendTool(spawn);
+        parent->appendTool(std::move(spawn));
         const auto wid = engine.commit(parent.get(), agv::core::Engine::ResultCallback());
         Check(wid != agv::core::kNullId, "Parent with an async child commits");
-        Check(WaitUntil(child_tool->started, std::chrono::seconds(2)), "Async child starts before cancel");
+        Check(WaitUntil(child_tool_p->started, std::chrono::seconds(2)), "Async child starts before cancel");
         engine.cancel(wid, false);
         Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Parent completes after cancel");
-        Check(child_tool->seen_cancelled, "Async child inherits the parent abort chain");
+        Check(child_tool_p->seen_cancelled, "Async child inherits the parent abort chain");
     }
 
     void TestSealedPinLayoutRejectsNewPin()
     {
-        auto tool = std::make_shared<TestTool>("sealed", true);
-        tool->sealPinLayout();
-        tool->addTestSourcePin("extra", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleInt()));
-        Check(tool->sourcePin("extra") == nullptr, "Sealed layout rejects adding a new pin");
+        auto tool = std::make_unique<TestTool>("sealed", true);
+        auto* tool_p = tool.get();
+        tool_p->sealPinLayout();
+        tool_p->addTestSourcePin("extra", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleInt()));
+        Check(tool_p->sourcePin("extra") == nullptr, "Sealed layout rejects adding a new pin");
     }
 
     void TestFrameWithUndeclaredPinRejected()
     {
-        auto source = std::make_shared<TestTool>("source", true);
-        source->addTestSourcePin("extra", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleInt()));
-        const auto frame = source->serializeToBytes();
-        auto target = std::make_shared<TestTool>("target", true);
-        Check(target->loadBytes(frame.data(), frame.size()) == 0, "Frame with an undeclared pin is rejected");
+        auto source = std::make_unique<TestTool>("source", true);
+        auto* source_p = source.get();
+        source_p->addTestSourcePin("extra", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleInt()));
+        const auto frame = source_p->serializeToBytes();
+        auto target = std::make_unique<TestTool>("target", true);
+        auto* target_p = target.get();
+        Check(target_p->loadBytes(frame.data(), frame.size()) == 0, "Frame with an undeclared pin is rejected");
     }
 
     void TestSinkPinFallbackValue()
@@ -1211,12 +1257,13 @@ namespace {
 
     void TestDeclareSinkPinsWithDefault()
     {
-        auto tool = std::make_shared<TestTool>("cfg-tool", true);
+        auto tool = std::make_unique<TestTool>("cfg-tool", true);
+        auto* tool_p = tool.get();
         Check(
-            tool->declareTestSinkPins({{"cfg", agv::core::DataSpec::SingleInt(), "cfg", true, false, IntDefault(9)}}),
+            tool_p->declareTestSinkPins({{"cfg", agv::core::DataSpec::SingleInt(), "cfg", true, false, IntDefault(9)}}),
             "declareSinkPins accepts a fallback default"
         );
-        const auto* pin = tool->sinkPin("cfg");
+        const auto* pin = tool_p->sinkPin("cfg");
         Check(
             pin != nullptr && pin->hasFallback() && pin->dataBuffer().getIntValue(0).value_or(-1) == 9,
             "Declared fallback is readable before binding"
@@ -1226,9 +1273,10 @@ namespace {
     void TestTopologyCodecDirectUse()
     {
         const auto spec = agv::core::DataSpec::SingleInt();
-        auto tool = std::make_shared<TestTool>("codec-tool", true);
-        tool->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
-        tool->declareTestProperty("gain", spec, 5);
+        auto tool = std::make_unique<TestTool>("codec-tool", true);
+        auto* tool_p = tool.get();
+        tool_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
+        tool_p->declareTestProperty("gain", spec, 5);
 
         const auto bytes = agv::core::TopologyCodec::Write(*tool);
         TestTool restored("codec-restored", true);
@@ -1237,7 +1285,7 @@ namespace {
         const agv::core::Tool& restored_ref = restored;
         Check(restored_ref.getSourcePin("out") != nullptr && restored.propertyInt("gain").value_or(-1) == 5, "TopologyCodec restores pins and properties");
         // 领域对象上的序列化接口只是门面，输出必须与编解码器逐字节一致。
-        Check(tool->serializeToBytes() == bytes, "Domain facade and codec produce identical frames");
+        Check(tool_p->serializeToBytes() == bytes, "Domain facade and codec produce identical frames");
     }
 
     void TestLegacyPropPinFrameMigration()
@@ -1269,15 +1317,16 @@ namespace {
         agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
         frame.insert(frame.end(), payload.begin(), payload.end());
 
-        auto tool = std::make_shared<TestTool>("legacy", true);
-        Check(tool->loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v1 tool frame loads");
-        Check(tool->propertyInt("gain").value_or(-1) == 7, "Legacy property pin record migrates to property");
+        auto tool = std::make_unique<TestTool>("legacy", true);
+        auto* tool_p = tool.get();
+        Check(tool_p->loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v1 tool frame loads");
+        Check(tool_p->propertyInt("gain").value_or(-1) == 7, "Legacy property pin record migrates to property");
         bool has_gain_pin = false;
-        for(const auto& pin : tool->pinMetadata()){
+        for(const auto& pin : tool_p->pinMetadata()){
             has_gain_pin = has_gain_pin || pin.key == "gain";
         }
         Check(!has_gain_pin, "Legacy frame produces no property pin");
-        const auto* desc = tool->propertyDesc("gain");
+        const auto* desc = tool_p->propertyDesc("gain");
         Check(desc != nullptr && desc->alias == "gain-alias", "Legacy property alias survives migration");
     }
 
@@ -1310,9 +1359,10 @@ namespace {
         agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
         frame.insert(frame.end(), payload.begin(), payload.end());
 
-        auto tool = std::make_shared<TestTool>("v2-tool", true);
-        Check(tool->loadBytes(frame.data(), frame.size()) == frame.size(), "v2 tool frame still loads");
-        auto* out_pin = tool->sourcePin("out");
+        auto tool = std::make_unique<TestTool>("v2-tool", true);
+        auto* tool_p = tool.get();
+        Check(tool_p->loadBytes(frame.data(), frame.size()) == frame.size(), "v2 tool frame still loads");
+        auto* out_pin = tool_p->sourcePin("out");
         Check(out_pin != nullptr && out_pin->desc().alias == "out-alias", "v2 pin metadata survives load");
     }
 
@@ -1321,14 +1371,14 @@ namespace {
         agv::core::Solution src(2);
         auto* procedure = src.createProcedure("sol_proc");
         procedure->setAlias("demo");
-        procedure->mutableRoot()->appendTool(std::make_shared<TestTool>("sol_tool", true));
+        procedure->mutableRoot()->appendTool(std::make_unique<TestTool>("sol_tool", true));
         const auto bytes = src.serializeToBytes();
 
         agv::core::ToolFactory factory;
         factory.registerCreator(
             "test-tool",
             [](const std::string& iid){
-                return std::make_shared<TestTool>(iid, true);
+                return agv::core::MakeTool<TestTool>(iid, true);
             }
         );
         agv::core::Solution restored(2);
@@ -1343,18 +1393,17 @@ namespace {
     {
         // 方案 B：子图由 Process 直接拥有，工具只作为其中的节点。
         auto root = std::make_shared<agv::core::Process>("tree_root");
-        root->appendTool(std::make_shared<TestTool>("tree_parent", true));
+        root->appendTool(std::make_unique<TestTool>("tree_parent", true));
 
         auto child_process = std::make_shared<agv::core::Process>("tree_child");
         child_process->setAlias("child-alias");
-        child_process->appendTool(std::make_shared<TestTool>("tree_child_tool", true));
+        child_process->appendTool(std::make_unique<TestTool>("tree_child_tool", true));
 
         auto grandchild = std::make_shared<agv::core::Process>("tree_grandchild");
-        grandchild->appendTool(std::make_shared<TestTool>("tree_grandchild_tool", true));
+        grandchild->appendTool(std::make_unique<TestTool>("tree_grandchild_tool", true));
 
-        child_process->appendChildProcess(grandchild);
-        root->appendChildProcess(child_process);
-        root->setActiveChildIid("tree_child");
+        child_process->appendChild(grandchild);
+        root->appendChild(child_process);
 
         const auto bytes = root->serializeToBytes();
         Check(!bytes.empty(), "Root process with nested tree serializes");
@@ -1363,41 +1412,75 @@ namespace {
         factory.registerCreator(
             "test-tool",
             [](const std::string& iid){
-                return std::make_shared<TestTool>(iid, true);
+                return agv::core::MakeTool<TestTool>(iid, true);
             }
         );
         agv::core::Process restored("tree_restored");
         Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Nested tree frame loads");
         Check(restored.sizeOfTools() == 1, "Root tool rebuilt");
-        Check(restored.sizeOfChildProcesses() == 1, "Child process rebuilt");
-        Check(restored.activeChildIid() == "tree_child", "Active child iid survives round-trip");
-        if(restored.sizeOfChildProcesses() != 1){
+        Check(restored.sizeOfChildren() == 1, "Child process rebuilt");
+        if(restored.sizeOfChildren() != 1){
             return;
         }
-        const auto* rebuilt_child = restored.childProcesses().front().get();
+        const auto* rebuilt_child = restored.child().front().get();
         Check(rebuilt_child->iid() == "tree_child", "Child process identity survives");
         Check(rebuilt_child->alias() == "child-alias", "Child process alias survives");
-        Check(rebuilt_child->parentProcess() == &restored, "Child process parent back-pointer correct");
+        Check(rebuilt_child->parent() == &restored, "Child process parent back-pointer correct");
         Check(rebuilt_child->sizeOfTools() == 1, "Child process tool rebuilt");
-        Check(rebuilt_child->sizeOfChildProcesses() == 1, "Grandchild process rebuilt");
-        if(rebuilt_child->sizeOfChildProcesses() != 1){
+        Check(rebuilt_child->sizeOfChildren() == 1, "Grandchild process rebuilt");
+        if(rebuilt_child->sizeOfChildren() != 1){
             return;
         }
-        const auto* rebuilt_grandchild = rebuilt_child->childProcesses().front().get();
+        const auto* rebuilt_grandchild = rebuilt_child->child().front().get();
         Check(rebuilt_grandchild->iid() == "tree_grandchild", "Grandchild identity survives two-level nesting");
         Check(rebuilt_grandchild->sizeOfTools() == 1, "Grandchild tool rebuilt");
+    }
+
+    void TestLegacyChildSegmentWithActiveIid()
+    {
+        // v5 进程帧的子过程段带 active_iid；v6 读取端必须消费后丢弃，子图仍能恢复。
+        agv::ByteBuffer child_payload;
+        agv::core::detail::WriteString(child_payload, "legacy_child");
+        agv::core::detail::WriteString(child_payload, "legacy");
+        agv::core::detail::WriteU32(child_payload, 0);
+        agv::core::detail::WriteU32(child_payload, agv::core::detail::kChildProcessSegmentMagic);
+        agv::core::detail::WriteU8(child_payload, 0);
+        agv::ByteBuffer child_frame;
+        agv::core::detail::WriteU32(child_frame, agv::core::detail::kProcessFrameMagic);
+        agv::core::detail::WriteU32(child_frame, 5);
+        agv::core::detail::WriteU32(child_frame, static_cast<uint32_t>(child_payload.size()));
+        child_frame.insert(child_frame.end(), child_payload.begin(), child_payload.end());
+
+        agv::ByteBuffer payload;
+        agv::core::detail::WriteString(payload, "legacy_root");
+        agv::core::detail::WriteString(payload, "root");
+        agv::core::detail::WriteU32(payload, 0);
+        agv::core::detail::WriteU32(payload, agv::core::detail::kChildProcessSegmentMagic);
+        agv::core::detail::WriteU8(payload, 1);
+        agv::core::detail::WriteString(payload, "legacy_child");
+        agv::core::detail::WriteU32(payload, 1);
+        agv::core::detail::WriteBytes(payload, child_frame.data(), child_frame.size());
+        agv::ByteBuffer frame;
+        agv::core::detail::WriteU32(frame, agv::core::detail::kProcessFrameMagic);
+        agv::core::detail::WriteU32(frame, 5);
+        agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
+        frame.insert(frame.end(), payload.begin(), payload.end());
+
+        agv::core::Process restored("legacy_restored");
+        Check(restored.loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v5 child segment loads");
+        Check(restored.sizeOfChildren() == 1, "Legacy v5 child process rebuilt");
     }
 
     void TestChildProcessTreeDepthLimit()
     {
         // 自底向上构造超过深度上限的 Process 子图链，序列化应返回空帧拒绝生成不可加载文件。
         auto leaf = std::make_shared<agv::core::Process>("depth_leaf");
-        leaf->appendTool(std::make_shared<TestTool>("depth_leaf_tool", true));
+        leaf->appendTool(std::make_unique<TestTool>("depth_leaf_tool", true));
         auto current = leaf;
         for(int i = 0; i < agv::core::detail::kMaxTreeDepth + 2; ++i){
             auto proc = std::make_shared<agv::core::Process>("depth_proc_" + std::to_string(i));
-            proc->appendTool(std::make_shared<TestTool>("depth_tool_" + std::to_string(i), true));
-            proc->appendChildProcess(current);
+            proc->appendTool(std::make_unique<TestTool>("depth_tool_" + std::to_string(i), true));
+            proc->appendChild(current);
             current = proc;
         }
         Check(current->serializeToBytes().empty(), "Over-deep child tree is rejected on serialize");
@@ -1645,24 +1728,26 @@ namespace {
 
     void TestPropertyDefaultAndReset()
     {
-        auto tool = std::make_shared<TestTool>("prop-default", true);
-        Check(tool->declareTestProperty("count", agv::core::DataSpec::SingleInt(), 7), "Property declared with default value");
-        Check(tool->propertyInt("count").value_or(-1) == 7, "Default value is applied at declaration");
-        Check(tool->setPropertyInt("count", 9) && tool->propertyInt("count").value_or(-1) == 9, "Property accepts new value");
-        Check(tool->resetProperty("count") && tool->propertyInt("count").value_or(-1) == 7, "resetProperty restores default");
-        const auto metas = tool->propertyMetadata();
+        auto tool = std::make_unique<TestTool>("prop-default", true);
+        auto* tool_p = tool.get();
+        Check(tool_p->declareTestProperty("count", agv::core::DataSpec::SingleInt(), 7), "Property declared with default value");
+        Check(tool_p->propertyInt("count").value_or(-1) == 7, "Default value is applied at declaration");
+        Check(tool_p->setPropertyInt("count", 9) && tool_p->propertyInt("count").value_or(-1) == 9, "Property accepts new value");
+        Check(tool_p->resetProperty("count") && tool_p->propertyInt("count").value_or(-1) == 7, "resetProperty restores default");
+        const auto metas = tool_p->propertyMetadata();
         Check(metas.size() == 1 && metas[0].default_text == "7", "Property metadata exposes default text");
-        Check(tool->declareTestProperty("plain", agv::core::DataSpec::SingleFloat()), "Property declared without default");
-        Check(!tool->resetProperty("plain"), "resetProperty refuses property without default");
-        Check(!tool->resetProperty("missing"), "resetProperty refuses unknown property");
+        Check(tool_p->declareTestProperty("plain", agv::core::DataSpec::SingleFloat()), "Property declared without default");
+        Check(!tool_p->resetProperty("plain"), "resetProperty refuses property without default");
+        Check(!tool_p->resetProperty("missing"), "resetProperty refuses unknown property");
     }
 
     void TestPropertyValidationAndNotification()
     {
-        auto tool = std::make_shared<TestTool>("prop-validate", true);
-        tool->declareTestProperty("gain", agv::core::DataSpec::SingleInt(), 1);
+        auto tool = std::make_unique<TestTool>("prop-validate", true);
+        auto* tool_p = tool.get();
+        tool_p->declareTestProperty("gain", agv::core::DataSpec::SingleInt(), 1);
         int changes = 0;
-        tool->setTestPropertyValidator(
+        tool_p->setTestPropertyValidator(
             [](const agv::core::PinKey& key, const agv::core::PropertyValue& value){
                 if(key != "gain" || value.type != agv::core::DataType::kInt){
                     return true;
@@ -1670,33 +1755,35 @@ namespace {
                 return value.int_value <= 100;
             }
         );
-        tool->setTestPropertyChangedHandler(
+        tool_p->setTestPropertyChangedHandler(
             [&changes](const agv::core::PinKey&){
                 ++changes;
             }
         );
-        Check(!tool->setPropertyInt("gain", 200), "Validator rejects out-of-range value");
-        Check(tool->propertyInt("gain").value_or(-1) == 1, "Rejected write leaves value unchanged");
+        Check(!tool_p->setPropertyInt("gain", 200), "Validator rejects out-of-range value");
+        Check(tool_p->propertyInt("gain").value_or(-1) == 1, "Rejected write leaves value unchanged");
         Check(changes == 0, "Rejected write fires no change notification");
-        Check(tool->setPropertyInt("gain", 50), "Validator accepts in-range value");
-        Check(tool->propertyInt("gain").value_or(-1) == 50 && changes == 1, "Accepted write updates value and notifies once");
+        Check(tool_p->setPropertyInt("gain", 50), "Validator accepts in-range value");
+        Check(tool_p->propertyInt("gain").value_or(-1) == 50 && changes == 1, "Accepted write updates value and notifies once");
     }
 
     void TestPropertyOpaqueState()
     {
-        auto tool = std::make_shared<TestTool>("prop-bytes", true);
-        Check(tool->declareTestProperty("blob", agv::core::DataSpec::SingleBytes()), "Opaque bytes property declared");
+        auto tool = std::make_unique<TestTool>("prop-bytes", true);
+        auto* tool_p = tool.get();
+        Check(tool_p->declareTestProperty("blob", agv::core::DataSpec::SingleBytes()), "Opaque bytes property declared");
         agv::ByteBuffer blob{std::byte{0x04}, std::byte{0x03}, std::byte{0x02}, std::byte{0x01}};
-        Check(tool->setPropertyBytes("blob", blob), "Opaque bytes payload accepted");
-        const auto loaded = tool->propertyBytes("blob");
+        Check(tool_p->setPropertyBytes("blob", blob), "Opaque bytes payload accepted");
+        const auto loaded = tool_p->propertyBytes("blob");
         Check(loaded.has_value() && *loaded == blob, "Opaque bytes read back unchanged");
-        Check(!tool->propertyBytes("missing").has_value(), "Unknown property yields no bytes");
-        Check(!tool->setPropertyBytes("blob", blob, 5), "Out-of-range bytes index rejected");
+        Check(!tool_p->propertyBytes("missing").has_value(), "Unknown property yields no bytes");
+        Check(!tool_p->setPropertyBytes("blob", blob, 5), "Out-of-range bytes index rejected");
 
-        const auto frame = tool->serializeToBytes();
-        auto restored = std::make_shared<TestTool>("prop-bytes-2", true);
-        Check(restored->loadBytes(frame.data(), frame.size()) == frame.size(), "Tool frame with bytes property loads");
-        const auto restored_blob = restored->propertyBytes("blob");
+        const auto frame = tool_p->serializeToBytes();
+        auto restored = std::make_unique<TestTool>("prop-bytes-2", true);
+        auto* restored_p = restored.get();
+        Check(restored_p->loadBytes(frame.data(), frame.size()) == frame.size(), "Tool frame with bytes property loads");
+        const auto restored_blob = restored_p->propertyBytes("blob");
         Check(restored_blob.has_value() && *restored_blob == blob, "Opaque bytes property survives round-trip");
     }
 
@@ -1745,11 +1832,12 @@ namespace {
 
     void TestToolFactoryMetadataDiscovery()
     {
-        auto tool = std::make_shared<TestTool>("meta-probe", true);
+        auto tool = std::make_unique<TestTool>("meta-probe", true);
+        auto* tool_p = tool.get();
         const auto spec = agv::core::DataSpec::StaticArray(agv::core::DataType::kFloat, 2);
-        tool->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        tool->declareTestProperty("gain", spec);
-        const auto reflected = tool->pinMetadata();
+        tool_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
+        tool_p->declareTestProperty("gain", spec);
+        const auto reflected = tool_p->pinMetadata();
         // 固定夹具布局：Status + in + out 三个引脚；属性 gain 不应出现在引脚反射里。
         Check(reflected.size() == 3, "Pin reflection excludes properties");
         bool has_input = false;
@@ -1758,7 +1846,7 @@ namespace {
             has_input = has_input || pin.direction == agv::core::PinDirection::kIn;
             has_output = has_output || pin.direction == agv::core::PinDirection::kOut;
         }
-        const auto reflected_props = tool->propertyMetadata();
+        const auto reflected_props = tool_p->propertyMetadata();
         Check(
             has_input && has_output && reflected_props.size() == 1 && reflected_props.front().key == "gain",
             "Reflected metadata covers pins and properties separately"
@@ -1768,7 +1856,7 @@ namespace {
         factory.registerCreator(
             "test-tool",
             [](const std::string& iid){
-                return std::make_shared<TestTool>(iid, true);
+                return agv::core::MakeTool<TestTool>(iid, true);
             }
         );
         agv::core::ToolMetadata discovered;
@@ -1801,7 +1889,6 @@ int main()
     TestGlobalVariableMalformed();
     TestArrayXNegativeIndex();
     TestProcessRunsAllToolsOnFailure();
-    TestInterruptFlagAtomic();
     TestDataflowCycleDetection();
     TestTopologicalOrder();
     TestTopologicalSortRejectsCycle();
@@ -1854,6 +1941,7 @@ int main()
     TestDataBufferBoolRoundTrip();
     TestGlobalVariablePortableFrame();
     TestChildProcessTreeRoundTrip();
+    TestLegacyChildSegmentWithActiveIid();
     TestChildProcessTreeDepthLimit();
     TestAbiVersionNegotiation();
     TestToolMetadataCopy();

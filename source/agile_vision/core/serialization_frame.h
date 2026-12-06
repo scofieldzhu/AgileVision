@@ -45,9 +45,10 @@ namespace agv::core::detail {
     // 工具帧尾部的可选属性段标记（ASCII 小端 "PRPS"）：v2 起属性不再占用引脚记录。
     constexpr uint32_t kPropertySegmentMagic = 0x53505250;
     // 拓扑帧版本：v1 属性写在引脚记录里；v2 属性独立成段但仍保留引脚载荷槽；
-    // v3 起引脚记录只含元数据；v4 链接记录去掉 data_location；v5 子过程段从工具帧移到进程帧。
+    // v3 起引脚记录只含元数据；v4 链接记录去掉 data_location；v5 子过程段从工具帧移到进程帧；
+    // v6 去掉子过程段里从未被消费的 active_iid 字段。
     constexpr uint32_t kTopologyMinVersion = 1;
-    constexpr uint32_t kTopologyVersion = 5;
+    constexpr uint32_t kTopologyVersion = 6;
     // 引脚记录类型（帧内判别值，与 PinDirection 解耦）：2 仅用于读取 v1 旧帧里的属性记录。
     constexpr uint8_t kPinRecordInput = 0;
     constexpr uint8_t kPinRecordOutput = 1;

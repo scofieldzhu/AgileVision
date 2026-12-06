@@ -55,7 +55,7 @@ namespace agv::stdtool {
     {
         auto* host = hostProcess();
         const auto iid = propertyString(kProcessIID).value_or(String());
-        auto* target = (host == nullptr || iid.empty()) ? nullptr : host->findMutableChildProcess(iid, false);
+        auto* target = (host == nullptr || iid.empty()) ? nullptr : host->findChild(iid, false);
         if(target == nullptr){
             AGV_LOG_ERROR("Async process tool:{} cannot find child process:{}", name(), iid);
             return false;

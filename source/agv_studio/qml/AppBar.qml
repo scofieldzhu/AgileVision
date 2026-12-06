@@ -227,52 +227,6 @@ Item {
         }
     }
 
-    // 方案面包屑
-    Row {
-        x: menuRow.x + menuRow.implicitWidth + 12
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "方案"
-            color: Theme.fgMuted
-            font.family: Theme.fontUi
-            font.pixelSize: Theme.fsSm
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "/"
-            color: Theme.fgFaint
-            font.family: Theme.fontUi
-            font.pixelSize: Theme.fsSm
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: studio.projectName
-            color: Theme.fgStrong
-            font.family: Theme.fontUi
-            font.pixelSize: Theme.fsSm
-            font.weight: Font.DemiBold
-        }
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 8
-            height: 8
-            radius: 4
-            visible: studio.dirty
-            color: Theme.warning
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: -3
-                radius: 7
-                color: "transparent"
-                border.width: 1
-                border.color: Theme.warning
-                opacity: 0.25
-            }
-        }
-    }
-
     Row {
         anchors.right: parent.right
         anchors.rightMargin: 18

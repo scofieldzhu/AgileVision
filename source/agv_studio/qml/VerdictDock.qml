@@ -6,6 +6,8 @@ DockFrame {
     index: "02"
     title: "本帧判定"
     sideText: "实时"
+    collapsible: true
+    collapsedTitle: "本帧判定"
     readonly property bool ok: studio.frame.ok
 
     Column {

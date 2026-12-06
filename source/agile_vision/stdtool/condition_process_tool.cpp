@@ -74,7 +74,7 @@ namespace agv::stdtool {
             }else{
                 iid = propertyString(kElseProcessIID).value_or(String());
             }
-            target = iid.empty() ? nullptr : host->findMutableChildProcess(iid, false);
+            target = iid.empty() ? nullptr : host->findChild(iid, false);
         }
         if(target == nullptr){
             if(take_then){

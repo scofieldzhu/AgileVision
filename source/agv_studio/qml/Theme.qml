@@ -46,6 +46,8 @@ QtObject {
     readonly property color danger: dark ? "#FF5C47" : "#C9301E"
     readonly property color dangerTint: dark ? Qt.rgba(255 / 255, 92 / 255, 71 / 255, 0.14) : "#FCECE9"
     readonly property color warning: dark ? "#FFC25C" : "#B87618"
+    readonly property color selection: dark ? "#FFC53D" : "#B87400"
+    readonly property color selectionTint: dark ? Qt.rgba(255 / 255, 197 / 255, 61 / 255, 0.12) : Qt.rgba(184 / 255, 116 / 255, 0 / 255, 0.10)
     readonly property color warningTint: dark ? Qt.rgba(255 / 255, 194 / 255, 92 / 255, 0.13) : "#FDF3E3"
 
     // ---------- 取景器 ----------

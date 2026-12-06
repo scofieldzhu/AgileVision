@@ -213,7 +213,7 @@ namespace agv::core {
         return true;
     }
 
-    ToolSPtr ToolFactory::createTool(const std::string& clsid, const std::string& iid) const
+    ToolUPtr ToolFactory::createTool(const std::string& clsid, const std::string& iid) const
     {
         const auto registered = registered_creators_.find(clsid);
         if(registered != registered_creators_.end()){
@@ -241,14 +241,7 @@ namespace agv::core {
                 // 避免调用已卸载代码页中的 destroy 函数。
                 auto loader = di.loader;
                 auto destroy = di.destroy_tool_func;
-                ToolSPtr new_tool(
-                    new_instance,
-                    [loader, destroy](ToolPtr p){
-                        if(p != nullptr && destroy != nullptr){
-                            destroy(p);
-                        }
-                    }
-                );
+                ToolUPtr new_tool(new_instance, ToolDeleter{destroy, loader});
                 return new_tool;
             }
         }

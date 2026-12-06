@@ -57,7 +57,10 @@ namespace agv::studio {
         Q_PROPERTY(QString selectedId READ selectedId NOTIFY selectedChanged)
         Q_PROPERTY(int paramTab READ paramTab NOTIFY tabChanged)
         Q_PROPERTY(QVariantMap frame READ frame NOTIFY frameChanged)
-        Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
+        Q_PROPERTY(QVariantList flows READ flows NOTIFY flowsChanged)
+        Q_PROPERTY(int currentFlow READ currentFlowIndex NOTIFY flowsChanged)
+        Q_PROPERTY(QVariantMap scheme READ scheme NOTIFY schemeChanged)
+        Q_PROPERTY(QVariantMap flowMeta READ flowMeta NOTIFY flowMetaChanged)
         Q_PROPERTY(QVariantMap stats READ stats NOTIFY statsChanged)
         Q_PROPERTY(bool running READ running NOTIFY runningChanged)
         Q_PROPERTY(QString runState READ runState NOTIFY runStateChanged)
@@ -76,7 +79,10 @@ namespace agv::studio {
         QString selectedId() const{ return selected_id_; }
         int paramTab() const{ return param_tab_; }
         QVariantMap frame() const;
-        QVariantList history() const{ return history_; }
+        QVariantList flows() const;
+        int currentFlowIndex() const;
+        QVariantMap scheme() const;
+        QVariantMap flowMeta() const;
         QVariantMap stats() const;
         bool running() const{ return running_; }
         QString runState() const{ return run_state_; }
@@ -88,7 +94,17 @@ namespace agv::studio {
         Q_INVOKABLE void moveNode(const QString& id, int x, int y);
         Q_INVOKABLE void addTool(const QString& type, const QString& title, const QString& prefix, int x, int y);
         Q_INVOKABLE void deleteSelected();
-        Q_INVOKABLE void autoLayout();
+        Q_INVOKABLE void autoLayout(int columns);
+        Q_INVOKABLE void switchFlow(int index);
+        Q_INVOKABLE void clearSelection();
+        Q_INVOKABLE void setSchemeValue(const QString& key, const QVariant& value);
+        Q_INVOKABLE void setFlowMetaValue(const QString& key, const QVariant& value);
+        Q_INVOKABLE void resetScheme();
+        Q_INVOKABLE void resetFlowMeta();
+        Q_INVOKABLE void applyScheme();
+        Q_INVOKABLE void applyFlowMeta();
+        Q_INVOKABLE void createFlow();
+        Q_INVOKABLE void deleteFlow();
         Q_INVOKABLE void setParamTab(int tab);
         Q_INVOKABLE void setParamValue(const QString& key, const QVariant& value);
         Q_INVOKABLE void resetParams();
@@ -108,7 +124,9 @@ namespace agv::studio {
         void paramsChanged();
         void tabChanged();
         void frameChanged();
-        void historyChanged();
+        void flowsChanged();
+        void schemeChanged();
+        void flowMetaChanged();
         void statsChanged();
         void runningChanged();
         void runStateChanged();
@@ -127,9 +145,9 @@ namespace agv::studio {
         void markDirty();
         void emitDocumentChanged();
         void resetRunStats();
-        void pushHistoryRow(const FrameResult& result, bool fresh);
 
         StudioDocument document_;
+        bool scheme_view_ = false;
         QString selected_id_;
         int param_tab_ = 0;
         bool running_ = false;
@@ -147,7 +165,6 @@ namespace agv::studio {
         int last_defects_ = 1;
         double last_elapsed_ms_ = 23.4;
         bool frame_valid_ = true;
-        QVariantList history_;
         QTimer tick_timer_;
     };
 

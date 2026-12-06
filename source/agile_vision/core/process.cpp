@@ -63,7 +63,7 @@ namespace agv::core {
     {
     }
 
-    void Process::appendChildProcess(ProcessSPtr p)
+    void Process::appendChild(ProcessSPtr p)
     {
         if(p && std::find(child_processes_.begin(), child_processes_.end(), p) == child_processes_.end()){
             child_processes_.push_back(p);
@@ -71,7 +71,7 @@ namespace agv::core {
         }
     }
 
-    void Process::removeChildProcess(const std::string& iid)
+    void Process::removeChild(const std::string& iid)
     {
         auto it = std::find_if(child_processes_.begin(), child_processes_.end(), [&iid](const auto& p){
             return p != nullptr && p->iid() == iid;
@@ -82,7 +82,7 @@ namespace agv::core {
         }
     }
 
-    void Process::clearChildProcesses()
+    void Process::clearChildren()
     {
         for(const auto& p : child_processes_){
             if(p != nullptr){
@@ -90,23 +90,6 @@ namespace agv::core {
             }
         }
         child_processes_.clear();
-        active_child_iid_.clear();
-    }
-
-    ConstProcessPtr Process::getActiveChildProcess() const
-    {
-        return const_cast<Process*>(this)->getActiveChildProcess();
-    }
-
-    ProcessPtr Process::getActiveChildProcess()
-    {
-        if(active_child_iid_.empty()){
-            return nullptr;
-        }
-        auto it = std::find_if(child_processes_.begin(), child_processes_.end(), [this](const auto& p){
-            return p != nullptr && p->iid() == active_child_iid_;
-        });
-        return it != child_processes_.end() ? it->get() : nullptr;
     }
 
     void Process::setAlias(const String& s)
@@ -146,9 +129,6 @@ namespace agv::core {
             if(t == nullptr){
                 continue;
             }
-            if(interrupt_.load()){
-                break;
-            }
             if(scope != nullptr && (scope->isCancelled() || scope->isExpired())){
                 break;
             }
@@ -158,7 +138,6 @@ namespace agv::core {
                 all_succeeded = false;
             }
         }
-        interrupt_.store(false);
         return all_succeeded;
     }
 
@@ -332,7 +311,7 @@ namespace agv::core {
         auto* engine = scope.engine;
         bool all_succeeded = true;
         for(const auto& level : levels){
-            if(interrupt_.load() || scope.isCancelled() || scope.isExpired()){
+            if(scope.isCancelled() || scope.isExpired()){
                 break;
             }
             // 每个槽位默认成功；只有实际执行失败才置 0（空槽不参与聚合）。
@@ -392,24 +371,25 @@ namespace agv::core {
                 }
             }
         }
-        interrupt_.store(false);
         return all_succeeded;
     }
 
-    void Process::appendTool(ToolSPtr t)
+    void Process::appendTool(ToolUPtr t)
     {
         if(t && !existsTool(t.get())){
-            tools_.push_back(t);
-            t->setHostProcess(this);
+            Tool* raw = t.get();
+            tools_.push_back(std::move(t));
+            raw->setHostProcess(this);
             invalidateExecutionPlan();
         }
     }
 
-    void Process::insertTool(const_iterator pos, ToolSPtr t)
+    void Process::insertTool(const_iterator pos, ToolUPtr t)
     {
         if(t && !existsTool(t.get())){
-            tools_.insert(pos, t);
-            t->setHostProcess(this);
+            Tool* raw = t.get();
+            tools_.insert(pos, std::move(t));
+            raw->setHostProcess(this);
             invalidateExecutionPlan();
         }
     }
@@ -451,7 +431,7 @@ namespace agv::core {
     void Process::removeTool(const_iterator pos)
     {
         if(pos != end()){
-            auto t = *pos;
+            Tool* t = pos->get();
             t->setHostProcess(nullptr);
             tools_.erase(pos);
             invalidateExecutionPlan();
@@ -461,23 +441,18 @@ namespace agv::core {
     void Process::removeTool(iterator pos)
     {
         if(pos != end()){
-            auto t = *pos;
+            Tool* t = pos->get();
             t->setHostProcess(nullptr);
             tools_.erase(pos);
         }
     }
 
-    void Process::setInterrupt(bool s)
+    ProcessPtr Process::findChild(const std::string& iid, bool recursive)
     {
-        interrupt_.store(s);
+        return const_cast<ProcessPtr>(const_cast<const Process*>(this)->findChild(iid, recursive));
     }
 
-    ProcessPtr Process::findMutableChildProcess(const std::string& iid, bool recursive)
-    {
-        return const_cast<ProcessPtr>(const_cast<const Process*>(this)->findChildProcess(iid, recursive));
-    }
-
-    ConstProcessPtr Process::findChildProcess(const std::string &iid, bool recursive) const
+    ConstProcessPtr Process::findChild(const std::string &iid, bool recursive) const
     {
         for(const auto& child : child_processes_){
             if(child != nullptr && child->iid() == iid){
@@ -489,7 +464,7 @@ namespace agv::core {
                 if(child == nullptr){
                     continue;
                 }
-                if(auto found = child->findChildProcess(iid, true)){
+                if(auto found = child->findChild(iid, true)){
                     return found;
                 }
             }
@@ -497,12 +472,12 @@ namespace agv::core {
         return nullptr;
     }
 
-    Process *Process::getMutableRootProcess()
+    Process *Process::getRoot()
     {
-        return const_cast<Process*>(const_cast<const Process*>(this)->getRootProcess());
+        return const_cast<Process*>(const_cast<const Process*>(this)->getRoot());
     }
 
-    const Process* Process::getRootProcess() const
+    const Process* Process::getRoot() const
     {
         const Process* current = this;
         while(current->parent_process_ != nullptr){

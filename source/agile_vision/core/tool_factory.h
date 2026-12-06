@@ -41,7 +41,7 @@ namespace agv::core {
     class AGV_CORE_API ToolFactory 
     {
     public:
-        using CreatorFunc = std::function<ToolSPtr(const std::string&)>;
+        using CreatorFunc = std::function<ToolUPtr(const std::string&)>;
         /// @brief 注册进程内工具类型，供反序列化重建；同名注册覆盖旧实现。
         bool registerCreator(const std::string& clsid, CreatorFunc creator);
         /// @brief 注册工具元数据（UI 配置界面数据源）；meta.clsid 为空时自动用 clsid 填充。
@@ -54,7 +54,7 @@ namespace agv::core {
         /// @brief 查询插件声明类布局版本；0 表示未注册或未加载。
         int getToolLayoutVersion(const std::string& clsid)const;
         bool loadToolFile(const std::filesystem::path& filepath);
-        ToolSPtr createTool(const std::string& clsid, const std::string& iid)const;
+        ToolUPtr createTool(const std::string& clsid, const std::string& iid)const;
         void unloadToolFile(const std::filesystem::path& filepath);
         void unloadAll();
         ToolFactory();

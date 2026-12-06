@@ -9,7 +9,7 @@
 3. **实现纯虚函数**：
    - `std::string getClsGuid() const override` — 返回唯一 GUID（用于 `ToolFactory::createTool` 的 clsid）。
    - `bool requestOutputData(agv::core::ExecutionScope& scope) override` — 实现算法，经 SinkPin 读上游数据、写 SourcePin；`scope` 携带本次执行的引擎、取消令牌与截止时间，长耗时算法应轮询 `scope.isCancelled()`。
-4. **构造函数中一次性声明端口**：输入用 `declareSinkPins({{key, spec, alias, optional}})`，输出用 `declareSourcePins({{key, spec, alias}})`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），可直接带默认值（`declareProperty(key, spec, alias, 7)`）；控制流工具按 iid 引用所在 Process 的子过程（如 Loop 的 `ProcessIID`、Condition 的 `ThenProcessIID/ElseProcessIID`），子过程用 `Process::appendChildProcess` 挂到宿主进程。
+4. **构造函数中一次性声明端口**：输入用 `declareSinkPins({{key, spec, alias, optional}})`，输出用 `declareSourcePins({{key, spec, alias}})`；配置值用 `declareProperty(key, spec, alias)` 声明（属性不是引脚），可直接带默认值（`declareProperty(key, spec, alias, 7)`）；控制流工具按 iid 引用所在 Process 的子过程（如 Loop 的 `ProcessIID`、Condition 的 `ThenProcessIID/ElseProcessIID`），子过程用 `Process::appendChild` 挂到宿主进程。
    需要"参数既可写死又可被上游驱动"时，把它声明为**带 fallback 的 optional 输入**：`PinDecl` 的 `default_value` 字段填 `PropertyValue`，未绑定时经 `getSinkPin(key)->dataBuffer()` 读默认值，已绑定时读上游；Property 仍只做纯配置。
    端口布局是**工具类型的固有属性**：声明在构造期完成，`ToolFactory` 创建后立即 `sealPinLayout()`（直接运行/连接时也会自动封闭），之后不允许再增删；外部只能 `connect`。需要按配置决定端口数量的工具，在构造函数里生成 `std::vector<PinDecl>` 后一次性声明。
    - 需要约束取值或写入后重算时，用 `setPropertyValidator` / `setPropertyChangedHandler` 安装回调（返回 false 的写入被拒绝，属性保持原值）。
@@ -42,7 +42,7 @@
 | `CMakeLists.txt` | 后缀改为 `.agvt`、Debug 加 `_d`、仅 `AGV_BUILD_TESTS` 下构建（测试夹具，不安装） |
 
 - 产物：`build/<preset>/bin/<Config>/agv_sample_tool[_d].agvt`。
-- 端到端用例 `TestPluginLoadEndToEnd` 覆盖：加载 → ABI 协商 → 元数据拷贝 → 建实例 → 属性读写 → 运行产出 → **卸载 DLL 后实例仍可用**（删除器持有 loader 的 `shared_ptr`）。
+- 端到端用例 `TestPluginLoadEndToEnd` 覆盖：加载 → ABI 协商 → 元数据拷贝 → 建实例 → 属性读写 → 运行产出 → **卸载 DLL 后实例仍可用**（`ToolDeleter` 持有 loader 的 `shared_ptr`）。
 - 起步步骤：复制目录改名 → 换 `kClsId` 与 `getClsGuid()` → 改引脚/属性 → **同步 `plugin_entry.cpp` 的静态元数据**（宿主按 clsid 与 ABI 校验，二者不一致会拒绝加载）。
 - 运行期注意：插件 DLL 依赖 `agile_vision.core.dll` 等宿主模块，Windows 按"exe 所在目录 → 系统目录 → PATH"解析，插件目录需在搜索路径内（或与宿主同目录）。
 

@@ -33,16 +33,15 @@ classDiagram
         }
         class Process {
             -ProcessList child_processes_
-            -string active_child_iid_
             -Process* parent_process_
             -string iid_
             -String alias_
             -ToolList tools_
             +appendTool(t) void
-            +appendChildProcess(p) void
-            +removeChildProcess(iid) void
-            +findChildProcess(iid, recursive) ConstProcessPtr
-            +getRootProcess() ConstProcessPtr
+            +appendChild(p) void
+            +removeChild(iid) void
+            +findChild(iid, recursive) ConstProcessPtr
+            +getRoot() ConstProcessPtr
             +run(scope) bool
             +runInParallelLayers(scope) bool
             +ensureExecutionPlan() bool
@@ -173,7 +172,7 @@ classDiagram
     Solution "1" *-- "0..*" Procedure : 拥有
     Procedure "1" *-- "1" Process : root_
     Process "1" *-- "0..*" Tool : tools_
-    Process "1" *-- "0..*" Process : child_processes_
+    Process "1" o-- "0..*" Process : child_processes_
     Process "0..1" --> "1" Process : parent_process_
     Tool "1" *-- "0..*" SinkPin : sink_pins_
     Tool "1" *-- "0..*" SourcePin : source_pins_
@@ -208,7 +207,8 @@ classDiagram
 
 要点：
 
-- `Process` 同时持有 `tools_` 与 `child_processes_`；子过程用 `parent_process_` 回指父过程（非拥有）。
+- `Process` 与 `Tool` 是**组合**：工具由 `Process` 独占负责，随过程销毁（`tools_`，Process 是唯一长期持有者）。
+- `Process` 与子过程是**聚合**：`child_processes_` 是共享引用（`shared_ptr`），子过程可被多处按 iid 引用、可独立于引用存在；`parent_process_` 回指父过程（非拥有）。
 - `SinkPin` 用 `SourcePin*` + `PinKey` 引用上游（非拥有）；`SourcePin::sinks_` 是反向索引（非拥有），二者由 `SinkPin::bind/unbind` 成对维护。
 - 引脚与属性的值都存放在 `DataBuffer`，但**只有属性值参与持久化**；引脚数据是运行期瞬时值。
 - `Tool::host_process_` 是工具到所属 Process 的非拥有反向指针，控制流工具据此按 iid 解析所在进程的子图。
@@ -285,7 +285,7 @@ classDiagram
         class ToolFactory {
             -CreatorFunc creator
             -DllInfo dlls_
-            +createTool(clsid, iid) ToolSPtr
+            +createTool(clsid, iid) ToolUPtr
             +loadToolFile(path) bool
             +registerCreator(clsid, fn) bool
             +getToolLayoutVersion(clsid) int
@@ -329,8 +329,8 @@ classDiagram
 | --- | --- | --- |
 | `Solution *-- Procedure` | 方案拥有流程（`unique_ptr`） | `solution.h` |
 | `Procedure *-- Process` | 流程拥有根过程（`shared_ptr`） | `procedure.h` |
-| `Process *-- Tool` | 过程拥有工具（`shared_ptr`） | `process.h` |
-| `Process *-- Process` | 过程拥有子过程（方案 B） | `process.h` |
+| `Process *-- Tool` | 过程拥有工具（`unique_ptr` + `ToolDeleter`） | `process.h` |
+| `Process o-- Process` | 过程聚合子过程（共享引用，方案 B） | `process.h` |
 | `Process --> Process` | 子过程回指父过程（非拥有） | `parent_process_` |
 | `Tool *-- SinkPin/SourcePin` | 工具拥有引脚 | `tool.h` |
 | `SinkPin --> SourcePin` | 下游引脚引用上游（非拥有） | `SinkPin::source_` |
@@ -343,7 +343,7 @@ classDiagram
 | 常量 | 当前值 | 含义 |
 | --- | --- | --- |
 | `kToolLayoutVersion` | 6 | 插件编译期 Tool/SinkPin/SourcePin/ToolProperty 类布局版本，精确匹配才能加载 |
-| `kTopologyVersion` | 5 | 拓扑帧版本（子过程段已在进程帧），读取端接受 1–5 |
+| `kTopologyVersion` | 6 | 拓扑帧版本（子过程段已在进程帧；v6 去掉 active_iid），读取端接受 1–6 |
 | `kToolAbiCurrent` | 4（`kToolAbiV4`） | 插件元数据格式版本（`ToolMetaC`/`PropertyMetaC` 布局） |
 
 ## 5. 渲染产物
@@ -363,7 +363,7 @@ classDiagram
 
 | 图 | 文件 | 尺寸 |
 | --- | --- | --- |
-| 领域对象 | [type-model-domain.png](images/type-model-domain.png) | 1568×3948 |
+| 领域对象 | [type-model-domain.png](images/type-model-domain.png) | 1568×3750 |
 | 执行与持久化 | [type-model-execution.png](images/type-model-execution.png) | 1568×3032 |
 
 ### 5.4 重新生成

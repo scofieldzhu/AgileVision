@@ -48,7 +48,7 @@ namespace agv::core {
             }
             if(recursive){
                 // 子图挂在 Process 上，直接枚举其子过程，不再穿过工具。
-                for(const auto& child : proc->childProcesses()){
+                for(const auto& child : proc->child()){
                     CollectTools(child.get(), true, out);
                 }
             }

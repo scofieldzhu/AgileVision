@@ -31,8 +31,15 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include "agile_vision/basic/image_data.h"
 #include "agile_vision/core/core_export.h"
+
+namespace agv {
+
+    class DynamicLibraryLoader;
+
+}
 
 namespace agv::core {
 
@@ -95,7 +102,27 @@ namespace agv::core {
     struct DataSpec;
 
     class Tool;
-    using ToolSPtr = std::shared_ptr<Tool>;
+
+    /// @brief 工具删除器：默认 delete；插件工具改调 DLL 的 DestroyToolInstance，并保活创建它的 DLL。
+    struct AGV_CORE_API ToolDeleter
+    {
+        using DestroyFunc = void(*)(Tool*);
+        DestroyFunc destroy = nullptr;
+        std::shared_ptr<agv::DynamicLibraryLoader> loader;
+        void operator()(Tool* tool) const;
+    };
+
+    /// @brief Process 以组合方式独占持有的工具指针。
+    using ToolUPtr = std::unique_ptr<Tool, ToolDeleter>;
+
+    /// @brief 构造由 Process 独占持有的工具实例（派生类 → ToolUPtr）。
+    template <typename T, typename... Args>
+    ToolUPtr MakeTool(Args&&... args)
+    {
+        auto owned = std::make_unique<T>(std::forward<Args>(args)...);
+        return ToolUPtr(owned.release(), ToolDeleter{});
+    }
+
     using ToolPtr = Tool*;
     using ConstToolPtr = const Tool*;
 

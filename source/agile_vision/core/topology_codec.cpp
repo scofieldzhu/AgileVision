@@ -194,27 +194,26 @@ namespace agv::core {
         ByteBuffer payload;
         detail::WriteString(payload, process.iid_);
         detail::WriteString(payload, process.alias_);
-        std::vector<ToolSPtr> valid_tools;
+        std::vector<ConstToolPtr> valid_tools;
         valid_tools.reserve(process.tools_.size());
         for(const auto& tool : process.tools_){
             if(tool != nullptr){
-                valid_tools.push_back(tool);
+                valid_tools.push_back(tool.get());
             }
         }
         detail::WriteU32(payload, static_cast<uint32_t>(valid_tools.size()));
-        for(const auto& tool : valid_tools){
+        for(const auto* tool : valid_tools){
             const auto bytes = WriteTool(*tool, ctx);
             if(bytes.empty()){
                 return ByteBuffer();
             }
             detail::WriteBytes(payload, bytes.data(), bytes.size());
         }
-        // 子过程段：子图由 Process 直接拥有（方案 B，v5）。
+        // 子过程段：子图由 Process 聚合引用（方案 B，v5；v6 去掉 active_iid）。
         detail::WriteU32(payload, detail::kChildProcessSegmentMagic);
         const bool has_children = !process.child_processes_.empty();
         detail::WriteU8(payload, has_children ? 1 : 0);
         if(has_children){
-            detail::WriteString(payload, process.active_child_iid_);
             detail::WriteU32(payload, static_cast<uint32_t>(process.child_processes_.size()));
             ++ctx.depth;
             for(const auto& child : process.child_processes_){
@@ -383,7 +382,8 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kProcessFrameMagic, payload_size)){
+        uint32_t frame_version = 0;
+        if(!detail::ReadFrameHeader(cur, left, detail::kProcessFrameMagic, payload_size, &frame_version)){
             return 0;
         }
         std::string loaded_iid;
@@ -405,9 +405,8 @@ namespace agv::core {
             }
             tool_frames.emplace_back(data, data + data_size);
         }
-        // 子过程段（v5 起）：本过程直接拥有的子图；旧帧此处 left == 0。
+        // 子过程段（v5 起）：本过程共享持有的子图；旧帧此处 left == 0。
         std::vector<Process::ProcessSPtr> restored_children;
-        std::string active_child_iid;
         if(left > 0){
             uint32_t child_magic = 0;
             if(!detail::ReadU32(cur, left, child_magic) || child_magic != detail::kChildProcessSegmentMagic){
@@ -419,8 +418,15 @@ namespace agv::core {
                 return 0;
             }
             if(has_children != 0){
+                // v5 及更早帧在此处还有一个从未被消费的 active_iid；v6 起删除。
+                if(frame_version < 6){
+                    std::string legacy_active_iid;
+                    if(!detail::ReadString(cur, left, legacy_active_iid)){
+                        return 0;
+                    }
+                }
                 uint32_t child_count = 0;
-                if(!detail::ReadString(cur, left, active_child_iid) || !detail::ReadU32(cur, left, child_count)){
+                if(!detail::ReadU32(cur, left, child_count)){
                     return 0;
                 }
                 if(child_count > detail::kMaxTreeNodes){
@@ -443,7 +449,7 @@ namespace agv::core {
                 ctx.depth = ctx.depth - 1;
             }
         }
-        std::vector<ToolSPtr> new_tools;
+        std::vector<ToolUPtr> new_tools;
         std::vector<std::vector<PinBinding>> all_bindings;
         new_tools.reserve(tool_frames.size());
         all_bindings.reserve(tool_frames.size());
@@ -459,14 +465,14 @@ namespace agv::core {
             if(!detail::ReadString(meta_cur, meta_left, clsid) || !detail::ReadString(meta_cur, meta_left, tool_iid)){
                 return 0;
             }
-            ToolSPtr tool = nullptr;
+            ToolUPtr tool = nullptr;
             if(factory != nullptr){
                 tool = factory->createTool(clsid, tool_iid);
             }
             if(tool == nullptr){
-                for(const auto& existing : out.tools_){
+                for(auto& existing : out.tools_){
                     if(existing != nullptr && existing->iid() == tool_iid){
-                        tool = existing;
+                        tool = std::move(existing);
                         break;
                     }
                 }
@@ -511,8 +517,7 @@ namespace agv::core {
         out.alias_ = loaded_alias;
         out.tools_ = std::move(new_tools);
         out.child_processes_ = std::move(restored_children);
-        out.active_child_iid_ = std::move(active_child_iid);
-        for(auto& child : out.child_processes_){
+        for(const auto& child : out.child_processes_){
             if(child != nullptr){
                 child->setParentProcess(&out);
             }

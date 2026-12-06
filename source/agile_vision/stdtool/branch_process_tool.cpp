@@ -71,7 +71,7 @@ namespace agv::stdtool {
         }
         const String& branch_iid = branch_iids[static_cast<size_t>(index)];
         auto* host = hostProcess();
-        auto* target = (host == nullptr || branch_iid.empty()) ? nullptr : host->findMutableChildProcess(branch_iid, false);
+        auto* target = (host == nullptr || branch_iid.empty()) ? nullptr : host->findChild(branch_iid, false);
         if(target == nullptr){
             AGV_LOG_ERROR("Branch tool:{} cannot find child process:{}", name(), branch_iid);
             return false;

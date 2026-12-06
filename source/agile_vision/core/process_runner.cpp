@@ -73,7 +73,7 @@ namespace agv::core {
         if(host == nullptr){
             return nullptr;
         }
-        return host->getMutableRootProcess()->findMutableChildProcess(iid, true);
+        return host->getRoot()->findChild(iid, true);
     }
 
 }

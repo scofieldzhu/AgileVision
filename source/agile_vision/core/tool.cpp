@@ -749,4 +749,16 @@ namespace agv::core {
         return nullptr;
     }
 
+    void ToolDeleter::operator()(Tool* tool) const
+    {
+        if(tool == nullptr){
+            return;
+        }
+        if(destroy != nullptr){
+            destroy(tool);
+            return;
+        }
+        delete tool;
+    }
+
 }

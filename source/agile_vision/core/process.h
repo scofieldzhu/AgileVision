@@ -43,7 +43,7 @@ namespace agv::core {
     class AGV_CORE_API Process
     {
     public:
-        using ToolList = std::vector<ToolSPtr>;
+        using ToolList = std::vector<ToolUPtr>;
         using iterator = ToolList::iterator;
         using const_iterator = ToolList::const_iterator;
         iterator begin(){ return tools_.begin(); }
@@ -76,8 +76,15 @@ namespace agv::core {
         void invalidateExecutionPlan();
         /// @brief 最近一次异步提交的工作号；用于等待/取消该过程（不参与序列化）。
         WkId lastWorkId()const{ return last_work_id_.load(); }
-        void appendTool(ToolSPtr t);
-        void insertTool(const_iterator pos, ToolSPtr t);
+        void appendTool(ToolUPtr t);
+        /// @brief 接受派生类的默认 unique_ptr：释放后包成带删除器的 ToolUPtr（组合所有权转移）。
+        template <typename T>
+        void appendTool(std::unique_ptr<T> t)
+        {
+            Tool* raw = t.release();
+            appendTool(ToolUPtr(raw, ToolDeleter{}));
+        }
+        void insertTool(const_iterator pos, ToolUPtr t);
         ToolPtr findTool(const String& name, bool recursive)const;
         const_iterator findTool(ToolPtr t)const;
         bool existsTool(ToolPtr t)const;
@@ -85,28 +92,24 @@ namespace agv::core {
         void removeTool(const_iterator pos);
         void removeTool(iterator pos);
         auto sizeOfTools()const{ return tools_.size(); }
-        void setInterrupt(bool s);
         void setAlias(const String& s);
         const String& alias()const{ return alias_; }
         const std::string& iid()const{ return iid_; }
-        // ---- 子过程：Process 直接拥有子图，工具按 iid 引用（方案 B） ----
+        // ---- 子过程：Process 共享持有子图（shared_ptr），工具按 iid 引用（方案 B） ----
         using ProcessSPtr = std::shared_ptr<Process>;
         using ProcessList = std::vector<ProcessSPtr>;
-        size_t sizeOfChildProcesses()const{ return child_processes_.size(); }
-        const ProcessList& childProcesses()const{ return child_processes_; }
-        void appendChildProcess(ProcessSPtr p);
-        void removeChildProcess(const std::string& iid);
-        void clearChildProcesses();
-        ProcessPtr findMutableChildProcess(const std::string& iid, bool recursive);
-        ConstProcessPtr findChildProcess(const std::string& iid, bool recursive)const;
-        void setActiveChildIid(const std::string& iid){ active_child_iid_ = iid; }
-        const std::string& activeChildIid()const{ return active_child_iid_; }
-        ConstProcessPtr getActiveChildProcess()const;
-        ProcessPtr getActiveChildProcess();
-        ConstProcessPtr parentProcess()const{ return parent_process_; }
-        ProcessPtr parentProcess(){ return parent_process_; }
-        Process* getMutableRootProcess();
-        const Process* getRootProcess()const;
+        size_t sizeOfChildren()const{ return child_processes_.size(); }
+        ProcessList child()const{ return child_processes_; }
+        void appendChild(ProcessSPtr p);
+        void removeChild(const std::string& iid);
+        void clearChildren();
+        ConstProcessPtr findChild(const std::string& iid, bool recursive)const;
+        /// @brief 非 const 重载：语义与 const 版本相同，返回可变指针（与 parent()/getRoot() 保持一致）。
+        ProcessPtr findChild(const std::string& iid, bool recursive);
+        ConstProcessPtr parent()const{ return parent_process_; }
+        ProcessPtr parent(){ return parent_process_; }
+        Process* getRoot();
+        const Process* getRoot()const;
         explicit Process(const std::string& iid);
         ~Process();
 
@@ -122,14 +125,12 @@ namespace agv::core {
         /// @brief 调用方须持有 run_mutex_；按稳定 Kahn 分层生成计划。
         bool compileExecutionPlanLocked();
         ProcessList child_processes_;
-        std::string active_child_iid_;
         Process* parent_process_ = nullptr;
         std::string iid_;
         String alias_{"null"};
         ToolList tools_;
         std::atomic<WkId> last_work_id_{kNullId};
         agv::Timestamp timestamp_ = {0};
-        std::atomic_bool interrupt_ = false;
         std::mutex run_mutex_;
         // 执行计划：拓扑变更时置 dirty，下次执行前重建。
         std::atomic_bool plan_dirty_{true};

@@ -1,6 +1,6 @@
 import QtQuick
 
-// 画布节点：104×58，类型色顶条 + 图标盒 + 名称/实例号 + 左右引脚。
+// 画布节点：104×58，统一青色顶条/图标盒/引脚；仅选中节点使用琥珀高亮。
 Item {
     id: node
     property string nodeId: ""
@@ -8,10 +8,12 @@ Item {
     property string nodeName: ""
     property string nodeSub: ""
     property bool selected: false
-    property bool hasError: false
     property bool hovered: false
+    property bool panMode: false
     property bool dragging: false
     property var canvasItem: null
+    property real worldWidth: Theme.canvasWidth
+    property real worldHeight: Theme.canvasHeight
     signal selectRequested(string id)
     signal moved(string id, int x, int y)
 
@@ -19,8 +21,9 @@ Item {
     height: Theme.nodeHeight
     z: selected ? 3 : (hovered ? 2 : 1)
 
-    readonly property color typeColor: Theme.typeColor(nodeType)
-    readonly property color borderColor: hasError ? Theme.danger : (selected || hovered ? typeColor : Theme.strokeStrong)
+    readonly property color selectionColor: Theme.selection
+    readonly property color accentColor: selected ? selectionColor : Theme.brand
+    readonly property color borderColor: selected ? selectionColor : (hovered && !panMode ? Theme.brand : Theme.strokeStrong)
 
     Rectangle {
         anchors.fill: parent
@@ -47,7 +50,7 @@ Item {
             width: parent.width - (selected ? 18 : 20)
             height: 3
             radius: 2
-            color: node.typeColor
+            color: node.accentColor
         }
         Rectangle {
             id: iconBox
@@ -56,15 +59,15 @@ Item {
             width: 30
             height: 30
             radius: 5
-            color: node.hasError ? Theme.dangerTint : Theme.bgSubtle
+            color: node.selected ? Theme.selectionTint : Theme.bgSubtle
             border.width: 2
-            border.color: node.typeColor
+            border.color: node.accentColor
             AgvIcon {
                 anchors.centerIn: parent
                 width: 16
                 height: 16
                 name: node.nodeType
-                color: node.hasError ? Theme.danger : node.typeColor
+                color: node.accentColor
             }
         }
         Column {
@@ -101,7 +104,7 @@ Item {
             radius: 4.5
             color: Theme.bgPanel
             border.width: 2
-            border.color: node.hasError ? Theme.danger : node.typeColor
+            border.color: node.accentColor
         }
         Rectangle {
             x: -8
@@ -111,8 +114,8 @@ Item {
             radius: 7.5
             color: "transparent"
             border.width: 1
-            border.color: node.typeColor
-            opacity: 0.28
+            border.color: node.accentColor
+            opacity: node.selected ? 0.45 : 0.28
         }
         Rectangle {
             anchors.right: parent.right
@@ -123,7 +126,7 @@ Item {
             radius: 4.5
             color: Theme.bgPanel
             border.width: 2
-            border.color: node.hasError ? Theme.danger : node.typeColor
+            border.color: node.accentColor
         }
         Rectangle {
             anchors.right: parent.right
@@ -134,8 +137,8 @@ Item {
             radius: 7.5
             color: "transparent"
             border.width: 1
-            border.color: node.typeColor
-            opacity: 0.28
+            border.color: node.accentColor
+            opacity: node.selected ? 0.45 : 0.28
         }
     }
 
@@ -146,17 +149,18 @@ Item {
         radius: 11
         color: "transparent"
         border.width: 1
-        border.color: Theme.alpha(Theme.brand, 0.28)
+        border.color: Theme.alpha(Theme.selection, 0.32)
     }
 
-    transform: Translate { y: node.hovered && !node.dragging ? -2 : 0 }
+    transform: Translate { y: node.hovered && !node.dragging && !node.panMode ? -2 : 0 }
 
     MouseArea {
         id: mouse
         anchors.fill: parent
+        enabled: !node.panMode
         hoverEnabled: true
         preventStealing: true
-        cursorShape: node.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        cursorShape: mouse.pressed ? Qt.ClosedHandCursor : Qt.SizeAllCursor
         property real pressX: 0
         property real pressY: 0
         property real startX: 0
@@ -165,6 +169,7 @@ Item {
 
         onEntered: node.hovered = true
         onExited: node.hovered = false
+        onEnabledChanged: if(!enabled) node.hovered = false
         onPressed: function(m) {
             var p = mapToItem(node.parent, m.x, m.y)
             pressX = p.x
@@ -184,8 +189,8 @@ Item {
             if(!node.dragging && Math.abs(dx) + Math.abs(dy) > 4)
                 node.dragging = true
             if(node.dragging){
-                var nx = Math.max(0, Math.min(Theme.canvasWidth - node.width, startX + dx))
-                var ny = Math.max(0, Math.min(Theme.canvasHeight - node.height, startY + dy))
+                var nx = Math.max(0, Math.min(node.worldWidth - node.width, startX + dx))
+                var ny = Math.max(0, Math.min(node.worldHeight - node.height, startY + dy))
                 if(node.canvasItem !== null){
                     node.canvasItem.moveNodeTo(node.nodeId, Math.round(nx), Math.round(ny))
                 }
@@ -220,8 +225,8 @@ Item {
         }else{
             return
         }
-        nx = Math.max(0, Math.min(Theme.canvasWidth - node.width, nx))
-        ny = Math.max(0, Math.min(Theme.canvasHeight - node.height, ny))
+        nx = Math.max(0, Math.min(node.worldWidth - node.width, nx))
+        ny = Math.max(0, Math.min(node.worldHeight - node.height, ny))
         if(node.canvasItem !== null)
             node.canvasItem.moveNodeTo(node.nodeId, nx, ny)
         node.moved(node.nodeId, nx, ny)

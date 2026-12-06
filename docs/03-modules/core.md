@@ -25,7 +25,7 @@
 | `Tool` | 抽象工具基类，Status Pin 状态机，Pin 兼容校验 | [领域模型](../02-architecture/domain-model.md) |
 | `ToolFactory` | 动态加载工具 DLL 或注册进程内构造器，供反序列化重建工具；类布局校验、ABI 协商与元数据发现 | [序列化体系](../02-architecture/serialization.md) |
 | `ToolMetadata` / `PinMetadata` / `PropertyMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC`（v3 含属性数组）立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
-| `Process` 子图 | Process 直接持有子 Process 列表（appendChildProcess/findChildProcess），工具按 iid 引用 | 同上 |
+| `Process` 子图 | Process 聚合子 Process 列表（appendChild/findChild，`shared_ptr` 共享持有），工具按 iid 引用 | 同上 |
 | `ProcessRunner` | 子过程统一执行入口：同步/异步提交、等待、按 iid 查找 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `PinDesc` / `SinkPin` / `SourcePin` | 两类互不继承的端口 + 组合的描述值对象；Tool 以两张类型化字典持有 |
 | `ToolProperty` / `PropertyDesc` | 工具属性：值容器 + 描述，独立于引脚表，按 `PRPS` 段持久化 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
@@ -43,14 +43,14 @@
 - `enum class PinDirection`：`kIn/kOut`；属性不是引脚，不在此枚举内（帧内记录类型见 `serialization_frame.h` 的 `kPinRecord*`）。
 - `using PinKey = std::string`、`WkId = uint32_t`、`WkIdList`、`kNullId = 0`。
 - `IsValidDataType(DataType)`、`IsFundamentalType(DataType)`、`GetFundamentalTypeSize(DataType)`、`kInvalidDataType`。
-- core 各类的前向声明与指针别名（`ToolSPtr/ToolPtr/ProcessPtr` 等）放在 `agv::core`。
+- core 各类的前向声明与指针别名（`ToolUPtr/ToolPtr/ProcessPtr` 等）放在 `agv::core`；`ToolUPtr = unique_ptr<Tool, ToolDeleter>`。
 
 ## 值得关注的实现细节
 
-1. **递归组合**：Process → {Tools} ∪ {子 Process} 形成树，`findChildProcess(iid, recursive)` 递归下钻，`getRootProcess()` 沿 `parentProcess()` 向上回溯。
-2. **插件化**：Tool 抽象 + ToolFactory 动态加载，DLL 销毁函数作 shared_ptr 删除器。
+1. **递归聚合**：Process → {Tools}（组合）∪ {子 Process}（聚合）形成树，`findChild(iid, recursive)` 递归下钻，`getRoot()` 沿 `parent()` 向上回溯。
+2. **插件化**：Tool 抽象 + ToolFactory 动态加载，DLL 销毁函数作 `ToolDeleter` 删除器。
 3. **弱引用数据流**：Pin 间通过裸指针互连，共享 DataBuffer，低拷贝。
-4. **协作式中断**：Engine::cancel 设置 Process::interrupt_，由 Process::run 检查。
+4. **协作式取消**：`Engine::cancel` 取消 Work 的共享 `AbortToken`，由 `Process::run` 按 `ExecutionScope` 检查。
 5. **编译期可切换序列化**：`SerializePolicy` 当前走二进制协议，PB 后端预留。
 
 ## 已发现的问题

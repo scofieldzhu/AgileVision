@@ -1,16 +1,17 @@
 import QtQuick
 
-// 画布工具栏 / 图像工具栏上的文字按钮，28px 高，可选中。
+// 画布工具栏 / 图像工具栏上的文字按钮，28px 高，可选中，可带图标。
 Item {
     id: chip
     property string text: ""
+    property string iconName: ""
     property bool active: false
     property bool danger: false
     property bool hovered: false
     signal clicked()
 
     implicitHeight: 28
-    implicitWidth: label.implicitWidth + 20
+    implicitWidth: content.implicitWidth + 20
     opacity: enabled ? 1 : 0.4
 
     Rectangle {
@@ -21,16 +22,31 @@ Item {
         border.color: chip.active ? Theme.alpha(Theme.brand, 0.3) : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.tFast } }
     }
-    Text {
-        id: label
+    Row {
+        id: content
         anchors.centerIn: parent
-        text: chip.text
-        color: chip.danger
-            ? (chip.hovered ? Theme.danger : Theme.fgMuted)
-            : (chip.active ? Theme.brandInk : (chip.hovered ? Theme.brandInk : Theme.fgMuted))
-        font.family: Theme.fontUi
-        font.pixelSize: Theme.fsXs
-        font.weight: Font.Medium
+        spacing: 5
+        AgvIcon {
+            visible: chip.iconName.length > 0
+            width: 13
+            height: 13
+            y: (content.height - height) / 2
+            name: chip.iconName
+            color: chip.danger
+                ? (chip.hovered ? Theme.danger : Theme.fgMuted)
+                : (chip.active || chip.hovered ? Theme.brand : Theme.fgMuted)
+        }
+        Text {
+            id: label
+            y: (content.height - height) / 2
+            text: chip.text
+            color: chip.danger
+                ? (chip.hovered ? Theme.danger : Theme.fgMuted)
+                : (chip.active ? Theme.brandInk : (chip.hovered ? Theme.brandInk : Theme.fgMuted))
+            font.family: Theme.fontUi
+            font.pixelSize: Theme.fsXs
+            font.weight: Font.Medium
+        }
     }
     MouseArea {
         anchors.fill: parent

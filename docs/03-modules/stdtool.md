@@ -25,7 +25,7 @@
 | --- | --- |
 | GUID | `70eec671-9f3c-4b15-ad7a-c38b44c4c7da` |
 | 构造 | 属性 `ProcessIIDList`（string 动态数组）、`MaxWaitTimeSeconds`（SingleFloat，默认 2.0 秒） |
-| 功能 | 校验列表非空且不含自身 iid；对每个 iid 经 `findMutableChildProcess` 定位进程，`Engine::get` 取 work_id（`kNullId` 视为已完成跳过），`Engine::wait(wid, 毫秒超时)` 等待；超时记 `AGV_LOG_ERROR` 并返回 false |
+| 功能 | 校验列表非空且不含自身 iid；对每个 iid 经 `findChild` 定位进程，`Engine::get` 取 work_id（`kNullId` 视为已完成跳过），`Engine::wait(wid, 毫秒超时)` 等待；超时记 `AGV_LOG_ERROR` 并返回 false |
 
 ### BreakTool（`break_tool.h/.cpp`）
 

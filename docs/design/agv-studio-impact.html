@@ -215,10 +215,6 @@ body::before{
 .menu-item:hover,.menu-item:focus-visible{background:var(--bg-selected);color:var(--fg-strong);outline:none}
 .menu-item kbd{font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-faint);white-space:nowrap}
 .menu-sep{height:1px;background:var(--stroke-base);margin:5px 6px}
-.breadcrumb{display:flex;align-items:center;gap:8px;margin-left:12px;font-size:var(--fs-sm);color:var(--fg-muted)}
-.breadcrumb .sep{color:var(--fg-faint)}
-.breadcrumb .current{color:var(--fg-strong);font-weight:600}
-.breadcrumb .dirty{width:8px;height:8px;background:var(--warning);border-radius:50%;flex:none;box-shadow:0 0 10px var(--warning)}
 .app-actions{display:flex;align-items:center;gap:7px;margin-left:auto}
 .app-sep{width:2px;height:22px;background:var(--stroke-base);margin:0 4px}
 
@@ -370,27 +366,65 @@ body::before{
 .stage-caption .stage-title{font:700 var(--fs-2xs)/1 var(--font-mono);letter-spacing:.16em;color:var(--fg-on-primary);background:var(--brand);padding:5px 8px;border-radius:4px}
 .stage-caption .stage-sub{font:500 var(--fs-xs)/1 var(--font-ui);color:var(--fg-muted)}
 .stage-caption .stage-right{margin-left:auto;font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-faint);letter-spacing:.08em}
-.flow-scroll{flex:1;overflow:auto;background:var(--bg-canvas);padding:16px}
-.flow-canvas{
-  position:relative;width:760px;height:340px;margin-inline:auto;
-  background-color:var(--bg-canvas);
+.flow-switch{position:relative;flex:none}
+.flow-switch-btn{
+  appearance:none;height:26px;display:inline-flex;align-items:center;gap:8px;padding:0 9px;
+  background:var(--bg-panel);border:2px solid var(--stroke-base);border-radius:6px;
+  color:var(--fg-strong);font:500 var(--fs-xs)/1 var(--font-ui);cursor:pointer;
+  transition:border-color var(--t-fast),background var(--t-fast);
+}
+.flow-switch-btn:hover,.flow-switch-btn[aria-expanded="true"]{border-color:var(--brand);background:var(--bg-selected)}
+.flow-switch-btn .chev--down{transform:rotate(-45deg);border-color:var(--fg-muted)}
+/* 方案项：名称为空字符时保留按钮宽度并给出淡色层级提示 */
+.flow-switch-btn.is-scheme{min-width:132px;border-style:dashed}
+.flow-switch-btn.is-scheme::after{content:"（方案）";font:500 var(--fs-2xs)/1 var(--font-ui);color:var(--fg-faint);letter-spacing:.04em}
+.flow-switch-btn.is-scheme #flowName:empty{display:none}
+.flow-pop{
+  position:absolute;top:calc(100% + 8px);left:0;z-index:55;width:228px;
+  background:var(--bg-panel);border:2px solid var(--stroke-base);border-radius:10px;
+  box-shadow:var(--shadow-3);padding:6px;
+}
+.flow-pop[hidden]{display:none}
+.flow-opt{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  padding:9px;border:0;border-radius:6px;background:transparent;color:var(--fg-base);
+  font:500 var(--fs-xs)/1.2 var(--font-ui);text-align:left;cursor:pointer;
+}
+.flow-opt:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.flow-opt.is-current{background:var(--bg-selected);color:var(--brand)}
+.flow-opt .fo-meta{font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-faint);white-space:nowrap}
+.flow-stage{
+  position:relative;flex:1;min-height:0;overflow:hidden;background-color:var(--bg-canvas);
   background-image:
-    linear-gradient(rgba(45,226,230,.045) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(45,226,230,.045) 1px,transparent 1px),
+    linear-gradient(rgba(45,226,230,.17) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(45,226,230,.17) 1px,transparent 1px),
     radial-gradient(ellipse at 50% 45%,rgba(45,226,230,.05),transparent 68%);
   background-size:18px 18px,18px 18px,100% 100%;
+}
+[data-theme="light"] .flow-stage{
+  background-image:
+    linear-gradient(rgba(14,124,134,.20) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(14,124,134,.20) 1px,transparent 1px);
+  background-size:18px 18px,18px 18px;
+}
+.flow-stage.no-grid{background-image:radial-gradient(ellipse at 50% 45%,rgba(45,226,230,.04),transparent 68%)}
+.flow-scroll{position:absolute;inset:0;overflow:auto;padding:16px}
+.tool-btn--pan svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px;color:var(--brand)}
+.tool-btn--pan.is-active{background:var(--bg-selected);color:var(--brand-ink);box-shadow:inset 0 0 0 2px var(--brand),0 0 12px rgba(45,226,230,.2)}
+.flow-stage.is-panning .flow-scroll,.flow-stage.is-panning .fnode{cursor:grab}
+.flow-stage.is-panning .fnode:hover{transform:none;border-color:var(--stroke-strong);box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.flow-stage.is-pan-drag .flow-scroll,.flow-stage.is-pan-drag .fnode{cursor:grabbing}
+.canvas-frame{
+  position:absolute;inset:16px;pointer-events:none;z-index:2;
   border:2px solid var(--stroke-strong);border-radius:10px;
   box-shadow:inset 0 0 70px rgba(0,0,0,.35),0 0 0 1px rgba(45,226,230,.12),0 0 24px rgba(45,226,230,.05);
 }
-[data-theme="light"] .flow-canvas{
-  background-image:
-    linear-gradient(rgba(14,124,134,.07) 1px,transparent 1px),
-    linear-gradient(90deg,rgba(14,124,134,.07) 1px,transparent 1px);
-  background-size:18px 18px,18px 18px;
-  box-shadow:inset 0 1px 4px rgba(15,33,41,.05);
-}
-.flow-canvas.no-grid{background-image:radial-gradient(ellipse at 50% 45%,rgba(45,226,230,.04),transparent 68%)}
-.flow-wires{position:absolute;inset:0;width:760px;height:340px;pointer-events:none;overflow:visible}
+[data-theme="light"] .canvas-frame{box-shadow:inset 0 1px 4px rgba(15,33,41,.05)}
+.zoom-readout{font:600 var(--fs-xs)/1 var(--font-mono);color:var(--brand);min-width:40px;text-align:center}
+.tool-btn--sq{padding-inline:0;width:26px;justify-content:center;font:600 var(--fs-md)/1 var(--font-mono)}
+.canvas-zoom{position:relative;width:760px;height:340px;margin-inline:auto}
+.flow-canvas{position:relative;width:760px;height:340px;transform-origin:0 0}
+.flow-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .flow-wires path{fill:none;stroke:var(--brand);stroke-width:3;stroke-linecap:round;opacity:.95;filter:drop-shadow(0 0 7px rgba(45,226,230,.6))}
 .flow-wires path.hot{stroke:var(--danger);stroke-dasharray:6 4;filter:drop-shadow(0 0 5px rgba(255,92,71,.55))}
 body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFlow .7s linear infinite}
@@ -400,7 +434,26 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 .corner.tr{right:8px;top:8px;border-right:3px solid;border-top:3px solid}
 .corner.bl{left:8px;bottom:8px;border-left:3px solid;border-bottom:3px solid}
 .corner.br{right:8px;bottom:8px;border-right:3px solid;border-bottom:3px solid}
+
+/* 方案视图：画布清空后的空状态 */
+.canvas-empty{
+  position:absolute;inset:0;z-index:1;display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  pointer-events:none;text-align:center;padding:24px;
+}
+.canvas-empty.show{display:flex}
+.canvas-empty .ce-mark{
+  width:58px;height:58px;display:grid;place-items:center;flex:none;
+  border:2px dashed var(--stroke-strong);border-radius:14px;
+  color:var(--brand);background:var(--bg-subtle);
+}
+.canvas-empty .ce-mark svg{width:27px;height:27px}
+.canvas-empty .ce-title{font:700 var(--fs-md)/1.4 var(--font-ui);color:var(--fg-base)}
+.canvas-empty .ce-sub{font:500 var(--fs-xs)/1.7 var(--font-ui);color:var(--fg-faint);max-width:300px}
+.canvas-empty .ce-hint{font:600 var(--fs-2xs)/1 var(--font-mono);color:var(--brand-ink);letter-spacing:.06em}
+
 .fnode{
+  --nc:var(--brand);--sel:#FFC53D;
   position:absolute;width:104px;height:58px;
   background:linear-gradient(160deg,var(--bg-panel),var(--bg-subtle));
   border:2px solid var(--stroke-strong);border-radius:8px;
@@ -415,19 +468,15 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 }
 .fnode:hover{border-color:var(--nc);box-shadow:0 0 0 1px var(--nc),0 8px 22px rgba(0,0,0,.45);transform:translateY(-2px)}
 .fnode.is-sel{
-  border:3px solid var(--nc);padding:0 7px;z-index:3;
-  box-shadow:0 0 0 3px rgba(45,226,230,.14),0 0 26px rgba(45,226,230,.2),0 8px 22px rgba(0,0,0,.45);
+  border:3px solid var(--sel);padding:0 7px;z-index:3;
+  box-shadow:0 0 0 3px rgba(255,197,61,.18),0 0 26px rgba(255,197,61,.28),0 8px 22px rgba(0,0,0,.45);
 }
+.fnode.is-sel::before{background:var(--sel);box-shadow:0 0 10px var(--sel)}
+.fnode.is-sel .fn-ico-box{border-color:var(--sel);color:var(--sel);background:rgba(255,197,61,.12)}
+.fnode.is-sel .pin{border-color:var(--sel);box-shadow:0 0 10px var(--sel),0 0 0 2px var(--bg-canvas)}
+[data-theme="light"] .fnode{--sel:#B87400}
+[data-theme="light"] .fnode.is-sel{box-shadow:0 0 0 3px rgba(184,116,0,.16),0 0 20px rgba(184,116,0,.22),0 8px 22px rgba(15,33,41,.16)}
 .fnode.is-drag{opacity:.92;box-shadow:0 16px 36px rgba(0,0,0,.6);transform:scale(1.04);z-index:5;cursor:grabbing}
-.fnode.is-error{border-color:var(--danger)}
-.fnode.is-error .fn-ico-box{background:var(--danger-tint);border-color:var(--danger);color:var(--danger)}
-.fnode[data-type="capture"]{--nc:var(--type-capture)}
-.fnode[data-type="locate"]{--nc:var(--type-locate)}
-.fnode[data-type="measure"]{--nc:var(--type-measure)}
-.fnode[data-type="defect"]{--nc:var(--type-defect)}
-.fnode[data-type="ocr"]{--nc:var(--type-ocr)}
-.fnode[data-type="logic"]{--nc:var(--type-logic)}
-.fnode[data-type="output"]{--nc:var(--type-output)}
 .fn-ico-box{
   width:30px;height:30px;flex:none;display:grid;place-items:center;
   background:var(--bg-subtle);border:2px solid var(--nc,var(--brand));
@@ -443,7 +492,6 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
   box-shadow:0 0 8px var(--nc,var(--brand)),0 0 0 2px var(--bg-canvas);pointer-events:none;
 }
 .pin.in{left:-5px}.pin.out{right:-5px}
-.fnode.is-error .pin{border-color:var(--danger);box-shadow:0 0 8px var(--danger),0 0 0 2px var(--bg-canvas)}
 .flow-foot{
   height:32px;flex:none;display:flex;align-items:center;gap:20px;padding:0 14px;
   border-top:2px solid var(--stroke-base);background:linear-gradient(90deg,var(--bg-subtle),transparent);
@@ -454,6 +502,7 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 
 /* ---------- 参数面板 ---------- */
 .ptabs{display:flex;flex:none;border-bottom:2px solid var(--stroke-base);padding:0 8px;background:var(--bg-subtle)}
+.ptabs[hidden]{display:none}
 .ptab{
   position:relative;padding:12px 12px;background:transparent;border:0;
   font:500 var(--fs-sm)/1 var(--font-ui);color:var(--fg-muted);cursor:pointer;transition:color var(--t-fast);
@@ -488,9 +537,20 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 .p-actions{display:flex;gap:8px;margin-top:20px;padding-top:16px;border-top:2px solid var(--stroke-base)}
 .p-actions .btn{flex:1}
 .param-empty{padding:40px 16px;text-align:center;color:var(--fg-muted);font-size:var(--fs-sm);line-height:1.9}
+.flow-stat{display:flex;gap:8px}
+.flow-stat span{flex:1;padding:10px 12px;background:var(--bg-subtle);border:2px solid var(--stroke-subtle);border-radius:var(--r-sm);font:500 var(--fs-xs)/1.5 var(--font-ui);color:var(--fg-muted)}
+.flow-stat b{display:block;margin-top:3px;font:700 var(--fs-md)/1.2 var(--font-mono);color:var(--brand-ink)}
+.pgrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.flow-props{padding:12px 14px}
+.flow-props .prow{margin-bottom:9px}
+.flow-props .prow>label,.flow-props .prow>div>label,.flow-props .field-label{margin-bottom:4px}
+.flow-props .p-actions{margin-top:8px;padding-top:8px}
+.flow-props .flow-stat span{padding:5px 6px;font-size:var(--fs-2xs)}
+.flow-props .flow-stat b{margin-top:2px;font-size:var(--fs-sm)}
 
 /* ---------- 结果坞 ---------- */
-.result-dock{display:grid;grid-template-columns:minmax(440px,1.3fr) 218px minmax(340px,1fr);height:318px;background:var(--bg-app);gap:8px;margin-top:4px}
+.result-dock{display:grid;grid-template-columns:minmax(440px,1fr) 260px;height:318px;background:var(--bg-app);gap:8px;margin-top:4px;transition:grid-template-columns .28s cubic-bezier(.2,.85,.25,1)}
+.result-dock.verdict-collapsed{grid-template-columns:minmax(440px,1fr) 38px}
 .dock{display:flex;flex-direction:column;min-width:0;border:1px solid var(--stroke-base);border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgba(45,226,230,.06)}
 .dock:last-child{border:1px solid var(--stroke-base)}
 .dock-head{
@@ -501,6 +561,24 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 }
 .dock-head .idx{font:700 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-on-primary);background:var(--accent);padding:5px 6px;border-radius:4px}
 .dock-head .dh-side{margin-left:auto;font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-faint);display:flex;align-items:center;gap:6px}
+.dock--verdict.is-collapsed .dock-head{
+  height:100%;flex-direction:column;justify-content:flex-start;align-items:center;gap:14px;
+  padding:14px 0;border-bottom:none;
+}
+.dock--verdict.is-collapsed .dock-head>*{display:none}
+.dock--verdict.is-collapsed .dock-head .collapse-btn{display:grid;order:-1}
+.dock--verdict.is-collapsed .dock-head::after{
+  content:"本帧判定";display:block;writing-mode:vertical-rl;text-orientation:upright;
+  font:600 var(--fs-xs)/1 var(--font-ui);letter-spacing:.16em;color:var(--fg-muted);
+}
+.dock--verdict.is-collapsed>:not(.dock-head){display:none}
+.dock--verdict.is-collapsed{box-shadow:0 0 0 2px rgba(45,226,230,.13)}
+.panel-fullscreen{
+  position:fixed!important;inset:12px!important;z-index:200!important;
+  width:auto!important;height:auto!important;margin:0!important;border-radius:14px!important;
+  box-shadow:var(--shadow-4),0 0 0 2px rgba(45,226,230,.35)!important;
+}
+body.has-fullscreen{overflow:hidden}
 .img-stage{
   position:relative;flex:1;margin:10px 12px 8px;background:var(--viewport);
   border:2px solid var(--stroke-strong);border-radius:10px;overflow:hidden;cursor:crosshair;
@@ -543,18 +621,6 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 .vlist dt{font-size:var(--fs-xs);color:var(--fg-muted)}
 .vlist dd{margin:0;font:700 var(--fs-sm)/1 var(--font-mono);color:var(--fg-strong)}
 
-.hist-body{flex:1;overflow:auto}
-table.hist{width:100%;border-collapse:collapse;font-size:var(--fs-xs)}
-table.hist th{
-  position:sticky;top:0;z-index:1;background:var(--bg-subtle);
-  padding:9px 12px;text-align:left;border-bottom:1px solid var(--stroke-base);
-  font:600 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-faint);text-transform:uppercase;letter-spacing:.06em;
-}
-table.hist td{padding:7px 12px;border-bottom:1px solid var(--stroke-subtle);font:500 var(--fs-xs)/1 var(--font-mono);color:var(--fg-base);white-space:nowrap}
-table.hist tr:hover td{background:var(--bg-hover)}
-table.hist tr.ng-row td{background:var(--danger-tint)}
-table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
-@keyframes rowFlash{0%{background:var(--brand-tint)}100%{background:transparent}}
 
 .statusbar{
   height:34px;flex:none;display:flex;align-items:center;gap:18px;padding:0 16px;
@@ -599,6 +665,8 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
   <symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10M12 10V4.5a1.5 1.5 0 0 1 3 0V10M15 10V6a1.5 1.5 0 0 1 3 0v7c0 4-2.4 7-6.4 7-3 0-4.6-1.5-5.8-3.7L4 13.3a1.6 1.6 0 0 1 2.5-2L9 14"/></g></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></g></symbol>
   <symbol id="pin" viewBox="0 0 18 28"><rect width="18" height="28" rx="1" fill="#C9A55C"/><rect y="18" width="18" height="10" fill="#A88749"/></symbol>
   <symbol id="inspect-image" viewBox="0 0 640 420">
     <defs><pattern id="vp-grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#1B2C33" stroke-width="1"/></pattern></defs>
@@ -671,7 +739,6 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
         </div>
         <span>编辑</span><span>视图</span><span>工具</span><span>帮助</span>
       </nav>
-      <div class="breadcrumb" aria-label="当前方案"><span>方案</span><span class="sep">/</span><span class="current">连接器检测</span><span class="dirty" id="dirtyDot" title="有未保存的更改"></span></div>
       <div class="app-actions">
         <button class="btn btn--primary" id="runBtn" aria-label="运行流程"><svg id="runIcon" aria-hidden="true"><use href="#i-play"/></svg><span id="runLabel">运行</span></button>
         <button class="btn" id="stopBtn" aria-label="停止流程"><svg aria-hidden="true"><use href="#i-stop"/></svg><span>停止</span></button>
@@ -707,12 +774,22 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
       <!-- 画布 -->
       <section class="flow-area" aria-label="流程编辑画布">
         <div class="toolbar">
+          <button class="tool-btn" id="createFlow" title="创建新流程">新建流程</button>
+          <button class="tool-btn tool-btn--danger" id="deleteFlow" title="删除当前流程">删除流程</button>
+          <span class="sep"></span>
           <button class="tool-btn" id="autoLayout" title="自动排列节点">自动排列</button>
           <button class="tool-btn is-active" id="gridToggle" aria-pressed="true" title="显示或隐藏网格">网格</button>
           <span class="sep"></span>
           <button class="tool-btn tool-btn--danger" id="deleteNode" title="删除选中节点">删除节点</button>
           <span class="sep"></span>
+          <button class="tool-btn tool-btn--sq" id="canvasZoomOut" title="缩小画布" aria-label="缩小画布">−</button>
+          <span class="zoom-readout" id="canvasZoomVal" aria-live="polite">100%</span>
+          <button class="tool-btn tool-btn--sq" id="canvasZoomIn" title="放大画布" aria-label="放大画布">+</button>
           <button class="tool-btn" id="fitCanvas" title="适应画布">适应</button>
+          <span class="sep"></span>
+          <button class="tool-btn tool-btn--pan" id="panToggle" aria-pressed="false" title="平移画布：按住鼠标左键拖动移动视角"><svg aria-hidden="true"><use href="#i-pan"/></svg>平移</button>
+          <span class="sep"></span>
+          <button class="tool-btn" id="canvasFull" aria-pressed="false" title="流程画布全屏显示（Esc 退出）">全屏</button>
           <span class="sep"></span>
           <button class="tool-btn" id="autoFold" aria-pressed="false" title="自动收起：拖入工具后收起工具箱，选中节点时展开属性面板，点击画布空白收起属性面板">自动收起</button>
           <span class="stat" id="canvasStat">6 节点 · 6 连线</span>
@@ -720,25 +797,40 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
         <div class="stage-caption">
           <span class="stage-led" aria-hidden="true"></span>
           <span class="stage-title">PROCESS FLOW</span>
-          <span class="stage-sub">连接器检测 · v1.2</span>
+          <div class="flow-switch" id="flowSwitch">
+            <button class="flow-switch-btn" id="flowSwitchBtn" aria-haspopup="listbox" aria-expanded="false"><span id="flowName">连接器检测 · v1.2</span><i class="chev chev--down" aria-hidden="true"></i></button>
+            <div class="flow-pop" id="flowPop" role="listbox" aria-label="流程列表" hidden></div>
+          </div>
           <span class="stage-right">EDIT MODE</span>
         </div>
-        <div class="flow-scroll">
-          <div class="flow-canvas" id="canvas" aria-label="流程图画布">
-            <svg class="flow-wires" viewBox="0 0 760 340" aria-hidden="true">
-              <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0l7 3.5L0 7z" fill="#0E7C86"/></marker></defs>
-              <g id="wiresG"></g>
-            </svg>
-            <div id="nodeLayer"></div>
-            <i class="corner tl" aria-hidden="true"></i><i class="corner tr" aria-hidden="true"></i>
-            <i class="corner bl" aria-hidden="true"></i><i class="corner br" aria-hidden="true"></i>
+        <div class="flow-stage" id="flowStage">
+          <div class="flow-scroll">
+            <div class="canvas-zoom" id="canvasZoom">
+              <div class="flow-canvas" id="canvas" aria-label="流程图画布">
+                <svg class="flow-wires" viewBox="0 0 760 340" aria-hidden="true">
+                  <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0l7 3.5L0 7z" fill="#0E7C86"/></marker></defs>
+                  <g id="wiresG"></g>
+                </svg>
+                <div id="nodeLayer"></div>
+              </div>
+            </div>
+          </div>
+          <div class="canvas-empty" id="canvasEmpty" aria-hidden="true">
+            <span class="ce-mark"><svg aria-hidden="true"><use href="#i-layers"/></svg></span>
+            <span class="ce-title">方案视图</span>
+            <span class="ce-sub">当前展示方案级属性。请从流程列表选择具体流程，进入流程画板编辑工具对象。</span>
+            <span class="ce-hint">SCHEME LEVEL · NO FLOW SELECTED</span>
+          </div>
+          <div class="canvas-frame" aria-hidden="true">
+            <i class="corner tl"></i><i class="corner tr"></i>
+            <i class="corner bl"></i><i class="corner br"></i>
           </div>
         </div>
-        <div class="flow-foot"><span><i></i>数据流</span><span><i class="ng"></i>异常分支</span><span>拖动节点重排 · 点击节点编辑参数</span></div>
+        <div class="flow-foot"><span><i></i>数据流</span><span><i class="ng"></i>异常分支</span><span>滚轮缩放 · 平移拖视角 · 拖动节点重排 · 点击节点编辑参数</span></div>
       </section>
 
       <!-- 参数 -->
-      <aside class="panel panel--plain side-panel side-panel--props" id="propPanel" aria-label="工具参数">
+      <aside class="panel panel--plain side-panel side-panel--props" id="propPanel" aria-label="工具与流程属性">
         <div class="panel-head" title="双击折叠或展开"><span class="ph-title" id="paramTitle">模板匹配 · 参数</span><span class="ph-side" id="paramTag">LOCATE_01</span><button class="collapse-btn" id="collapseProps" aria-label="收起工具属性面板" aria-expanded="true" title="收起工具属性面板（Ctrl+I）"><i class="chev" aria-hidden="true"></i></button></div>
         <div class="ptabs" id="ptabs" role="tablist" aria-label="参数分类">
           <button class="ptab is-active" data-tab="basic" role="tab" aria-selected="true">基本</button>
@@ -763,11 +855,13 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
           <button class="tool-btn is-active" id="toggleCross" aria-pressed="true">十字线</button><button class="tool-btn is-active" id="toggleBox" aria-pressed="true">检测框</button>
           <span class="sep"></span>
           <div class="view-switch" role="group" aria-label="视图模式"><button class="view-btn is-active" id="view2d" aria-pressed="true" title="二维灰度视图">2D</button><button class="view-btn" id="view3d" aria-pressed="false" title="三维高度视图">3D</button></div>
+          <span class="sep"></span>
+          <button class="tool-btn" id="imgFull" aria-pressed="false" title="图像视窗全屏显示（Esc 退出）">全屏</button>
         </div>
       </section>
 
-      <section class="dock" aria-label="本帧判定">
-        <div class="dock-head"><span class="idx">02</span>本帧判定 <span class="dh-side">实时</span></div>
+      <section class="dock dock--verdict" id="verdictDock" aria-label="本帧判定">
+        <div class="dock-head"><span class="idx">02</span><span class="dh-title">本帧判定</span><span class="dh-side">实时</span><button class="collapse-btn" id="collapseVerdict" aria-label="收起本帧判定面板" aria-expanded="true" title="收起本帧判定面板"><i class="chev" aria-hidden="true"></i></button></div>
         <div class="verdict-body">
           <div class="verdict-card" id="verdictCard">
             <span class="verdict-icon ok" id="verdictIcon"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
@@ -782,15 +876,6 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
         </div>
       </section>
 
-      <section class="dock" aria-label="最近帧结果">
-        <div class="dock-head"><span class="idx">03</span>最近帧 <span class="dh-side" id="histStat">OK 28 · NG 1</span></div>
-        <div class="hist-body">
-          <table class="hist">
-            <thead><tr><th scope="col">帧</th><th scope="col">结果</th><th scope="col">得分</th><th scope="col">缺陷</th><th scope="col">耗时</th></tr></thead>
-            <tbody id="histBody"></tbody>
-          </table>
-        </div>
-      </section>
     </div>
 
     <footer class="statusbar">
@@ -817,6 +902,7 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
   'use strict';
 
   var NODE_W=100,NODE_H=54,CANVAS_W=760,CANVAS_H=340;
+  var worldW=CANVAS_W,worldH=CANVAS_H;
   var TYPE_INFO={
     capture:{name:'图像采集',icon:'i-cam',sub:'CAPTURE'},
     locate:{name:'模板匹配',icon:'i-locate',sub:'LOCATE'},
@@ -938,18 +1024,71 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     {from:'n3',to:'n5'},{from:'n4',to:'n5'},{from:'n5',to:'n6'}
   ];
   var activeNode='n2',activeTab='basic',seq=7;
-  var running=false,timer=null,frame=1284,cntOk=1256,cntNg=28,histOk=28,histNg=1;
+  function clone(o){return JSON.parse(JSON.stringify(o));}
+  var flows=[
+    {id:'f1',name:'连接器检测 · v1.2',nodes:clone(nodes),edges:clone(edges),activeNode:'n2',seq:7},
+    {id:'f2',name:'外观检测 · v1.0',nodes:[
+      {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:110},
+      {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:158,y:110},
+      {id:'n3',type:'defect',name:'缺陷检测',sub:'DEFECT_01',x:302,y:110},
+      {id:'n4',type:'output',name:'结果输出',sub:'OUTPUT_01',x:448,y:110}
+    ],edges:[{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'}],activeNode:'n3',seq:5},
+    {id:'f3',name:'尺寸复检 · v0.9',nodes:[
+      {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:110},
+      {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:158,y:110},
+      {id:'n3',type:'measure',name:'尺寸测量',sub:'MEASURE_01',x:302,y:110},
+      {id:'n4',type:'output',name:'结果输出',sub:'OUTPUT_01',x:448,y:110}
+    ],edges:[{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'}],activeNode:'n3',seq:5}
+  ];
+  flows.forEach(function(f,i){
+    if(!f.version)f.version=['v1.2','v1.0','v0.9'][i]||'v1.0';
+    if(f.desc==null)f.desc='';
+    if(!f.mode)f.mode='连续运行';
+    if(f.retry==null)f.retry=2;
+    if(f.timeout==null)f.timeout=true;
+  });
+  var SCHEME_FLOW=-1;
+  var scheme={
+    name:'AGV 视觉检测方案',version:'V1.0',
+    desc:'连接器 / 外观 / 尺寸一体化视觉检测',
+    created:'2026-12-06',
+    pcIp:'192.168.1.10',plcIp:'192.168.1.20',port:502,slaveId:1,
+    cycle:120,autoSave:true
+  };
+  var currentFlow=0;
+  var running=false,timer=null,frame=1284,cntOk=1256,cntNg=28;
 
   var nodeLayer=document.getElementById('nodeLayer');
   var wiresG=document.getElementById('wiresG');
   var canvas=document.getElementById('canvas');
+  var flowZoom=1,zoomWrap=document.getElementById('canvasZoom'),zoomVal=document.getElementById('canvasZoomVal');
+  var panMode=false;
+  function setFlowZoom(z){
+    flowZoom=Math.max(.4,Math.min(2,Math.round(z*100)/100));
+    var stage=document.getElementById('flowStage');
+    var viewW=stage.clientWidth-32,viewH=stage.clientHeight-32;
+    var pf=panMode?1.5:1;
+    worldW=Math.max(CANVAS_W,Math.round(viewW*pf/flowZoom));
+    worldH=Math.max(CANVAS_H,Math.round(viewH*pf/flowZoom));
+    zoomWrap.style.width=Math.round(worldW*flowZoom)+'px';
+    zoomWrap.style.height=Math.round(worldH*flowZoom)+'px';
+    canvas.style.width=worldW+'px';canvas.style.height=worldH+'px';
+    document.querySelector('.flow-wires').setAttribute('viewBox','0 0 '+worldW+' '+worldH);
+    canvas.style.transform='scale('+flowZoom+')';
+    zoomVal.textContent=Math.round(flowZoom*100)+'%';
+    zoomWrap.style.marginTop=Math.max(0,Math.round((viewH-worldH*flowZoom)/2))+'px';
+    drawWires();
+  }
+  if(window.ResizeObserver)new ResizeObserver(function(){setFlowZoom(flowZoom);}).observe(document.getElementById('flowStage'));
+  setFlowZoom(1);
   var pbody=document.getElementById('pbody');
 
   function toast(msg){
     var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
     clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove('show');},1800);
   }
-  function markDirty(){document.getElementById('dirtyDot').style.display='inline-block';}
+  function markDirty(){}
+  function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function uniqueSub(type){
     var n=0;nodes.forEach(function(x){if(x.type===type)n++;});
     return TYPE_INFO[type].sub+'_'+String(n+1).padStart(2,'0');
@@ -969,10 +1108,10 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     document.getElementById('canvasStat').textContent=nodes.length+' 节点 · '+edges.length+' 连线';
   }
   function renderNodes(){
+    document.getElementById('canvasEmpty').classList.toggle('show',currentFlow===SCHEME_FLOW);
     nodeLayer.innerHTML=nodes.map(function(n){
       var sel=n.id===activeNode?' is-sel':'';
-      var err=n.type==='defect'?' is-error':'';
-      return '<div class="fnode'+sel+err+'" data-id="'+n.id+'" data-type="'+n.type+'" style="left:'+n.x+'px;top:'+n.y+'px" tabindex="0" role="button" aria-label="'+n.name+' '+n.sub+'，拖动可移动，按回车编辑参数">'+
+      return '<div class="fnode'+sel+'" data-id="'+n.id+'" data-type="'+n.type+'" style="left:'+n.x+'px;top:'+n.y+'px" tabindex="0" role="button" aria-label="'+n.name+' '+n.sub+'，拖动可移动，按回车编辑参数">'+
         '<span class="fn-ico-box"><svg class="fn-ico" aria-hidden="true"><use href="#'+TYPE_INFO[n.type].icon+'"/></svg></span>'+
         '<span class="fn-text"><span class="fn-name">'+n.name+'</span><span class="fn-sub">'+n.sub+'</span></span>'+
         '<i class="pin in"></i><i class="pin out"></i></div>';
@@ -980,14 +1119,14 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     nodeLayer.querySelectorAll('.fnode').forEach(function(el){
       var n=nodes.find(function(x){return x.id===el.dataset.id;});
       el.addEventListener('pointerdown',function(e){
-        if(e.button!==0)return;
+        if(panMode||e.button!==0)return;
         el.setPointerCapture(e.pointerId);
         var sx=e.clientX,sy=e.clientY,ox=n.x,oy=n.y,moved=false;
         el.classList.add('is-drag');
         function move(ev){
           moved=true;
-          n.x=Math.max(0,Math.min(CANVAS_W-NODE_W,ox+ev.clientX-sx));
-          n.y=Math.max(0,Math.min(CANVAS_H-NODE_H,oy+ev.clientY-sy));
+          n.x=Math.max(0,Math.min(worldW-NODE_W,ox+(ev.clientX-sx)/flowZoom));
+          n.y=Math.max(0,Math.min(worldH-NODE_H,oy+(ev.clientY-sy)/flowZoom));
           el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires();
         }
         function up(ev){
@@ -998,16 +1137,16 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
         }
         el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
       });
-      el.addEventListener('click',function(){selectNode(n.id);});
+      el.addEventListener('click',function(){if(panMode)return;selectNode(n.id);});
       el.addEventListener('keydown',function(e){
         if(e.key==='Enter'||e.key===' '){e.preventDefault();selectNode(n.id);}
         else if(e.key.startsWith('Arrow')){
           e.preventDefault();
           var step=e.shiftKey?10:2;
           if(e.key==='ArrowLeft')n.x=Math.max(0,n.x-step);
-          if(e.key==='ArrowRight')n.x=Math.min(CANVAS_W-NODE_W,n.x+step);
+          if(e.key==='ArrowRight')n.x=Math.min(worldW-NODE_W,n.x+step);
           if(e.key==='ArrowUp')n.y=Math.max(0,n.y-step);
-          if(e.key==='ArrowDown')n.y=Math.min(CANVAS_H-NODE_H,n.y+step);
+          if(e.key==='ArrowDown')n.y=Math.min(worldH-NODE_H,n.y+step);
           el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires();markDirty();
         }
       });
@@ -1054,7 +1193,81 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
   }
   function renderParams(){
     var n=nodes.find(function(x){return x.id===activeNode;});
-    if(!n){pbody.innerHTML='<div class="param-empty">未选中工具<br>点击画布中的节点查看参数</div>';return;}
+    var ptabsEl=document.getElementById('ptabs');
+    if(!n){
+      ptabsEl.hidden=true;
+      if(currentFlow===SCHEME_FLOW){
+        document.getElementById('paramTitle').textContent='方案 · 属性';
+        document.getElementById('paramTag').textContent='SCHEME';
+        pbody.className='pbody flow-props';
+        pbody.innerHTML=
+          '<div class="prow"><label for="sc-name">方案名称</label><input class="input" id="sc-name" value="'+esc(scheme.name)+'"></div>'+
+          '<div class="prow pgrid2">'+
+            '<div><label for="sc-ver">版本号</label><input class="input" id="sc-ver" value="'+esc(scheme.version)+'"></div>'+
+            '<div><label for="sc-created">创建日期</label><input class="input" id="sc-created" value="'+esc(scheme.created)+'" readonly></div>'+
+          '</div>'+
+          '<div class="prow"><label for="sc-desc">方案描述</label><input class="input" id="sc-desc" value="'+esc(scheme.desc)+'" placeholder="输入方案用途说明"></div>'+
+          '<div class="prow"><span class="field-label">Modbus TCP 通信</span><div class="pgrid2">'+
+            '<div><label for="sc-pc">本机 IP · Client</label><input class="input" id="sc-pc" value="'+esc(scheme.pcIp)+'"></div>'+
+            '<div><label for="sc-plc">PLC IP · Server</label><input class="input" id="sc-plc" value="'+esc(scheme.plcIp)+'"></div>'+
+          '</div></div>'+
+          '<div class="prow pgrid2">'+
+            '<div><label for="sc-port">端口</label><input class="input" id="sc-port" type="number" value="'+scheme.port+'"></div>'+
+            '<div><label for="sc-slave">从站地址</label><input class="input" id="sc-slave" type="number" value="'+scheme.slaveId+'"></div>'+
+          '</div>'+
+          '<div class="prow"><label for="sc-cycle">目标节拍</label><div class="range-row"><input type="range" id="sc-cycle" min="40" max="500" step="10" value="'+scheme.cycle+'"><span class="range-val" id="sc-cycle-val">'+scheme.cycle+' ms</span></div></div>'+
+          '<div class="prow"><label class="switch'+(scheme.autoSave?' on':'')+'" id="sc-autosave"><span class="switch-track"></span>自动保存运行结果</label></div>'+
+          '<div class="prow"><span class="field-label">方案统计</span><div class="flow-stat"><span>流程 <b>'+flows.length+'</b></span><span>工具总数 <b>'+flows.reduce(function(s,f){return s+f.nodes.length;},0)+'</b></span></div></div>'+
+          '<div class="p-actions"><button class="btn btn--primary" id="applySchemeBtn">应用方案</button><button class="btn" id="resetSchemeBtn">重置</button></div>';
+        [['sc-name','name'],['sc-ver','version'],['sc-desc','desc'],['sc-pc','pcIp'],['sc-plc','plcIp'],['sc-port','port'],['sc-slave','slaveId']].forEach(function(pair){
+          document.getElementById(pair[0]).addEventListener('change',function(){scheme[pair[1]]=this.value;markDirty();});
+        });
+        document.getElementById('sc-cycle').addEventListener('input',function(){
+          scheme.cycle=+this.value;
+          document.getElementById('sc-cycle-val').textContent=scheme.cycle+' ms';
+          markDirty();
+        });
+        document.getElementById('sc-autosave').addEventListener('click',function(){
+          scheme.autoSave=!scheme.autoSave;this.classList.toggle('on',scheme.autoSave);markDirty();
+        });
+        document.getElementById('applySchemeBtn').addEventListener('click',function(){
+          toast('方案属性已应用：'+scheme.name);markDirty();
+        });
+        document.getElementById('resetSchemeBtn').addEventListener('click',function(){
+          renderParams();toast('方案属性已重置');
+        });
+        return;
+      }
+      var f=flows[currentFlow];
+      document.getElementById('paramTitle').textContent='流程 · 属性';
+      document.getElementById('paramTag').textContent=f.id.toUpperCase();
+      pbody.className='pbody flow-props';
+      pbody.innerHTML=
+        '<div class="prow"><label for="fl-name">流程名称</label><input class="input" id="fl-name" value="'+esc(f.name)+'"></div>'+
+        '<div class="prow pgrid2">'+
+          '<div><label for="fl-ver">版本号</label><input class="input" id="fl-ver" value="'+esc(f.version)+'"></div>'+
+          '<div><label for="fl-mode">运行模式</label><select class="input" id="fl-mode">'+
+            ['连续运行','触发运行','单次运行'].map(function(m){return '<option'+(m===f.mode?' selected':'')+'>'+m+'</option>';}).join('')+'</select></div>'+
+        '</div>'+
+        '<div class="prow"><label for="fl-desc">流程描述</label><input class="input" id="fl-desc" value="'+esc(f.desc)+'" placeholder="输入流程用途说明"></div>'+
+        '<div class="prow"><label for="fl-retry">失败重试</label><div class="range-row"><input type="range" id="fl-retry" min="0" max="5" step="1" value="'+f.retry+'"><span class="range-val" id="fl-retry-val">'+f.retry+' 次</span></div></div>'+
+        '<div class="prow pgrid2">'+
+          '<div><label class="switch'+(f.timeout?' on':'')+'" id="fl-timeout"><span class="switch-track"></span>超时保护</label></div>'+
+          '<div><span class="field-label">流程统计</span><div class="flow-stat"><span>工具 <b>'+nodes.length+'</b></span><span>连线 <b>'+edges.length+'</b></span></div></div>'+
+        '</div>'+
+        '<div class="p-actions"><button class="btn btn--primary" id="applyFlowBtn">应用到流程</button><button class="btn" id="resetFlowBtn">重置</button></div>';
+      document.getElementById('fl-name').addEventListener('change',function(){f.name=this.value||'未命名流程';renderFlowUI();markDirty();});
+      document.getElementById('fl-ver').addEventListener('change',function(){f.version=this.value||'v1.0';markDirty();});
+      document.getElementById('fl-desc').addEventListener('change',function(){f.desc=this.value;markDirty();});
+      document.getElementById('fl-mode').addEventListener('change',function(){f.mode=this.value;markDirty();});
+      document.getElementById('fl-retry').addEventListener('input',function(){f.retry=+this.value;document.getElementById('fl-retry-val').textContent=f.retry+' 次';markDirty();});
+      document.getElementById('fl-timeout').addEventListener('click',function(){f.timeout=!f.timeout;this.classList.toggle('on',f.timeout);markDirty();});
+      document.getElementById('applyFlowBtn').addEventListener('click',function(){toast('流程属性已应用：'+f.name);markDirty();});
+      document.getElementById('resetFlowBtn').addEventListener('click',function(){renderParams();toast('流程属性已重置');});
+      return;
+    }
+    ptabsEl.hidden=false;
+    pbody.className='pbody';
     document.getElementById('paramTitle').textContent=n.name+' · 参数';
     document.getElementById('paramTag').textContent=n.sub;
     var fields=SCHEMAS[n.type][activeTab]||[];
@@ -1125,8 +1338,8 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
   canvas.addEventListener('drop',function(e){
     e.preventDefault();if(!dragType)return;
     var r=canvas.getBoundingClientRect();
-    var x=Math.max(0,Math.min(CANVAS_W-NODE_W,e.clientX-r.left-NODE_W/2));
-    var y=Math.max(0,Math.min(CANVAS_H-NODE_H,e.clientY-r.top-NODE_H/2));
+    var x=Math.max(0,Math.min(worldW-NODE_W,(e.clientX-r.left)/flowZoom-NODE_W/2));
+    var y=Math.max(0,Math.min(worldH-NODE_H,(e.clientY-r.top)/flowZoom-NODE_H/2));
     var info=TYPE_INFO[dragType];
     nodes.push({id:'n'+seq,type:dragType,name:info.name,sub:uniqueSub(dragType),x:Math.round(x),y:Math.round(y)});
     seq++;activeNode=nodes[nodes.length-1].id;
@@ -1168,6 +1381,47 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     if(k==='b'){e.preventDefault();toggleCollapsed('tools');}
     if(k==='i'){e.preventDefault();toggleCollapsed('props');}
   });
+  // 全屏：画布与图像视窗
+  var fullTarget=null;
+  function exitFull(){
+    if(!fullTarget)return;
+    fullTarget.el.classList.remove('panel-fullscreen');
+    fullTarget.btn.textContent='全屏';
+    fullTarget.btn.setAttribute('aria-pressed','false');
+    document.body.classList.remove('has-fullscreen');
+    fullTarget=null;
+  }
+  function toggleFull(el,btn){
+    if(fullTarget && fullTarget.el===el){exitFull();return;}
+    exitFull();
+    el.classList.add('panel-fullscreen');
+    btn.textContent='退出全屏';
+    btn.setAttribute('aria-pressed','true');
+    document.body.classList.add('has-fullscreen');
+    fullTarget={el:el,btn:btn};
+    toast('已进入全屏，按 Esc 退出');
+  }
+  document.getElementById('canvasFull').addEventListener('click',function(){toggleFull(document.querySelector('.flow-area'),this);});
+  document.getElementById('imgFull').addEventListener('click',function(){toggleFull(document.getElementById('imgStage').closest('.dock'),this);});
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape')return;
+    exitFull();
+    var pb=document.getElementById('panToggle');
+    if(pb&&pb.classList.contains('is-active'))pb.click();
+  });
+  document.getElementById('collapseVerdict').addEventListener('click',function(){
+    var on=document.getElementById('verdictDock').classList.toggle('is-collapsed');
+    document.querySelector('.result-dock').classList.toggle('verdict-collapsed',on);
+    var verb=on?'展开':'收起';
+    this.setAttribute('aria-expanded',on?'false':'true');
+    this.setAttribute('aria-label',verb+'本帧判定面板');
+    this.title=verb+'本帧判定面板';
+  });
+  document.querySelector('#verdictDock .dock-head').addEventListener('dblclick',function(e){
+    if(e.target.closest('.collapse-btn'))return;
+    document.getElementById('collapseVerdict').click();
+  });
+
   document.getElementById('autoFold').addEventListener('click',function(){
     autoFold=!autoFold;
     this.classList.toggle('is-active',autoFold);
@@ -1175,8 +1429,85 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     toast(autoFold?'自动收起已开启':'自动收起已关闭');
   });
   canvas.addEventListener('click',function(e){
-    if(autoFold && (e.target===canvas || e.target.id==='nodeLayer' || e.target.closest('.flow-wires'))) setCollapsed('props',true);
+    if(panMode)return;
+    if(e.target===canvas || e.target.id==='nodeLayer' || e.target.closest('.flow-wires')){
+      if(activeNode){activeNode=null;renderNodes();renderParams();}
+      if(autoFold)setCollapsed('props',true);
+    }
   });
+
+  // 流程管理
+  function saveCurrentFlow(){
+    if(currentFlow<0)return;
+    var f=flows[currentFlow];
+    f.nodes=nodes;f.edges=edges;f.activeNode=activeNode;f.seq=seq;
+  }
+  function renderFlowUI(){
+    var isScheme=(currentFlow===SCHEME_FLOW);
+    var nameEl=document.getElementById('flowName');
+    nameEl.textContent=isScheme?'':flows[currentFlow].name;
+    var switchBtn=document.getElementById('flowSwitchBtn');
+    switchBtn.classList.toggle('is-scheme',isScheme);
+    switchBtn.title=isScheme?'方案设置 · 流程画板已清空':flows[currentFlow].name;
+    document.querySelector('.stage-title').textContent=isScheme?'SCHEME':'PROCESS FLOW';
+    document.querySelector('.stage-right').textContent=isScheme?'SCHEME MODE':'EDIT MODE';
+    var opts='<button class="flow-opt'+(isScheme?' is-current':'')+'" role="option" data-i="-1" aria-selected="'+(isScheme?'true':'false')+'">'+
+      '<span></span><span class="fo-meta">方案</span></button>';
+    opts+=flows.map(function(f,i){
+      return '<button class="flow-opt'+(i===currentFlow?' is-current':'')+'" role="option" data-i="'+i+'" aria-selected="'+(i===currentFlow?'true':'false')+'">'+
+        '<span>'+esc(f.name)+'</span><span class="fo-meta">'+f.nodes.length+' 节点</span></button>';
+    }).join('');
+    document.getElementById('flowPop').innerHTML=opts;
+  }
+  function applyFlow(i,doSave){
+    if(doSave&&currentFlow>=0)saveCurrentFlow();
+    currentFlow=i;
+    if(i===SCHEME_FLOW){
+      nodes=[];edges=[];activeNode=null;seq=1;activeTab='basic';
+    }else{
+      var f=flows[i];
+      nodes=f.nodes;edges=f.edges;activeNode=null;seq=f.seq;activeTab='basic';
+    }
+    renderNodes();renderParams();renderFlowUI();
+  }
+  function loadFlow(i){applyFlow(i,true);}
+  function createFlow(){
+    saveCurrentFlow();
+    var f={id:'f'+Date.now(),name:'未命名流程 '+(flows.length+1),version:'v1.0',desc:'',mode:'连续运行',retry:2,timeout:true,nodes:[
+      {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:110}
+    ],edges:[],activeNode:'n1',seq:2};
+    flows.push(f);applyFlow(flows.length-1,false);
+    toast('已创建流程：'+f.name);
+  }
+  function deleteFlow(){
+    if(currentFlow===SCHEME_FLOW){toast('当前为方案视图，请先选择流程');return;}
+    if(flows.length<=1){toast('至少保留一个流程');return;}
+    var name=flows[currentFlow].name;
+    flows.splice(currentFlow,1);
+    applyFlow(Math.min(currentFlow,flows.length-1),false);
+    toast('已删除流程：'+name);
+  }
+  var flowBtn=document.getElementById('flowSwitchBtn'),flowPopEl=document.getElementById('flowPop');
+  function closeFlowPop(){flowPopEl.hidden=true;flowBtn.setAttribute('aria-expanded','false');}
+  flowBtn.addEventListener('click',function(e){
+    e.stopPropagation();
+    var open=flowPopEl.hidden;
+    flowPopEl.hidden=!open;
+    flowBtn.setAttribute('aria-expanded',open?'true':'false');
+  });
+  flowPopEl.addEventListener('click',function(e){
+    var b=e.target.closest('.flow-opt');
+    if(!b)return;
+    var i=+b.dataset.i;
+    loadFlow(i);closeFlowPop();
+    toast(i===SCHEME_FLOW?'已切换到方案视图 · 流程画板已清空':'已切换到 '+flows[i].name);
+  });
+  document.addEventListener('click',function(e){
+    if(!flowPopEl.hidden && !e.target.closest('.flow-switch'))closeFlowPop();
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeFlowPop();});
+  document.getElementById('createFlow').addEventListener('click',createFlow);
+  document.getElementById('deleteFlow').addEventListener('click',deleteFlow);
 
   // 画布工具
   document.getElementById('deleteNode').addEventListener('click',function(){
@@ -1189,16 +1520,63 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     toast('已删除 '+(n?n.name:'节点'));
   });
   document.getElementById('gridToggle').addEventListener('click',function(){
-    canvas.classList.toggle('no-grid');
-    var on=!canvas.classList.contains('no-grid');
+    var stage=document.getElementById('flowStage');
+    stage.classList.toggle('no-grid');
+    var on=!stage.classList.contains('no-grid');
     this.classList.toggle('is-active',on);this.setAttribute('aria-pressed',on?'true':'false');
   });
   document.getElementById('autoLayout').addEventListener('click',function(){
-    var cols=3,pad=16,gapX=44,gapY=32;
+    if(!nodes.length){toast('当前没有可排列的工具');return;}
+    var pad=16,gapX=44,gapY=32;
+    var cols=Math.max(2,Math.min(6,Math.floor((worldW-2*pad+gapX)/(NODE_W+gapX))));
     nodes.forEach(function(n,i){n.x=pad+(i%cols)*(NODE_W+gapX);n.y=pad+Math.floor(i/cols)*(NODE_H+gapY);});
     renderNodes();markDirty();toast('已自动排列节点');
   });
-  document.getElementById('fitCanvas').addEventListener('click',function(){toast('画布已适应窗口');});
+  var panBtn=document.getElementById('panToggle'),flowStage=document.getElementById('flowStage');
+  function setPanMode(on){
+    panMode=on;
+    flowStage.classList.toggle('is-panning',on);
+    if(!on)flowStage.classList.remove('is-pan-drag');
+    panBtn.classList.toggle('is-active',on);
+    panBtn.setAttribute('aria-pressed',on?'true':'false');
+    panBtn.title=on?'退出平移，恢复节点编辑（再次点击或按 Esc）':'平移画布：按住鼠标左键拖动移动视角';
+    setFlowZoom(flowZoom);
+    toast(on?'平移模式：按住左键拖动视角':'已退出平移，恢复节点编辑');
+  }
+  panBtn.addEventListener('click',function(){setPanMode(!panMode);});
+  var scPan=document.querySelector('.flow-scroll');
+  scPan.addEventListener('pointerdown',function(e){
+    if(!panMode||e.button!==0)return;
+    e.preventDefault();
+    var sx=e.clientX,sy=e.clientY,sl=scPan.scrollLeft,st=scPan.scrollTop;
+    flowStage.classList.add('is-pan-drag');
+    function mv(ev){scPan.scrollLeft=sl-(ev.clientX-sx);scPan.scrollTop=st-(ev.clientY-sy);}
+    function up(ev){
+      flowStage.classList.remove('is-pan-drag');
+      document.removeEventListener('pointermove',mv);
+      document.removeEventListener('pointerup',up);
+      document.removeEventListener('pointercancel',up);
+    }
+    document.addEventListener('pointermove',mv);
+    document.addEventListener('pointerup',up);
+    document.addEventListener('pointercancel',up);
+  });
+  document.getElementById('canvasZoomIn').addEventListener('click',function(){setFlowZoom(flowZoom+.1);});
+  document.getElementById('canvasZoomOut').addEventListener('click',function(){setFlowZoom(flowZoom-.1);});
+  document.getElementById('fitCanvas').addEventListener('click',function(){
+    var sc=document.querySelector('.flow-scroll');
+    var z=Math.min((sc.clientWidth-32)/CANVAS_W,(sc.clientHeight-32)/CANVAS_H,1.6);
+    setFlowZoom(z);toast('画布已适应窗口 '+zoomVal.textContent);
+  });
+  document.querySelector('.flow-scroll').addEventListener('wheel',function(e){
+    e.preventDefault();setFlowZoom(flowZoom+(e.deltaY<0?.1:-.1));
+  },{passive:false});
+  document.addEventListener('keydown',function(e){
+    if(!(e.ctrlKey||e.metaKey))return;
+    if(e.key==='='||e.key==='+'){e.preventDefault();setFlowZoom(flowZoom+.1);}
+    else if(e.key==='-'){e.preventDefault();setFlowZoom(flowZoom-.1);}
+    else if(e.key==='0'){e.preventDefault();document.getElementById('fitCanvas').click();}
+  });
   document.getElementById('ptabs').addEventListener('click',function(e){
     if(!e.target.classList.contains('ptab'))return;
     activeTab=e.target.dataset.tab;
@@ -1249,27 +1627,13 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
   });
 
   // 结果模拟
-  var histBody=document.getElementById('histBody');
-  function pushHist(frameNo,ng,score,defect,ms,animate){
-    var tr=document.createElement('tr');
-    if(ng)tr.className='ng-row';
-    if(animate)tr.className+=' new-row';
-    tr.innerHTML='<td>'+frameNo+'</td><td><span class="badge badge--'+(ng?'ng':'ok')+'">'+(ng?'NG':'OK')+'</span></td>'+
-      '<td>'+score+'</td><td>'+defect+'</td><td>'+ms+'</td>';
-    histBody.insertBefore(tr,histBody.firstChild);
-    while(histBody.children.length>7)histBody.removeChild(histBody.lastChild);
-  }
-  [[1284,true,'0.97','1','23.4 ms'],[1283,false,'0.96','0','22.8 ms'],[1282,false,'0.98','0','23.1 ms'],
-   [1281,false,'0.95','0','22.6 ms'],[1280,false,'0.97','0','23.0 ms'],[1279,false,'0.96','0','22.9 ms'],
-   [1278,false,'0.98','0','23.3 ms']].forEach(function(r){pushHist(r[0],r[1],r[2],r[3],r[4],false);});
-
   function tick(){
     frame++;
     var ng=Math.random()<.12;
     var score=(.93+Math.random()*.06).toFixed(2);
     var defect=ng?'1':'0';
     var ms=(22+Math.random()*3).toFixed(1)+' ms';
-    if(ng){cntNg++;histNg++;}else{cntOk++;histOk++;}
+    if(ng){cntNg++;}else{cntOk++;}
     var v=document.getElementById('verdict');
     v.textContent=ng?'NG':'OK';v.className='verdict-big '+(ng?'ng':'ok');
     var vi=document.getElementById('verdictIcon');
@@ -1285,8 +1649,6 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     document.getElementById('sbCount').textContent='计数 '+(cntOk+cntNg).toLocaleString();
     document.getElementById('sbOk').textContent='OK '+cntOk.toLocaleString();
     document.getElementById('sbNg').textContent='NG '+cntNg.toLocaleString();
-    document.getElementById('histStat').textContent='OK '+histOk+' · NG '+histNg;
-    pushHist(frame,ng,score,defect,ms,true);
   }
   var runBtn=document.getElementById('runBtn');
   runBtn.addEventListener('click',function(){
@@ -1311,7 +1673,7 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     toast('已停止');
   });
   document.getElementById('saveBtn').addEventListener('click',function(){
-    document.getElementById('dirtyDot').style.display='none';toast('方案已保存');
+    toast('方案已保存');
   });
   // 文件菜单
   var fileBtn=document.getElementById('fileMenuBtn'),filePop=document.getElementById('fileMenu');
@@ -1338,7 +1700,6 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     saveas:'另存为对话框已触发',close:'工程已关闭',exit:'退出请求已发送'
   };
   function runFileAction(a){
-    if(a==='save'||a==='saveas')document.getElementById('dirtyDot').style.display='none';
     toast(fileMessages[a]);closeFileMenu();
   }
   filePop.addEventListener('click',function(e){
@@ -1358,7 +1719,7 @@ table.hist tr.new-row td{animation:rowFlash 1.2s var(--ease)}
     document.getElementById('sbClock').textContent=[d.getHours(),d.getMinutes(),d.getSeconds()].map(function(x){return String(x).padStart(2,'0');}).join(':');
   },1000);
 
-  renderNodes();renderParams();
+  renderNodes();renderParams();renderFlowUI();
 })();
 </script>
 </body>
