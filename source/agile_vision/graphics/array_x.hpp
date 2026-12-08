@@ -2,7 +2,7 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: element_proxy.hpp  
+ *  File: array_x.hpp  
  *  Copyright (c) 2023-2023 scofieldzhu
  *  
  *  MIT License
@@ -26,32 +26,42 @@
  *  SOFTWARE.
  */
 
-#ifndef __agile_vision_geometry_element_proxy_h__
-#define __agile_vision_geometry_element_proxy_h__
+#ifndef __agile_vision_graphics_array_x_hpp__
+#define __agile_vision_graphics_array_x_hpp__
 
+#include <cassert>
 #include <type_traits>
-#include "agile_vision/basic/string_proxy.h"
+#include <array>
+#include <initializer_list>
+#include "agile_vision/basic/basic_typedef.h"
 #include "agile_vision/basic/portable_stream.h"
 
 namespace agv {
 
-    template <typename T, bool Ref = false>
-    class ElementProxy
+    template <typename T, size_t S>
+    class ArrayX final
     {
     public:
-        static_assert(std::is_arithmetic_v<T> && sizeof(T) >= 4, "T is not allowed element type!");
-        static constexpr bool kRef = Ref;
-        using value_type = T;
-        using member_value_type = std::conditional_t<kRef, T&, T>;
+        static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type!");
+        static_assert(S, "Size must not be zero!");
+        using value_type = T;    
         using reference = value_type&;
         using const_reference = const value_type&;
+        using pointer = value_type*;
+        using const_pointer = const value_type*;    
+        static constexpr size_t kN = S;    
+        using array_type = value_type[kN];
+        // 原生值数组的字节数，用于内存布局说明；序列化帧另含魔数头。
+        static constexpr size_t kByteSize = sizeof(value_type) * kN;
 
         ByteBuffer serializeToBytes()const
         {
             ByteBuffer payload;
-            detail::WriteScalar(payload, element_);
+            for(size_t i = 0; i < kN; ++i){
+                detail::WriteScalar(payload, arry_[i]);
+            }
             ByteBuffer framed;
-            detail::WriteFramedBytes(framed, detail::kElementProxyMagic, payload);
+            detail::WriteFramedBytes(framed, detail::kArrayXMagic, payload);
             return framed;
         }
 
@@ -59,37 +69,55 @@ namespace agv {
         {
             ConsBytePtr payload = nullptr;
             size_t payload_size = 0;
-            if(!detail::ReadFramedBytes(buffer, size, detail::kElementProxyMagic, payload, payload_size)){
+            if(!detail::ReadFramedBytes(buffer, size, detail::kArrayXMagic, payload, payload_size)){
                 return 0;
             }
             ConsBytePtr cur = payload;
             size_t left = payload_size;
-            value_type loaded = value_type(0);
-            if(!detail::ReadScalar(cur, left, loaded) || left != 0){
+            value_type loaded[kN] = {value_type(0)};
+            for(size_t i = 0; i < kN; ++i){
+                if(!detail::ReadScalar(cur, left, loaded[i])){
+                    return 0;
+                }
+            }
+            if(left != 0){
                 return 0;
             }
-            element_ = loaded;
+            for(size_t i = 0; i < kN; ++i){
+                arry_[i] = loaded[i];
+            }
             return detail::kPortableHeaderSize + payload_size;
         }
 
-        reference mutableElement()
-        { 
-            return element_;
-        }
-
-        const_reference element()const
+        reference operator[](size_t idx)
         {
-            return element_;
+            assert(idx < kN);
+            return arry_[idx];
         }
+
+        const_reference operator[](size_t idx)const
+        {
+            assert(idx < kN);
+            return arry_[idx];
+        }
+
+        std::array<value_type, kN> toArray()const
+        {
+            return std::to_array(this->arry_);
+        }
+
+        pointer data()
+        {
+            return this->arry_;
+        }
+
+        const_pointer data()const
+        {
+            return this->arry_;
+        }
+
+        array_type arry_ = {value_type(0)};
     
-        ElementProxy(member_value_type v)
-            :element_(v){}
-
-        ~ElementProxy()
-        {}
-
-    private:
-        member_value_type element_;
     };
 
 }

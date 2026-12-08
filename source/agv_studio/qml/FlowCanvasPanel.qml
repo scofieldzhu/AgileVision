@@ -11,7 +11,14 @@ Rectangle {
     property bool gridVisible: true
     property real zoom: 1
     property string selectedId: studio.selectedId
+    property string selectedEdge: studio.selectedEdge
     property var edgeList: studio.edges
+    property bool connecting: false
+    property string connectFromNode: ""
+    property string connectFromPin: ""
+    property point connectToPoint: Qt.point(0, 0)
+    property string connectHoverNode: ""
+    property string connectHoverPin: ""
     readonly property bool schemeView: studio.currentFlow < 0
     readonly property var flowOptions: {
         var options = [{ index: -1, name: "", meta: "方案", current: schemeView }]
@@ -61,6 +68,176 @@ Rectangle {
         }
     }
 
+    function nodeById(id) {
+        for(var i = 0; i < nodeModel.count; ++i){
+            if(nodeModel.get(i).id === id)
+                return nodeModel.get(i)
+        }
+        return null
+    }
+
+    function nodeHeightFor(type) {
+        var counts = {
+            capture: [0, 1], locate: [1, 1], measure: [1, 1], defect: [1, 1],
+            ocr: [1, 1], logic: [3, 1], output: [2, 0]
+        }
+        var pair = counts[type] !== undefined ? counts[type] : [1, 1]
+        return Theme.pinNodeHeight(Math.max(1, Math.max(pair[0], pair[1])))
+    }
+
+    function pinsOf(node, dir) {
+        if(node === null || node === undefined)
+            return []
+        var raw = dir === "in" ? node.inputsJson : node.outputsJson
+        if(raw === undefined || raw === null || raw.length === 0)
+            return []
+        try {
+            return JSON.parse(raw)
+        } catch(e) {
+            return []
+        }
+    }
+
+    function pinPoint(node, key, dir) {
+        if(node === null)
+            return null
+        var list = pinsOf(node, dir)
+        for(var i = 0; i < list.length; ++i){
+            if(list[i].key === key){
+                return {
+                    x: dir === "in" ? node.x + 1 : node.x + Theme.nodeWidth - 1,
+                    y: node.y + Theme.nodeHeaderHeight + Theme.nodePinPad +
+                       i * Theme.nodePinRowHeight + Theme.nodePinRowHeight / 2
+                }
+            }
+        }
+        return null
+    }
+
+    function inputPinAt(wx, wy, exceptNode) {
+        var best = null
+        var bestDistance = 11
+        for(var i = 0; i < nodeModel.count; ++i){
+            var n = nodeModel.get(i)
+            if(n.id === exceptNode)
+                continue
+            var inputs = pinsOf(n, "in")
+            for(var p = 0; p < inputs.length; ++p){
+                var pt = pinPoint(n, inputs[p].key, "in")
+                if(pt === null)
+                    continue
+                var d = Math.sqrt((pt.x - wx) * (pt.x - wx) + (pt.y - wy) * (pt.y - wy))
+                if(d < bestDistance){
+                    bestDistance = d
+                    best = { node: n.id, pin: inputs[p].key }
+                }
+            }
+        }
+        return best
+    }
+
+    function beginConnect(nodeId, pinKey, sceneX, sceneY) {
+        if(schemeView || panMode)
+            return
+        var world = canvas.mapFromItem(null, sceneX, sceneY)
+        connecting = true
+        connectFromNode = nodeId
+        connectFromPin = pinKey
+        connectToPoint = Qt.point(world.x, world.y)
+        connectHoverNode = ""
+        connectHoverPin = ""
+        wires.requestPaint()
+    }
+
+    function updateConnect(sceneX, sceneY) {
+        if(!connecting)
+            return
+        var world = canvas.mapFromItem(null, sceneX, sceneY)
+        connectToPoint = Qt.point(world.x, world.y)
+        var hit = inputPinAt(world.x, world.y, connectFromNode)
+        connectHoverNode = hit !== null ? hit.node : ""
+        connectHoverPin = hit !== null ? hit.pin : ""
+        wires.requestPaint()
+    }
+
+    function finishConnect() {
+        if(!connecting)
+            return
+        var fromNode = connectFromNode
+        var fromPin = connectFromPin
+        var toNode = connectHoverNode
+        var toPin = connectHoverPin
+        connecting = false
+        connectFromNode = ""
+        connectFromPin = ""
+        connectHoverNode = ""
+        connectHoverPin = ""
+        if(!fromNode.length || !fromPin.length || !toNode.length || !toPin.length){
+            wires.requestPaint()
+            return
+        }
+        studio.connectPins(fromNode, fromPin, toNode, toPin)
+        wires.requestPaint()
+    }
+
+    function cancelConnect() {
+        connecting = false
+        connectFromNode = ""
+        connectFromPin = ""
+        connectHoverNode = ""
+        connectHoverPin = ""
+        wires.requestPaint()
+    }
+
+    function edgeDistance(edge, wx, wy) {
+        var a = nodeById(edge.from)
+        var b = nodeById(edge.to)
+        if(a === null || b === null)
+            return -1
+        var p1 = pinPoint(a, edge.fromPin, "out")
+        var p2 = pinPoint(b, edge.toPin, "in")
+        if(p1 === null || p2 === null)
+            return -1
+        var x1 = p1.x, y1 = p1.y, x2 = p2.x, y2 = p2.y
+        var c = Math.max(24, (x2 - x1) / 2)
+        var best = 1e9
+        var prevX = x1, prevY = y1
+        for(var i = 1; i <= 28; ++i){
+            var t = i / 28
+            var mt = 1 - t
+            var px = mt * mt * mt * x1 + 3 * mt * mt * t * (x1 + c) +
+                3 * mt * t * t * (x2 - c) + t * t * t * x2
+            var py = mt * mt * mt * y1 + 3 * mt * mt * t * y1 +
+                3 * mt * t * t * y2 + t * t * t * y2
+            var dx = px - prevX
+            var dy = py - prevY
+            var len2 = dx * dx + dy * dy
+            var u = len2 > 0 ? ((wx - prevX) * dx + (wy - prevY) * dy) / len2 : 0
+            u = Math.max(0, Math.min(1, u))
+            var qx = prevX + u * dx
+            var qy = prevY + u * dy
+            var d = Math.sqrt((wx - qx) * (wx - qx) + (wy - qy) * (wy - qy))
+            if(d < best)
+                best = d
+            prevX = px
+            prevY = py
+        }
+        return best
+    }
+
+    function edgeAt(wx, wy) {
+        var bestId = ""
+        var best = 8
+        for(var i = 0; i < edgeList.length; ++i){
+            var d = edgeDistance(edgeList[i], wx, wy)
+            if(d >= 0 && d < best){
+                best = d
+                bestId = edgeList[i].id
+            }
+        }
+        return bestId
+    }
+
     function addTool(type, name, prefix, x, y) {
         studio.addTool(type, name, prefix, Math.round(x), Math.round(y))
         if(autoFold)
@@ -75,8 +252,9 @@ Rectangle {
         if(stagePoint.x < 0 || stagePoint.y < 0 || stagePoint.x > stage.width || stagePoint.y > stage.height)
             return false
         var p = canvas.mapFromItem(null, sceneX, sceneY)
+        var h = nodeHeightFor(info.type)
         var x = Math.max(0, Math.min(worldW - Theme.nodeWidth, p.x - Theme.nodeWidth / 2))
-        var y = Math.max(0, Math.min(worldH - Theme.nodeHeight, p.y - Theme.nodeHeight / 2))
+        var y = Math.max(0, Math.min(worldH - h, p.y - h / 2))
         addTool(info.type, info.name, info.prefix, x, y)
         return true
     }
@@ -88,7 +266,7 @@ Rectangle {
     function zoomIn() { setZoom(panel.zoom + 0.1) }
     function zoomOut() { setZoom(panel.zoom - 0.1) }
     function autoLayout() {
-        var cols = Math.max(2, Math.min(6, Math.floor((worldW - 32 + 44) / 148)))
+        var cols = Math.max(2, Math.min(6, Math.floor((worldW - 32 + 44) / (Theme.nodeWidth + 44))))
         studio.autoLayout(cols)
     }
     function fitCanvas() {
@@ -115,6 +293,8 @@ Rectangle {
     Connections {
         target: studio
         function onNodesChanged() { panel.rebuildNodes() }
+        function onEdgesChanged() { wires.requestPaint() }
+        function onSelectedEdgeChanged() { wires.requestPaint() }
         function onSelectedChanged() {
             if(panel.autoFold && studio.selectedTool.valid)
                 panel.propsShouldExpand()
@@ -157,6 +337,7 @@ Rectangle {
             }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
             ChipButton { text: "删除节点"; danger: true; onClicked: studio.deleteSelected() }
+            ChipButton { text: "删除连线"; danger: true; onClicked: studio.deleteSelectedEdge() }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
             ChipButton { text: "−"; onClicked: panel.zoomOut() }
             Text {
@@ -497,7 +678,12 @@ Rectangle {
                         anchors.fill: parent
                         z: 0
                         cursorShape: Qt.ArrowCursor
-                        onClicked: {
+                        onClicked: function(m) {
+                            var edgeId = panel.edgeAt(m.x, m.y)
+                            if(edgeId !== ""){
+                                studio.selectEdge(edgeId)
+                                return
+                            }
                             studio.clearSelection()
                             panel.canvasClicked()
                         }
@@ -529,48 +715,46 @@ Rectangle {
                             var ctx = getContext("2d")
                             ctx.reset()
                             ctx.clearRect(0, 0, width, height)
-                            function posOf(id) {
-                                for(var i = 0; i < nodeModel.count; ++i){
-                                    var n = nodeModel.get(i)
-                                    if(n.id === id)
-                                        return n
-                                }
-                                return null
-                            }
-                            for(var e = 0; e < panel.edgeList.length; ++e){
-                                var edge = panel.edgeList[e]
-                                var a = posOf(edge.from)
-                                var b = posOf(edge.to)
+
+                            function drawEdge(edge) {
+                                var a = panel.nodeById(edge.from)
+                                var b = panel.nodeById(edge.to)
                                 if(a === null || b === null)
-                                    continue
-                                var x1 = a.x + Theme.nodeWidth
-                                var y1 = a.y + Theme.nodeHeight / 2
-                                var x2 = b.x
-                                var y2 = b.y + Theme.nodeHeight / 2
-                                var c = Math.max(26, (x2 - x1) / 2)
-                                var color = edge.hot ? Theme.danger : Theme.brand
-
-                                ctx.beginPath()
-                                ctx.moveTo(x1, y1)
-                                ctx.bezierCurveTo(x1 + c, y1, x2 - c, y2, x2, y2)
-                                ctx.strokeStyle = edge.hot ? "rgba(255,92,71,0.12)" : (Theme.dark ? "rgba(45,226,230,0.12)" : "rgba(14,124,134,0.10)")
-                                ctx.lineWidth = 9
-                                ctx.setLineDash([])
-                                ctx.stroke()
-
+                                    return
+                                var p1 = panel.pinPoint(a, edge.fromPin, "out")
+                                var p2 = panel.pinPoint(b, edge.toPin, "in")
+                                if(p1 === null || p2 === null)
+                                    return
+                                var x1 = p1.x, y1 = p1.y, x2 = p2.x, y2 = p2.y
+                                var c = Math.max(24, (x2 - x1) / 2)
+                                var selected = edge.id === panel.selectedEdge
+                                var color = selected ? Theme.warning : (edge.hot ? Theme.danger : Theme.brand)
+                                ctx.save()
+                                if(!selected){
+                                    ctx.beginPath()
+                                    ctx.moveTo(x1, y1)
+                                    ctx.bezierCurveTo(x1 + c, y1, x2 - c, y2, x2, y2)
+                                    ctx.strokeStyle = edge.hot ? "rgba(255,92,71,0.12)" :
+                                        (Theme.dark ? "rgba(45,226,230,0.12)" : "rgba(14,124,134,0.10)")
+                                    ctx.lineWidth = 9
+                                    ctx.setLineDash([])
+                                    ctx.stroke()
+                                }
                                 ctx.beginPath()
                                 ctx.moveTo(x1, y1)
                                 ctx.bezierCurveTo(x1 + c, y1, x2 - c, y2, x2, y2)
                                 ctx.strokeStyle = color
-                                ctx.lineWidth = 3
+                                ctx.lineWidth = selected ? 4 : 2.5
                                 ctx.lineCap = "round"
-                                if(edge.hot)
+                                if(selected)
+                                    ctx.setLineDash([])
+                                else if(edge.hot)
                                     ctx.setLineDash([6, 4])
                                 else if(panel.running)
                                     ctx.setLineDash([9, 6])
                                 else
                                     ctx.setLineDash([])
-                                ctx.lineDashOffset = phase
+                                ctx.lineDashOffset = (panel.running && !edge.hot && !selected) ? panel.phase : 0
                                 ctx.stroke()
                                 ctx.setLineDash([])
 
@@ -581,6 +765,44 @@ Rectangle {
                                 ctx.lineTo(x2 - 7, y2 + 3.5)
                                 ctx.closePath()
                                 ctx.fill()
+                                ctx.restore()
+                            }
+
+                            for(var pass = 0; pass < 2; ++pass){
+                                for(var e = 0; e < panel.edgeList.length; ++e){
+                                    var edge = panel.edgeList[e]
+                                    var isSelected = edge.id === panel.selectedEdge
+                                    if((pass === 1) !== isSelected)
+                                        continue
+                                    drawEdge(edge)
+                                }
+                            }
+
+                            if(panel.connecting){
+                                var fromNode = panel.nodeById(panel.connectFromNode)
+                                var p1 = panel.pinPoint(fromNode, panel.connectFromPin, "out")
+                                if(p1 !== null){
+                                    var end = panel.connectToPoint
+                                    if(panel.connectHoverNode !== ""){
+                                        var hoverNode = panel.nodeById(panel.connectHoverNode)
+                                        var snapped = panel.pinPoint(hoverNode, panel.connectHoverPin, "in")
+                                        if(snapped !== null)
+                                            end = snapped
+                                    }
+                                    var c2 = Math.max(24, (end.x - p1.x) / 2)
+                                    ctx.beginPath()
+                                    ctx.moveTo(p1.x, p1.y)
+                                    ctx.bezierCurveTo(p1.x + c2, p1.y, end.x - c2, end.y, end.x, end.y)
+                                    ctx.strokeStyle = Theme.warning
+                                    ctx.lineWidth = 2
+                                    ctx.setLineDash([6, 4])
+                                    ctx.stroke()
+                                    ctx.setLineDash([])
+                                    ctx.fillStyle = Theme.warning
+                                    ctx.beginPath()
+                                    ctx.arc(end.x, end.y, 3, 0, Math.PI * 2)
+                                    ctx.fill()
+                                }
                             }
                         }
                     }
@@ -596,6 +818,10 @@ Rectangle {
                             nodeSub: model.sub
                             selected: model.id === panel.selectedId
                             panMode: panel.panMode
+                            inputs: panel.pinsOf(model, "in")
+                            outputs: panel.pinsOf(model, "out")
+                            connectHoverNode: panel.connectHoverNode
+                            connectHoverPin: panel.connectHoverPin
                             worldWidth: panel.worldW
                             worldHeight: panel.worldH
                             canvasItem: canvas
@@ -604,6 +830,10 @@ Rectangle {
                                 studio.selectNode(id)
                             }
                             onMoved: function(id, nx, ny) { studio.moveNode(id, nx, ny) }
+                            onConnectStarted: function(id, pinKey, sx, sy) { panel.beginConnect(id, pinKey, sx, sy) }
+                            onConnectMoved: function(sx, sy) { panel.updateConnect(sx, sy) }
+                            onConnectFinished: panel.finishConnect()
+                            onConnectCanceled: panel.cancelConnect()
                         }
                     }
                 }
@@ -827,7 +1057,7 @@ Rectangle {
                 Text { id: legend2; x: 22; text: "异常分支"; color: Theme.fgFaint; font.family: Theme.fontMono; font.pixelSize: Theme.fs2xs }
             }
             Text {
-                text: "滚轮缩放 · 平移拖视角 · 拖动节点重排 · 点击节点编辑参数"
+                text: "从输出引脚拖到输入引脚连线 · 输入引脚单连接 · 输出引脚可多路扇出"
                 color: Theme.fgFaint
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fs2xs

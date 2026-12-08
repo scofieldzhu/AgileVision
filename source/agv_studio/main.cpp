@@ -16,6 +16,7 @@
 #include "studio_document.h"
 #include "agile_vision/core/tool.h"
 #include <QQuickWindow>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QTimer>
 #include <QImage>
@@ -69,7 +70,11 @@ namespace
         bool flow_menu = false;
         bool scheme_view = false;
         QPoint ui_click{-1, -1};
+        QPoint ui_drag_from{-1, -1};
+        QPoint ui_drag_to{-1, -1};
         bool hold_click = false;
+        int param_tab = -1;
+        QString ui_key;
     };
 
     /// @brief 无界面自检：跑一帧真实 Process，再做拓扑序列化往返。
@@ -99,17 +104,18 @@ namespace
         const bool loaded = restored.load(data);
         int restored_edges = 0;
         for(auto* tool : restored.tools()){
-            const auto* const_tool = static_cast<const agv::core::Tool*>(tool);
-            for(const char* key : {"In", "In2"}){
-                const auto* sink = const_tool->getSinkPin(key);
-                if(sink != nullptr && sink->source() != nullptr){
-                    ++restored_edges;
-                }
-            }
+            restored_edges += static_cast<int>(tool->collectSinkLinkages().size());
         }
         const auto* locate = restored.findTool("n2");
         const int locate_x = locate != nullptr ? locate->propertyInt("ui.x").value_or(-1) : -1;
         const std::string locate_name = locate != nullptr ? locate->name() : std::string();
+
+        // 引脚级连接：输出可扇出到新的输入，断开后边数复原。
+        const int edge_count_before_pin_test = restored.flowEdgeCount(0);
+        const bool pin_connected = restored.connectPins("n3", "out", "n6", "data");
+        const bool pin_connect_ok = pin_connected && restored.flowEdgeCount(0) == edge_count_before_pin_test + 1;
+        restored.disconnectPins("n6", "data");
+        const bool pin_disconnect_ok = restored.flowEdgeCount(0) == edge_count_before_pin_test;
 
         // 多流程：新增 / 删除一个流程，切回索引 0 后确认节点仍可访问。
         const int before_flow_count = restored.flowCount();
@@ -121,14 +127,16 @@ namespace
 
         const bool frame_pass = frame_ok && frame.valid && frame.frame == 1285 && tool_count == 6;
         const bool data_pass = !data.isEmpty() && loaded && restored.tools().size() == 6;
-        const bool edge_pass = restored_edges == 6 && locate_x == 158 && locate_name == "LOCATE_01";
+        const bool edge_pass = restored_edges == 7 && locate_x == 190 && locate_name == "LOCATE_01";
         const bool flow_names_ok = flow_two_name == "外观检测 · v1.0" && restored.flowName(1) == "外观检测 · v1.0";
         const bool flow_counts_ok = flow_count == 3 && flow_two_nodes == 4 && restored.flowCount() == 3 && restored.flowNodeCount(0) == 6;
         const bool meta_name_ok = restored.schemeMeta().name == "自检方案";
-        const bool meta_stats_ok = restored.flowMeta(1).retry == 4 && total_tools == 14 && first_edges == 6;
+        const bool meta_flow_stats_ok = total_tools == 14 && first_edges == 7;
+        const bool meta_stats_ok = restored.flowMeta(1).retry == 4 && meta_flow_stats_ok && restored.flowEdgeCount(1) == 4;
         const bool meta_ok = meta_name_ok && meta_stats_ok;
         const bool flows_pass = flow_names_ok && flow_counts_ok && meta_ok;
-        const bool pass = frame_pass && data_pass && edge_pass && flows_pass && flow_created && flow_deleted;
+        const bool document_pass = frame_pass && data_pass && edge_pass && flows_pass && flow_created && flow_deleted;
+        const bool pass = document_pass && pin_connect_ok && pin_disconnect_ok;
         std::fprintf(stderr, "[selftest] frame=%d ok=%d tools=%d flows=%d(%s:%d) bytes=%d loaded=%d edges=%d name=%s x=%d flow_crud=%d -> %s\n",
             frame.frame, frame.ok ? 1 : 0, tool_count, flow_count, flow_two_name.c_str(), flow_two_nodes,
             static_cast<int>(data.size()), loaded ? 1 : 0, restored_edges, locate_name.c_str(), locate_x,
@@ -169,8 +177,18 @@ namespace
                 options.flow_menu = true;
             }else if(arg == "--scheme"){
                 options.scheme_view = true;
+            }else if(arg == "--param-tab" && i + 1 < args.size()){
+                options.param_tab = args.at(i + 1).toInt();
+            }else if(arg == "--key" && i + 1 < args.size()){
+                options.ui_key = args.at(i + 1);
             }else if(arg == "--hold"){
                 options.hold_click = true;
+            }else if(arg == "--drag" && i + 1 < args.size()){
+                const QStringList parts = args.at(i + 1).split(',');
+                if(parts.size() == 4){
+                    options.ui_drag_from = QPoint(parts.at(0).toInt(), parts.at(1).toInt());
+                    options.ui_drag_to = QPoint(parts.at(2).toInt(), parts.at(3).toInt());
+                }
             }else if(arg == "--click" && i + 1 < args.size()){
                 const QStringList parts = args.at(i + 1).split(',');
                 if(parts.size() == 2){
@@ -230,6 +248,9 @@ int main(int argc, char* argv[])
     if(options.flow_index >= 0){
         controller.switchFlow(options.flow_index);
     }
+    if(options.param_tab >= 0){
+        controller.setParamTab(options.param_tab);
+    }
     if(options.ui_click.x() >= 0){
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
         if(window != nullptr){
@@ -244,6 +265,41 @@ int main(int argc, char* argv[])
                 }
                 QMouseEvent release(QEvent::MouseButtonRelease, QPointF(point), QPointF(point), QPointF(point),
                     Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &release);
+            });
+        }
+    }
+    if(options.ui_drag_from.x() >= 0){
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        if(window != nullptr){
+            const QPoint from = options.ui_drag_from;
+            const QPoint to = options.ui_drag_to;
+            QTimer::singleShot(1400, &app, [window, from, to](){
+                QMouseEvent press(QEvent::MouseButtonPress, QPointF(from), QPointF(from), QPointF(from),
+                    Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                for(int i = 1; i <= 14; ++i){
+                    const QPointF point(from.x() + (to.x() - from.x()) * i / 14.0,
+                        from.y() + (to.y() - from.y()) * i / 14.0);
+                    QMouseEvent move(QEvent::MouseMove, point, point, point,
+                        Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+                    QCoreApplication::sendEvent(window, &move);
+                }
+                QMouseEvent release(QEvent::MouseButtonRelease, QPointF(to), QPointF(to), QPointF(to),
+                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &release);
+            });
+        }
+    }
+    if(!options.ui_key.isEmpty()){
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        if(window != nullptr){
+            const QString key_name = options.ui_key;
+            QTimer::singleShot(1900, &app, [window, key_name](){
+                const int key = key_name == "Backspace" ? Qt::Key_Backspace : Qt::Key_Delete;
+                QKeyEvent press(QEvent::KeyPress, key, Qt::NoModifier);
+                QCoreApplication::sendEvent(window, &press);
+                QKeyEvent release(QEvent::KeyRelease, key, Qt::NoModifier);
                 QCoreApplication::sendEvent(window, &release);
             });
         }

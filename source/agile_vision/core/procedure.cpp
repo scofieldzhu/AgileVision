@@ -32,7 +32,7 @@
 #include "tool_factory.h"
 #include "relationship_network.h"
 #include "serialization_frame.h"
-#include "agile_vision/geometry/geometry.h"
+#include "agile_vision/graphics/graphics.h"
 #include "agile_vision/basic/log_service.h"
 
 using namespace agv;

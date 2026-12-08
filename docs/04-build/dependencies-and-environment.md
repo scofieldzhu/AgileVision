@@ -22,10 +22,10 @@
 
 ## 9.3 已移除的外部依赖：Ratel
 
-项目曾依赖外部 Ratel 库（`basic`、`geometry`、`system` 三部分），现已完全移除：
+项目曾依赖外部 Ratel 库（`basic`、`graphics`、`system` 三部分），现已完全移除：
 
 1. 按需复制所需源码到 `source/agile_vision/vendor/ratel/`，删除外部链接。
-2. 取消 vendor 中间层与独立 `agv_ratel` 目标，源码按模块并入主源码树（basic/geometry/system）。
+2. 取消 vendor 中间层与独立 `agv_ratel` 目标，源码按模块并入主源码树（basic/graphics/system）。
 3. include 路径由 `"ratel/xxx.h"` 统一改为 `"agile_vision/xxx.h"`。
 4. 命名统一：导出宏 `AGV_*_API`、命名空间 `agv` / `agv::core` / `agv::stdtool`。
 

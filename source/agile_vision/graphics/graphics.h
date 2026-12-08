@@ -2,7 +2,7 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: point.h  
+ *  File: graphics.h  
  *  Copyright (c) 2024-2024 scofieldzhu
  *  
  *  MIT License
@@ -26,9 +26,22 @@
  *  SOFTWARE.
  */
 
-#ifndef __agile_vision_geometry_point_h__
-#define __agile_vision_geometry_point_h__
+#ifndef __agile_vision_graphics_h__
+#define __agile_vision_graphics_h__
 
-#include "agile_vision/geometry/geometry_typedef.h"
+#include "agile_vision/graphics/element_proxy.hpp"
+#include "agile_vision/graphics/array_x.hpp"
+#include "agile_vision/graphics/vec_proxy.hpp"
+#include "agile_vision/graphics/dict_proxy.hpp"
+#include "agile_vision/graphics/proxy_combine.hpp"
+#include "agile_vision/graphics/rect.hpp"
+#include "agile_vision/graphics/circle.hpp"
+#include "agile_vision/graphics/line.hpp"
+#include "agile_vision/graphics/graphics_typedef.h"
+#include "agile_vision/graphics/color.h"
+#include "agile_vision/graphics/point_set.hpp"
+#include "agile_vision/graphics/text.h"
+#include "agile_vision/graphics/roi.hpp"
+#include "agile_vision/graphics/graphics_export.h"
 
-#endif // point_h
+#endif

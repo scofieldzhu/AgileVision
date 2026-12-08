@@ -37,6 +37,8 @@ qt_add_executable(agv_studio
     studio_controller.h
     studio_document.cpp
     studio_document.h
+    studio_pins.cpp
+    studio_pins.h
     studio_schema.cpp
     studio_schema.h
     studio_tool.cpp

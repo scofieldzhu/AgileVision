@@ -149,6 +149,9 @@ namespace agv::studio {
         agv::core::Tool* addTool(const ToolSchema& schema, int x, int y);
         void removeTool(const std::string& iid);
         bool connectTools(const std::string& from_id, const std::string& to_id);
+        bool connectPins(const std::string& from_id, const std::string& from_pin,
+            const std::string& to_id, const std::string& to_pin);
+        void disconnectPins(const std::string& to_id, const std::string& to_pin);
         void disconnectTools(const std::string& from_id, const std::string& to_id);
         bool runFrame();
         FrameResult lastFrame() const;
@@ -158,7 +161,7 @@ namespace agv::studio {
 
     private:
         void initializeFactory();
-        void connectByIndex(int from_index, int to_index);
+        void connectByIndexPins(int from_index, const std::string& from_pin, int to_index, const std::string& to_pin);
         agv::core::Procedure* procedureAt(int index) const;
         agv::core::Procedure* appendFlow(const std::string& name);
         void ensureFlowMeta();

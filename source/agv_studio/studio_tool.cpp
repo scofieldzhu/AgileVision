@@ -28,6 +28,7 @@
 
 #include "studio_tool.h"
 #include "studio_document.h"
+#include "studio_pins.h"
 #include "agile_vision/core/execution_scope.h"
 
 using agv::core::DataSpec;
@@ -38,27 +39,39 @@ namespace agv::studio {
 
     namespace
     {
-        PinDecl MakeImageSink(const char* key, const char* alias)
+        PinDecl MakePin(const StudioPinDef& def, bool input)
         {
             PinDecl decl;
-            decl.key = key;
-            decl.spec = DataSpec::SingleImage();
-            decl.alias = alias;
-            decl.optional = true;
+            decl.key = def.key;
+            decl.spec = def.type == StudioPinType::kImage ? DataSpec::SingleImage() : DataSpec::SingleFloat();
+            decl.alias = def.label;
+            decl.optional = input;
             return decl;
+        }
+
+        std::vector<PinDecl> MakePins(const std::vector<StudioPinDef>& defs, bool input)
+        {
+            std::vector<PinDecl> pins;
+            pins.reserve(defs.size());
+            for(const auto& def : defs){
+                pins.push_back(MakePin(def, input));
+            }
+            return pins;
         }
     }
 
     StudioTool::StudioTool(ToolKind kind, const std::string& iid, FrameSimulator* simulator)
         : Tool(iid), kind_(kind), simulator_(simulator)
     {
-        declareSinkPins({
-            MakeImageSink("In", "Input"),
-            MakeImageSink("In2", "Input B"),
-        });
-        declareSourcePins({
-            PinDecl{"Out", DataSpec::SingleImage(), "Output"},
-        });
+        const StudioToolPins& pins = PinsFor(kind);
+        const auto sinks = MakePins(pins.inputs, true);
+        const auto sources = MakePins(pins.outputs, false);
+        if(!sinks.empty()){
+            declareSinkPins(std::span<const PinDecl>(sinks));
+        }
+        if(!sources.empty()){
+            declareSourcePins(std::span<const PinDecl>(sources));
+        }
         // 画布布局属于节点自身状态：随拓扑一起持久化，避免工程文件另存一份布局表。
         declareProperty("ui.x", DataSpec::SingleInt(), "Canvas X", 0);
         declareProperty("ui.y", DataSpec::SingleInt(), "Canvas Y", 0);

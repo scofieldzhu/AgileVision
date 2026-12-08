@@ -2,7 +2,7 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: geometry_export.h  
+ *  File: point.h  
  *  Copyright (c) 2024-2024 scofieldzhu
  *  
  *  MIT License
@@ -26,19 +26,9 @@
  *  SOFTWARE.
  */
 
-#ifndef __agile_vision_geometry_export_h__
-#define __agile_vision_geometry_export_h__
+#ifndef __agile_vision_graphics_point_h__
+#define __agile_vision_graphics_point_h__
 
-#include "agile_vision/basic/export_macro.h"
+#include "agile_vision/graphics/graphics_typedef.h"
 
-#ifdef PLATFORM_WIN
-    #ifdef AGV_GEOMETRY_EXPORT
-        #define AGV_GEOMETRY_API AGV_WIN_DLL_EXPORT
-    #else
-        #define AGV_GEOMETRY_API AGV_WIN_DLL_IMPORT
-    #endif
-#else
-    #define AGV_GEOMETRY_API
-#endif
-
-#endif
+#endif // point_h

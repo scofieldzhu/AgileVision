@@ -15,7 +15,7 @@
 | 架构 | [数据流与引脚连接](02-architecture/dataflow-and-pins.md) | DataSpec/DataBuffer、三类 Pin、连接协议、类型兼容 |
 | 架构 | [序列化体系](02-architecture/serialization.md) | 自定义二进制协议、Proxy 框架、持久化边界、Protobuf 规划 |
 | 模块 | [basic](03-modules/basic.md) | 字节/字符串类型、日志、时间、并发、图结构 |
-| 模块 | [geometry](03-modules/geometry.md) | ArrayX、Proxy 系列、几何类型 |
+| 模块 | [graphics](03-modules/graphics.md) | 绘制图元（Point/Line/Rect/Circle/PointSet/Text/Roi/Color）+ 序列化代理 |
 | 模块 | [system](03-modules/system.md) | 跨平台动态库加载 |
 | 模块 | [core](03-modules/core.md) | 领域对象与引擎的实现细节 |
 | 模块 | [stdtool](03-modules/stdtool.md) | 标准工具集（已实现与占位清单） |
@@ -35,7 +35,7 @@
 
 - **新人入门**：项目总览 → 系统架构 → 领域模型 → 执行引擎与调度 → 构建与安装。
 - **开发插件工具**：领域模型 → 数据流与引脚连接 → stdtool → 扩展指南 → 编码规范。
-- **维护序列化**：序列化体系 → geometry → package → 已知问题与技术债。
+- **维护序列化**：序列化体系 → graphics → package → 已知问题与技术债。
 - **代码审查**：编码规范 → 质量工具链 → 已知问题与技术债。
 
 ## 维护约定

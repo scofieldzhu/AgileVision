@@ -2,7 +2,7 @@
 
 ## 6.1 后端选择
 
-序列化后端固定为**内嵌几何代理（proxy）**，无外部依赖：底层使用 `agile_vision/geometry/geometry.h` 的 Proxy 系列，拓扑帧由 `core/serialization_frame.h` 直接定义，不再有后端宏分支。
+序列化后端固定为**内嵌几何代理（proxy）**，无外部依赖：底层使用 `agile_vision/graphics/graphics.h` 的 Proxy 系列，拓扑帧由 `core/serialization_frame.h` 直接定义，不再有后端宏分支。
 
 原先的 `AGV_SERIALIZER_BACKEND` 选项与 `core/serialize_policy.h` 已删除（长期无调用方）。Protobuf 契约仍保留在 `package/` 下，作为未来第二后端的规划，接入方式见 [扩展指南](../05-development/extension-guide.md) §10.3。
 
@@ -17,7 +17,7 @@
 
 `loadBytes` 返回消费字节数是整套协议可组合的关键：外层按顺序调用各成员的 `loadBytes` 并用返回值推进缓冲区指针。
 
-## 6.3 自定义二进制协议（geometry Proxy 系列）
+## 6.3 自定义二进制协议（graphics Proxy 系列）
 
 协议特点：每类自带可识别帧头与固定小端编码，按声明顺序拼接，可由 `loadBytes` 返回值组合。
 

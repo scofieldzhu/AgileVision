@@ -13,16 +13,16 @@
 │  框架层   core（领域对象 + 执行引擎）          │
 ├─────────────────────────────────────────────┤
 │  基础层   basic（类型/日志/并发/图）           │
-│          geometry（序列化代理，纯头文件）      │
+│          graphics（序列化代理，纯头文件）      │
 │          system（动态库加载，编入 basic）      │
 └─────────────────────────────────────────────┘
 ```
 
-依赖方向严格向下：`test → {stdtool, package} → core → basic`。`geometry` 与 `system` 没有独立构建目标，其头文件随 basic 安装，`system/dynamic_library_loader.cpp` 由 basic 目标编译。
+依赖方向严格向下：`test → {stdtool, package} → core → basic`。`graphics` 与 `system` 没有独立构建目标，其头文件随 basic 安装，`system/dynamic_library_loader.cpp` 由 basic 目标编译。
 
 ## 2.2 模块依赖关系
 
-| 模块 \ 依赖 | basic | geometry | system | core | stdtool | package |
+| 模块 \ 依赖 | basic | graphics | system | core | stdtool | package |
 | --- | --- | --- | --- | --- | --- | --- |
 | basic | — | 头文件包含 | 编入其 cpp | — | — | — |
 | core | 是 | 序列化头 | 间接（经 basic） | — | — | — |
@@ -36,7 +36,7 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 
 | 命名空间 | 归属 | 主要内容 |
 | --- | --- | --- |
-| `agv` | 公共根空间 | basic/geometry/system 全部类型（`ByteBuffer`/`String`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE` |
+| `agv` | 公共根空间 | basic/graphics/system 全部类型（`ByteBuffer`/`String`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE` |
 | `agv::core` | 框架层 | `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`，以及 `Solution`、`Procedure`、`Process`、`Tool`、`PinDesc` 与 `SinkPin`/`SourcePin`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`GlobalVariable`、`Engine`、`RelationshipNetwork`、`ExecutionScope`、`TopologyCodec` 等 |
 | `agv::stdtool` | 工具层 | `StringProcessTool`、`WaitProcessTool` 等标准工具 |
 | 全局 | 特殊 | `system_typedef.h` 的 `DLL_HANDLE`；`test.cpp` 的 `main` |
@@ -50,13 +50,13 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 | 宏 | 定义文件 | 判定开关 | 使用者 |
 | --- | --- | --- | --- |
 | `AGV_BASIC_API` | `basic/basic_export.h` | `AGV_BASIC_EXPORT` | basic 模块公共类与内嵌基础工具 |
-| `AGV_GEOMETRY_API` | `geometry/geometry_export.h` | `AGV_GEOMETRY_EXPORT` | geometry 导出声明 |
+| `AGV_GRAPHICS_API` | `graphics/graphics_export.h` | `AGV_GRAPHICS_EXPORT` | graphics 导出声明 |
 | `AGV_SYSTEM_API` | `system/system_export.h` | `AGV_SYSTEM_EXPORT` | 动态库加载器 |
 | `AGV_CORE_API` | `core/core_export.h` | `AGV_CORE_EXPORT` | core 全部公共类 |
 | `AGV_STDTOOL_API` | `stdtool/stdtool_export.h` | `AGV_STDTOOL_EXPORT` | 标准工具类 |
 | `AGV_PACKAGE_API` | `package/package_export.h` | `AGV_PACKAGE_EXPORT` | 打包模块 |
 
-构建侧：basic 目标在 `if(WIN32)` 中 `PRIVATE` 定义 `AGV_BASIC_EXPORT`、`AGV_GEOMETRY_EXPORT`、`AGV_SYSTEM_EXPORT`，使 system 实现与 geometry 内联代码随 basic 库导出；core/stdtool/package 在消费侧走 `dllimport`。其余模块同样用 `if(WIN32)` 定义各自的 `AGV_*_EXPORT` 开关。
+构建侧：basic 目标在 `if(WIN32)` 中 `PRIVATE` 定义 `AGV_BASIC_EXPORT`、`AGV_GRAPHICS_EXPORT`、`AGV_SYSTEM_EXPORT`，使 system 实现与 graphics 内联代码随 basic 库导出；core/stdtool/package 在消费侧走 `dllimport`。其余模块同样用 `if(WIN32)` 定义各自的 `AGV_*_EXPORT` 开关。
 
 > 注意：上述 API 宏目前只在 `#ifdef PLATFORM_WIN` 分支内定义。非 Windows 平台直接编译含这些宏的非模板声明会因宏未定义报错，需构建脚本补充空定义。详见 [已知问题](../06-reference/known-issues.md)。
 
@@ -82,6 +82,6 @@ Solution（方案）
 | --- | --- |
 | `<prefix>/bin/` | 各模块 DLL / `agv_demo.exe`（Debug 为 `agv_demo_d.exe`），vcpkg 自动拷贝 spdlog/fmt 运行时 |
 | `<prefix>/lib/` | 各模块导入库 `.lib` |
-| `<prefix>/include/agile_vision/{basic,core,geometry,system,stdtool,package,test}/` | 对应模块头文件 |
+| `<prefix>/include/agile_vision/{basic,core,graphics,system,stdtool,package,test}/` | 对应模块头文件 |
 
 头文件安装路径与源码 `#include "agile_vision/..."` 一致，外部消费者只需将 `<prefix>/include` 加入 include 路径。

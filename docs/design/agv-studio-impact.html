@@ -270,7 +270,7 @@ body::before{
 .dot--brand{background:var(--brand);box-shadow:0 0 8px var(--brand)}
 
 /* ---------- 主体三栏 ---------- */
-.main-grid{display:grid;grid-template-columns:190px minmax(680px,1fr) 306px;height:472px;gap:8px}
+.main-grid{display:grid;grid-template-columns:190px minmax(680px,1fr) 306px;height:794px;gap:8px}
 /* 侧栏折叠 */
 .main-grid{transition:grid-template-columns .28s cubic-bezier(.2,.85,.25,1)}
 .main-grid.tools-collapsed{grid-template-columns:38px minmax(680px,1fr) 306px}
@@ -425,9 +425,12 @@ body::before{
 .canvas-zoom{position:relative;width:760px;height:340px;margin-inline:auto}
 .flow-canvas{position:relative;width:760px;height:340px;transform-origin:0 0}
 .flow-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.flow-wires path{fill:none;stroke:var(--brand);stroke-width:3;stroke-linecap:round;opacity:.95;filter:drop-shadow(0 0 7px rgba(45,226,230,.6))}
+.flow-wires path{fill:none;stroke:var(--brand);stroke-width:2.5;stroke-linecap:round;opacity:.95;filter:drop-shadow(0 0 6px rgba(45,226,230,.55));pointer-events:stroke;cursor:pointer;transition:stroke var(--t-fast),stroke-width var(--t-fast)}
+.flow-wires path:hover{stroke-width:4;opacity:1}
 .flow-wires path.hot{stroke:var(--danger);stroke-dasharray:6 4;filter:drop-shadow(0 0 5px rgba(255,92,71,.55))}
-body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFlow .7s linear infinite}
+.flow-wires path.sel{stroke:var(--warning);stroke-width:4;filter:drop-shadow(0 0 7px rgba(255,194,92,.6))}
+.flow-wires path.draft{stroke:var(--warning);stroke-width:2;stroke-dasharray:6 4;opacity:.85;pointer-events:none;filter:none}
+body.is-running .flow-wires path:not(.hot):not(.draft){stroke-dasharray:9 6;animation:wireFlow .7s linear infinite}
 @keyframes wireFlow{to{stroke-dashoffset:-15}}
 .corner{position:absolute;width:18px;height:18px;pointer-events:none;z-index:1;border-color:var(--brand);opacity:.75}
 .corner.tl{left:8px;top:8px;border-left:3px solid;border-top:3px solid}
@@ -454,10 +457,10 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 
 .fnode{
   --nc:var(--brand);--sel:#FFC53D;
-  position:absolute;width:104px;height:58px;
+  position:absolute;width:132px;
   background:linear-gradient(160deg,var(--bg-panel),var(--bg-subtle));
   border:2px solid var(--stroke-strong);border-radius:8px;
-  display:flex;align-items:center;gap:8px;padding:0 8px;
+  display:flex;flex-direction:column;
   cursor:move;user-select:none;touch-action:none;
   box-shadow:0 3px 10px rgba(0,0,0,.35);
   transition:box-shadow var(--t-fast) var(--ease),border-color var(--t-fast),transform var(--t-fast);
@@ -468,30 +471,48 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 }
 .fnode:hover{border-color:var(--nc);box-shadow:0 0 0 1px var(--nc),0 8px 22px rgba(0,0,0,.45);transform:translateY(-2px)}
 .fnode.is-sel{
-  border:3px solid var(--sel);padding:0 7px;z-index:3;
+  border:3px solid var(--sel);z-index:3;
   box-shadow:0 0 0 3px rgba(255,197,61,.18),0 0 26px rgba(255,197,61,.28),0 8px 22px rgba(0,0,0,.45);
 }
 .fnode.is-sel::before{background:var(--sel);box-shadow:0 0 10px var(--sel)}
 .fnode.is-sel .fn-ico-box{border-color:var(--sel);color:var(--sel);background:rgba(255,197,61,.12)}
-.fnode.is-sel .pin{border-color:var(--sel);box-shadow:0 0 10px var(--sel),0 0 0 2px var(--bg-canvas)}
+.fnode.is-sel .pin-dot{border-color:var(--sel)}
 [data-theme="light"] .fnode{--sel:#B87400}
 [data-theme="light"] .fnode.is-sel{box-shadow:0 0 0 3px rgba(184,116,0,.16),0 0 20px rgba(184,116,0,.22),0 8px 22px rgba(15,33,41,.16)}
 .fnode.is-drag{opacity:.92;box-shadow:0 16px 36px rgba(0,0,0,.6);transform:scale(1.04);z-index:5;cursor:grabbing}
+.fn-head{
+  height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px;
+  border-bottom:1px solid var(--stroke-subtle);
+}
 .fn-ico-box{
-  width:30px;height:30px;flex:none;display:grid;place-items:center;
+  width:24px;height:24px;flex:none;display:grid;place-items:center;
   background:var(--bg-subtle);border:2px solid var(--nc,var(--brand));
   border-radius:5px;color:var(--nc,var(--brand));
 }
-.fn-ico{width:16px;height:16px}
-.fn-text{display:flex;flex-direction:column;min-width:0;gap:2px}
+.fn-ico{width:14px;height:14px}
+.fn-text{display:flex;flex-direction:column;min-width:0;gap:1px}
 .fn-name{font:700 var(--fs-xs)/1.25 var(--font-ui);color:var(--fg-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fn-sub{font:500 9px/1.2 var(--font-mono);color:var(--fg-muted);letter-spacing:.06em;white-space:nowrap}
-.pin{
-  position:absolute;top:25px;width:9px;height:9px;border-radius:50%;
-  background:var(--bg-panel);border:2px solid var(--nc,var(--brand));
-  box-shadow:0 0 8px var(--nc,var(--brand)),0 0 0 2px var(--bg-canvas);pointer-events:none;
+.fn-pins{flex:1;display:flex;flex-direction:column;padding:4px 0}
+.pin-line{display:grid;grid-template-columns:1fr 1fr}
+.pin-row{
+  display:flex;align-items:center;gap:5px;height:18px;min-width:0;padding:0 5px;
+  font:500 9px/1 var(--font-mono);color:var(--fg-muted);
 }
-.pin.in{left:-5px}.pin.out{right:-5px}
+.pin-row.out{justify-content:flex-end;text-align:right}
+.pin-row .pin-dot{
+  width:10px;height:10px;flex:none;border-radius:50%;
+  background:var(--bg-panel);border:2px solid var(--nc,var(--brand));
+  box-shadow:0 0 6px var(--nc,var(--brand)),0 0 0 2px var(--bg-canvas);
+  cursor:crosshair;transition:transform var(--t-fast),background var(--t-fast),box-shadow var(--t-fast);
+}
+.pin-row.in .pin-dot{margin-left:-10px}
+.pin-row.out .pin-dot{margin-right:-10px}
+.pin-row .pin-dot.linked{background:var(--nc,var(--brand));box-shadow:0 0 10px var(--nc,var(--brand)),0 0 0 2px var(--bg-canvas)}
+.pin-row .pin-dot:hover,.pin-row.is-target .pin-dot{transform:scale(1.4);background:var(--warning);border-color:var(--warning);box-shadow:0 0 12px var(--warning)}
+.pin-row.in:hover .pin-label,.pin-row.out:hover .pin-label{color:var(--fg-strong)}
+.pin-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin-empty{height:18px}
 .flow-foot{
   height:32px;flex:none;display:flex;align-items:center;gap:20px;padding:0 14px;
   border-top:2px solid var(--stroke-base);background:linear-gradient(90deg,var(--bg-subtle),transparent);
@@ -548,31 +569,7 @@ body.is-running .flow-wires path:not(.hot){stroke-dasharray:9 6;animation:wireFl
 .flow-props .flow-stat span{padding:5px 6px;font-size:var(--fs-2xs)}
 .flow-props .flow-stat b{margin-top:2px;font-size:var(--fs-sm)}
 
-/* ---------- 结果坞 ---------- */
-.result-dock{display:grid;grid-template-columns:minmax(440px,1fr) 260px;height:318px;background:var(--bg-app);gap:8px;margin-top:4px;transition:grid-template-columns .28s cubic-bezier(.2,.85,.25,1)}
-.result-dock.verdict-collapsed{grid-template-columns:minmax(440px,1fr) 38px}
-.dock{display:flex;flex-direction:column;min-width:0;border:1px solid var(--stroke-base);border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px rgba(45,226,230,.06)}
-.dock:last-child{border:1px solid var(--stroke-base)}
-.dock-head{
-  height:42px;flex:none;display:flex;align-items:center;gap:8px;
-  padding:0 14px;border-bottom:2px solid var(--stroke-base);
-  background:var(--bg-subtle);
-  font:700 var(--fs-sm)/1 var(--font-ui);color:var(--fg-strong);letter-spacing:.06em;
-}
-.dock-head .idx{font:700 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-on-primary);background:var(--accent);padding:5px 6px;border-radius:4px}
-.dock-head .dh-side{margin-left:auto;font:500 var(--fs-2xs)/1 var(--font-mono);color:var(--fg-faint);display:flex;align-items:center;gap:6px}
-.dock--verdict.is-collapsed .dock-head{
-  height:100%;flex-direction:column;justify-content:flex-start;align-items:center;gap:14px;
-  padding:14px 0;border-bottom:none;
-}
-.dock--verdict.is-collapsed .dock-head>*{display:none}
-.dock--verdict.is-collapsed .dock-head .collapse-btn{display:grid;order:-1}
-.dock--verdict.is-collapsed .dock-head::after{
-  content:"本帧判定";display:block;writing-mode:vertical-rl;text-orientation:upright;
-  font:600 var(--fs-xs)/1 var(--font-ui);letter-spacing:.16em;color:var(--fg-muted);
-}
-.dock--verdict.is-collapsed>:not(.dock-head){display:none}
-.dock--verdict.is-collapsed{box-shadow:0 0 0 2px rgba(45,226,230,.13)}
+/* ---------- 图像预览（依附工具属性面板） ---------- */
 .panel-fullscreen{
   position:fixed!important;inset:12px!important;z-index:200!important;
   width:auto!important;height:auto!important;margin:0!important;border-radius:14px!important;
@@ -600,26 +597,15 @@ body.has-fullscreen{overflow:hidden}
 .view-btn.is-active{background:var(--brand);color:var(--fg-on-primary)}
 .view-btn:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--stroke-focus)}
 
-/* 判定：第二个视觉焦点 */
-.verdict-body{flex:1;overflow-y:auto;padding:14px}
-.verdict-card{
-  display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--r-lg);
-  background:linear-gradient(120deg,var(--success-tint),transparent 85%);border:2px solid rgba(62,230,168,.42);
-  border-radius:10px;
-  box-shadow:0 0 26px rgba(62,230,168,.12);transition:all var(--t-base) var(--ease);
-}
-.verdict-card.is-ng{background:linear-gradient(120deg,var(--danger-tint),transparent 85%);border-color:rgba(255,92,71,.5);box-shadow:0 0 28px rgba(255,92,71,.2)}
-.verdict-icon{width:48px;height:48px;border-radius:6px;display:grid;place-items:center;flex:none;background:var(--success);color:#06251A;border:2px solid rgba(255,255,255,.25)}
-.verdict-icon.ng{background:var(--danger);color:var(--fg-on-signal)}
-.verdict-icon svg{width:25px;height:25px}
-.verdict-big{font:700 var(--fs-2xl)/1 var(--font-display);letter-spacing:.02em;color:var(--success)}
-.verdict-big.ng{color:var(--danger)}
-.verdict-card small{display:block;font-size:var(--fs-2xs);color:var(--fg-muted);margin-top:5px}
-.vlist{margin:11px 0 0;padding:0}
-.vlist div{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:2px solid var(--stroke-subtle)}
-.vlist div:last-child{border-bottom:0}
-.vlist dt{font-size:var(--fs-xs);color:var(--fg-muted)}
-.vlist dd{margin:0;font:700 var(--fs-sm)/1 var(--font-mono);color:var(--fg-strong)}
+/* 图像页签：依附于工具属性面板，仅图像类工具可见 */
+.pbody.img-pbody{padding:12px;display:flex;flex-direction:column;overflow:hidden}
+.img-preview{display:flex;flex-direction:column;flex:1;min-height:0}
+.img-preview .img-stage{flex:none;margin:0 0 10px;min-height:0;aspect-ratio:64/42}
+.img-preview .img-tools{padding:0}
+.img-preview .img-caption{margin-top:8px;font:500 var(--fs-2xs)/1.4 var(--font-mono);color:var(--fg-faint);text-align:center}
+.img-meta{margin-top:12px;border-top:2px solid var(--stroke-subtle);padding-top:6px}
+.img-meta-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 2px;font:500 var(--fs-2xs)/1.4 var(--font-ui);color:var(--fg-muted)}
+.img-meta-row b{font:600 var(--fs-2xs)/1.4 var(--font-mono);color:var(--fg-strong)}
 
 
 .statusbar{
@@ -781,6 +767,7 @@ body.has-fullscreen{overflow:hidden}
           <button class="tool-btn is-active" id="gridToggle" aria-pressed="true" title="显示或隐藏网格">网格</button>
           <span class="sep"></span>
           <button class="tool-btn tool-btn--danger" id="deleteNode" title="删除选中节点">删除节点</button>
+          <button class="tool-btn tool-btn--danger" id="deleteWire" title="删除选中连线">删除连线</button>
           <span class="sep"></span>
           <button class="tool-btn tool-btn--sq" id="canvasZoomOut" title="缩小画布" aria-label="缩小画布">−</button>
           <span class="zoom-readout" id="canvasZoomVal" aria-live="polite">100%</span>
@@ -810,6 +797,7 @@ body.has-fullscreen{overflow:hidden}
                 <svg class="flow-wires" viewBox="0 0 760 340" aria-hidden="true">
                   <defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0l7 3.5L0 7z" fill="#0E7C86"/></marker></defs>
                   <g id="wiresG"></g>
+                  <path id="draftWire" class="draft" d="" style="display:none"/>
                 </svg>
                 <div id="nodeLayer"></div>
               </div>
@@ -826,7 +814,7 @@ body.has-fullscreen{overflow:hidden}
             <i class="corner bl"></i><i class="corner br"></i>
           </div>
         </div>
-        <div class="flow-foot"><span><i></i>数据流</span><span><i class="ng"></i>异常分支</span><span>滚轮缩放 · 平移拖视角 · 拖动节点重排 · 点击节点编辑参数</span></div>
+        <div class="flow-foot"><span><i></i>数据流</span><span><i class="ng"></i>异常分支</span><span>从输出引脚拖到输入引脚连线 · 输入引脚单连接 · 输出引脚可多路扇出</span></div>
       </section>
 
       <!-- 参数 -->
@@ -836,46 +824,10 @@ body.has-fullscreen{overflow:hidden}
           <button class="ptab is-active" data-tab="basic" role="tab" aria-selected="true">基本</button>
           <button class="ptab" data-tab="advanced" role="tab" aria-selected="false">高级</button>
           <button class="ptab" data-tab="io" role="tab" aria-selected="false">通信</button>
+          <button class="ptab" data-tab="view" id="tabView" role="tab" aria-selected="false" hidden title="该工具支持图像显示">图像</button>
         </div>
         <div class="pbody" id="pbody"></div>
       </aside>
-    </div>
-
-    <!-- 结果坞 -->
-    <div class="result-dock">
-      <section class="dock" aria-label="图像视窗">
-        <div class="dock-head"><span class="idx">01</span>图像视窗 <span class="dh-side"><span class="dot dot--brand"></span><span id="frameLabel">帧 1284 · CAM 01</span></span></div>
-        <div class="img-stage" id="imgStage" role="img" aria-label="连接器检测图像，显示一个缺陷框">
-          <svg id="imgSvg" viewBox="0 0 640 420" preserveAspectRatio="xMidYMid meet"><use href="#inspect-image"/></svg>
-          <div class="img-overlay"><span id="crossInfo">X 326  Y 142</span><span id="zoomInfo">100%</span></div>
-        </div>
-        <div class="img-tools">
-          <button class="tool-btn" id="zoomIn">放大</button><button class="tool-btn" id="zoomOut">缩小</button><button class="tool-btn is-active" id="zoomFit">适应</button>
-          <span class="sep"></span>
-          <button class="tool-btn is-active" id="toggleCross" aria-pressed="true">十字线</button><button class="tool-btn is-active" id="toggleBox" aria-pressed="true">检测框</button>
-          <span class="sep"></span>
-          <div class="view-switch" role="group" aria-label="视图模式"><button class="view-btn is-active" id="view2d" aria-pressed="true" title="二维灰度视图">2D</button><button class="view-btn" id="view3d" aria-pressed="false" title="三维高度视图">3D</button></div>
-          <span class="sep"></span>
-          <button class="tool-btn" id="imgFull" aria-pressed="false" title="图像视窗全屏显示（Esc 退出）">全屏</button>
-        </div>
-      </section>
-
-      <section class="dock dock--verdict" id="verdictDock" aria-label="本帧判定">
-        <div class="dock-head"><span class="idx">02</span><span class="dh-title">本帧判定</span><span class="dh-side">实时</span><button class="collapse-btn" id="collapseVerdict" aria-label="收起本帧判定面板" aria-expanded="true" title="收起本帧判定面板"><i class="chev" aria-hidden="true"></i></button></div>
-        <div class="verdict-body">
-          <div class="verdict-card" id="verdictCard">
-            <span class="verdict-icon ok" id="verdictIcon"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
-            <div><div class="verdict-big ok" id="verdict">OK</div><small id="verdictSub">等待继续 · 上一帧已判定</small></div>
-          </div>
-          <dl class="vlist">
-            <div><dt>匹配得分</dt><dd id="vScore">0.97</dd></div>
-            <div><dt>定位坐标</dt><dd id="vPos">326, 142</dd></div>
-            <div><dt>缺陷数量</dt><dd id="vDefect">1</dd></div>
-            <div><dt>检测耗时</dt><dd id="vTime">23.4 ms</dd></div>
-          </dl>
-        </div>
-      </section>
-
     </div>
 
     <footer class="statusbar">
@@ -901,7 +853,7 @@ body.has-fullscreen{overflow:hidden}
 (function(){
   'use strict';
 
-  var NODE_W=100,NODE_H=54,CANVAS_W=760,CANVAS_H=340;
+  var NODE_W=132,HEAD_H=36,PIN_H=18,PIN_PAD=4,CANVAS_W=760,CANVAS_H=340;
   var worldW=CANVAS_W,worldH=CANVAS_H;
   var TYPE_INFO={
     capture:{name:'图像采集',icon:'i-cam',sub:'CAPTURE'},
@@ -912,6 +864,29 @@ body.has-fullscreen{overflow:hidden}
     logic:{name:'逻辑判断',icon:'i-logic',sub:'LOGIC'},
     output:{name:'结果输出',icon:'i-output',sub:'OUTPUT'}
   };
+  // 具备图像显示能力的工具：仅这些工具的属性面板出现「图像」页签
+  var IMAGE_TOOLS={capture:'实时采集图像',locate:'模板匹配结果图',measure:'尺寸测量标注图',defect:'缺陷检测图',ocr:'字符识别图'};
+  var imgZoom=1,imgViewMode='2d',imgShowCross=true,imgShowBox=true,curImgNode=null;
+  var PIN_DEFS={
+    capture:{in:[],out:[{id:'out',name:'图像',type:'image'}]},
+    locate:{in:[{id:'img',name:'图像',type:'image'}],out:[{id:'out',name:'匹配结果',type:'data'}]},
+    measure:{in:[{id:'img',name:'图像',type:'image'}],out:[{id:'out',name:'测量值',type:'data'}]},
+    defect:{in:[{id:'img',name:'图像',type:'image'}],out:[{id:'out',name:'缺陷结果',type:'data'}]},
+    ocr:{in:[{id:'img',name:'图像',type:'image'}],out:[{id:'out',name:'字符',type:'data'}]},
+    logic:{in:[{id:'a',name:'条件 A',type:'data'},{id:'b',name:'条件 B',type:'data'},{id:'c',name:'条件 C',type:'data'}],out:[{id:'out',name:'判定',type:'data'}]},
+    output:{in:[{id:'trig',name:'触发',type:'data'},{id:'data',name:'数据',type:'data'}],out:[]}
+  };
+  function nodeH(n){
+    var d=PIN_DEFS[n.type];
+    return HEAD_H+PIN_PAD*2+Math.max(d.in.length,d.out.length,1)*PIN_H;
+  }
+  function pinLocal(n,pinId,dir){
+    var list=PIN_DEFS[n.type][dir==='in'?'in':'out'];
+    for(var i=0;i<list.length;i++){
+      if(list[i].id===pinId)return {x:dir==='in'?0:NODE_W,y:HEAD_H+PIN_PAD+i*PIN_H+PIN_H/2};
+    }
+    return null;
+  }
   var SCHEMAS={
     capture:{basic:[
       {k:'select',label:'相机',value:'CAM 01 / 1280×960',options:['CAM 01 / 1280×960','CAM 02 / 640×480']},
@@ -1012,33 +987,48 @@ body.has-fullscreen{overflow:hidden}
   };
 
   var nodes=[
-    {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:110},
-    {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:158,y:110},
-    {id:'n3',type:'measure',name:'尺寸测量',sub:'MEASURE_01',x:302,y:38},
-    {id:'n4',type:'defect',name:'缺陷检测',sub:'DEFECT_01',x:302,y:176},
-    {id:'n5',type:'logic',name:'逻辑判断',sub:'LOGIC_01',x:448,y:110},
-    {id:'n6',type:'output',name:'结果输出',sub:'OUTPUT_01',x:596,y:110}
+    {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:112},
+    {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:190,y:36},
+    {id:'n3',type:'measure',name:'尺寸测量',sub:'MEASURE_01',x:190,y:136},
+    {id:'n4',type:'defect',name:'缺陷检测',sub:'DEFECT_01',x:190,y:236},
+    {id:'n5',type:'logic',name:'逻辑判断',sub:'LOGIC_01',x:380,y:100},
+    {id:'n6',type:'output',name:'结果输出',sub:'OUTPUT_01',x:578,y:112}
   ];
   var edges=[
-    {from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n2',to:'n4'},
-    {from:'n3',to:'n5'},{from:'n4',to:'n5'},{from:'n5',to:'n6'}
+    {id:'e1',from:{node:'n1',pin:'out'},to:{node:'n2',pin:'img'}},
+    {id:'e2',from:{node:'n1',pin:'out'},to:{node:'n3',pin:'img'}},
+    {id:'e3',from:{node:'n1',pin:'out'},to:{node:'n4',pin:'img'}},
+    {id:'e4',from:{node:'n2',pin:'out'},to:{node:'n5',pin:'a'}},
+    {id:'e5',from:{node:'n3',pin:'out'},to:{node:'n5',pin:'b'}},
+    {id:'e6',from:{node:'n4',pin:'out'},to:{node:'n5',pin:'c'}},
+    {id:'e7',from:{node:'n5',pin:'out'},to:{node:'n6',pin:'trig'}}
   ];
-  var activeNode='n2',activeTab='basic',seq=7;
+  var activeNode='n2',activeEdge=null,activeTab='basic',seq=7;
   function clone(o){return JSON.parse(JSON.stringify(o));}
   var flows=[
     {id:'f1',name:'连接器检测 · v1.2',nodes:clone(nodes),edges:clone(edges),activeNode:'n2',seq:7},
     {id:'f2',name:'外观检测 · v1.0',nodes:[
-      {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:110},
-      {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:158,y:110},
-      {id:'n3',type:'defect',name:'缺陷检测',sub:'DEFECT_01',x:302,y:110},
-      {id:'n4',type:'output',name:'结果输出',sub:'OUTPUT_01',x:448,y:110}
-    ],edges:[{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'}],activeNode:'n3',seq:5},
+      {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:112},
+      {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:190,y:112},
+      {id:'n3',type:'defect',name:'缺陷检测',sub:'DEFECT_01',x:364,y:112},
+      {id:'n4',type:'output',name:'结果输出',sub:'OUTPUT_01',x:538,y:112}
+    ],edges:[
+      {id:'e1',from:{node:'n1',pin:'out'},to:{node:'n2',pin:'img'}},
+      {id:'e2',from:{node:'n1',pin:'out'},to:{node:'n3',pin:'img'}},
+      {id:'e3',from:{node:'n2',pin:'out'},to:{node:'n4',pin:'trig'}},
+      {id:'e4',from:{node:'n3',pin:'out'},to:{node:'n4',pin:'data'}}
+    ],activeNode:'n3',seq:5},
     {id:'f3',name:'尺寸复检 · v0.9',nodes:[
-      {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:110},
-      {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:158,y:110},
-      {id:'n3',type:'measure',name:'尺寸测量',sub:'MEASURE_01',x:302,y:110},
-      {id:'n4',type:'output',name:'结果输出',sub:'OUTPUT_01',x:448,y:110}
-    ],edges:[{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'}],activeNode:'n3',seq:5}
+      {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:112},
+      {id:'n2',type:'locate',name:'模板匹配',sub:'LOCATE_01',x:190,y:112},
+      {id:'n3',type:'measure',name:'尺寸测量',sub:'MEASURE_01',x:364,y:112},
+      {id:'n4',type:'output',name:'结果输出',sub:'OUTPUT_01',x:538,y:112}
+    ],edges:[
+      {id:'e1',from:{node:'n1',pin:'out'},to:{node:'n2',pin:'img'}},
+      {id:'e2',from:{node:'n1',pin:'out'},to:{node:'n3',pin:'img'}},
+      {id:'e3',from:{node:'n2',pin:'out'},to:{node:'n4',pin:'trig'}},
+      {id:'e4',from:{node:'n3',pin:'out'},to:{node:'n4',pin:'data'}}
+    ],activeNode:'n3',seq:5}
   ];
   flows.forEach(function(f,i){
     if(!f.version)f.version=['v1.2','v1.0','v0.9'][i]||'v1.0';
@@ -1093,40 +1083,135 @@ body.has-fullscreen{overflow:hidden}
     var n=0;nodes.forEach(function(x){if(x.type===type)n++;});
     return TYPE_INFO[type].sub+'_'+String(n+1).padStart(2,'0');
   }
+  function refreshPinStates(){
+    nodeLayer.querySelectorAll('.pin-dot').forEach(function(dot){
+      var row=dot.closest('.pin-row');
+      if(!row)return;
+      var dir=row.dataset.dir,nodeId=row.dataset.node,pinId=row.dataset.pin;
+      var used=edges.some(function(e){
+        return dir==='in'
+          ? (e.to.node===nodeId&&e.to.pin===pinId)
+          : (e.from.node===nodeId&&e.from.pin===pinId);
+      });
+      dot.classList.toggle('linked',used);
+    });
+  }
   function drawWires(){
     var out='';
     edges.forEach(function(e){
-      var a=nodes.find(function(n){return n.id===e.from;});
-      var b=nodes.find(function(n){return n.id===e.to;});
+      var a=nodes.find(function(n){return n.id===e.from.node;});
+      var b=nodes.find(function(n){return n.id===e.to.node;});
       if(!a||!b)return;
-      var x1=a.x+NODE_W,y1=a.y+NODE_H/2,x2=b.x,y2=b.y+NODE_H/2;
-      var c=Math.max(26,(x2-x1)/2);
+      var pa=pinLocal(a,e.from.pin,'out'),pb=pinLocal(b,e.to.pin,'in');
+      if(!pa||!pb)return;
+      var x1=a.x+pa.x,y1=a.y+pa.y,x2=b.x+pb.x,y2=b.y+pb.y;
+      var c=Math.max(24,(x2-x1)/2);
       var cls=(a.type==='defect')?' class="hot"':'';
-      out+='<path d="M'+x1+' '+y1+' C'+(x1+c)+' '+y1+' '+(x2-c)+' '+y2+' '+x2+' '+y2+'"'+cls+' marker-end="url(#arrow)"/>';
+      if(e.id===activeEdge)cls=' class="sel"';
+      out+='<path d="M'+x1+' '+y1+' C'+(x1+c)+' '+y1+' '+(x2-c)+' '+y2+' '+x2+' '+y2+'"'+cls+' data-edge="'+e.id+'" marker-end="url(#arrow)"/>';
     });
     wiresG.innerHTML=out;
+    wiresG.querySelectorAll('path[data-edge]').forEach(function(p){
+      p.addEventListener('pointerdown',function(ev){ev.stopPropagation();});
+      p.addEventListener('click',function(ev){
+        ev.stopPropagation();
+        activeEdge=p.dataset.edge;activeNode=null;
+        renderNodes();renderParams();
+      });
+    });
+    refreshPinStates();
     document.getElementById('canvasStat').textContent=nodes.length+' 节点 · '+edges.length+' 连线';
+  }
+  function canvasPoint(cx,cy){
+    var r=canvas.getBoundingClientRect();
+    return {x:(cx-r.left)/flowZoom,y:(cy-r.top)/flowZoom};
+  }
+  function connect(fromNode,fromPin,toNode,toPin){
+    if(fromNode===toNode){toast('不能连接同一工具的输入与输出');return false;}
+    var dup=edges.some(function(e){
+      return e.from.node===fromNode&&e.from.pin===fromPin&&e.to.node===toNode&&e.to.pin===toPin;
+    });
+    if(dup){toast('该连接已存在');return false;}
+    var replaced=edges.some(function(e){return e.to.node===toNode&&e.to.pin===toPin;});
+    edges=edges.filter(function(e){return !(e.to.node===toNode&&e.to.pin===toPin);});
+    edges.push({id:'e'+Date.now()+'-'+Math.floor(Math.random()*1000),from:{node:fromNode,pin:fromPin},to:{node:toNode,pin:toPin}});
+    activeEdge=null;
+    drawWires();markDirty();
+    toast(replaced?'输入引脚已有连接，已自动替换':'连接已建立');
+    return true;
+  }
+  function hitTestInputPin(cx,cy){
+    var dots=nodeLayer.querySelectorAll('.pin-row.in .pin-dot');
+    for(var i=0;i<dots.length;i++){
+      var r=dots[i].getBoundingClientRect();
+      if(cx>=r.left-6&&cx<=r.right+6&&cy>=r.top-6&&cy<=r.bottom+6)return dots[i].closest('.pin-row.in');
+    }
+    return null;
+  }
+  function bindPinLinks(){
+    nodeLayer.querySelectorAll('.pin-row.out .pin-dot').forEach(function(dot){
+      dot.addEventListener('pointerdown',function(e){
+        if(panMode||e.button!==0)return;
+        e.preventDefault();e.stopPropagation();
+        var row=dot.closest('.pin-row');
+        var fromNode=row.dataset.node,fromPin=row.dataset.pin;
+        var a=nodes.find(function(n){return n.id===fromNode;});
+        var pa=pinLocal(a,fromPin,'out');
+        var x1=a.x+pa.x,y1=a.y+pa.y;
+        var draft=document.getElementById('draftWire');
+        draft.style.display='';
+        var target=null;
+        function mv(ev){
+          var p=canvasPoint(ev.clientX,ev.clientY);
+          var c=Math.max(24,(p.x-x1)/2);
+          draft.setAttribute('d','M'+x1+' '+y1+' C'+(x1+c)+' '+y1+' '+(p.x-c)+' '+p.y+' '+p.x+' '+p.y);
+          var trow=hitTestInputPin(ev.clientX,ev.clientY);
+          if(target&&target!==trow)target.classList.remove('is-target');
+          target=trow;
+          if(target)target.classList.add('is-target');
+        }
+        function up(ev){
+          draft.style.display='none';draft.setAttribute('d','');
+          document.removeEventListener('pointermove',mv);
+          document.removeEventListener('pointerup',up);
+          document.removeEventListener('pointercancel',up);
+          if(target)target.classList.remove('is-target');
+          var trow=hitTestInputPin(ev.clientX,ev.clientY);
+          if(trow)connect(fromNode,fromPin,trow.dataset.node,trow.dataset.pin);
+        }
+        document.addEventListener('pointermove',mv);
+        document.addEventListener('pointerup',up);
+        document.addEventListener('pointercancel',up);
+      });
+    });
   }
   function renderNodes(){
     document.getElementById('canvasEmpty').classList.toggle('show',currentFlow===SCHEME_FLOW);
     nodeLayer.innerHTML=nodes.map(function(n){
-      var sel=n.id===activeNode?' is-sel':'';
-      return '<div class="fnode'+sel+'" data-id="'+n.id+'" data-type="'+n.type+'" style="left:'+n.x+'px;top:'+n.y+'px" tabindex="0" role="button" aria-label="'+n.name+' '+n.sub+'，拖动可移动，按回车编辑参数">'+
-        '<span class="fn-ico-box"><svg class="fn-ico" aria-hidden="true"><use href="#'+TYPE_INFO[n.type].icon+'"/></svg></span>'+
-        '<span class="fn-text"><span class="fn-name">'+n.name+'</span><span class="fn-sub">'+n.sub+'</span></span>'+
-        '<i class="pin in"></i><i class="pin out"></i></div>';
+      var d=PIN_DEFS[n.type],sel=n.id===activeNode?' is-sel':'';
+      var rows=Math.max(d.in.length,d.out.length,1);
+      var pinRows='';
+      for(var i=0;i<rows;i++){
+        var il=d.in[i]?'<div class="pin-row in" data-node="'+n.id+'" data-pin="'+d.in[i].id+'" data-dir="in" title="'+d.in[i].name+' · 输入引脚（仅可连接一个输出）"><i class="pin-dot"></i><span class="pin-label">'+d.in[i].name+'</span></div>':'<div class="pin-empty"></div>';
+        var ol=d.out[i]?'<div class="pin-row out" data-node="'+n.id+'" data-pin="'+d.out[i].id+'" data-dir="out" title="'+d.out[i].name+' · 输出引脚（可连接多个输入）"><span class="pin-label">'+d.out[i].name+'</span><i class="pin-dot"></i></div>':'<div class="pin-empty"></div>';
+        pinRows+='<div class="pin-line">'+il+ol+'</div>';
+      }
+      return '<div class="fnode'+sel+'" data-id="'+n.id+'" data-type="'+n.type+'" style="left:'+n.x+'px;top:'+n.y+'px;height:'+nodeH(n)+'px" tabindex="0" role="button" aria-label="'+n.name+' '+n.sub+'，拖动可移动，按回车编辑参数">'+
+        '<div class="fn-head"><span class="fn-ico-box"><svg class="fn-ico" aria-hidden="true"><use href="#'+TYPE_INFO[n.type].icon+'"/></svg></span>'+
+        '<span class="fn-text"><span class="fn-name">'+n.name+'</span><span class="fn-sub">'+n.sub+'</span></span></div>'+
+        '<div class="fn-pins">'+pinRows+'</div></div>';
     }).join('');
     nodeLayer.querySelectorAll('.fnode').forEach(function(el){
       var n=nodes.find(function(x){return x.id===el.dataset.id;});
       el.addEventListener('pointerdown',function(e){
-        if(panMode||e.button!==0)return;
+        if(panMode||e.button!==0||e.target.closest('.pin-row'))return;
         el.setPointerCapture(e.pointerId);
         var sx=e.clientX,sy=e.clientY,ox=n.x,oy=n.y,moved=false;
         el.classList.add('is-drag');
         function move(ev){
           moved=true;
           n.x=Math.max(0,Math.min(worldW-NODE_W,ox+(ev.clientX-sx)/flowZoom));
-          n.y=Math.max(0,Math.min(worldH-NODE_H,oy+(ev.clientY-sy)/flowZoom));
+          n.y=Math.max(0,Math.min(worldH-nodeH(n),oy+(ev.clientY-sy)/flowZoom));
           el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires();
         }
         function up(ev){
@@ -1137,7 +1222,7 @@ body.has-fullscreen{overflow:hidden}
         }
         el.addEventListener('pointermove',move);el.addEventListener('pointerup',up);
       });
-      el.addEventListener('click',function(){if(panMode)return;selectNode(n.id);});
+      el.addEventListener('click',function(e){if(panMode||e.target.closest('.pin-row'))return;selectNode(n.id);});
       el.addEventListener('keydown',function(e){
         if(e.key==='Enter'||e.key===' '){e.preventDefault();selectNode(n.id);}
         else if(e.key.startsWith('Arrow')){
@@ -1146,19 +1231,16 @@ body.has-fullscreen{overflow:hidden}
           if(e.key==='ArrowLeft')n.x=Math.max(0,n.x-step);
           if(e.key==='ArrowRight')n.x=Math.min(worldW-NODE_W,n.x+step);
           if(e.key==='ArrowUp')n.y=Math.max(0,n.y-step);
-          if(e.key==='ArrowDown')n.y=Math.min(worldH-NODE_H,n.y+step);
+          if(e.key==='ArrowDown')n.y=Math.min(worldH-nodeH(n),n.y+step);
           el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires();markDirty();
         }
       });
     });
+    bindPinLinks();
     drawWires();
   }
   function selectNode(id){
     activeNode=id;activeTab='basic';
-    document.querySelectorAll('.ptab').forEach(function(t){
-      var on=t.dataset.tab==='basic';
-      t.classList.toggle('is-active',on);t.setAttribute('aria-selected',on?'true':'false');
-    });
     renderNodes();renderParams();maybeAutoFold('select');
   }
   function fieldHtml(f,i){
@@ -1191,7 +1273,43 @@ body.has-fullscreen{overflow:hidden}
     }
     return '';
   }
+  function imgOptionText(){
+    if(imgViewMode==='3d')return '高度着色';
+    return (imgShowCross?'十字线':'')+(imgShowCross&&imgShowBox?' + ':'')+(imgShowBox?'检测框':'')||'无';
+  }
+  function imagePreviewHtml(n){
+    var label=IMAGE_TOOLS[n.type],is3d=imgViewMode==='3d';
+    return '<div class="img-preview">'+
+      '<div class="img-stage" id="imgStage" role="img" aria-label="'+label+'">'+
+        '<svg id="imgSvg" viewBox="0 0 640 420" preserveAspectRatio="xMidYMid meet" style="transform:scale('+imgZoom+')"><use href="#'+(is3d?'inspect-3d':'inspect-image')+'"/></svg>'+
+        '<div class="img-overlay"><span id="crossInfo">X 326  Y 142'+(is3d?'  Z 1.42':'')+'</span><span id="zoomInfo">'+Math.round(imgZoom*100)+'%</span></div>'+
+      '</div>'+
+      '<div class="img-tools">'+
+        '<button class="tool-btn" data-img="zoomIn" title="放大图像">放大</button>'+
+        '<button class="tool-btn" data-img="zoomOut" title="缩小图像">缩小</button>'+
+        '<button class="tool-btn'+(imgZoom===1?' is-active':'')+'" data-img="zoomFit" title="适应窗口">适应</button>'+
+        '<span class="sep"></span>'+
+        '<button class="tool-btn'+(imgShowCross?' is-active':'')+'" data-img="cross" aria-pressed="'+(imgShowCross?'true':'false')+'"'+(is3d?' disabled':'')+' title="显示或隐藏十字线">十字线</button>'+
+        '<button class="tool-btn'+(imgShowBox?' is-active':'')+'" data-img="box" aria-pressed="'+(imgShowBox?'true':'false')+'"'+(is3d?' disabled':'')+' title="显示或隐藏检测框">检测框</button>'+
+        '<span class="sep"></span>'+
+        '<div class="view-switch" role="group" aria-label="视图模式">'+
+          '<button class="view-btn'+(is3d?'':' is-active')+'" data-img="view2d" aria-pressed="'+(is3d?'false':'true')+'" title="二维灰度视图">2D</button>'+
+          '<button class="view-btn'+(is3d?' is-active':'')+'" data-img="view3d" aria-pressed="'+(is3d?'true':'false')+'" title="三维高度视图">3D</button>'+
+        '</div>'+
+        '<span class="sep"></span>'+
+        '<button class="tool-btn" data-img="full" aria-pressed="false" title="图像预览全屏显示（Esc 退出）">全屏</button>'+
+      '</div>'+
+      '<div class="img-caption">'+label+' · '+n.name+'（'+n.sub+'）</div>'+
+      '<div class="img-meta">'+
+        '<div class="img-meta-row"><span>图像来源</span><b>'+(n.type==='capture'?'CAM 01 · 1280×960':'上游 · '+n.sub)+'</b></div>'+
+        '<div class="img-meta-row"><span>当前帧</span><b id="imgFrameNo">#'+frame+'</b></div>'+
+        '<div class="img-meta-row"><span>视图模式</span><b id="imgModeLabel">'+(is3d?'三维高度':'二维灰度')+'</b></div>'+
+        '<div class="img-meta-row"><span>显示选项</span><b id="imgOptionLabel">'+imgOptionText()+'</b></div>'+
+      '</div>'+
+    '</div>';
+  }
   function renderParams(){
+    if(fullTarget)exitFull();
     var n=nodes.find(function(x){return x.id===activeNode;});
     var ptabsEl=document.getElementById('ptabs');
     if(!n){
@@ -1267,9 +1385,23 @@ body.has-fullscreen{overflow:hidden}
       return;
     }
     ptabsEl.hidden=false;
-    pbody.className='pbody';
+    var viewTab=document.getElementById('tabView');
+    var hasImage=!!IMAGE_TOOLS[n.type];
+    if(viewTab)viewTab.hidden=!hasImage;
+    if(activeTab==='view'&&!hasImage)activeTab='basic';
+    ptabsEl.querySelectorAll('.ptab').forEach(function(t){
+      var on=t.dataset.tab===activeTab;
+      t.classList.toggle('is-active',on);t.setAttribute('aria-selected',on?'true':'false');
+    });
     document.getElementById('paramTitle').textContent=n.name+' · 参数';
     document.getElementById('paramTag').textContent=n.sub;
+    if(activeTab==='view'){
+      curImgNode=n;
+      pbody.className='pbody img-pbody';
+      pbody.innerHTML=imagePreviewHtml(n);
+      return;
+    }
+    pbody.className='pbody';
     var fields=SCHEMAS[n.type][activeTab]||[];
     pbody.innerHTML=fields.map(fieldHtml).join('')+
       '<div class="p-actions"><button class="btn btn--primary" id="applyBtn">应用到流程</button><button class="btn" id="resetBtn">重置</button></div>';
@@ -1339,8 +1471,9 @@ body.has-fullscreen{overflow:hidden}
     e.preventDefault();if(!dragType)return;
     var r=canvas.getBoundingClientRect();
     var x=Math.max(0,Math.min(worldW-NODE_W,(e.clientX-r.left)/flowZoom-NODE_W/2));
-    var y=Math.max(0,Math.min(worldH-NODE_H,(e.clientY-r.top)/flowZoom-NODE_H/2));
     var info=TYPE_INFO[dragType];
+    var hh=nodeH({type:dragType});
+    var y=Math.max(0,Math.min(worldH-hh,(e.clientY-r.top)/flowZoom-hh/2));
     nodes.push({id:'n'+seq,type:dragType,name:info.name,sub:uniqueSub(dragType),x:Math.round(x),y:Math.round(y)});
     seq++;activeNode=nodes[nodes.length-1].id;
     renderNodes();renderParams();markDirty();toast('已添加 '+info.name+'，节点未连接');maybeAutoFold('drop');
@@ -1381,7 +1514,7 @@ body.has-fullscreen{overflow:hidden}
     if(k==='b'){e.preventDefault();toggleCollapsed('tools');}
     if(k==='i'){e.preventDefault();toggleCollapsed('props');}
   });
-  // 全屏：画布与图像视窗
+  // 全屏：流程画布与属性面板内的图像预览
   var fullTarget=null;
   function exitFull(){
     if(!fullTarget)return;
@@ -1402,24 +1535,11 @@ body.has-fullscreen{overflow:hidden}
     toast('已进入全屏，按 Esc 退出');
   }
   document.getElementById('canvasFull').addEventListener('click',function(){toggleFull(document.querySelector('.flow-area'),this);});
-  document.getElementById('imgFull').addEventListener('click',function(){toggleFull(document.getElementById('imgStage').closest('.dock'),this);});
   document.addEventListener('keydown',function(e){
     if(e.key!=='Escape')return;
     exitFull();
     var pb=document.getElementById('panToggle');
     if(pb&&pb.classList.contains('is-active'))pb.click();
-  });
-  document.getElementById('collapseVerdict').addEventListener('click',function(){
-    var on=document.getElementById('verdictDock').classList.toggle('is-collapsed');
-    document.querySelector('.result-dock').classList.toggle('verdict-collapsed',on);
-    var verb=on?'展开':'收起';
-    this.setAttribute('aria-expanded',on?'false':'true');
-    this.setAttribute('aria-label',verb+'本帧判定面板');
-    this.title=verb+'本帧判定面板';
-  });
-  document.querySelector('#verdictDock .dock-head').addEventListener('dblclick',function(e){
-    if(e.target.closest('.collapse-btn'))return;
-    document.getElementById('collapseVerdict').click();
   });
 
   document.getElementById('autoFold').addEventListener('click',function(){
@@ -1431,6 +1551,7 @@ body.has-fullscreen{overflow:hidden}
   canvas.addEventListener('click',function(e){
     if(panMode)return;
     if(e.target===canvas || e.target.id==='nodeLayer' || e.target.closest('.flow-wires')){
+      if(activeEdge){activeEdge=null;drawWires();}
       if(activeNode){activeNode=null;renderNodes();renderParams();}
       if(autoFold)setCollapsed('props',true);
     }
@@ -1461,7 +1582,7 @@ body.has-fullscreen{overflow:hidden}
   }
   function applyFlow(i,doSave){
     if(doSave&&currentFlow>=0)saveCurrentFlow();
-    currentFlow=i;
+    currentFlow=i;activeEdge=null;
     if(i===SCHEME_FLOW){
       nodes=[];edges=[];activeNode=null;seq=1;activeTab='basic';
     }else{
@@ -1514,10 +1635,23 @@ body.has-fullscreen{overflow:hidden}
     if(nodes.length<=1){toast('至少保留一个工具');return;}
     var n=nodes.find(function(x){return x.id===activeNode;});
     nodes=nodes.filter(function(x){return x.id!==activeNode;});
-    edges=edges.filter(function(e){return e.from!==activeNode&&e.to!==activeNode;});
-    activeNode=nodes[0].id;
+    edges=edges.filter(function(e){return e.from.node!==activeNode&&e.to.node!==activeNode;});
+    activeNode=nodes[0].id;activeEdge=null;
     renderNodes();renderParams();markDirty();
     toast('已删除 '+(n?n.name:'节点'));
+  });
+  document.getElementById('deleteWire').addEventListener('click',function(){
+    if(!activeEdge){toast('请先选中一条连线');return;}
+    edges=edges.filter(function(e){return e.id!==activeEdge;});
+    activeEdge=null;drawWires();markDirty();toast('连线已删除');
+  });
+  document.addEventListener('keydown',function(e){
+    if(!activeEdge)return;
+    if(e.key!=='Delete'&&e.key!=='Backspace')return;
+    var t=e.target;
+    if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'))return;
+    e.preventDefault();
+    document.getElementById('deleteWire').click();
   });
   document.getElementById('gridToggle').addEventListener('click',function(){
     var stage=document.getElementById('flowStage');
@@ -1529,7 +1663,7 @@ body.has-fullscreen{overflow:hidden}
     if(!nodes.length){toast('当前没有可排列的工具');return;}
     var pad=16,gapX=44,gapY=32;
     var cols=Math.max(2,Math.min(6,Math.floor((worldW-2*pad+gapX)/(NODE_W+gapX))));
-    nodes.forEach(function(n,i){n.x=pad+(i%cols)*(NODE_W+gapX);n.y=pad+Math.floor(i/cols)*(NODE_H+gapY);});
+    nodes.forEach(function(n,i){n.x=pad+(i%cols)*(NODE_W+gapX);n.y=pad+Math.floor(i/cols)*(104+gapY);});
     renderNodes();markDirty();toast('已自动排列节点');
   });
   var panBtn=document.getElementById('panToggle'),flowStage=document.getElementById('flowStage');
@@ -1586,66 +1720,71 @@ body.has-fullscreen{overflow:hidden}
     renderParams();
   });
 
-  // 图像视窗
-  var imgSvg=document.getElementById('imgSvg'),zoom=1;
-  var viewMode='2d';
-  function setView(mode){
-    if(viewMode===mode)return;
-    viewMode=mode;
-    imgSvg.querySelector('use').setAttribute('href',mode==='3d'?'#inspect-3d':'#inspect-image');
-    ['2d','3d'].forEach(function(m){
-      var b=document.getElementById('view'+m);
-      b.classList.toggle('is-active',m===mode);
-      b.setAttribute('aria-pressed',m===mode?'true':'false');
+  // 图像预览：属性面板内容随选中工具动态重建，交互统一走事件委托
+  function refreshImageZoom(){
+    var svg=pbody.querySelector('#imgSvg');
+    if(svg)svg.style.transform='scale('+imgZoom+')';
+    var zi=pbody.querySelector('#zoomInfo');
+    if(zi)zi.textContent=Math.round(imgZoom*100)+'%';
+    pbody.querySelectorAll('[data-img^="zoom"]').forEach(function(x){
+      x.classList.toggle('is-active',x.dataset.img==='zoomFit'&&imgZoom===1);
     });
-    document.getElementById('imgStage').setAttribute('aria-label',mode==='3d'?'连接器三维高度图，显示针脚高度与缺陷':'连接器检测图像，显示一个缺陷框');
-    document.getElementById('frameLabel').textContent='帧 1284 · '+(mode==='3d'?'CAM 03':'CAM 01');
-    document.getElementById('crossInfo').textContent=mode==='3d'?'X 326  Y 142  Z 1.42':'X 326  Y 142';
-    document.getElementById('toggleCross').disabled=mode==='3d';
-    document.getElementById('toggleBox').disabled=mode==='3d';
-    toast(mode==='3d'?'已切换三维高度视图':'已切换二维灰度视图');
   }
-  document.getElementById('view2d').addEventListener('click',function(){setView('2d');});
-  document.getElementById('view3d').addEventListener('click',function(){setView('3d');});
-  function applyZoom(){imgSvg.style.transform='scale('+zoom+')';document.getElementById('zoomInfo').textContent=Math.round(zoom*100)+'%';}
-  document.getElementById('zoomIn').addEventListener('click',function(){zoom=Math.min(2.5,zoom+.25);applyZoom();});
-  document.getElementById('zoomOut').addEventListener('click',function(){zoom=Math.max(.5,zoom-.25);applyZoom();});
-  document.getElementById('zoomFit').addEventListener('click',function(){zoom=1;applyZoom();});
-  document.getElementById('toggleCross').addEventListener('click',function(){
-    var on=this.classList.toggle('is-active');this.setAttribute('aria-pressed',on?'true':'false');
-    toast(on?'十字线已显示':'十字线已隐藏');
+  pbody.addEventListener('click',function(e){
+    var b=e.target.closest('[data-img]');
+    if(!b||b.disabled)return;
+    var act=b.dataset.img;
+    if(act==='zoomIn'||act==='zoomOut'||act==='zoomFit'){
+      imgZoom=act==='zoomFit'?1:(act==='zoomIn'?Math.min(2.5,imgZoom+.25):Math.max(.5,imgZoom-.25));
+      refreshImageZoom();
+    }else if(act==='view2d'||act==='view3d'){
+      imgViewMode=act==='view3d'?'3d':'2d';
+      var is3d=imgViewMode==='3d';
+      var use=pbody.querySelector('#imgSvg use');
+      if(use)use.setAttribute('href',is3d?'#inspect-3d':'#inspect-image');
+      var st=pbody.querySelector('#imgStage');
+      if(st&&curImgNode)st.setAttribute('aria-label',(is3d?'三维高度 · ':'二维灰度 · ')+(IMAGE_TOOLS[curImgNode.type]||'图像'));
+      var ci=pbody.querySelector('#crossInfo');
+      if(ci)ci.textContent=is3d?'X 326  Y 142  Z 1.42':'X 326  Y 142';
+      var ml=pbody.querySelector('#imgModeLabel');
+      if(ml)ml.textContent=is3d?'三维高度':'二维灰度';
+      var ol=pbody.querySelector('#imgOptionLabel');
+      if(ol)ol.textContent=imgOptionText();
+      pbody.querySelectorAll('[data-img="view2d"],[data-img="view3d"]').forEach(function(x){
+        var on=(x.dataset.img==='view3d')===is3d;
+        x.classList.toggle('is-active',on);x.setAttribute('aria-pressed',on?'true':'false');
+      });
+      pbody.querySelectorAll('[data-img="cross"],[data-img="box"]').forEach(function(x){x.disabled=is3d;});
+      toast(is3d?'已切换三维高度视图':'已切换二维灰度视图');
+    }else if(act==='cross'||act==='box'){
+      var on=b.classList.toggle('is-active');
+      b.setAttribute('aria-pressed',on?'true':'false');
+      if(act==='cross')imgShowCross=on;else imgShowBox=on;
+      var ol=pbody.querySelector('#imgOptionLabel');
+      if(ol)ol.textContent=imgOptionText();
+      toast((act==='cross'?'十字线':'检测框')+(on?'已显示':'已隐藏'));
+    }else if(act==='full'){
+      toggleFull(pbody.querySelector('.img-preview'),b);
+    }
   });
-  document.getElementById('toggleBox').addEventListener('click',function(){
-    var on=this.classList.toggle('is-active');this.setAttribute('aria-pressed',on?'true':'false');
-    toast(on?'检测框已显示':'检测框已隐藏');
-  });
-  document.getElementById('imgStage').addEventListener('mousemove',function(e){
-    var r=this.getBoundingClientRect();
+  pbody.addEventListener('mousemove',function(e){
+    var st=e.target.closest('.img-stage');
+    if(!st)return;
+    var r=st.getBoundingClientRect();
     var x=Math.round((e.clientX-r.left)/r.width*1280);
     var y=Math.round((e.clientY-r.top)/r.height*960);
-    document.getElementById('crossInfo').textContent='X '+x+'  Y '+y+(viewMode==='3d'?'  Z 1.42':'');
+    var ci=st.querySelector('#crossInfo');
+    if(ci)ci.textContent='X '+x+'  Y '+y+(imgViewMode==='3d'?'  Z 1.42':'');
   });
 
-  // 结果模拟
+  // 结果模拟：判定结果仅保留在状态栏计数，不再有独立判定面板
   function tick(){
     frame++;
     var ng=Math.random()<.12;
-    var score=(.93+Math.random()*.06).toFixed(2);
-    var defect=ng?'1':'0';
-    var ms=(22+Math.random()*3).toFixed(1)+' ms';
     if(ng){cntNg++;}else{cntOk++;}
-    var v=document.getElementById('verdict');
-    v.textContent=ng?'NG':'OK';v.className='verdict-big '+(ng?'ng':'ok');
-    var vi=document.getElementById('verdictIcon');
-    vi.className='verdict-icon '+(ng?'ng':'ok');
-    vi.innerHTML='<svg aria-hidden="true"><use href="#'+(ng?'i-cross':'i-check')+'"/></svg>';
-    document.getElementById('vScore').textContent=score;
-    document.getElementById('vPos').textContent=(320+Math.round(Math.random()*12))+', '+(138+Math.round(Math.random()*8));
-    document.getElementById('vDefect').textContent=defect;
-    document.getElementById('vTime').textContent=ms;
-    document.getElementById('verdictSub').textContent='第 '+frame+' 帧 · 已判定';
-    document.getElementById('frameLabel').textContent='帧 '+frame+' · CAM 01';
     document.getElementById('sbFrame').textContent='帧 '+frame;
+    var fn=document.getElementById('imgFrameNo');
+    if(fn)fn.textContent='#'+frame;
     document.getElementById('sbCount').textContent='计数 '+(cntOk+cntNg).toLocaleString();
     document.getElementById('sbOk').textContent='OK '+cntOk.toLocaleString();
     document.getElementById('sbNg').textContent='NG '+cntNg.toLocaleString();

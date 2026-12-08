@@ -2,8 +2,8 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: default_creator.hpp
- *  Copyright (c) 2024-2024 scofieldzhu
+ *  File: is_serializable.hpp  
+ *  Copyright (c) 2023-2023 scofieldzhu
  *  
  *  MIT License
  *  
@@ -26,30 +26,25 @@
  *  SOFTWARE.
  */
 
-#ifndef __agile_vision_geometry_default_creator_h__
-#define __agile_vision_geometry_default_creator_h__
+#ifndef __agile_vision_graphics_is_serializable_hpp__
+#define __agile_vision_graphics_is_serializable_hpp__
 
-#include <functional>
+#include <concepts>
+#include "agile_vision/basic/basic_typedef.h"
 
 namespace agv {
 
-    template <class T>
-    struct DefaultCreator 
+    template <typename T, typename B, typename CB>
+    concept IsSerializable = requires(T t1, const T t2, CB cb, size_t s)
     {
-        static T Create()
-        {
-            return T();
-        }
+        {t2.serializeToBytes()}->std::same_as<ByteBuffer>;
+        {t1.loadBytes(cb, s)}->std::same_as<size_t>;
     };
 
-    template <class T>
-    struct DefaultCreator<T*>
+    template <typename T, typename B, typename CB>
+    concept VecMemberSerializable = IsSerializable<T, B, CB> && requires(T t1, T t2)
     {
-        static T Create()
-        {
-            using object_type = std::remove_pointer_t<T>;
-            return new object_type();
-        }
+        {t1 = std::move(t2)};
     };
 
 }

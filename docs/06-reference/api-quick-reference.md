@@ -63,17 +63,32 @@
 | `AGV_LOG_*` 宏 / `GetLogger()` | `basic/log_service.h` | 统一日志门面 |
 | `DynamicLibraryLoader` | `system/dynamic_library_loader.h` | 跨平台动态库加载 |
 
-## 序列化代理（`namespace agv`，geometry）
+## 绘制图元与序列化代理（`namespace agv`，graphics）
+
+### 绘制图元
+
+| 类型 | 头文件 | 用途 |
+| --- | --- | --- |
+| `Point2D<T>` / `Point3D<T>` | `graphics/graphics_typedef.h` | 点 + 向量运算 |
+| `Line<PointType>` | `graphics/line.hpp` | 线段 |
+| `Rect<T>` | `graphics/rect.hpp` | 旋转矩形 |
+| `Circle<T>` | `graphics/circle.hpp` | 圆 |
+| `PointSet<PointType>` | `graphics/point_set.hpp` | 点集/多边形顶点 |
+| `Text` | `graphics/text.h` | 文本图元 |
+| `Roi<T>` | `graphics/roi.hpp` | 矩形/多边形区域 |
+| `Color` | `graphics/color.h` | RGBA 颜色 |
+
+### 序列化代理
 
 | 类型 | 头文件 | 用途 |
 | --- | --- | --- |
 | `StringProxy` | `basic/string_proxy.h` | `[len][utf8]` |
-| `ArrayX<T,N>` | `geometry/array_x.hpp` | 定长数组 memcpy |
-| `VecProxy<E,Ref>` | `geometry/vec_proxy.hpp` | `[count][元素流]` |
-| `DictProxy<K,V,Ref>` | `geometry/dict_proxy.hpp` | map 序列化 |
-| `ProxyCombine<A,B,Ref>` | `geometry/proxy_combine.hpp` | 顺序拼接 |
-| `ElementProxy<T,Ref>` | `geometry/element_proxy.hpp` | 标量包装 |
-| `DefaultCreator<T>` | `geometry/default_creator.hpp` | 反序列化元素创建 |
+| `ArrayX<T,N>` | `graphics/array_x.hpp` | 定长数组 |
+| `VecProxy<E,Ref>` | `graphics/vec_proxy.hpp` | `[count][元素流]` |
+| `DictProxy<K,V,Ref>` | `graphics/dict_proxy.hpp` | map 序列化 |
+| `ProxyCombine<A,B,Ref>` | `graphics/proxy_combine.hpp` | 顺序拼接 |
+| `ElementProxy<T,Ref>` | `graphics/element_proxy.hpp` | 标量包装 |
+| `DefaultCreator<T>` | `graphics/default_creator.hpp` | 反序列化元素创建 |
 
 ## 常用模式片段
 

@@ -1,9 +1,9 @@
- /*
+/* 
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: rect.hpp  
- *  Copyright (c) 2023-2023 scofieldzhu
+ *  File: rect.hpp
+ *  Copyright (c) 2024-2024 scofieldzhu
  *  
  *  MIT License
  *  
@@ -25,10 +25,13 @@
  *  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *  SOFTWARE.
  */
-#ifndef __agile_vision_geometry_rect_h__
-#define __agile_vision_geometry_rect_h__
 
-#include "agile_vision/geometry/array_x.hpp"
+#ifndef __agile_vision_graphics_rect_hpp__
+#define __agile_vision_graphics_rect_hpp__
+
+#include <cmath>
+#include <type_traits>
+#include "agile_vision/graphics/graphics_typedef.h"
 #include "agile_vision/basic/portable_stream.h"
 
 namespace agv {
@@ -37,21 +40,26 @@ namespace agv {
     class Rect
     {
     public:
-        using value_type = std::enable_if_t<std::is_same_v<T, int> || std::is_same_v<T, float>, T>;
-        using point_type = ArrayX<value_type, 2>;
-        using size_type = ArrayX<value_type, 2>;
-        // 原生字段占位字节数（不含帧头），仅用于说明内存布局，不参与解析。
-        static constexpr size_t kByteSize = point_type::kByteSize + size_type::kByteSize + kFloatSize;
+        static_assert(std::is_same_v<T, int> || std::is_same_v<T, float>, "T must be int or float!");
+        using value_type = T;
+        using point_type = Point2D<value_type>;
+        using size_type = Point2D<value_type>;
+
+        void writeTo(detail::ByteWriter& writer)const
+        {
+            const auto start = writer.beginFrame(detail::kRectMagic);
+            lt_.writeTo(writer);
+            size_.writeTo(writer);
+            detail::WriteScalar(writer.buffer(), angle_);
+            writer.endFrame(start);
+        }
 
         ByteBuffer serializeToBytes()const
         {
-            ByteBuffer payload;
-            detail::AppendBytes(payload, lt_.serializeToBytes());
-            detail::AppendBytes(payload, size_.serializeToBytes());
-            detail::WriteScalar(payload, angle_);
-            ByteBuffer framed;
-            detail::WriteFramedBytes(framed, detail::kRectMagic, payload);
-            return framed;
+            ByteBuffer out;
+            detail::ByteWriter writer(out);
+            writeTo(writer);
+            return out;
         }
 
         size_t loadBytes(ConsBytePtr buffer, size_t size)
@@ -63,8 +71,8 @@ namespace agv {
             }
             ConsBytePtr cur = payload;
             size_t left = payload_size;
-            point_type lt{value_type(0), value_type(0)};
-            size_type sz{value_type(0), value_type(0)};
+            point_type lt;
+            size_type sz;
             auto used = lt.loadBytes(cur, left);
             if(used == 0 || used > left){
                 return 0;
@@ -90,9 +98,27 @@ namespace agv {
         void setLeftTop(const point_type& pt){ lt_ = pt; }
         const point_type& lt()const{ return lt_; }
         void setSize(const size_type& s){ size_ = s; }
-        const auto& size()const{ return size_; }
+        const size_type& size()const{ return size_; }
         void setAngle(float a){ angle_ = a; }
-        auto angle()const{ return angle_; }
+        float angle()const{ return angle_; }
+
+        // 宽高与面积（size 的 x/y）。
+        value_type width()const{ return size_.x; }
+        value_type height()const{ return size_.y; }
+        double area()const{ return static_cast<double>(size_.x) * size_.y; }
+
+        // 点是否落在矩形内：绕左上角反向旋转后做轴对齐判断（angle 按角度制）。
+        bool contains(const point_type& pt)const
+        {
+            const double rad = angle_ * kPi / 180.0;
+            const double dx = static_cast<double>(pt.x) - lt_.x;
+            const double dy = static_cast<double>(pt.y) - lt_.y;
+            const double c = std::cos(rad);
+            const double s = std::sin(rad);
+            const double lx = dx * c + dy * s;
+            const double ly = -dx * s + dy * c;
+            return lx >= 0.0 && lx <= static_cast<double>(size_.x) && ly >= 0.0 && ly <= static_cast<double>(size_.y);
+        }
 
         Rect(const point_type& pt, const size_type& size, float a)
             :lt_(pt),
@@ -106,12 +132,14 @@ namespace agv {
             angle_(a)
         {}
 
+        Rect() = default;
+
     private:
-        point_type lt_{value_type(0), value_type(0)};
-        size_type size_{value_type(0), value_type(0)};
+        point_type lt_{};
+        size_type size_{};
         float angle_ = 0.0f;
     };
 
 }
 
-#endif
+#endif // __agile_vision_graphics_rect_hpp__

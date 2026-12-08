@@ -34,7 +34,7 @@
 #include "tool_factory.h"
 #include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/basic/log_service.h"
-#include "agile_vision/geometry/geometry.h"
+#include "agile_vision/graphics/graphics.h"
 #include <algorithm>
 #include <future>
 #include <ranges>

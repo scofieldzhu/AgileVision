@@ -27,8 +27,8 @@
  */
 
 #include "global_variable.h"
-#include "agile_vision/geometry/element_proxy.hpp"
-#include "agile_vision/geometry/proxy_combine.hpp"
+#include "agile_vision/graphics/element_proxy.hpp"
+#include "agile_vision/graphics/proxy_combine.hpp"
 #include "agile_vision/basic/string_proxy.h"
 #include "agile_vision/basic/portable_stream.h"
 #include <cstring>

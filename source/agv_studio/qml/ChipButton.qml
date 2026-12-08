@@ -7,6 +7,7 @@ Item {
     property string iconName: ""
     property bool active: false
     property bool danger: false
+    property bool bordered: false
     property bool hovered: false
     signal clicked()
 
@@ -17,9 +18,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.rSm
-        color: chip.active ? Theme.bgSelected : (chip.hovered ? Theme.bgHover : "transparent")
-        border.width: chip.active ? 2 : 1
-        border.color: chip.active ? Theme.alpha(Theme.brand, 0.3) : "transparent"
+        color: chip.active ? Theme.bgSelected : (chip.hovered ? Theme.bgHover : (chip.bordered ? Theme.bgSubtle : "transparent"))
+        border.width: chip.active ? 2 : (chip.bordered ? 1 : 0)
+        border.color: chip.active ? Theme.alpha(Theme.brand, 0.3) : (chip.bordered ? Theme.strokeSubtle : "transparent")
         Behavior on color { ColorAnimation { duration: Theme.tFast } }
     }
     Row {

@@ -86,7 +86,7 @@ target_link_libraries(your_target PRIVATE AgileVision::agile_vision.core)
 
 | 模块 | 差异 |
 | --- | --- |
-| basic | `agv_add_module(agile_vision.basic ../system/dynamic_library_loader.cpp)`；在 `if(WIN32)` 中定义 `AGV_{BASIC,GEOMETRY,SYSTEM}_EXPORT`；额外安装 geometry/system 头文件 |
+| basic | `agv_add_module(agile_vision.basic ../system/dynamic_library_loader.cpp)`；在 `if(WIN32)` 中定义 `AGV_{BASIC,GRAPHICS,SYSTEM}_EXPORT`；额外安装 graphics/system 头文件 |
 | core | 标准模块，PUBLIC 链接 basic，定义 `AGV_CORE_EXPORT` |
 | stdtool | 标准模块，PUBLIC 链接 basic + core，定义 `AGV_STDTOOL_EXPORT` |
 | package | 标准模块 + Protobuf 探测，PUBLIC 链接 basic + core，定义 `AGV_PACKAGE_EXPORT` |

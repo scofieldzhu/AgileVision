@@ -27,7 +27,7 @@
  */
 
 #include "data_spec.h"
-#include "agile_vision/geometry/array_x.hpp"
+#include "agile_vision/graphics/array_x.hpp"
 
 namespace agv::core {
 

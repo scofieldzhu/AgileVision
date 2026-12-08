@@ -2,7 +2,7 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: geometry.h  
+ *  File: default_creator.hpp
  *  Copyright (c) 2024-2024 scofieldzhu
  *  
  *  MIT License
@@ -26,20 +26,20 @@
  *  SOFTWARE.
  */
 
-#ifndef __agile_vision_geometry_h__
-#define __agile_vision_geometry_h__
+#ifndef __agile_vision_graphics_default_creator_hpp__
+#define __agile_vision_graphics_default_creator_hpp__
 
-#include "agile_vision/geometry/element_proxy.hpp"
-#include "agile_vision/geometry/array_x.hpp"
-#include "agile_vision/geometry/vec_proxy.hpp"
-#include "agile_vision/geometry/dict_proxy.hpp"
-#include "agile_vision/geometry/proxy_combine.hpp"
-#include "agile_vision/geometry/rect.hpp"
-#include "agile_vision/geometry/circle.hpp"
-#include "agile_vision/geometry/line.hpp"
-#include "agile_vision/geometry/geometry_typedef.h"
-#include "agile_vision/geometry/geometry_export.h"
+namespace agv {
 
-AGV_GEOMETRY_API void test();
+    template <class T>
+    struct DefaultCreator 
+    {
+        static T Create()
+        {
+            return T();
+        }
+    };
+
+}
 
 #endif

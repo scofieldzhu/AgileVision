@@ -29,7 +29,7 @@
 #include "data_buffer.h"
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/basic/portable_stream.h"
-#include "agile_vision/geometry/vec_proxy.hpp"
+#include "agile_vision/graphics/vec_proxy.hpp"
 #include <algorithm>
 #include <cstring>
 

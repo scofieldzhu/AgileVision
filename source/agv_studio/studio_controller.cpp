@@ -27,15 +27,21 @@
  */
 
 #include "studio_controller.h"
+#include "studio_pins.h"
 #include "studio_tool.h"
 #include "agile_vision/core/procedure.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"
+#include "agile_vision/core/tool_linkage.h"
+#include "agile_vision/core/tool_metadata.h"
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QSet>
 #include <QUrl>
 #include <algorithm>
 
@@ -49,6 +55,10 @@ namespace agv::studio {
     {
         constexpr int kMaxWorld = 8192;
 
+        constexpr int kNodeHeaderHeight = 36;
+        constexpr int kNodePinPad = 4;
+        constexpr int kNodePinRowHeight = 18;
+
         QVariantList ToStringList(const std::vector<std::string>& values)
         {
             QVariantList list;
@@ -56,6 +66,32 @@ namespace agv::studio {
                 list.append(QString::fromStdString(value));
             }
             return list;
+        }
+
+        QString PinLabel(const Tool& tool, const QString& key, bool input)
+        {
+            const auto* studio_tool = dynamic_cast<const StudioTool*>(&tool);
+            if(studio_tool != nullptr){
+                const StudioToolPins& pins = PinsFor(studio_tool->kind());
+                const auto& defs = input ? pins.inputs : pins.outputs;
+                for(const auto& def : defs){
+                    if(key == QString::fromUtf8(def.key)){
+                        return QString::fromUtf8(def.label);
+                    }
+                }
+            }
+            const agv::core::PinDirection direction = input ? agv::core::PinDirection::kIn : agv::core::PinDirection::kOut;
+            for(const auto& pin : tool.pinMetadata()){
+                if(pin.direction == direction && key == QString::fromStdString(pin.key)){
+                    return QString::fromStdString(pin.alias);
+                }
+            }
+            return QString();
+        }
+
+        QString EdgeId(const Tool& from, const QString& from_pin, const Tool& to, const QString& to_pin)
+        {
+            return QString::fromStdString(from.iid()) + "." + from_pin + "->" + QString::fromStdString(to.iid()) + "." + to_pin;
         }
     }
 
@@ -107,6 +143,15 @@ namespace agv::studio {
         if(scheme_view_){
             return list;
         }
+        QSet<QString> linked_outputs;
+        for(const auto* tool : document_.tools()){
+            for(const auto& link : tool->collectSinkLinkages()){
+                if(link.source != nullptr){
+                    const QString owner_id = QString::fromStdString(link.source->iid());
+                    linked_outputs.insert(owner_id + "|" + QString::fromStdString(link.source_key));
+                }
+            }
+        }
         for(const auto* tool : document_.tools()){
             const auto* studio_tool = dynamic_cast<const StudioTool*>(tool);
             if(studio_tool == nullptr){
@@ -116,6 +161,29 @@ namespace agv::studio {
             if(schema == nullptr){
                 continue;
             }
+            const auto* const_tool = static_cast<const Tool*>(tool);
+            const StudioToolPins& pin_defs = PinsFor(schema->kind);
+            QVariantList inputs;
+            for(const auto& def : pin_defs.inputs){
+                QVariantMap pin;
+                const QString key = QString::fromUtf8(def.key);
+                pin["key"] = key;
+                pin["name"] = QString::fromUtf8(def.label);
+                pin["type"] = def.type == StudioPinType::kImage ? "image" : "data";
+                const SinkPin* sink = const_tool->getSinkPin(def.key);
+                pin["linked"] = sink != nullptr && sink->source() != nullptr;
+                inputs.append(pin);
+            }
+            QVariantList outputs;
+            for(const auto& def : pin_defs.outputs){
+                QVariantMap pin;
+                const QString key = QString::fromUtf8(def.key);
+                pin["key"] = key;
+                pin["name"] = QString::fromUtf8(def.label);
+                pin["type"] = def.type == StudioPinType::kImage ? "image" : "data";
+                pin["linked"] = linked_outputs.contains(QString::fromStdString(tool->iid()) + "|" + key);
+                outputs.append(pin);
+            }
             QVariantMap node;
             node["id"] = QString::fromStdString(tool->iid());
             node["type"] = QString::fromStdString(schema->type_key);
@@ -123,6 +191,10 @@ namespace agv::studio {
             node["sub"] = QString::fromStdString(tool->name());
             node["x"] = tool->propertyInt("ui.x").value_or(0);
             node["y"] = tool->propertyInt("ui.y").value_or(0);
+            node["inputsJson"] = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(inputs)).toJson(QJsonDocument::Compact));
+            node["outputsJson"] = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(outputs)).toJson(QJsonDocument::Compact));
+            const int pin_rows = std::max(1, std::max(static_cast<int>(inputs.size()), static_cast<int>(outputs.size())));
+            node["height"] = kNodeHeaderHeight + kNodePinPad * 2 + pin_rows * kNodePinRowHeight;
             node["selected"] = QString::fromStdString(tool->iid()) == selected_id_;
             node["error"] = schema->kind == ToolKind::kDefect;
             list.append(node);
@@ -136,24 +208,26 @@ namespace agv::studio {
         if(scheme_view_){
             return list;
         }
-        for(auto* tool : document_.tools()){
-            // 同 document：非 const 的 getSinkPin 是 protected，这里走 const 重载。
-            const auto* const_tool = static_cast<const Tool*>(tool);
-            for(const char* key : {"In", "In2"}){
-                const SinkPin* sink = const_tool->getSinkPin(key);
-                if(sink == nullptr || sink->source() == nullptr){
+        for(const auto* tool : document_.tools()){
+            for(const auto& link : tool->collectSinkLinkages()){
+                if(!link.isValid() || link.source == nullptr){
                     continue;
                 }
-                const SourcePin* source = sink->source();
-                const Tool* owner = source->desc().owner;
-                if(owner == nullptr){
-                    continue;
-                }
+                const Tool& owner = *link.source;
+                const QString from_pin = QString::fromStdString(link.source_key);
+                const QString to_pin = QString::fromStdString(link.sink_key);
+                const QString id = EdgeId(owner, from_pin, *tool, to_pin);
                 QVariantMap edge;
-                edge["from"] = QString::fromStdString(owner->iid());
+                edge["id"] = id;
+                edge["from"] = QString::fromStdString(owner.iid());
                 edge["to"] = QString::fromStdString(tool->iid());
-                const auto* owner_studio = dynamic_cast<const StudioTool*>(owner);
+                edge["fromPin"] = from_pin;
+                edge["toPin"] = to_pin;
+                edge["fromName"] = PinLabel(owner, from_pin, false);
+                edge["toName"] = PinLabel(*tool, to_pin, true);
+                const auto* owner_studio = dynamic_cast<const StudioTool*>(&owner);
                 edge["hot"] = owner_studio != nullptr && owner_studio->kind() == ToolKind::kDefect;
+                edge["selected"] = id == selected_edge_;
                 list.append(edge);
             }
         }
@@ -365,6 +439,11 @@ namespace agv::studio {
             clearSelection();
             return;
         }
+        if(!selected_edge_.isEmpty()){
+            selected_edge_.clear();
+            emit selectedEdgeChanged();
+            emit edgesChanged();
+        }
         if(id == selected_id_){
             if(param_tab_ != 0){
                 param_tab_ = 0;
@@ -382,20 +461,128 @@ namespace agv::studio {
         emit selectedChanged();
         emit paramsChanged();
         emit nodesChanged();
+        emit edgesChanged();
     }
 
     void StudioController::clearSelection()
     {
-        if(selected_id_.isEmpty()){
+        const bool had_edge = !selected_edge_.isEmpty();
+        if(selected_id_.isEmpty() && !had_edge){
             return;
         }
         selected_id_.clear();
+        selected_edge_.clear();
         param_tab_ = 0;
+        if(had_edge){
+            emit selectedEdgeChanged();
+        }
         emit selectedChanged();
         emit paramsChanged();
         emit nodesChanged();
+        emit edgesChanged();
         emit tabChanged();
         emit flowMetaChanged();
+    }
+
+    void StudioController::selectEdge(const QString& id)
+    {
+        if(scheme_view_ || id.isEmpty()){
+            return;
+        }
+        bool found = false;
+        for(const auto& edge : edges()){
+            if(edge.toMap().value("id").toString() == id){
+                found = true;
+                break;
+            }
+        }
+        if(!found){
+            return;
+        }
+        if(selected_id_.isEmpty() && selected_edge_ == id){
+            return;
+        }
+        selected_id_.clear();
+        selected_edge_ = id;
+        param_tab_ = 0;
+        emit selectedEdgeChanged();
+        emit selectedChanged();
+        emit paramsChanged();
+        emit nodesChanged();
+        emit edgesChanged();
+        emit tabChanged();
+        emit flowMetaChanged();
+    }
+
+    void StudioController::deleteSelectedEdge()
+    {
+        if(selected_edge_.isEmpty()){
+            emit toastRequested(QStringLiteral("请先选中一条连线"));
+            return;
+        }
+        QVariantMap target;
+        for(const auto& edge : edges()){
+            if(edge.toMap().value("id").toString() == selected_edge_){
+                target = edge.toMap();
+                break;
+            }
+        }
+        if(target.isEmpty()){
+            selected_edge_.clear();
+            emit selectedEdgeChanged();
+            emit edgesChanged();
+            return;
+        }
+        document_.disconnectPins(target.value("to").toString().toStdString(), target.value("toPin").toString().toStdString());
+        selected_edge_.clear();
+        markDirty();
+        emit selectedEdgeChanged();
+        emitDocumentChanged();
+        emit toastRequested(QStringLiteral("连线已删除"));
+    }
+
+    bool StudioController::connectPins(const QString& fromId, const QString& fromPin,
+        const QString& toId, const QString& toPin)
+    {
+        if(scheme_view_){
+            emit toastRequested(QStringLiteral("请先选择流程"));
+            return false;
+        }
+        if(running_){
+            emit toastRequested(QStringLiteral("运行中不能修改连线"));
+            return false;
+        }
+        if(fromId == toId){
+            emit toastRequested(QStringLiteral("不能连接同一工具的输入与输出"));
+            return false;
+        }
+        bool duplicate = false;
+        bool replaced = false;
+        for(const auto& edge : edges()){
+            const QVariantMap map = edge.toMap();
+            if(map.value("to").toString() != toId || map.value("toPin").toString() != toPin){
+                continue;
+            }
+            if(map.value("from").toString() == fromId && map.value("fromPin").toString() == fromPin){
+                duplicate = true;
+            }else{
+                replaced = true;
+            }
+        }
+        if(duplicate){
+            emit toastRequested(QStringLiteral("该连接已存在"));
+            return false;
+        }
+        if(!document_.connectPins(fromId.toStdString(), fromPin.toStdString(), toId.toStdString(), toPin.toStdString())){
+            emit toastRequested(QStringLiteral("引脚数据类型不兼容，无法连接"));
+            return false;
+        }
+        selected_edge_.clear();
+        markDirty();
+        emit selectedEdgeChanged();
+        emitDocumentChanged();
+        emit toastRequested(replaced ? QStringLiteral("输入引脚已有连接，已自动替换") : QStringLiteral("连接已建立"));
+        return true;
     }
 
     void StudioController::moveNode(const QString& id, int x, int y)
@@ -460,6 +647,7 @@ namespace agv::studio {
         document_.removeTool(selected_id_.toStdString());
         const auto remaining = document_.tools();
         selected_id_ = remaining.empty() ? QString() : QString::fromStdString(remaining.front()->iid());
+        selected_edge_.clear();
         param_tab_ = 0;
         markDirty();
         emitDocumentChanged();
@@ -478,8 +666,8 @@ namespace agv::studio {
         for(size_t i = 0; i < tools.size(); ++i){
             const int column = static_cast<int>(i) % cols;
             const int row = static_cast<int>(i) / cols;
-            tools[i]->setPropertyInt("ui.x", 16 + column * 148);
-            tools[i]->setPropertyInt("ui.y", 16 + row * 90);
+            tools[i]->setPropertyInt("ui.x", 16 + column * (132 + 44));
+            tools[i]->setPropertyInt("ui.y", 16 + row * (104 + 32));
         }
         markDirty();
         emit nodesChanged();
@@ -503,6 +691,7 @@ namespace agv::studio {
             scheme_view_ = false;
         }
         selected_id_.clear();
+        selected_edge_.clear();
         param_tab_ = 0;
         if(scheme_view_ && running_){
             tick_timer_.stop();
@@ -530,6 +719,7 @@ namespace agv::studio {
             return;
         }
         selected_id_.clear();
+        selected_edge_.clear();
         param_tab_ = 0;
         markDirty();
         emitDocumentChanged();
@@ -552,6 +742,7 @@ namespace agv::studio {
             return;
         }
         selected_id_.clear();
+        selected_edge_.clear();
         param_tab_ = 0;
         markDirty();
         emitDocumentChanged();
@@ -661,7 +852,7 @@ namespace agv::studio {
 
     void StudioController::setParamTab(int tab)
     {
-        const int clamped = std::clamp(tab, 0, 2);
+        const int clamped = std::clamp(tab, 0, 3);
         if(clamped == param_tab_){
             return;
         }
@@ -826,6 +1017,7 @@ namespace agv::studio {
         scheme_view_ = false;
         document_.buildBlankProject();
         selected_id_.clear();
+        selected_edge_.clear();
         param_tab_ = 0;
         project_name_ = QStringLiteral("未命名方案");
         project_path_.clear();
@@ -912,6 +1104,7 @@ namespace agv::studio {
         }
         scheme_view_ = false;
         selected_id_.clear();
+        selected_edge_.clear();
         param_tab_ = 0;
         project_path_ = path;
         project_name_ = QFileInfo(path).completeBaseName();
@@ -928,6 +1121,7 @@ namespace agv::studio {
     {
         emit nodesChanged();
         emit edgesChanged();
+        emit selectedEdgeChanged();
         emit selectedChanged();
         emit paramsChanged();
         emit flowsChanged();

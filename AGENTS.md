@@ -18,7 +18,7 @@
 | 包管理 | vcpkg，根目录 `E:/Code/vcpkg`，triplet `x64-windows` |
 | 日志 | spdlog，统一经 `source/agile_vision/basic/log_service.h` 的 `AGV_LOG_TRACE/DEBUG/INFO/WARN/ERROR/CRITICAL` 宏使用 |
 | Qt | 6.8.3（`D:/Qt68/6.8.3/msvc2022_64`）；`source/agv_studio` 的 AGV Studio 使用 Qt Quick/QML，框架模块本身不依赖 Qt |
-| 序列化 | 自研二进制协议（geometry Proxy 系列，默认）；Protobuf 契约已定义但代码未接入构建 |
+| 序列化 | 自研二进制协议（graphics Proxy 系列，默认）；Protobuf 契约已定义但代码未接入构建 |
 | 产物形态 | 各模块 SHARED 库（DLL），Debug 加 `_d` 后缀；`agv_demo` / `agv_smoke_test` 为可执行程序 |
 | 外部依赖 | 已完全移除 Ratel，源码按模块并入本仓库，命名空间统一为 `agv`，导出宏统一为 `AGV_*_API` |
 
@@ -44,7 +44,7 @@
 | 模块目录 | 职责 | 构建目标 | 命名空间 | 导出宏 |
 | --- | --- | --- | --- | --- |
 | `basic/` | 基础类型、日志、平台宏、时间、并发、有向图、字符串 | `agile_vision.basic`（SHARED） | `agv` | `AGV_BASIC_API` |
-| `geometry/` | 自研二进制序列化代理框架 + 几何类型（纯头文件） | 无独立目标，头文件随 basic 安装 | `agv` | `AGV_GEOMETRY_API`（在 basic 目标中定义导出） |
+| `graphics/` | 自研二进制序列化代理框架 + 几何类型（纯头文件） | 无独立目标，头文件随 basic 安装 | `agv` | `AGV_GRAPHICS_API`（在 basic 目标中定义导出） |
 | `system/` | 跨平台动态库加载 | 无独立目标，`dynamic_library_loader.cpp` 编入 basic | `agv`（`DLL_HANDLE` 在全局） | `AGV_SYSTEM_API` |
 | `core/` | 领域对象与执行引擎（框架核心） | `agile_vision.core`（SHARED，PUBLIC 依赖 basic） | `agv::core` | `AGV_CORE_API` |
 | `stdtool/` | 标准工具集（部分实现，部分占位） | `agile_vision.stdtool`（SHARED，依赖 basic + core） | `agv::stdtool` | `AGV_STDTOOL_API` |
@@ -82,7 +82,7 @@ Solution（方案）
 
 ### 4.2 命名空间与导出
 
-- `agv` 根：basic/geometry/system 全部类型（`ByteBuffer`/`String`/`Time`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE`。
+- `agv` 根：basic/graphics/system 全部类型（`ByteBuffer`/`String`/`Time`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE`。
 - `agv::core`：公共类型 `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`（见 `core/core_typedef.h`）与 `Solution`、`Procedure`、`Process`、`Tool`、`SinkPin`/`SourcePin`（互不继承）、`PinDesc`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`Engine` 等。**`PinKey` 在 `agv::core`，不在 `agv` 根**。
 - `agv::stdtool`：`StringProcessTool`、`WaitProcessTool` 等标准工具。
 - 导出宏层级：`cross_platform.h`（平台宏）→ `export_macro.h`（`AGV_WIN_DLL_*` 基础宏）→ 各 `*_export.h`（`AGV_*_API`），全部 `AGV_` 前缀。
@@ -185,7 +185,7 @@ python tools/style_check.py source/agile_vision
 | --- | --- |
 | 头文件写 `using namespace` | 规范禁止，检查器拦截；改显式限定 |
 | 把 `PinKey` 当成 `agv` 根类型 | 它在 `agv::core`（`core/core_typedef.h`） |
-| 导出宏与命名空间错配 | core 的业务类与公共类型都在 `agv::core`；仅 basic/geometry/system 类型在 `agv` 根；模板特化放在模板所在空间 |
+| 导出宏与命名空间错配 | core 的业务类与公共类型都在 `agv::core`；仅 basic/graphics/system 类型在 `agv` 根；模板特化放在模板所在空间 |
 | 直接调用 `spdlog::xxx` | 用 `AGV_LOG_*` 宏（级别配置例外） |
 | 多配置用 `CMAKE_BUILD_TYPE` | 用 `$<CONFIG>` 生成器表达式 |
 | vcpkg spdlog 与 `SPDLOG_USE_STD_FORMAT` 混用 | 会 LNK2001；vcpkg spdlog 用 fmt 后端，勿自定义该宏 |

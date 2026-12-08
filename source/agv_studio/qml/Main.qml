@@ -22,6 +22,10 @@ Window {
     property var dragTool: ({})
     property point dragPos: Qt.point(0, 0)
     property bool toolDragging: false
+    readonly property bool textEditing: {
+        var item = window.activeFocusItem
+        return item !== null && String(item).indexOf("Text") >= 0
+    }
     property real verdictWidth: verdictCollapsed ? 38 : 260
     Behavior on verdictWidth { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
@@ -52,12 +56,18 @@ Window {
     }
 
     function toggleFullscreen(name) {
+        if(name === "image"){
+            studio.setParamTab(3)
+            name = "imageTab"
+        }
         if(fullPanel === name){
             exitFullscreen()
             return
         }
+        if(name === "imageTab" && (!studio.selectedTool.valid || studio.paramTab !== 3))
+            return
         exitFullscreen()
-        var target = name === "canvas" ? flow : imageDock
+        var target = name === "canvas" ? flow : (name === "imageTab" ? props.imageTab : imageDock)
         target.fullscreen = true
         target.parent = fullLayer
         fullPanel = name
@@ -67,8 +77,8 @@ Window {
         if(fullPanel === "")
             return
         var name = fullPanel
-        var target = name === "canvas" ? flow : imageDock
-        var host = name === "canvas" ? flowHost : imageHost
+        var target = name === "canvas" ? flow : (name === "imageTab" ? props.imageTab : imageDock)
+        var host = name === "canvas" ? flowHost : (name === "imageTab" ? props.imageHost : imageHost)
         target.fullscreen = false
         target.parent = host
         fullPanel = ""
@@ -125,7 +135,7 @@ Window {
             anchors.top: appBar.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: dockRow.top
+            anchors.bottom: statusBar.top
             anchors.bottomMargin: 4
             spacing: 8
 
@@ -187,6 +197,11 @@ Window {
                 collapsedWidth: 38
                 collapsed: window.propsCollapsed
                 onCollapseClicked: window.propsCollapsed = !window.propsCollapsed
+                onImageFullscreenRequested: window.toggleFullscreen("imageTab")
+                onImageExitRequested: {
+                    if(window.fullPanel === "imageTab")
+                        window.exitFullscreen()
+                }
             }
         }
 
@@ -195,7 +210,8 @@ Window {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: statusBar.top
-            height: 318
+            height: 0
+            visible: false
             spacing: 8
 
             Item {
@@ -314,6 +330,16 @@ Window {
     Shortcut { sequence: "Ctrl+S"; onActivated: window.saveProjectAction() }
     Shortcut { sequence: "Ctrl+Shift+S"; onActivated: saveDialog.open() }
     Shortcut { sequence: "Ctrl+W"; onActivated: window.close() }
+    Shortcut {
+        sequence: "Delete"
+        enabled: studio.selectedEdge !== "" && !window.textEditing
+        onActivated: studio.deleteSelectedEdge()
+    }
+    Shortcut {
+        sequence: "Backspace"
+        enabled: studio.selectedEdge !== "" && !window.textEditing
+        onActivated: studio.deleteSelectedEdge()
+    }
     Shortcut {
         sequence: "Escape"
         onActivated: {

@@ -99,8 +99,15 @@ QtObject {
     // 画布尺寸与节点尺寸：与设计稿保持同一坐标系，保证默认 6 节点布局一致。
     readonly property int canvasWidth: 760
     readonly property int canvasHeight: 340
-    readonly property int nodeWidth: 104
-    readonly property int nodeHeight: 58
+    readonly property int nodeWidth: 132
+    readonly property int nodeHeaderHeight: 36
+    readonly property int nodePinPad: 4
+    readonly property int nodePinRowHeight: 18
+    readonly property int nodeHeight: 62
+
+    function pinNodeHeight(rowCount) {
+        return nodeHeaderHeight + nodePinPad * 2 + Math.max(1, rowCount) * nodePinRowHeight
+    }
 
     function typeColor(type) {
         switch(type){

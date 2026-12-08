@@ -2,7 +2,7 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: circle.hpp  
+ *  File: circle.hpp
  *  Copyright (c) 2024-2024 scofieldzhu
  *  
  *  MIT License
@@ -25,12 +25,15 @@
  *  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *  SOFTWARE.
  */
-#ifndef __agile_vision_geometry_circle_h__
-#define __agile_vision_geometry_circle_h__
 
-#include "agile_vision/geometry/array_x.hpp"
-#include "agile_vision/geometry/element_proxy.hpp"
-#include "agile_vision/geometry/proxy_combine.hpp"
+#ifndef __agile_vision_graphics_circle_hpp__
+#define __agile_vision_graphics_circle_hpp__
+
+#include <cmath>
+#include <type_traits>
+#include "agile_vision/graphics/graphics_typedef.h"
+#include "agile_vision/graphics/element_proxy.hpp"
+#include "agile_vision/graphics/proxy_combine.hpp"
 
 namespace agv {
 
@@ -38,14 +41,23 @@ namespace agv {
     class Circle final
     {
     public:
-        using value_type = std::enable_if_t<std::is_same_v<T, int> || std::is_same_v<T, float>, T>;
-        using point_type = ArrayX<value_type, 2>;
-        using float_proxy = ElementProxy<float, false>;
+        static_assert(std::is_same_v<T, int> || std::is_same_v<T, float>, "T must be int or float!");
+        using value_type = T;
+        using point_type = Point2D<value_type>;
+        using float_proxy = ElementProxy<float>;
+
+        void writeTo(detail::ByteWriter& writer)const
+        {
+            float_proxy fp(radius_);
+            ProxyCombine<point_type, float_proxy>::writeTo(writer, center_, fp);
+        }
 
         ByteBuffer serializeToBytes()const
         {
-            float_proxy fp(radius_);
-            return ProxyCombine<point_type, float_proxy>::SerializeToBytes(center_, fp);
+            ByteBuffer out;
+            detail::ByteWriter writer(out);
+            writeTo(writer);
+            return out;
         }
 
         size_t loadBytes(ConsBytePtr buffer, size_t size)
@@ -55,7 +67,7 @@ namespace agv {
             }
             point_type center;
             float_proxy fp(0.0f);
-            auto consumed = ProxyCombine<point_type, float_proxy>::LoadBytes(center, fp, buffer, size);
+            auto consumed = ProxyCombine<point_type, float_proxy>::loadBytes(buffer, size, center, fp);
             if(consumed == 0){
                 return 0;
             }
@@ -68,18 +80,24 @@ namespace agv {
         void setCenter(const point_type& pt){ center_ = pt; }
         const point_type& center()const{ return center_; }
         void setRadius(float r){ radius_ = r; }
-        auto radius()const{ return radius_; }
+        float radius()const{ return radius_; }
+
+        double area()const{ return kPi * radius_ * radius_; }
+        double circumference()const{ return 2.0 * kPi * radius_; }
+        bool contains(const point_type& pt)const{ return center_.distance(pt) <= radius_; }
 
         Circle(const point_type& pt, float r)
             :center_(pt),
             radius_(r)
         {}
 
+        Circle() = default;
+
     private:
-        point_type center_{value_type(0), value_type(0)};
+        point_type center_{};
         float radius_ = 0.0f;
     };
 
 }
 
-#endif
+#endif // __agile_vision_graphics_circle_hpp__

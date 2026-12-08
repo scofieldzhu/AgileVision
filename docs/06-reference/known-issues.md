@@ -106,4 +106,4 @@
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。
 2. **中**：补齐 stdtool 占位工具。P1 三项与 P2 的拓扑序列化、插件 ABI 元数据、子过程树帧、底层字节流端序/魔数约束均已落地。
-3. **低**：收敛 `_AUTO_FUNC_TRACK_` 调试宏；`DirectedGraph::existArc` 对 key 类型 `empty()` 的依赖改为模板约束；为几何类型与并发路径补充更多单元测试；对外分发前确认内嵌源码授权条款。
+3. **低**：收敛 `_AUTO_FUNC_TRACK_` 调试宏；`DirectedGraph::existArc` 对 key 类型 `empty()` 的依赖改为模板约束；为绘制图元与并发路径补充更多单元测试；对外分发前确认内嵌源码授权条款。

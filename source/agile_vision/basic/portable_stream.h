@@ -49,6 +49,9 @@ namespace agv::detail {
     constexpr uint32_t kRectMagic = 0x54434552;            // "RECT"
     constexpr uint32_t kDataBufferMagic = 0x42544144;      // "DATB"
     constexpr uint32_t kGlobalVariableMagic = 0x56424C47;  // "GLBV"
+    constexpr uint32_t kColorMagic = 0x524C4F43;           // "COLR"
+    constexpr uint32_t kTextMagic = 0x54584554;            // "TEXT"
+    constexpr uint32_t kRoiMagic = 0x4D494F52;             // "ROIM"
 
     inline void WriteU8(ByteBuffer& out, uint8_t v)
     {
@@ -267,6 +270,38 @@ namespace agv::detail {
         payload_size = length;
         return true;
     }
+
+    // 单缓冲写入器：直接追加到目标 ByteBuffer；帧头先写占位长度，写完 payload 再回填。
+    class ByteWriter
+    {
+    public:
+        explicit ByteWriter(ByteBuffer& out)
+            :out_(out)
+        {}
+
+        size_t size()const{ return out_.size(); }
+        ByteBuffer& buffer(){ return out_; }
+
+        size_t beginFrame(uint32_t magic)
+        {
+            const size_t start = out_.size();
+            WriteU32(out_, magic);
+            WriteU32(out_, kPortableStreamVersion);
+            WriteU32(out_, 0);
+            return start;
+        }
+
+        void endFrame(size_t start)
+        {
+            const auto payload_size = static_cast<uint32_t>(out_.size() - start - kPortableHeaderSize);
+            for(size_t i = 0; i < 4; ++i){
+                out_[start + 8 + i] = static_cast<Byte>((payload_size >> (8 * i)) & 0xFFu);
+            }
+        }
+
+    private:
+        ByteBuffer& out_;
+    };
 
 }
 

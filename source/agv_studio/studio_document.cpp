@@ -67,31 +67,57 @@ namespace agv::studio {
             int y;
         };
 
-        const SeedNode kConnectorNodes[] = {
-            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 110},
-            {ToolKind::kLocate, "n2", "LOCATE_01", 158, 110},
-            {ToolKind::kMeasure, "n3", "MEASURE_01", 302, 38},
-            {ToolKind::kDefect, "n4", "DEFECT_01", 302, 176},
-            {ToolKind::kLogic, "n5", "LOGIC_01", 448, 110},
-            {ToolKind::kOutput, "n6", "OUTPUT_01", 596, 110},
+        struct SeedLink
+        {
+            int from;
+            const char* from_pin;
+            int to;
+            const char* to_pin;
         };
-        const int kConnectorLinks[][2] = {{0, 1}, {1, 2}, {1, 3}, {2, 4}, {3, 4}, {4, 5}};
+
+        const SeedNode kConnectorNodes[] = {
+            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 112},
+            {ToolKind::kLocate, "n2", "LOCATE_01", 190, 36},
+            {ToolKind::kMeasure, "n3", "MEASURE_01", 190, 136},
+            {ToolKind::kDefect, "n4", "DEFECT_01", 190, 236},
+            {ToolKind::kLogic, "n5", "LOGIC_01", 380, 100},
+            {ToolKind::kOutput, "n6", "OUTPUT_01", 578, 112},
+        };
+        const SeedLink kConnectorLinks[] = {
+            {0, "out", 1, "img"},
+            {0, "out", 2, "img"},
+            {0, "out", 3, "img"},
+            {1, "out", 4, "a"},
+            {2, "out", 4, "b"},
+            {3, "out", 4, "c"},
+            {4, "out", 5, "trig"},
+        };
 
         const SeedNode kAppearanceNodes[] = {
-            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 110},
-            {ToolKind::kLocate, "n2", "LOCATE_01", 158, 110},
-            {ToolKind::kDefect, "n3", "DEFECT_01", 302, 110},
-            {ToolKind::kOutput, "n4", "OUTPUT_01", 448, 110},
+            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 112},
+            {ToolKind::kLocate, "n2", "LOCATE_01", 190, 112},
+            {ToolKind::kDefect, "n3", "DEFECT_01", 364, 112},
+            {ToolKind::kOutput, "n4", "OUTPUT_01", 538, 112},
         };
-        const int kAppearanceLinks[][2] = {{0, 1}, {1, 2}, {2, 3}};
+        const SeedLink kAppearanceLinks[] = {
+            {0, "out", 1, "img"},
+            {0, "out", 2, "img"},
+            {1, "out", 3, "trig"},
+            {2, "out", 3, "data"},
+        };
 
         const SeedNode kDimensionNodes[] = {
-            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 110},
-            {ToolKind::kLocate, "n2", "LOCATE_01", 158, 110},
-            {ToolKind::kMeasure, "n3", "MEASURE_01", 302, 110},
-            {ToolKind::kOutput, "n4", "OUTPUT_01", 448, 110},
+            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 112},
+            {ToolKind::kLocate, "n2", "LOCATE_01", 190, 112},
+            {ToolKind::kMeasure, "n3", "MEASURE_01", 364, 112},
+            {ToolKind::kOutput, "n4", "OUTPUT_01", 538, 112},
         };
-        const int kDimensionLinks[][2] = {{0, 1}, {1, 2}, {2, 3}};
+        const SeedLink kDimensionLinks[] = {
+            {0, "out", 1, "img"},
+            {0, "out", 2, "img"},
+            {1, "out", 3, "trig"},
+            {2, "out", 3, "data"},
+        };
 
         int ClampInt(int value, int low, int high)
         {
@@ -236,9 +262,9 @@ namespace agv::studio {
                 }
             }
         };
-        auto link_flow = [this](const int (*links)[2], size_t count){
+        auto link_flow = [this](const SeedLink* links, size_t count){
             for(size_t i = 0; i < count; ++i){
-                connectByIndex(links[i][0], links[i][1]);
+                connectByIndexPins(links[i].from, links[i].from_pin, links[i].to, links[i].to_pin);
             }
         };
 
@@ -348,7 +374,7 @@ namespace agv::studio {
         }
         const ToolSchema* capture = FindSchema(ToolKind::kCapture);
         if(capture != nullptr){
-            addTool(*capture, 16, 110);
+            addTool(*capture, 16, 112);
         }
         return current_flow_;
     }
@@ -393,13 +419,7 @@ namespace agv::studio {
         }
         int count = 0;
         for(auto it = root->begin(); it != root->end(); ++it){
-            const agv::core::Tool* tool = it->get();
-            for(const char* key : {"In", "In2"}){
-                const agv::core::SinkPin* sink = tool->getSinkPin(key);
-                if(sink != nullptr && sink->source() != nullptr){
-                    ++count;
-                }
-            }
+            count += static_cast<int>(it->get()->collectSinkLinkages().size());
         }
         return count;
     }
@@ -568,21 +588,55 @@ namespace agv::studio {
         if(source_tool == nullptr || sink_tool == nullptr || source_tool == sink_tool){
             return false;
         }
+        std::string source_key;
+        for(const auto& pin : source_tool->pinMetadata()){
+            if(pin.direction == agv::core::PinDirection::kOut && pin.key != agv::core::Tool::kStatusPinKey){
+                source_key = pin.key;
+                break;
+            }
+        }
+        std::string sink_key;
+        for(const auto& pin : sink_tool->pinMetadata()){
+            if(pin.direction == agv::core::PinDirection::kIn && !pin.deprecated){
+                sink_key = pin.key;
+                break;
+            }
+        }
+        if(source_key.empty() || sink_key.empty()){
+            return false;
+        }
+        return connectPins(from_id, source_key, to_id, sink_key);
+    }
+
+    bool StudioDocument::connectPins(const std::string& from_id, const std::string& from_pin,
+        const std::string& to_id, const std::string& to_pin)
+    {
+        agv::core::Tool* source_tool = findTool(from_id);
+        agv::core::Tool* sink_tool = findTool(to_id);
+        if(source_tool == nullptr || sink_tool == nullptr || source_tool == sink_tool){
+            return false;
+        }
         // 引脚访问走 const 重载：非 const 重载是 protected，只供 Tool 子类使用。
         const auto* const_source = static_cast<const agv::core::Tool*>(source_tool);
-        const agv::core::SourcePin* output = const_source->getSourcePin("Out");
+        const agv::core::SourcePin* output = const_source->getSourcePin(from_pin);
         if(output == nullptr){
             return false;
         }
         const auto* const_sink = static_cast<const agv::core::Tool*>(sink_tool);
-        for(const char* key : {"In", "In2"}){
-            const agv::core::SinkPin* sink = const_sink->getSinkPin(key);
-            if(sink != nullptr && sink->source() == nullptr){
-                // 框架公开的 connect 需要可变源引脚；源工具生命周期由 Process 保证，与 TopologyCodec 同法。
-                return sink_tool->connect(key, const_cast<agv::core::SourcePin*>(output));
-            }
+        const agv::core::SinkPin* sink = const_sink->getSinkPin(to_pin);
+        if(sink == nullptr){
+            return false;
         }
-        return false;
+        // 框架公开的 connect 需要可变源引脚；源工具生命周期由 Process 保证，与 TopologyCodec 同法。
+        return sink_tool->connect(to_pin, const_cast<agv::core::SourcePin*>(output));
+    }
+
+    void StudioDocument::disconnectPins(const std::string& to_id, const std::string& to_pin)
+    {
+        agv::core::Tool* sink_tool = findTool(to_id);
+        if(sink_tool != nullptr){
+            sink_tool->connect(to_pin, nullptr);
+        }
     }
 
     void StudioDocument::disconnectTools(const std::string& from_id, const std::string& to_id)
@@ -592,22 +646,20 @@ namespace agv::studio {
         if(source_tool == nullptr || sink_tool == nullptr){
             return;
         }
-        const auto* const_sink = static_cast<const agv::core::Tool*>(sink_tool);
-        for(const char* key : {"In", "In2"}){
-            const agv::core::SinkPin* sink = const_sink->getSinkPin(key);
-            if(sink != nullptr && sink->source() != nullptr && sink->source()->desc().owner == source_tool){
-                sink_tool->connect(key, nullptr);
+        for(const auto& link : sink_tool->collectSinkLinkages()){
+            if(link.source == source_tool){
+                sink_tool->connect(link.sink_key, nullptr);
             }
         }
     }
 
-    void StudioDocument::connectByIndex(int from_index, int to_index)
+    void StudioDocument::connectByIndexPins(int from_index, const std::string& from_pin, int to_index, const std::string& to_pin)
     {
         const auto list = tools();
         if(from_index < 0 || to_index < 0 || from_index >= static_cast<int>(list.size()) || to_index >= static_cast<int>(list.size())){
             return;
         }
-        connectTools(list[from_index]->iid(), list[to_index]->iid());
+        connectPins(list[from_index]->iid(), from_pin, list[to_index]->iid(), to_pin);
     }
 
     bool StudioDocument::runFrame()

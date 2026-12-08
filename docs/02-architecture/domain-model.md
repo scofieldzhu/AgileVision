@@ -54,7 +54,7 @@ Solution  ──unique_ptr──> Engine
 | 构造 | `explicit Solution(size_t max_run_thread_number)`，构造时创建 Engine 并设定线程池大小 |
 | 流程管理 | `createProcedure(iid)`（重复 iid 返回 `nullptr` 并告警）、`findProcedure`、`removeProcedure`、`removeAll`、`numberOfProcedures` |
 | 执行 | `run(bool async_run)`：对每个 `activeRun()` 的 Procedure 调用 `run(*engine_, async_run)`，记录返回的工作号 |
-| 持久化 | `serializeToBytes()` / `loadBytes()`，用 `VecProxy<Procedure*, true>` 引用流程列表 |
+| 持久化 | `serializeToBytes()` / `loadBytes()`，经 `TopologyCodec` 编码流程列表（领域对象上的方法为门面） |
 
 ## 3.4 Procedure（流程）
 

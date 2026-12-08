@@ -2,7 +2,7 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: line.hpp  
+ *  File: line.hpp
  *  Copyright (c) 2024-2024 scofieldzhu
  *  
  *  MIT License
@@ -26,21 +26,31 @@
  *  SOFTWARE.
  */
 
-#ifndef __agile_vision_geometry_line_h__
-#define __agile_vision_geometry_line_h__
+#ifndef __agile_vision_graphics_line_hpp__
+#define __agile_vision_graphics_line_hpp__
 
-#include "agile_vision/geometry/point.h"
-#include "agile_vision/geometry/proxy_combine.hpp"
+#include "agile_vision/graphics/point.h"
+#include "agile_vision/graphics/proxy_combine.hpp"
 
 namespace agv {
 
     template <class PointType>
-    class Line 
+    class Line
     {
     public:
+        using point_type = PointType;
+
+        void writeTo(detail::ByteWriter& writer)const
+        {
+            ProxyCombine<point_type, point_type>::writeTo(writer, p1_, p2_);
+        }
+
         ByteBuffer serializeToBytes()const
         {
-            return ProxyCombine<PointType, PointType>::SerializeToBytes(p1_, p2_);
+            ByteBuffer out;
+            detail::ByteWriter writer(out);
+            writeTo(writer);
+            return out;
         }
 
         size_t loadBytes(ConsBytePtr buffer, size_t size)
@@ -48,22 +58,27 @@ namespace agv {
             if(buffer == nullptr){
                 return 0;
             }
-            return ProxyCombine<PointType, PointType>::LoadBytes(p1_, p2_, buffer, size);
+            return ProxyCombine<point_type, point_type>::loadBytes(buffer, size, p1_, p2_);
         }
 
-        void setP1(const PointType& pt){ p1_ = pt; }
-        const auto& p1()const{ return p1_; }
-        void setP2(const PointType& pt){ p2_ = pt; }
-        const auto& p2()const{ return p2_; }
-    
-        Line(const PointType& p1, const PointType& p2)
+        void setP1(const point_type& pt){ p1_ = pt; }
+        const point_type& p1()const{ return p1_; }
+        void setP2(const point_type& pt){ p2_ = pt; }
+        const point_type& p2()const{ return p2_; }
+
+        // 线段长度（两端点欧氏距离）。
+        double length()const{ return p1_.distance(p2_); }
+
+        Line(const point_type& p1, const point_type& p2)
             :p1_(p1),
             p2_(p2)
         {}
 
+        Line() = default;
+
     private:
-        PointType p1_;
-        PointType p2_;
+        point_type p1_{};
+        point_type p2_{};
     };
 
     using Line2 = Line<Point2>;
@@ -73,4 +88,4 @@ namespace agv {
 
 }
 
-#endif
+#endif // __agile_vision_graphics_line_hpp__

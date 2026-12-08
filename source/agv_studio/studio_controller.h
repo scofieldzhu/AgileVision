@@ -55,6 +55,7 @@ namespace agv::studio {
         Q_PROPERTY(QVariantList paramFields READ paramFields NOTIFY paramsChanged)
         Q_PROPERTY(QVariantMap selectedTool READ selectedTool NOTIFY selectedChanged)
         Q_PROPERTY(QString selectedId READ selectedId NOTIFY selectedChanged)
+        Q_PROPERTY(QString selectedEdge READ selectedEdge NOTIFY selectedEdgeChanged)
         Q_PROPERTY(int paramTab READ paramTab NOTIFY tabChanged)
         Q_PROPERTY(QVariantMap frame READ frame NOTIFY frameChanged)
         Q_PROPERTY(QVariantList flows READ flows NOTIFY flowsChanged)
@@ -77,6 +78,7 @@ namespace agv::studio {
         QVariantList paramFields() const;
         QVariantMap selectedTool() const;
         QString selectedId() const{ return selected_id_; }
+        QString selectedEdge() const{ return selected_edge_; }
         int paramTab() const{ return param_tab_; }
         QVariantMap frame() const;
         QVariantList flows() const;
@@ -91,6 +93,10 @@ namespace agv::studio {
         QString projectPath() const{ return project_path_; }
 
         Q_INVOKABLE void selectNode(const QString& id);
+        Q_INVOKABLE void selectEdge(const QString& id);
+        Q_INVOKABLE void deleteSelectedEdge();
+        Q_INVOKABLE bool connectPins(const QString& fromId, const QString& fromPin,
+            const QString& toId, const QString& toPin);
         Q_INVOKABLE void moveNode(const QString& id, int x, int y);
         Q_INVOKABLE void addTool(const QString& type, const QString& title, const QString& prefix, int x, int y);
         Q_INVOKABLE void deleteSelected();
@@ -121,6 +127,7 @@ namespace agv::studio {
         void nodesChanged();
         void edgesChanged();
         void selectedChanged();
+        void selectedEdgeChanged();
         void paramsChanged();
         void tabChanged();
         void frameChanged();
@@ -149,6 +156,7 @@ namespace agv::studio {
         StudioDocument document_;
         bool scheme_view_ = false;
         QString selected_id_;
+        QString selected_edge_;
         int param_tab_ = 0;
         bool running_ = false;
         bool dirty_ = true;

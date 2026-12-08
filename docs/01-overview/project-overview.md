@@ -4,7 +4,7 @@
 
 AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是把视觉算法封装为可动态加载的“工具（Tool）”，通过“引脚（Pin）”连接形成数据流图，由“方案（Solution）→ 流程（Procedure）→ 过程（Process）”三层容器组织，再由线程池引擎统一调度执行。
 
-项目当前已从外部 Ratel 库依赖中完全脱离：原依赖的 basic/geometry/system 源码已按模块并入本仓库，命名空间统一为 `agv`，导出宏统一为 `AGV_*_API`。
+项目当前已从外部 Ratel 库依赖中完全脱离：原依赖的 basic/graphics/system 源码已按模块并入本仓库，命名空间统一为 `agv`，导出宏统一为 `AGV_*_API`。
 
 ## 1.2 技术栈
 
@@ -16,7 +16,7 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | 第三方包管理 | vcpkg（`E:/Code/vcpkg`，triplet `x64-windows`） |
 | 日志 | spdlog（vcpkg 提供，统一经 `basic/log_service.h` 的 `AGV_LOG_*` 宏使用） |
 | Qt | 6.8.3（本机预设仅配置 `CMAKE_PREFIX_PATH`，当前源码未实际引用 Qt） |
-| 序列化 | 自研二进制协议（geometry Proxy 系列）为主；Protobuf 契约已定义、代码未接入构建 |
+| 序列化 | 自研二进制协议（graphics Proxy 系列）为主；Protobuf 契约已定义、代码未接入构建 |
 | 产物形态 | 各模块 SHARED 库（DLL），Debug 版本加 `_d` 后缀；`test` 为可执行演示程序 |
 
 ## 1.3 顶层目录结构
@@ -24,7 +24,7 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | 路径 | 说明 |
 | --- | --- |
 | `source/agile_vision/basic/` | 基础设施：类型、日志、平台宏、时间、并发、有向图、字符串 |
-| `source/agile_vision/geometry/` | 自定义二进制序列化代理框架 + 几何类型（纯头文件） |
+| `source/agile_vision/graphics/` | 绘制图元 + 二进制序列化代理（纯头文件） |
 | `source/agile_vision/system/` | 跨平台动态库加载（实现并入 basic 目标） |
 | `source/agile_vision/core/` | 领域对象与执行引擎（框架核心） |
 | `source/agile_vision/stdtool/` | 标准工具集（部分实现，部分占位） |
@@ -40,7 +40,7 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 
 | CMake 目标 | 类型 | 命名空间 | 导出宏 | 备注 |
 | --- | --- | --- | --- | --- |
-| `agile_vision.basic` | SHARED | `agv` | `AGV_BASIC_API` / `AGV_GEOMETRY_API` / `AGV_SYSTEM_API` | 同时编译 system 的 cpp |
+| `agile_vision.basic` | SHARED | `agv` | `AGV_BASIC_API` / `AGV_GRAPHICS_API` / `AGV_SYSTEM_API` | 同时编译 system 的 cpp |
 | `agile_vision.core` | SHARED | `agv::core` | `AGV_CORE_API` | 依赖 basic |
 | `agile_vision.stdtool` | SHARED | `agv::stdtool` | `AGV_STDTOOL_API` | 依赖 basic + core |
 | `agile_vision.package` | SHARED | `agv` | `AGV_PACKAGE_API` | 依赖 basic + core；实现占位 |

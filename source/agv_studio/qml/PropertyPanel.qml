@@ -7,7 +7,12 @@ PanelFrame {
     readonly property bool schemeMode: studio.currentFlow < 0
     readonly property bool toolMode: !schemeMode && studio.selectedTool.valid
     readonly property bool flowMode: !schemeMode && !toolMode
-    readonly property var tabs: ["基本", "高级", "通信"]
+    readonly property bool imageTool: toolMode && ["capture", "locate", "measure", "defect", "ocr"].indexOf(studio.selectedTool.type) >= 0
+    readonly property var tabs: imageTool ? ["基本", "高级", "通信", "图像"] : ["基本", "高级", "通信"]
+    property alias imageTab: imageTabItem
+    property alias imageHost: imageTabHost
+    signal imageFullscreenRequested()
+    signal imageExitRequested()
 
     title: schemeMode ? "方案 · 属性" : (toolMode ? studio.selectedTool.name + " · 参数" : "流程 · 属性")
     sideText: schemeMode ? "SCHEME" : (toolMode ? studio.selectedTool.sub : studio.flowMeta.id)
@@ -78,7 +83,7 @@ PanelFrame {
         Flickable {
             id: toolBody
             anchors.fill: parent
-            visible: panel.toolMode
+            visible: panel.toolMode && studio.paramTab < 3
             contentWidth: width
             contentHeight: bodyColumn.height + 36
             clip: true
@@ -146,6 +151,20 @@ PanelFrame {
                         onClicked: studio.resetParams()
                     }
                 }
+            }
+        }
+
+        Item {
+            id: imageTabHost
+            anchors.fill: parent
+            visible: panel.toolMode && studio.paramTab === 3
+
+            ToolImageTab {
+                id: imageTabItem
+                anchors.fill: parent
+                visible: panel.toolMode && studio.paramTab === 3
+                onFullscreenRequested: panel.imageFullscreenRequested()
+                onExitFullscreenRequested: panel.imageExitRequested()
             }
         }
 

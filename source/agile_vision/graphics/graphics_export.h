@@ -2,7 +2,7 @@
  *  Ratel is a application framework, which provides some convenient librarys
  *  for for those c++ developers pursuing fast-developement.
  *  
- *  File: geometry_typedef.h  
+ *  File: graphics_export.h  
  *  Copyright (c) 2024-2024 scofieldzhu
  *  
  *  MIT License
@@ -26,20 +26,19 @@
  *  SOFTWARE.
  */
 
-#ifndef __agile_vision_geometry_typedef_h__
-#define __agile_vision_geometry_typedef_h__
+#ifndef __agile_vision_graphics_export_h__
+#define __agile_vision_graphics_export_h__
 
-#include "agile_vision/geometry/array_x.hpp"
-#include "agile_vision/basic/basic_typedef.h"
-#include "agile_vision/geometry/geometry_export.h"
+#include "agile_vision/basic/export_macro.h"
 
-namespace agv {
+#ifdef PLATFORM_WIN
+    #ifdef AGV_GRAPHICS_EXPORT
+        #define AGV_GRAPHICS_API AGV_WIN_DLL_EXPORT
+    #else
+        #define AGV_GRAPHICS_API AGV_WIN_DLL_IMPORT
+    #endif
+#else
+    #define AGV_GRAPHICS_API
+#endif
 
-    using Point2 = ArrayX<int, 2>;
-    using Point2f = ArrayX<float, 2>;
-    using Point3 = ArrayX<int, 3>;
-    using Point3f = ArrayX<float, 3>;
-
-}
-
-#endif // __agile_vision_geometry_typedef_h__
+#endif
