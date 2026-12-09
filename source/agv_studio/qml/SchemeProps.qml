@@ -20,7 +20,7 @@ Flickable {
         Column {
             width: parent.width
             spacing: 4
-            FieldLabel { text: "方案名称" }
+            FieldLabel { text: qsTr("Scheme Name") }
             StyledField {
                 id: nameField
                 width: parent.width
@@ -35,7 +35,7 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "版本号" }
+                FieldLabel { text: qsTr("Version") }
                 StyledField {
                     id: versionField
                     width: parent.width
@@ -46,7 +46,7 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "创建日期" }
+                FieldLabel { text: qsTr("Created Date") }
                 StyledField {
                     id: createdField
                     width: parent.width
@@ -59,7 +59,7 @@ Flickable {
         Column {
             width: parent.width
             spacing: 4
-            FieldLabel { text: "方案描述" }
+            FieldLabel { text: qsTr("Scheme Description") }
             StyledField {
                 id: descField
                 width: parent.width
@@ -68,7 +68,7 @@ Flickable {
             }
         }
 
-        FieldLabel { text: "Modbus TCP 通信" }
+        FieldLabel { text: qsTr("Modbus TCP Communication") }
 
         Row {
             width: parent.width
@@ -76,7 +76,7 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "本机 IP · Client" }
+                FieldLabel { text: qsTr("Local IP · Client") }
                 StyledField {
                     id: pcIpField
                     width: parent.width
@@ -87,7 +87,7 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "PLC IP · Server" }
+                FieldLabel { text: qsTr("PLC IP · Server") }
                 StyledField {
                     id: plcIpField
                     width: parent.width
@@ -103,7 +103,7 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "端口" }
+                FieldLabel { text: qsTr("Port") }
                 StyledField {
                     id: portField
                     width: parent.width
@@ -115,7 +115,7 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "从站地址" }
+                FieldLabel { text: qsTr("Slave ID") }
                 StyledField {
                     id: slaveField
                     width: parent.width
@@ -128,7 +128,7 @@ Flickable {
         Column {
             width: parent.width
             spacing: 4
-            FieldLabel { text: "目标节拍" }
+            FieldLabel { text: qsTr("Target Cycle Time") }
             Row {
                 width: parent.width
                 spacing: 10
@@ -162,7 +162,7 @@ Flickable {
                 anchors.left: autoSaveSwitch.right
                 anchors.leftMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
-                text: "自动保存运行结果"
+                text: qsTr("Auto-save Run Results")
                 color: Theme.fgBase
                 font.family: Theme.fontUi
                 font.pixelSize: Theme.fsSm
@@ -172,18 +172,18 @@ Flickable {
         Column {
             width: parent.width
             spacing: 4
-            FieldLabel { text: "方案统计" }
+            FieldLabel { text: qsTr("Scheme Statistics") }
             Row {
                 width: parent.width
                 spacing: 8
                 StatChip {
                     width: (parent.width - 8) / 2
-                    label: "流程"
+                    label: qsTr("Processes")
                     value: studio.scheme.flowCount
                 }
                 StatChip {
                     width: (parent.width - 8) / 2
-                    label: "工具总数"
+                    label: qsTr("Total Tools")
                     value: studio.scheme.toolCount
                 }
             }
@@ -200,13 +200,13 @@ Flickable {
             width: parent.width
             spacing: 8
             AppButton {
-                text: "应用方案"
+                text: qsTr("Apply Scheme")
                 variant: "primary"
                 width: (parent.width - 8) / 2
                 onClicked: studio.applyScheme()
             }
             AppButton {
-                text: "重置"
+                text: qsTr("Reset")
                 width: (parent.width - 8) / 2
                 onClicked: studio.resetScheme()
             }

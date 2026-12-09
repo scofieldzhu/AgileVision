@@ -16,14 +16,14 @@ Item {
     signal themeToggled()
 
     readonly property var fileItems: [
-        { label: "新建工程", shortcut: "Ctrl+N", action: "new" },
-        { label: "打开工程", shortcut: "Ctrl+O", action: "open" },
+        { label: qsTr("New Project"), shortcut: "Ctrl+N", action: "new" },
+        { label: qsTr("Open Project"), shortcut: "Ctrl+O", action: "open" },
         { separator: true },
-        { label: "保存", shortcut: "Ctrl+S", action: "save" },
-        { label: "另存为", shortcut: "Ctrl+Shift+S", action: "saveas" },
+        { label: qsTr("Save"), shortcut: "Ctrl+S", action: "save" },
+        { label: qsTr("Save As"), shortcut: "Ctrl+Shift+S", action: "saveas" },
         { separator: true },
-        { label: "关闭", shortcut: "Ctrl+W", action: "close" },
-        { label: "退出", shortcut: "Alt+F4", action: "exit" }
+        { label: qsTr("Close"), shortcut: "Ctrl+W", action: "close" },
+        { label: qsTr("Exit"), shortcut: "Alt+F4", action: "exit" }
     ]
 
     function fileAction(action) {
@@ -118,7 +118,7 @@ Item {
             }
             Text {
                 anchors.centerIn: parent
-                text: "文件"
+                text: qsTr("File")
                 color: (fileMouse.containsMouse || fileMenu.opened) ? Theme.fgStrong : Theme.fgMuted
                 font.family: Theme.fontUi
                 font.pixelSize: Theme.fsSm
@@ -201,7 +201,7 @@ Item {
         }
 
         Repeater {
-            model: ["编辑", "视图", "工具", "帮助"]
+            model: [qsTr("Edit"), qsTr("View"), qsTr("Tools"), qsTr("Help")]
             Item {
                 width: 44
                 height: 32
@@ -255,7 +255,7 @@ Item {
             AppButton {
                 id: runButton
                 anchors.centerIn: parent
-                text: studio.running ? "暂停" : "运行"
+                text: studio.running ? qsTr("Pause") : qsTr("Run")
                 iconName: studio.running ? "pause" : "play"
                 variant: studio.running ? "running" : "primary"
                 onClicked: bar.runClicked()
@@ -263,20 +263,20 @@ Item {
         }
 
         AppButton {
-            text: "停止"
+            text: qsTr("Stop")
             iconName: "stop"
             onClicked: bar.stopClicked()
         }
         Rectangle { width: 2; height: 22; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         AppButton {
-            text: "保存"
+            text: qsTr("Save")
             iconName: "save"
             onClicked: bar.saveRequested()
         }
         Rectangle { width: 2; height: 22; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "外观"
+            text: qsTr("Appearance")
             color: Theme.fgMuted
             font.family: Theme.fontMono
             font.pixelSize: Theme.fs2xs

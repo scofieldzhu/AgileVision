@@ -3,8 +3,8 @@ import QtQuick
 // 工具箱：分组工具库 + 搜索 + 拖拽入画布。
 PanelFrame {
     id: panel
-    title: "工具箱"
-    sideText: "拖入画布"
+    title: qsTr("Toolbox")
+    sideText: qsTr("Drag to canvas")
     property string searchText: ""
     property bool dragActive: false
     signal addRequested(string type, string name, string prefix, int x, int y)
@@ -14,14 +14,14 @@ PanelFrame {
     signal toolDragCanceled()
 
     readonly property var fallbackLibrary: [
-        { group: "采集", type: "capture", name: "图像采集", prefix: "CAPTURE" },
-        { group: "定位与匹配", type: "locate", name: "模板匹配", prefix: "LOCATE" },
-        { group: "定位与匹配", type: "locate", name: "特征定位", prefix: "FEATURE" },
-        { group: "检测与测量", type: "measure", name: "尺寸测量", prefix: "MEASURE" },
-        { group: "检测与测量", type: "defect", name: "缺陷检测", prefix: "DEFECT" },
-        { group: "检测与测量", type: "ocr", name: "字符识别", prefix: "OCR" },
-        { group: "逻辑与输出", type: "logic", name: "逻辑判断", prefix: "LOGIC" },
-        { group: "逻辑与输出", type: "output", name: "结果输出", prefix: "OUTPUT" }
+        { group: qsTr("Capture"), type: "capture", name: qsTr("Image Capture"), prefix: "CAPTURE" },
+        { group: qsTr("Locate & Match"), type: "locate", name: qsTr("Template Matching"), prefix: "LOCATE" },
+        { group: qsTr("Locate & Match"), type: "locate", name: qsTr("Feature Locate"), prefix: "FEATURE" },
+        { group: qsTr("Detection & Measurement"), type: "measure", name: qsTr("Dimension Measurement"), prefix: "MEASURE" },
+        { group: qsTr("Detection & Measurement"), type: "defect", name: qsTr("Defect Detection"), prefix: "DEFECT" },
+        { group: qsTr("Detection & Measurement"), type: "ocr", name: qsTr("Character Recognition"), prefix: "OCR" },
+        { group: qsTr("Logic & Output"), type: "logic", name: qsTr("Logic Judgment"), prefix: "LOGIC" },
+        { group: qsTr("Logic & Output"), type: "output", name: qsTr("Result Output"), prefix: "OUTPUT" }
     ]
 
     // 工具箱数据来自 agv_toolbox 的 GUI 插件（tool.json）；插件缺失时回退内置示例。
@@ -69,7 +69,7 @@ PanelFrame {
             width: parent.width - 20
             height: 34
             leftPadding: 30
-            placeholder: "搜索工具"
+            placeholder: qsTr("Search tools")
             onTextEdited: panel.searchText = text
         }
         AgvIcon {
@@ -117,7 +117,7 @@ PanelFrame {
                         height: 28
                         verticalAlignment: Text.AlignBottom
                         leftPadding: 6
-                        text: groupColumn.groupData.title
+                        text: qsTr(groupColumn.groupData.title)
                         color: Theme.fgFaint
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.fs2xs
@@ -165,7 +165,7 @@ PanelFrame {
                                     color: Theme.brand
                                 }
                                 Text {
-                                    text: toolItem.itemData.name
+                                    text: qsTr(toolItem.itemData.name)
                                     color: toolItem.hovered ? Theme.fgStrong : Theme.fgBase
                                     font.family: Theme.fontUi
                                     font.pixelSize: Theme.fsSm
@@ -250,7 +250,7 @@ PanelFrame {
         Text {
             x: 14
             anchors.verticalCenter: parent.verticalCenter
-            text: panel.visibleCount + " 个工具"
+            text: panel.visibleCount + qsTr(" tools")
             color: Theme.fgMuted
             font.family: Theme.fontMono
             font.pixelSize: Theme.fs2xs
@@ -259,7 +259,7 @@ PanelFrame {
             anchors.right: parent.right
             anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
-            text: "拖拽添加"
+            text: qsTr("Drag to add")
             color: Theme.fgMuted
             font.family: Theme.fontMono
             font.pixelSize: Theme.fs2xs

@@ -490,3 +490,87 @@ smoke_test/smoke_test.cpp:66（1）
 
 - 第 10.6 节系统性问题（guard 前缀、MIT 头 `Creator:`、日志上下文、异常与裸 `new/delete` 例外）结论不变。
 - 本轮改动**未提交**。
+
+## 14. 全盘审查：中文字符串规则 + 新增模块（2026-12-09）
+
+### 14.1 背景与规范变化
+
+- §1 / §16 清单更新：UI 可见字符串使用英文源文并经 `tr()` / `qsTr()` 处理，**禁止代码中出现中文字符串**；注释解释性文字可使用中文。
+- 代码库自上次审查新增 `agv_studio`（Qt/QML 工作台）与 `agv_toolbox`（工具插件系统）两大模块；此前门禁仅覆盖 `agile_vision`。
+- 工作树存在用户未提交改动（`studio_toolbox` → `agv_tool_plugin_manager` 重构），本轮全程保留。
+
+### 14.2 检查器扩展与盲区修正
+
+- `style_check.py` 新增 `chinese_string_literals()`：状态机提取字符串字面量中的中文，排除 `//` 与 `/* */` 注释。
+- 新增 `STRING_CHINESE` 规则，C++（源码英文 + `tr()`）与 QML（`qsTr()`）分派处理；`main()` 纳入 `.qml` 文件遍历。
+- **首版状态机两处 bug 已修**：① 字符串闭合判断 `j < size` 写反（应为 `j >= size`），导致一行内第二个及以后的中文字符串漏检（门禁 182 vs 实际 361）；② 逐行调用丢失跨行状态，改为整文件一次性检测后按行号索引。修正后门禁报 **361 处**，与独立扫描完全一致。
+- 教训延续：门禁 0 违规不等于无违规；新增规则必须先用独立扫描交叉验证判定器。
+
+### 14.3 整改清单
+
+| 类别 | 数量 | 处理方式 |
+|---|---:|---|
+| QML UI 文案（14 个 `.qml`） | 约 160 处 | 英文源文 + `qsTr()`；状态比较值（如 `runState === "Stopped"`）只换英文不包裹 |
+| C++ UI 文案（`studio_controller.cpp` / `.h`） | 51 处 | `QStringLiteral("中文")` → `tr("English")`（StudioController 为 QObject） |
+| 持久化数据 / schema / 引脚 / 默认值（5 个 C++ 文件） | 约 150 处 | 只换英文源文，不套 `tr()`（避免 QString 破坏 `std::string` 类型与存盘格式） |
+
+- 共 **293 个唯一字符串 / 361 处 / 19 个文件**；映射逐字校验，0 缺失。
+- `tr()` 迁移曾引入多余右括号（`QStringLiteral(` 删除但闭合 `)` 残留），已按括号配对修复；`.arg()` 链闭合同步校正，最终全库括号平衡。
+- 行宽修复 3 处：`studio_schema.cpp` 超长 `MakeSelect` 按 §8.5 一参一行展开；`PropertyPanel.qml` 三元拆为具名中间量（§8.7 禁止三元断行）；`AgvIcon.qml` 超长 SVG path 拆为两段具名属性（§8.6）。
+
+### 14.4 验证结果
+
+| 项 | 结果 |
+|---|---|
+| 机械门禁（三大模块） | agile_vision / agv_studio / agv_toolbox 均 **0 违规** |
+| 独立中文字符串残留扫描 | **0**（自建状态机，区分注释与字面量） |
+| 状态比较一致性 | `runState` 的 C++ 赋值与 QML 比较均为英文，两端一致 |
+| 跨语言语义 | 引脚英文 key（`"out"`/`"img"` 等）未误改；`%1` 占位符保留；选项值与默认值匹配 |
+| 用户未提交改动 | `agv_tool_plugin_manager` 重构 5 处改动完整保留 |
+| Debug 构建 | **成功**，含 QML qmlcache 编译，0 错误 |
+| 冒烟测试 / ctest | **SMOKE TEST PASSED** / **1/1 Passed** |
+| `git diff --check` | **0**（另清理规范文件 3 处尾随空格） |
+
+### 14.5 遗留说明
+
+- 未生成 `.ts` 翻译文件（按用户选择：源码走 `tr()`/`qsTr()`，暂不建翻译目录）；后续需要多语言时再补 lupdate/lrelease 配置。
+- 第 10.6 节系统性问题结论不变。本轮改动**未提交**。
+
+## 15. 补建 Qt 翻译机制，界面默认中文（2026-12-09）
+
+### 15.1 背景
+
+第 14 节按规范把源码中文字符串改为英文源文 + `tr()`/`qsTr()`，但当时未建翻译文件，导致界面默认显示英文。用户要求补上翻译文件、界面默认显示中文。
+
+### 15.2 翻译机制落地
+
+| 项 | 实现 |
+|---|---|
+| 翻译源文件 | `source/agv_studio/i18n/agv_studio_zh_CN.ts`（300 条译文 × 34 个 context：QML 各文件名 + `StudioController`） |
+| 编译 | CMake `find_package(Qt6 ... LinguistTools)` + `qt_add_translation()` 生成 `.qm`，`qt_add_resources()` 以 `:/i18n` 前缀编入可执行文件（设置 `QT_RESOURCE_ALIAS` 避免绝对路径报错） |
+| 运行时加载 | `main.cpp` 在 `QGuiApplication` 后安装 `QTranslator`，无条件加载中文 `.qm`；自检路径不受影响 |
+| 映射来源 | 从工作树 diff 逐行对齐提取上一轮的「中文原文 → 英文源文」映射（281 条），手工补齐 `Basic/Advanced/Communication`、判定表达式选项、插件工具名与分类、2 处第 14 节遗漏的静态文案 |
+
+### 15.3 界面显示层补齐
+
+持久化数据（schema 标签、工具名、节点名、下拉值）存盘保持英文，仅在显示层接动态 `qsTr()`：
+
+- `ParamFieldView.qml` 字段标签、`StyledCombo.qml` 当前值与选项、`ToolboxPanel.qml` 工具名/分组、`FlowCanvasPanel.qml` 节点名、`PropertyPanel.qml` 与 `ToolImageTab.qml` 标题名。
+- 补 `FlowCanvasPanel.qml` 的 `SCHEME LEVEL · NO FLOW SELECTED`、`SchemeProps.qml` 的 `PLC IP · Server` 两处遗漏静态文案的 `qsTr()`。
+- 下拉选项值（如 `Continuous Run`）与 `FlowMeta.mode` 默认值两端仍为英文，选中后存盘一致，仅显示层翻译为中文。
+
+### 15.4 验证
+
+| 项 | 结果 |
+|---|---|
+| 翻译加载 | 运行日志 `[i18n] zh_CN loaded=1` |
+| 界面截图 | 菜单、工具栏、工具箱工具名/分组、画布节点名、属性字段标签、下拉值全部中文；仅产品名/状态标识/引脚 key 保留英文（预期） |
+| 自检 / 冒烟 / ctest | `--selftest` PASS / SMOKE TEST PASSED / 1/1 Passed |
+| 三大模块门禁 | 均 0 违规 |
+| Debug 构建 / `git diff --check` | 成功 / 0 |
+
+### 15.5 说明
+
+- `.qm` 为构建产物，只保留 `.ts` 在源码树；`qt_add_translation` 在 build 目录生成 `.qm` 并编入资源。
+- 为覆盖 QML `qsTr()` 与 C++ `tr()` 的 context 差异，`.ts` 在每个 context 写入全量译文（体积略大，功能稳妥）；后续可用 lupdate 精确提取缩小体积。
+- 本轮改动**未提交**。

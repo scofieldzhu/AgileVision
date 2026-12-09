@@ -32,7 +32,7 @@ Rectangle {
                 height: 6
                 radius: 3
                 anchors.verticalCenter: parent.verticalCenter
-                color: studio.running ? Theme.brand : (studio.runState === "已停止" ? Theme.danger : Theme.success)
+                color: studio.running ? Theme.brand : (studio.runState === "Stopped" ? Theme.danger : Theme.success)
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
@@ -45,7 +45,7 @@ Rectangle {
         Rectangle { width: 2; height: 12; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "帧 " + studio.stats.frame
+            text: qsTr("Frame ") + studio.stats.frame
             color: Theme.fgMuted
             font.family: Theme.fontMono
             font.pixelSize: Theme.fs2xs
@@ -60,7 +60,7 @@ Rectangle {
         Rectangle { width: 2; height: 12; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: "计数 " + studio.stats.total.toLocaleString(Qt.locale("en_US"), "f", 0)
+            text: qsTr("Count ") + studio.stats.total.toLocaleString(Qt.locale("en_US"), "f", 0)
             color: Theme.fgMuted
             font.family: Theme.fontMono
             font.pixelSize: Theme.fs2xs
@@ -104,7 +104,7 @@ Rectangle {
             Rectangle { width: 6; height: 6; radius: 3; color: Theme.brand; anchors.verticalCenter: parent.verticalCenter }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "PLC 已连接"
+                text: qsTr("PLC Connected")
                 color: Theme.fgMuted
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fs2xs

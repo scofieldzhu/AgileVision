@@ -19,7 +19,7 @@ Column {
     Text {
         visible: root.hasLabel
         width: parent.width
-        text: root.field.label !== undefined ? root.field.label : ""
+        text: root.field.label !== undefined ? qsTr(root.field.label) : ""
         color: Theme.fgMuted
         font.family: Theme.fontUi
         font.pixelSize: Theme.fsXs
@@ -103,7 +103,7 @@ Column {
             elide: Text.ElideMiddle
         }
         AppButton {
-            text: "更换"
+            text: qsTr("Replace")
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: 56
             implicitHeight: 28
@@ -127,7 +127,7 @@ Column {
             anchors.left: toggle.right
             anchors.leftMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            text: root.field.label !== undefined ? root.field.label : ""
+            text: root.field.label !== undefined ? qsTr(root.field.label) : ""
             color: Theme.fgBase
             font.family: Theme.fontUi
             font.pixelSize: Theme.fsSm

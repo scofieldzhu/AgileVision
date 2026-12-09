@@ -38,7 +38,7 @@
 #include <QByteArray>
 #include "agile_vision/core/tool_factory.h"
 #include "studio_schema.h"
-#include "studio_toolbox.h"
+#include "agv_tool_plugin_manager.h"
 
 namespace agv::core {
     class Process;
@@ -53,7 +53,7 @@ namespace agv::studio {
     struct FlowMeta
     {
         std::string version{"v1.0"};
-        std::string mode{"连续运行"};
+        std::string mode{"Continuous Run"};
         std::string desc;
         int retry = 2;
         bool timeout = true;
@@ -62,9 +62,9 @@ namespace agv::studio {
     /// @brief 方案级元数据（方案属性面板）：流程统计由文档实时汇总，不在此结构中。
     struct SchemeMeta
     {
-        std::string name{"AGV 视觉检测方案"};
+        std::string name{"AGV Vision Inspection Scheme"};
         std::string version{"V1.0"};
-        std::string desc{"连接器 / 外观 / 尺寸一体化视觉检测"};
+        std::string desc{"Connector / Appearance / Dimension integrated inspection"};
         std::string created;
         std::string pc_ip{"192.168.1.10"};
         std::string plc_ip{"192.168.1.20"};
@@ -161,10 +161,10 @@ namespace agv::studio {
         std::string uniqueName(const std::string& prefix) const;
 
         // ---- 工具箱插件（agv_toolbox）----
-        void loadToolboxPlugins(const std::string& dir);
+        void loadToolboxPlugins(const QString& dir);
         QVariantList pluginToolsVariant() const;
-        const PluginToolInfo* findPluginByType(const std::string& type_key) const;
-        const PluginToolInfo* findPluginByClsid(const std::string& clsid) const;
+        const AgvToolPluginInfo* findPluginByType(const std::string& type_key) const;
+        const AgvToolPluginInfo* findPluginByClsid(const std::string& clsid) const;
         agv::core::Tool* addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y);
 
     private:
@@ -176,7 +176,7 @@ namespace agv::studio {
 
         FrameSimulator simulator_;
         agv::core::ToolFactory factory_;
-        ToolboxRegistry toolbox_;
+        AgvToolPluginManager toolbox_;
         std::unique_ptr<agv::core::Solution> solution_;
         std::map<std::string, FlowMeta> flow_meta_;
         SchemeMeta scheme_meta_;

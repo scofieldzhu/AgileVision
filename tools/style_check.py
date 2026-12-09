@@ -21,6 +21,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 EXT = ('.h', '.hpp', '.cpp')
+QML_EXT = '.qml'
 MAX_COL = 160
 PLATFORM_HEADERS = {'cross_platform.h', 'win_header.h', 'export_macro.h'}
 
@@ -116,6 +117,77 @@ def strip_literals(line: str, state):
             continue
         i += 1
     return ''.join(out)
+
+
+def chinese_string_literals(lines):
+    """返回 {行号(1-based): [含中文的字符串字面量]}，忽略注释内容。
+
+    §1 禁止代码中出现中文字符串（注释解释性文字允许中文，见 §16）。
+    逐字符扫描并维护块注释 / 字符串 / 字符字面量状态，只对双引号字符串取值。
+    与 strip_literals 共用同一套状态机口径，避免检查与改写判定不一致。
+    """
+    found = {}
+    state = {'block': False, 'str': False}
+    for n, raw in enumerate(lines, 1):
+        line = raw.rstrip('\n\r')
+        i = 0
+        size = len(line)
+        while i < size:
+            if state['block']:
+                if line[i:i + 2] == '*/':
+                    state['block'] = False
+                    i += 2
+                else:
+                    i += 1
+                continue
+            if state['str']:
+                if line[i] == '\\':
+                    i += 2
+                elif line[i] == '"':
+                    state['str'] = False
+                    i += 1
+                else:
+                    i += 1
+                continue
+            if line[i:i + 2] == '//':
+                break
+            if line[i:i + 2] == '/*':
+                state['block'] = True
+                i += 2
+                continue
+            if line[i] == '"':
+                start = i + 1
+                j = start
+                buf = []
+                while j < size:
+                    if line[j] == '\\':
+                        buf.append(line[j:j + 2])
+                        j += 2
+                    elif line[j] == '"':
+                        break
+                    else:
+                        buf.append(line[j])
+                        j += 1
+                literal = ''.join(buf)
+                if re.search(r'[\u4e00-\u9fff]', literal):
+                    found.setdefault(n, []).append(literal)
+                # j 停在闭合引号处（j < size）表示本行已闭合；j == size 表示跨行继续
+                state['str'] = j >= size
+                i = j + 1
+                continue
+            if line[i] == "'":
+                i += 1
+                while i < size:
+                    if line[i] == '\\':
+                        i += 2
+                    elif line[i] == "'":
+                        i += 1
+                        break
+                    else:
+                        i += 1
+                continue
+            i += 1
+    return found
 
 
 def namespace_blocks(lines):
@@ -422,7 +494,24 @@ def variable_declarations(lines):
 def check_lines(lines, path=''):
     """返回 [(line_no, rule, detail)]。line_no 为 1-based。供检查器与改写器共用。"""
     issues = []
+    is_qml = path.endswith(QML_EXT)
+    if is_qml:
+        # QML 只跑通用规则 + §1 中文字符串；C++ 专属规则不适用
+        for n, raw in enumerate(lines, 1):
+            line = raw.rstrip('\n\r')
+            if '\t' in line:
+                issues.append((n, 'TAB', '出现真实 tab，应使用 4 空格'))
+            if wide_len(line) > MAX_COL:
+                issues.append((n, 'LONG', f'行宽 {wide_len(line)} > {MAX_COL}'))
+        for n, lits in chinese_string_literals(lines).items():
+            line = lines[n - 1]
+            for lit in lits:
+                if f'qsTr("{lit}")' not in line and f'QT_TRANSLATE_NOOP' not in line:
+                    issues.append((n, 'STRING_CHINESE', f'UI 字符串须用英文源文 + qsTr()（§1）: {lit}'))
+        return issues
+
     ns_violations = namespace_violation_lines(lines)
+    cn_literals_map = chinese_string_literals(lines)
     headers, clean_lines = control_headers(lines)
     free_funcs = free_function_names(lines)
     variables = variable_declarations(lines)
@@ -545,6 +634,12 @@ def check_lines(lines, path=''):
         if ml and re.search(r'[\u4e00-\u9fff]', ml.group(1)):
             issues.append((n, 'LOG_CHINESE', '日志消息必须使用英文（§12）'))
 
+        # §1 代码中禁止中文字符串（注释已由状态机排除）
+        for lit in cn_literals_map.get(n, []):
+            # 数据字段名（持久化键/默认值）同样禁止中文，无豁免
+            issues.append((n, 'STRING_CHINESE',
+                           f'禁止代码中出现中文字符串，应改英文源文 + tr()（§1）: {lit}'))
+
         # §1/§10.2 业务代码散落原生平台宏（平台头豁免）
         if os.path.basename(path) not in PLATFORM_HEADERS and re.search(
                 r'\b(_WIN32|_WIN64|_MSC_VER|__GNUC__|__linux__|__APPLE__)\b', line):
@@ -607,7 +702,7 @@ def main():
     by_rule = {}
     for dp, _, fs in os.walk(root):
         for f in sorted(fs):
-            if not f.endswith(EXT):
+            if not (f.endswith(EXT) or f.endswith(QML_EXT)):
                 continue
             p = os.path.join(dp, f)
             issues = check_file(p)

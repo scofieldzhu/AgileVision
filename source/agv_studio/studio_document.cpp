@@ -268,7 +268,7 @@ namespace agv::studio {
             }
         };
 
-        appendFlow("连接器检测 · v1.2");
+        appendFlow("Connector Inspection · v1.2");
         seed_flow(kConnectorNodes, std::size(kConnectorNodes));
         link_flow(kConnectorLinks, std::size(kConnectorLinks));
         {
@@ -277,11 +277,11 @@ namespace agv::studio {
             setFlowMeta(current_flow_, meta);
         }
 
-        appendFlow("外观检测 · v1.0");
+        appendFlow("Appearance Inspection · v1.0");
         seed_flow(kAppearanceNodes, std::size(kAppearanceNodes));
         link_flow(kAppearanceLinks, std::size(kAppearanceLinks));
 
-        appendFlow("尺寸复检 · v0.9");
+        appendFlow("Dimension Recheck · v0.9");
         seed_flow(kDimensionNodes, std::size(kDimensionNodes));
         link_flow(kDimensionLinks, std::size(kDimensionLinks));
         {
@@ -300,7 +300,7 @@ namespace agv::studio {
         SchemeMeta scheme;
         scheme.created = TodayText();
         scheme_meta_ = scheme;
-        appendFlow("未命名方案");
+        appendFlow("Untitled Scheme");
         const ToolSchema* capture = FindSchema(ToolKind::kCapture);
         const ToolSchema* output = FindSchema(ToolKind::kOutput);
         if(capture == nullptr || output == nullptr){
@@ -340,7 +340,7 @@ namespace agv::studio {
         }
         const std::string& alias = procedure->alias();
         if(alias.empty() || alias == "unnamed"){
-            return "流程 " + std::to_string(index + 1);
+            return "Process " + std::to_string(index + 1);
         }
         return alias;
     }
@@ -368,7 +368,7 @@ namespace agv::studio {
         if(solution_ == nullptr){
             return -1;
         }
-        agv::core::Procedure* procedure = appendFlow(name.empty() ? std::string("未命名流程") : name);
+        agv::core::Procedure* procedure = appendFlow(name.empty() ? std::string("Untitled Process") : name);
         if(procedure == nullptr){
             return -1;
         }
@@ -792,7 +792,7 @@ namespace agv::studio {
                 }
                 FlowMeta meta;
                 meta.version = flow_object.value("version").toString("v1.0").toStdString();
-                meta.mode = flow_object.value("mode").toString("连续运行").toStdString();
+                meta.mode = flow_object.value("mode").toString("Continuous Run").toStdString();
                 meta.desc = flow_object.value("desc").toString().toStdString();
                 meta.retry = flow_object.value("retry").toInt(2);
                 meta.timeout = flow_object.value("timeout").toBool(true);
@@ -804,7 +804,7 @@ namespace agv::studio {
         return true;
     }
 
-    void StudioDocument::loadToolboxPlugins(const std::string& dir)
+    void StudioDocument::loadToolboxPlugins(const QString& dir)
     {
         toolbox_.load(dir, &factory_);
     }
@@ -814,14 +814,14 @@ namespace agv::studio {
         return toolbox_.toVariantList();
     }
 
-    const PluginToolInfo* StudioDocument::findPluginByType(const std::string& type_key) const
+    const AgvToolPluginInfo* StudioDocument::findPluginByType(const std::string& type_key) const
     {
-        return toolbox_.findByType(type_key);
+        return toolbox_.find(QString::fromStdString(type_key));
     }
 
-    const PluginToolInfo* StudioDocument::findPluginByClsid(const std::string& clsid) const
+    const AgvToolPluginInfo* StudioDocument::findPluginByClsid(const std::string& clsid) const
     {
-        return toolbox_.findByClsid(clsid);
+        return toolbox_.get(QString::fromStdString(clsid));
     }
 
     agv::core::Tool* StudioDocument::addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y)

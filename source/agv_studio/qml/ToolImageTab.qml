@@ -17,18 +17,18 @@ Item {
     readonly property bool is3d: viewMode === "3d"
     readonly property string imageLabel: {
         switch(toolType){
-        case "capture": return "实时采集图像"
-        case "locate": return "模板匹配结果图"
-        case "measure": return "尺寸测量标注图"
-        case "defect": return "缺陷检测图"
-        case "ocr": return "字符识别图"
+        case "capture": return qsTr("Live Capture")
+        case "locate": return qsTr("Template Match Result")
+        case "measure": return qsTr("Dimension Measurement Overlay")
+        case "defect": return qsTr("Defect Detection Image")
+        case "ocr": return qsTr("Character Recognition Image")
         }
-        return "图像"
+        return qsTr("Image")
     }
     readonly property string sourceText: toolType === "capture" ? "CAM 01 · 1280×960" :
-        "上游 · " + (studio.selectedTool.valid ? studio.selectedTool.sub : "")
-    readonly property string optionsText: is3d ? "高度着色" :
-        (showCross && showBox ? "十字线 + 检测框" : (showCross ? "十字线" : (showBox ? "检测框" : "无")))
+        qsTr("Upstream · ") + (studio.selectedTool.valid ? studio.selectedTool.sub : "")
+    readonly property string optionsText: is3d ? qsTr("Height Coloring") :
+        (showCross && showBox ? qsTr("Crosshair + Detection Box") : (showCross ? qsTr("Crosshair") : (showBox ? qsTr("Detection Box") : qsTr("None"))))
     readonly property real stageWidth: root.fullscreen ? width - 48 : width - 24
     readonly property real stageHeight: root.fullscreen ? Math.max(220, height - 300) : stageWidth * 42 / 64
 
@@ -151,17 +151,17 @@ Item {
         spacing: 5
 
         ChipButton {
-            text: "放大"
+            text: qsTr("Zoom In")
             bordered: true
             onClicked: root.zoom = Math.min(2.5, root.zoom + 0.25)
         }
         ChipButton {
-            text: "缩小"
+            text: qsTr("Zoom Out")
             bordered: true
             onClicked: root.zoom = Math.max(0.5, root.zoom - 0.25)
         }
         ChipButton {
-            text: "适应"
+            text: qsTr("Fit")
             bordered: true
             active: root.zoom === 1
             onClicked: root.zoom = 1
@@ -177,23 +177,23 @@ Item {
             }
         }
         ChipButton {
-            text: "十字线"
+            text: qsTr("Crosshair")
             bordered: true
             active: root.showCross
             enabled: !root.is3d
             onClicked: {
                 root.showCross = !root.showCross
-                root.notify(root.showCross ? "十字线已显示" : "十字线已隐藏")
+                root.notify(root.showCross ? qsTr("Crosshair shown") : qsTr("Crosshair hidden"))
             }
         }
         ChipButton {
-            text: "检测框"
+            text: qsTr("Detection Box")
             bordered: true
             active: root.showBox
             enabled: !root.is3d
             onClicked: {
                 root.showBox = !root.showBox
-                root.notify(root.showBox ? "检测框已显示" : "检测框已隐藏")
+                root.notify(root.showBox ? qsTr("Detection Box shown") : qsTr("Detection Box hidden"))
             }
         }
         Item {
@@ -234,7 +234,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.viewMode = "2d"
-                            root.notify("已切换二维灰度视图")
+                            root.notify(qsTr("Switched to 2D grayscale view"))
                         }
                     }
                 }
@@ -256,7 +256,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.viewMode = "3d"
-                            root.notify("已切换三维高度视图")
+                            root.notify(qsTr("Switched to 3D height view"))
                         }
                     }
                 }
@@ -273,7 +273,7 @@ Item {
             }
         }
         ChipButton {
-            text: root.fullscreen ? "退出全屏" : "全屏"
+            text: root.fullscreen ? qsTr("Exit Fullscreen") : qsTr("Fullscreen")
             bordered: true
             active: root.fullscreen
             onClicked: root.fullscreenRequested()
@@ -285,8 +285,8 @@ Item {
         y: tools.y + tools.height + 8
         width: stage.width
         horizontalAlignment: Text.AlignHCenter
-        text: root.imageLabel + " · " + (studio.selectedTool.valid ? studio.selectedTool.name : "") +
-              "（" + (studio.selectedTool.valid ? studio.selectedTool.sub : "") + "）"
+        text: qsTr(root.imageLabel) + " · " + (studio.selectedTool.valid ? qsTr(studio.selectedTool.name) : "") +
+              "（" + (studio.selectedTool.valid ? qsTr(studio.selectedTool.sub) : "") + "）"
         color: Theme.fgFaint
         font.family: Theme.fontMono
         font.pixelSize: Theme.fs2xs
@@ -306,10 +306,10 @@ Item {
         }
         Repeater {
             model: [
-                { label: "图像来源", value: root.sourceText },
-                { label: "当前帧", value: "#" + studio.frame.frame },
-                { label: "视图模式", value: root.is3d ? "三维高度" : "二维灰度" },
-                { label: "显示选项", value: root.optionsText }
+                { label: qsTr("Image Source"), value: root.sourceText },
+                { label: qsTr("Current Frame"), value: "#" + studio.frame.frame },
+                { label: qsTr("View Mode"), value: root.is3d ? qsTr("3D Height") : qsTr("2D Grayscale") },
+                { label: qsTr("Display Options"), value: root.optionsText }
             ]
             Item {
                 width: parent.width

@@ -1,0 +1,115 @@
+/* 
+ *   AgileVison is a generic vision framework, which provides some functional modules
+ *   to make you more easier to fast construct your project vison solution implementation.
+ *  
+ *   File: agv_tool_plugin_manager.h
+ *   Copyright (c) 2026 scofieldzhu
+ *  
+ *   MIT License
+ *  
+ *   Permission is hereby granted, free of charge, to any person obtaining a copy
+ *   of this software and associated documentation files (the "Software"), to deal
+ *   in the Software without restriction, including without limitation the rights
+ *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ *   copies of the Software, and to permit persons to whom the Software is
+ *   furnished to do so, subject to the following conditions:
+ *  
+ *   The above copyright notice and this permission notice shall be included in all
+ *   copies or substantial portions of the Software.
+ *  
+ *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ *   SOFTWARE.
+ */
+#ifndef __agv_tool_plugin_manager_h__
+#define __agv_tool_plugin_manager_h__
+
+#include <QPluginLoader>
+#include <QString>
+#include <QVariantList>
+#include <memory>
+#include <string>
+#include <vector>
+
+class QWidget;
+
+namespace agv::core {
+    class Tool;
+    class ToolFactory;
+}
+
+namespace agv::toolbox {
+    class ToolGuiPlugin;
+}
+
+namespace agv::studio {
+
+    /// @brief 一个工具插件的元信息：来自 GUI 插件内嵌的 tool.json。
+    struct AgvToolPluginInfo
+    {
+        std::string clsid;
+        std::string display_name;
+        std::string category;
+        std::string type_key;
+        std::string prefix;
+        std::string description;
+        std::string file_path;
+        bool logic_loaded = false;
+    };
+
+    /// @brief 工具插件管理器：管理指定目录下的所有工具 GUI 插件对象。
+    /// 职责：加载 / 卸载 / 重载、遍历、按 clsid / typeKey / 名称查找、创建面板、导出 QML 列表。
+    class AgvToolPluginManager
+    {
+    public:
+        AgvToolPluginManager();
+        ~AgvToolPluginManager();
+        AgvToolPluginManager(const AgvToolPluginManager&) = delete;
+        AgvToolPluginManager& operator=(const AgvToolPluginManager&) = delete;
+
+        /// @brief 扫描目录下所有工具 GUI 插件并加载；返回成功登记的工具数（目录不存在或无插件返回 0）。
+        int load(const QString& directory, agv::core::ToolFactory* factory);
+        /// @brief 卸载全部插件对象。
+        void unload();
+        /// @brief 重新加载（unload + load）。
+        int reload(const QString& directory, agv::core::ToolFactory* factory);
+
+        int count() const{ return static_cast<int>(tools_.size()); }
+        bool isEmpty() const{ return tools_.empty(); }
+        QString directory() const{ return directory_; }
+        bool isLoaded(const QString& clsid) const;
+        const std::vector<AgvToolPluginInfo>& tools() const{ return tools_; }
+
+        /// @brief 按 clsid 获取工具信息。
+        const AgvToolPluginInfo* get(const QString& clsid) const;
+        /// @brief 按 typeKey 查找工具信息。
+        const AgvToolPluginInfo* find(const QString& type_key) const;
+        /// @brief 按显示名查找工具信息。
+        const AgvToolPluginInfo* findByName(const QString& name) const;
+
+        /// @brief 创建指定工具的 GUI 面板（tool 可为空）。
+        QWidget* createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent = nullptr);
+
+        /// @brief QML 工具箱数据：key 为 group/type/name/prefix/description/clsid/logicLoaded。
+        QVariantList toVariantList() const;
+
+    private:
+        struct Entry
+        {
+            QString file_path;
+            std::unique_ptr<QPluginLoader> loader;
+            agv::toolbox::ToolGuiPlugin* plugin = nullptr;
+            AgvToolPluginInfo info;
+        };
+        std::vector<Entry> entries_;
+        std::vector<AgvToolPluginInfo> tools_;
+        QString directory_;
+    };
+
+}
+
+#endif

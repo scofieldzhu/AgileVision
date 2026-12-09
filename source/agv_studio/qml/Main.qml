@@ -162,7 +162,7 @@ Window {
                     window.dragPos = Qt.point(sceneX, sceneY)
                     window.toolDragging = false
                     if(!flow.dropToolAtScene(sceneX, sceneY, window.dragTool))
-                        studio.notify("请将工具拖入流程画布")
+                        studio.notify(qsTr("Drag a tool onto the canvas"))
                 }
                 onToolDragCanceled: window.toolDragging = false
             }
@@ -352,17 +352,17 @@ Window {
 
     FileDialog {
         id: openDialog
-        title: "打开工程"
-        nameFilters: ["AGV 流程 (*.agvflow)", "所有文件 (*)"]
+        title: qsTr("Open Project")
+        nameFilters: [qsTr("AGV Flow (*.agvflow)"), qsTr("All Files (*)")]
         onAccepted: studio.openProject(selectedFile.toString())
     }
 
     FileDialog {
         id: saveDialog
-        title: "保存方案"
+        title: qsTr("Save Scheme")
         fileMode: FileDialog.SaveFile
         defaultSuffix: "agvflow"
-        nameFilters: ["AGV 流程 (*.agvflow)"]
+        nameFilters: [qsTr("AGV Flow (*.agvflow)")]
         onAccepted: studio.saveProject(selectedFile.toString())
     }
 }

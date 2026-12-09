@@ -11,6 +11,7 @@ find_package(Qt6 6.8 QUIET COMPONENTS
     QuickControls2
     QuickLayouts
     QuickDialogs2
+    LinguistTools
 )
 
 if(NOT Qt6_FOUND)
@@ -43,8 +44,8 @@ qt_add_executable(agv_studio
     studio_schema.h
     studio_tool.cpp
     studio_tool.h
-    studio_toolbox.cpp
-    studio_toolbox.h
+    agv_tool_plugin_manager.cpp
+    agv_tool_plugin_manager.h
 )
 
 qt_add_qml_module(agv_studio
@@ -53,6 +54,20 @@ qt_add_qml_module(agv_studio
     RESOURCE_PREFIX "/qt/qml"
     QML_FILES
         ${studio_qml_files}
+)
+
+# 中文翻译：源码保留英文源文，通过 .ts/.qm 让界面默认显示中文。
+# qm 编入可执行文件资源，运行时按 ":/i18n/agv_studio_zh_CN.qm" 加载。
+qt_add_translation(studio_qm_files
+    "${CMAKE_CURRENT_SOURCE_DIR}/i18n/agv_studio_zh_CN.ts"
+)
+foreach(qm_file IN LISTS studio_qm_files)
+    get_filename_component(qm_alias "${qm_file}" NAME)
+    set_source_files_properties("${qm_file}" PROPERTIES QT_RESOURCE_ALIAS "${qm_alias}")
+endforeach()
+qt_add_resources(agv_studio "studio_i18n"
+    PREFIX "/i18n"
+    FILES ${studio_qm_files}
 )
 
 set_target_properties(agv_studio PROPERTIES

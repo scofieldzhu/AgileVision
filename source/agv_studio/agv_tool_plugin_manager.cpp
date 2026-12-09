@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: studio_toolbox.cpp
+ *   File: agv_tool_plugin_manager.cpp
  *   Copyright (c) 2026 scofieldzhu
  *  
  *   MIT License
@@ -25,7 +25,7 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-#include "studio_toolbox.h"
+#include "agv_tool_plugin_manager.h"
 #include <QDir>
 #include <QFileInfo>
 #include <QJsonObject>
@@ -36,49 +36,75 @@
 
 namespace agv::studio {
 
-    ToolboxRegistry::ToolboxRegistry() = default;
+    AgvToolPluginManager::AgvToolPluginManager() = default;
 
-    ToolboxRegistry::~ToolboxRegistry()
+    AgvToolPluginManager::~AgvToolPluginManager()
     {
-        clear();
+        unload();
     }
 
-    void ToolboxRegistry::clear()
+    void AgvToolPluginManager::unload()
     {
         entries_.clear();
         tools_.clear();
+        directory_.clear();
     }
 
-    const PluginToolInfo* ToolboxRegistry::findByClsid(const std::string& clsid) const
+    int AgvToolPluginManager::reload(const QString& directory, agv::core::ToolFactory* factory)
     {
+        unload();
+        return load(directory, factory);
+    }
+
+    bool AgvToolPluginManager::isLoaded(const QString& clsid) const
+    {
+        return get(clsid) != nullptr;
+    }
+
+    const AgvToolPluginInfo* AgvToolPluginManager::get(const QString& clsid) const
+    {
+        const std::string key = clsid.toStdString();
         for(const auto& info : tools_){
-            if(info.clsid == clsid){
+            if(info.clsid == key){
                 return &info;
             }
         }
         return nullptr;
     }
 
-    const PluginToolInfo* ToolboxRegistry::findByType(const std::string& type_key) const
+    const AgvToolPluginInfo* AgvToolPluginManager::find(const QString& type_key) const
     {
+        const std::string key = type_key.toStdString();
         for(const auto& info : tools_){
-            if(info.type_key == type_key){
+            if(info.type_key == key){
                 return &info;
             }
         }
         return nullptr;
     }
 
-    int ToolboxRegistry::load(const std::string& dir, agv::core::ToolFactory* factory)
+    const AgvToolPluginInfo* AgvToolPluginManager::findByName(const QString& name) const
     {
-        clear();
+        const std::string key = name.toStdString();
+        for(const auto& info : tools_){
+            if(info.display_name == key){
+                return &info;
+            }
+        }
+        return nullptr;
+    }
+
+    int AgvToolPluginManager::load(const QString& directory, agv::core::ToolFactory* factory)
+    {
+        unload();
         if(factory == nullptr){
             return 0;
         }
-        const QDir plugin_dir(QString::fromStdString(dir));
+        const QDir plugin_dir(directory);
         if(!plugin_dir.exists()){
             return 0;
         }
+        directory_ = plugin_dir.absolutePath();
         const QFileInfoList files = plugin_dir.entryInfoList(
             {QStringLiteral("*_gui*.dll"), QStringLiteral("*_gui*.so")}, QDir::Files, QDir::Name);
         for(const QFileInfo& file : files){
@@ -95,13 +121,14 @@ namespace agv::studio {
             if(tool_meta.isEmpty()){
                 continue;
             }
-            PluginToolInfo info;
+            AgvToolPluginInfo info;
             info.clsid = tool_meta.value(QStringLiteral("clsid")).toString().toStdString();
             info.display_name = tool_meta.value(QStringLiteral("displayName")).toString().toStdString();
             info.category = tool_meta.value(QStringLiteral("category")).toString().toStdString();
             info.type_key = tool_meta.value(QStringLiteral("typeKey")).toString().toStdString();
             info.prefix = tool_meta.value(QStringLiteral("prefix")).toString().toStdString();
             info.description = tool_meta.value(QStringLiteral("description")).toString().toStdString();
+            info.file_path = file.absoluteFilePath().toStdString();
             if(info.clsid.empty() || info.type_key.empty()){
                 continue;
             }
@@ -111,13 +138,24 @@ namespace agv::studio {
                 const auto release_path = std::filesystem::path(plugin_dir.absoluteFilePath(logic_name + QStringLiteral(".agvt")).toStdWString());
                 info.logic_loaded = factory->loadToolFile(debug_path) || factory->loadToolFile(release_path);
             }
-            entries_.push_back(Entry{std::move(loader), plugin, info});
+            entries_.push_back(Entry{file.absoluteFilePath(), std::move(loader), plugin, info});
             tools_.push_back(info);
         }
         return static_cast<int>(tools_.size());
     }
 
-    QVariantList ToolboxRegistry::toVariantList() const
+    QWidget* AgvToolPluginManager::createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent)
+    {
+        const std::string key = clsid.toStdString();
+        for(auto& entry : entries_){
+            if(entry.info.clsid == key && entry.plugin != nullptr){
+                return entry.plugin->createPanel(tool, parent);
+            }
+        }
+        return nullptr;
+    }
+
+    QVariantList AgvToolPluginManager::toVariantList() const
     {
         QVariantList list;
         for(const auto& info : tools_){

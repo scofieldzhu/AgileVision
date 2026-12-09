@@ -29,7 +29,7 @@
 #include "studio_controller.h"
 #include "studio_pins.h"
 #include "studio_tool.h"
-#include "studio_toolbox.h"
+#include "agv_tool_plugin_manager.h"
 #include "agile_vision/core/procedure.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
@@ -120,7 +120,7 @@ namespace agv::studio {
     void StudioController::loadToolbox()
     {
         const QString dir = QCoreApplication::applicationDirPath();
-        document_.loadToolboxPlugins(dir.toStdString());
+        document_.loadToolboxPlugins(dir);
         emit toolboxChanged();
     }
 
@@ -219,7 +219,7 @@ namespace agv::studio {
             if(dynamic_cast<const StudioTool*>(tool) != nullptr){
                 continue;
             }
-            const PluginToolInfo* info = document_.findPluginByClsid(tool->getClsGuid());
+            const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
             if(info == nullptr){
                 continue;
             }
@@ -410,7 +410,7 @@ namespace agv::studio {
             map["type"] = QString::fromStdString(schema->type_key);
             map["name"] = displayNameOf(*tool, *schema);
         }else{
-            const PluginToolInfo* info = document_.findPluginByClsid(tool->getClsGuid());
+            const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
             const auto title = tool->propertyString("ui.title");
             map["type"] = info != nullptr ? QString::fromStdString(info->type_key) : QString();
             map["name"] = (title.has_value() && !title->empty()) ? QString::fromStdString(*title)
@@ -442,9 +442,9 @@ namespace agv::studio {
         map["time"] = QString::number(last_elapsed_ms_, 'f', 1) + QStringLiteral(" ms");
         map["valid"] = frame_valid_;
         if(frame_no_ > 0){
-            map["subtitle"] = QStringLiteral("第 %1 帧 · 已判定").arg(frame_no_);
+            map["subtitle"] = tr("Frame %1 · Verdict Ready").arg(frame_no_);
         }else{
-            map["subtitle"] = QStringLiteral("等待触发 · 尚无帧");
+            map["subtitle"] = tr("Awaiting trigger · No frame");
         }
         return map;
     }
@@ -621,7 +621,7 @@ namespace agv::studio {
     void StudioController::deleteSelectedEdge()
     {
         if(selected_edge_.isEmpty()){
-            emit toastRequested(QStringLiteral("请先选中一条连线"));
+            emit toastRequested(tr("Select a connection first"));
             return;
         }
         QVariantMap target;
@@ -642,22 +642,22 @@ namespace agv::studio {
         markDirty();
         emit selectedEdgeChanged();
         emitDocumentChanged();
-        emit toastRequested(QStringLiteral("连线已删除"));
+        emit toastRequested(tr("Connection deleted"));
     }
 
     bool StudioController::connectPins(const QString& fromId, const QString& fromPin,
         const QString& toId, const QString& toPin)
     {
         if(scheme_view_){
-            emit toastRequested(QStringLiteral("请先选择流程"));
+            emit toastRequested(tr("Select a process first"));
             return false;
         }
         if(running_){
-            emit toastRequested(QStringLiteral("运行中不能修改连线"));
+            emit toastRequested(tr("Cannot edit connections while running"));
             return false;
         }
         if(fromId == toId){
-            emit toastRequested(QStringLiteral("不能连接同一工具的输入与输出"));
+            emit toastRequested(tr("Cannot connect a tool's input to its own output"));
             return false;
         }
         bool duplicate = false;
@@ -674,18 +674,18 @@ namespace agv::studio {
             }
         }
         if(duplicate){
-            emit toastRequested(QStringLiteral("该连接已存在"));
+            emit toastRequested(tr("Connection already exists"));
             return false;
         }
         if(!document_.connectPins(fromId.toStdString(), fromPin.toStdString(), toId.toStdString(), toPin.toStdString())){
-            emit toastRequested(QStringLiteral("引脚数据类型不兼容，无法连接"));
+            emit toastRequested(tr("Incompatible pin data types"));
             return false;
         }
         selected_edge_.clear();
         markDirty();
         emit selectedEdgeChanged();
         emitDocumentChanged();
-        emit toastRequested(replaced ? QStringLiteral("输入引脚已有连接，已自动替换") : QStringLiteral("连接已建立"));
+        emit toastRequested(replaced ? tr("Input pin had a connection; replaced") : tr("Connection created"));
         return true;
     }
 
@@ -711,7 +711,7 @@ namespace agv::studio {
     void StudioController::addTool(const QString& type, const QString& title, const QString& prefix, int x, int y)
     {
         if(scheme_view_){
-            emit toastRequested(QStringLiteral("当前为方案视图，请先选择流程"));
+            emit toastRequested(tr("Scheme view active. Select a process first"));
             return;
         }
         agv::core::Tool* tool = nullptr;
@@ -729,9 +729,9 @@ namespace agv::studio {
                 display_name = QString::fromStdString(schema->display_name);
             }
         }else{
-            const PluginToolInfo* info = document_.findPluginByType(type.toStdString());
+            const AgvToolPluginInfo* info = document_.findPluginByType(type.toStdString());
             if(info == nullptr){
-                emit toastRequested(QStringLiteral("未知工具类型：%1").arg(type));
+                emit toastRequested(tr("Unknown tool type: %1").arg(type));
                 return;
             }
             tool = document_.addPluginTool(info->clsid, prefix.toStdString(), title.toStdString(), x, y);
@@ -747,13 +747,13 @@ namespace agv::studio {
         markDirty();
         emitDocumentChanged();
         emit tabChanged();
-        emit toastRequested(QStringLiteral("已添加 %1，节点未连接").arg(display_name));
+        emit toastRequested(tr("Added %1; node not connected").arg(display_name));
     }
 
     void StudioController::deleteSelected()
     {
         if(scheme_view_ || document_.tools().size() <= 1){
-            emit toastRequested(QStringLiteral("至少保留一个工具"));
+            emit toastRequested(tr("Keep at least one tool"));
             return;
         }
         agv::core::Tool* tool = selectedToolPtr();
@@ -770,14 +770,14 @@ namespace agv::studio {
         markDirty();
         emitDocumentChanged();
         emit tabChanged();
-        emit toastRequested(QStringLiteral("已删除 %1").arg(removed));
+        emit toastRequested(tr("Deleted %1").arg(removed));
     }
 
     void StudioController::autoLayout(int columns)
     {
         const auto tools = document_.tools();
         if(tools.empty()){
-            emit toastRequested(QStringLiteral("当前没有可排列的工具"));
+            emit toastRequested(tr("No tools to arrange"));
             return;
         }
         const int cols = std::clamp(columns, 2, 6);
@@ -789,7 +789,7 @@ namespace agv::studio {
         }
         markDirty();
         emit nodesChanged();
-        emit toastRequested(QStringLiteral("已自动排列节点"));
+        emit toastRequested(tr("Nodes auto-arranged"));
     }
 
     void StudioController::switchFlow(int index)
@@ -814,7 +814,7 @@ namespace agv::studio {
         if(scheme_view_ && running_){
             tick_timer_.stop();
             running_ = false;
-            run_state_ = QStringLiteral("已停止");
+            run_state_ = tr("Stopped");
             emit runningChanged();
             emit runStateChanged();
             emit statsChanged();
@@ -822,16 +822,16 @@ namespace agv::studio {
         emitDocumentChanged();
         emit tabChanged();
         if(scheme_view_){
-            emit toastRequested(QStringLiteral("已切换到方案视图 · 流程画板已清空"));
+            emit toastRequested(tr("Switched to scheme view · process canvas cleared"));
         }else{
-            emit toastRequested(QStringLiteral("已切换到 %1").arg(QString::fromStdString(document_.flowName(index))));
+            emit toastRequested(tr("Switched to %1").arg(QString::fromStdString(document_.flowName(index))));
         }
     }
 
     void StudioController::createFlow()
     {
         scheme_view_ = false;
-        const QString name = QStringLiteral("未命名流程 %1").arg(document_.flowCount() + 1);
+        const QString name = tr("Untitled Process %1").arg(document_.flowCount() + 1);
         const int index = document_.createFlow(name.toStdString());
         if(index < 0){
             return;
@@ -842,17 +842,17 @@ namespace agv::studio {
         markDirty();
         emitDocumentChanged();
         emit tabChanged();
-        emit toastRequested(QStringLiteral("已创建流程：%1").arg(name));
+        emit toastRequested(tr("Created process: %1").arg(name));
     }
 
     void StudioController::deleteFlow()
     {
         if(scheme_view_){
-            emit toastRequested(QStringLiteral("当前为方案视图，请先选择流程"));
+            emit toastRequested(tr("Scheme view active. Select a process first"));
             return;
         }
         if(document_.flowCount() <= 1){
-            emit toastRequested(QStringLiteral("至少保留一个流程"));
+            emit toastRequested(tr("Keep at least one process"));
             return;
         }
         const QString removed = QString::fromStdString(document_.flowName(document_.currentFlowIndex()));
@@ -865,7 +865,7 @@ namespace agv::studio {
         markDirty();
         emitDocumentChanged();
         emit tabChanged();
-        emit toastRequested(QStringLiteral("已删除流程：%1").arg(removed));
+        emit toastRequested(tr("Deleted process: %1").arg(removed));
     }
 
     void StudioController::setSchemeValue(const QString& key, const QVariant& value)
@@ -908,7 +908,7 @@ namespace agv::studio {
         if(field_key == "name"){
             QString name = value.toString().trimmed();
             if(name.isEmpty()){
-                name = QStringLiteral("未命名流程");
+                name = tr("Untitled Process");
             }
             document_.setFlowName(index, name.toStdString());
             emit flowsChanged();
@@ -938,7 +938,7 @@ namespace agv::studio {
         document_.resetSchemeMeta();
         markDirty();
         emit schemeChanged();
-        emit toastRequested(QStringLiteral("方案属性已重置"));
+        emit toastRequested(tr("Scheme properties reset"));
     }
 
     void StudioController::resetFlowMeta()
@@ -949,13 +949,13 @@ namespace agv::studio {
         document_.resetFlowMeta(document_.currentFlowIndex());
         markDirty();
         emit flowMetaChanged();
-        emit toastRequested(QStringLiteral("流程属性已重置"));
+        emit toastRequested(tr("Process properties reset"));
     }
 
     void StudioController::applyScheme()
     {
         markDirty();
-        emit toastRequested(QStringLiteral("方案属性已应用：%1").arg(QString::fromStdString(document_.schemeMeta().name)));
+        emit toastRequested(tr("Scheme properties applied: %1").arg(QString::fromStdString(document_.schemeMeta().name)));
     }
 
     void StudioController::applyFlowMeta()
@@ -965,7 +965,7 @@ namespace agv::studio {
         }
         markDirty();
         const QString name = QString::fromStdString(document_.flowName(document_.currentFlowIndex()));
-        emit toastRequested(QStringLiteral("流程属性已应用：%1").arg(name));
+        emit toastRequested(tr("Process properties applied: %1").arg(name));
     }
 
     void StudioController::setParamTab(int tab)
@@ -1062,7 +1062,7 @@ namespace agv::studio {
             }
             markDirty();
             emit paramsChanged();
-            emit toastRequested(QStringLiteral("参数已重置"));
+            emit toastRequested(tr("Parameters reset"));
             return;
         }
         for(const auto& field : schema->fields){
@@ -1077,7 +1077,7 @@ namespace agv::studio {
         }
         markDirty();
         emit paramsChanged();
-        emit toastRequested(QStringLiteral("参数已重置"));
+        emit toastRequested(tr("Parameters reset"));
     }
 
     void StudioController::applyParams()
@@ -1089,32 +1089,32 @@ namespace agv::studio {
         const ToolSchema* schema = selectedSchema();
         const QString name = schema != nullptr ? displayNameOf(*tool, *schema) : QString::fromStdString(tool->name());
         markDirty();
-        emit toastRequested(QStringLiteral("参数已应用到 %1").arg(name));
+        emit toastRequested(tr("Parameters applied to %1").arg(name));
     }
 
     void StudioController::toggleRun()
     {
         if(scheme_view_){
-            emit toastRequested(QStringLiteral("当前为方案视图，请先选择流程"));
+            emit toastRequested(tr("Scheme view active. Select a process first"));
             return;
         }
         if(running_){
             running_ = false;
             tick_timer_.stop();
-            run_state_ = QStringLiteral("已暂停");
+            run_state_ = tr("Paused");
             emit runningChanged();
             emit runStateChanged();
             emit statsChanged();
-            emit toastRequested(QStringLiteral("已暂停"));
+            emit toastRequested(tr("Paused"));
             return;
         }
         running_ = true;
-        run_state_ = QStringLiteral("运行中");
+        run_state_ = tr("Running");
         tick_timer_.start();
         emit runningChanged();
         emit runStateChanged();
         emit statsChanged();
-        emit toastRequested(QStringLiteral("已开始连续运行"));
+        emit toastRequested(tr("Continuous run started"));
     }
 
     void StudioController::stopRun()
@@ -1122,14 +1122,14 @@ namespace agv::studio {
         const bool was_running = running_;
         running_ = false;
         tick_timer_.stop();
-        run_state_ = QStringLiteral("已停止");
+        run_state_ = tr("Stopped");
         emit runningChanged();
         emit runStateChanged();
         emit statsChanged();
         if(was_running){
-            emit toastRequested(QStringLiteral("已停止"));
+            emit toastRequested(tr("Stopped"));
         }else{
-            emit toastRequested(QStringLiteral("流程已停止"));
+            emit toastRequested(tr("Process stopped"));
         }
     }
 
@@ -1141,11 +1141,11 @@ namespace agv::studio {
         if(!document_.runFrame()){
             tick_timer_.stop();
             running_ = false;
-            run_state_ = QStringLiteral("已停止");
+            run_state_ = tr("Stopped");
             emit runningChanged();
             emit runStateChanged();
             emit statsChanged();
-            emit toastRequested(QStringLiteral("流程执行失败，请检查连线"));
+            emit toastRequested(tr("Process failed. Check connections"));
             return;
         }
         const FrameResult result = document_.lastFrame();
@@ -1175,7 +1175,7 @@ namespace agv::studio {
         selected_id_.clear();
         selected_edge_.clear();
         param_tab_ = 0;
-        project_name_ = QStringLiteral("未命名方案");
+        project_name_ = tr("Untitled Scheme");
         project_path_.clear();
         frame_no_ = 0;
         count_ok_ = 0;
@@ -1185,7 +1185,7 @@ namespace agv::studio {
         last_defects_ = 0;
         last_elapsed_ms_ = 0.0;
         frame_valid_ = false;
-        run_state_ = QStringLiteral("就绪");
+        run_state_ = tr("Ready");
         dirty_ = true;
         emitDocumentChanged();
         emit tabChanged();
@@ -1195,7 +1195,7 @@ namespace agv::studio {
         emit runStateChanged();
         emit dirtyChanged();
         emit projectChanged();
-        emit toastRequested(QStringLiteral("已新建工程：未命名方案"));
+        emit toastRequested(tr("New project created: Untitled Scheme"));
     }
 
     namespace
@@ -1218,19 +1218,19 @@ namespace agv::studio {
         }
         const QByteArray data = document_.serialize();
         if(data.isEmpty()){
-            emit toastRequested(QStringLiteral("保存失败：当前流程为空"));
+            emit toastRequested(tr("Save failed: current process is empty"));
             return false;
         }
         QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         if(!file.open(QIODevice::WriteOnly | QIODevice::Truncate)){
-            emit toastRequested(QStringLiteral("保存失败：无法写入 %1").arg(path));
+            emit toastRequested(tr("Save failed: cannot write %1").arg(path));
             return false;
         }
         const qint64 written = file.write(data);
         file.close();
         if(written != data.size()){
-            emit toastRequested(QStringLiteral("保存失败：写入不完整"));
+            emit toastRequested(tr("Save failed: incomplete write"));
             return false;
         }
         project_path_ = path;
@@ -1240,7 +1240,7 @@ namespace agv::studio {
             emit dirtyChanged();
         }
         emit projectChanged();
-        emit toastRequested(QStringLiteral("方案已保存"));
+        emit toastRequested(tr("Scheme saved"));
         return true;
     }
 
@@ -1249,13 +1249,13 @@ namespace agv::studio {
         const QString path = ToLocalPath(raw_path);
         QFile file(path);
         if(!file.open(QIODevice::ReadOnly)){
-            emit toastRequested(QStringLiteral("打开失败：无法读取文件"));
+            emit toastRequested(tr("Open failed: cannot read file"));
             return false;
         }
         const QByteArray data = file.readAll();
         file.close();
         if(!document_.load(data)){
-            emit toastRequested(QStringLiteral("打开失败：不是有效的 AGV 拓扑文件"));
+            emit toastRequested(tr("Open failed: not a valid AGV topology file"));
             return false;
         }
         scheme_view_ = false;
@@ -1269,7 +1269,7 @@ namespace agv::studio {
         emit tabChanged();
         emit dirtyChanged();
         emit projectChanged();
-        emit toastRequested(QStringLiteral("已打开工程：%1").arg(project_name_));
+        emit toastRequested(tr("Project opened: %1").arg(project_name_));
         return true;
     }
 

@@ -8,15 +8,16 @@ PanelFrame {
     readonly property bool toolMode: !schemeMode && studio.selectedTool.valid
     readonly property bool flowMode: !schemeMode && !toolMode
     readonly property bool imageTool: toolMode && ["capture", "locate", "measure", "defect", "ocr"].indexOf(studio.selectedTool.type) >= 0
-    readonly property var tabs: imageTool ? ["基本", "高级", "通信", "图像"] : ["基本", "高级", "通信"]
+    readonly property var commonTabs: [qsTr("Basic"), qsTr("Advanced"), qsTr("Communication")]
+    readonly property var tabs: imageTool ? commonTabs.concat(qsTr("Image")) : commonTabs
     property alias imageTab: imageTabItem
     property alias imageHost: imageTabHost
     signal imageFullscreenRequested()
     signal imageExitRequested()
 
-    title: schemeMode ? "方案 · 属性" : (toolMode ? studio.selectedTool.name + " · 参数" : "流程 · 属性")
+    title: schemeMode ? qsTr("Scheme · Properties") : (toolMode ? qsTr(studio.selectedTool.name) + qsTr(" · Parameters") : qsTr("Process · Properties"))
     sideText: schemeMode ? "SCHEME" : (toolMode ? studio.selectedTool.sub : studio.flowMeta.id)
-    collapsedTitle: "工具属性"
+    collapsedTitle: qsTr("Tool Properties")
     expandedChevron: "chevron-right"
     collapsedChevron: "chevron-left"
 
@@ -103,7 +104,7 @@ PanelFrame {
                         width: bodyColumn.width
                         field: modelData
                         onValueEdited: function(key, value) { studio.setParamValue(key, value) }
-                        onTemplateChangeRequested: studio.notify("模板图像需重新采集或从方案库选择")
+                        onTemplateChangeRequested: studio.notify(qsTr("Template image needs recapture or selection from scheme library"))
                     }
                 }
 
@@ -116,7 +117,7 @@ PanelFrame {
                         anchors.centerIn: parent
                         width: parent.width - 20
                         horizontalAlignment: Text.AlignHCenter
-                        text: "该分类暂无参数"
+                        text: qsTr("No parameters in this category")
                         color: Theme.fgMuted
                         font.family: Theme.fontUi
                         font.pixelSize: Theme.fsSm
@@ -140,13 +141,13 @@ PanelFrame {
                     spacing: 8
                     visible: studio.selectedTool.valid
                     AppButton {
-                        text: "应用到流程"
+                        text: qsTr("Apply to Process")
                         variant: "primary"
                         width: (bodyColumn.width - 8) / 2
                         onClicked: studio.applyParams()
                     }
                     AppButton {
-                        text: "重置"
+                        text: qsTr("Reset")
                         width: (bodyColumn.width - 8) / 2
                         onClicked: studio.resetParams()
                     }

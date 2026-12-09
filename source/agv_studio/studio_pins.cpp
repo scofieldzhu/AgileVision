@@ -14,17 +14,17 @@ namespace agv::studio {
 
     const StudioToolPins& PinsFor(ToolKind kind)
     {
-        static const StudioToolPins kCapture{{}, {{"out", "图像", StudioPinType::kImage}}};
-        static const StudioToolPins kLocate{{{"img", "图像", StudioPinType::kImage}}, {{"out", "匹配结果", StudioPinType::kData}}};
-        static const StudioToolPins kMeasure{{{"img", "图像", StudioPinType::kImage}}, {{"out", "测量值", StudioPinType::kData}}};
-        static const StudioToolPins kDefect{{{"img", "图像", StudioPinType::kImage}}, {{"out", "缺陷结果", StudioPinType::kData}}};
-        static const StudioToolPins kOcr{{{"img", "图像", StudioPinType::kImage}}, {{"out", "字符", StudioPinType::kData}}};
+        static const StudioToolPins kCapture{{}, {{"out", "Image", StudioPinType::kImage}}};
+        static const StudioToolPins kLocate{{{"img", "Image", StudioPinType::kImage}}, {{"out", "Match Result", StudioPinType::kData}}};
+        static const StudioToolPins kMeasure{{{"img", "Image", StudioPinType::kImage}}, {{"out", "Measurement", StudioPinType::kData}}};
+        static const StudioToolPins kDefect{{{"img", "Image", StudioPinType::kImage}}, {{"out", "Defect Result", StudioPinType::kData}}};
+        static const StudioToolPins kOcr{{{"img", "Image", StudioPinType::kImage}}, {{"out", "Character", StudioPinType::kData}}};
         static const StudioToolPins kLogic{
-            {{"a", "条件 A", StudioPinType::kData}, {"b", "条件 B", StudioPinType::kData}, {"c", "条件 C", StudioPinType::kData}},
-            {{"out", "判定", StudioPinType::kData}}
+            {{"a", "Condition A", StudioPinType::kData}, {"b", "Condition B", StudioPinType::kData}, {"c", "Condition C", StudioPinType::kData}},
+            {{"out", "Verdict", StudioPinType::kData}}
         };
         static const StudioToolPins kOutput{
-            {{"trig", "触发", StudioPinType::kData}, {"data", "数据", StudioPinType::kData}},
+            {{"trig", "Trigger", StudioPinType::kData}, {"data", "Data", StudioPinType::kData}},
             {}
         };
         switch(kind){

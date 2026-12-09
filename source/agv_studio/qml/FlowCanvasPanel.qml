@@ -21,13 +21,13 @@ Rectangle {
     property string connectHoverPin: ""
     readonly property bool schemeView: studio.currentFlow < 0
     readonly property var flowOptions: {
-        var options = [{ index: -1, name: "", meta: "方案", current: schemeView }]
+        var options = [{ index: -1, name: "", meta: qsTr("Scheme"), current: schemeView }]
         var list = studio.flows
         for(var i = 0; i < list.length; ++i){
             options.push({
                 index: list[i].index,
                 name: list[i].name,
-                meta: list[i].nodeCount + " 节点",
+                meta: list[i].nodeCount + qsTr(" Node"),
                 current: !schemeView && list[i].current
             })
         }
@@ -274,11 +274,11 @@ Rectangle {
         setZoom(Math.max(0.4, z))
         flick.contentX = 0
         flick.contentY = 0
-        studio.notify("画布已适应窗口 " + Math.round(panel.zoom * 100) + "%")
+        studio.notify(qsTr("Canvas fitted to window ") + Math.round(panel.zoom * 100) + "%")
     }
     function setPanMode(on) {
         panel.panMode = on
-        studio.notify(on ? "平移模式：按住左键拖动视角" : "已退出平移，恢复节点编辑")
+        studio.notify(on ? qsTr("Pan mode: drag with left button") : qsTr("Pan exited, node editing restored"))
     }
 
     Component.onCompleted: {
@@ -318,26 +318,26 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
 
-            ChipButton { text: "新建流程"; onClicked: studio.createFlow() }
-            ChipButton { text: "删除流程"; danger: true; onClicked: studio.deleteFlow() }
+            ChipButton { text: qsTr("New Process"); onClicked: studio.createFlow() }
+            ChipButton { text: qsTr("Delete Process"); danger: true; onClicked: studio.deleteFlow() }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
             ChipButton {
-                text: "自动排列"
+                text: qsTr("Auto Arrange")
                 onClicked: {
                     if(nodeModel.count === 0)
-                        studio.notify("当前没有可排列的工具")
+                        studio.notify(qsTr("No tools to arrange"))
                     else
                         panel.autoLayout()
                 }
             }
             ChipButton {
-                text: "网格"
+                text: qsTr("Grid")
                 active: panel.gridVisible
                 onClicked: panel.gridVisible = !panel.gridVisible
             }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
-            ChipButton { text: "删除节点"; danger: true; onClicked: studio.deleteSelected() }
-            ChipButton { text: "删除连线"; danger: true; onClicked: studio.deleteSelectedEdge() }
+            ChipButton { text: qsTr("Delete Node"); danger: true; onClicked: studio.deleteSelected() }
+            ChipButton { text: qsTr("Delete Connection"); danger: true; onClicked: studio.deleteSelectedEdge() }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
             ChipButton { text: "−"; onClicked: panel.zoomOut() }
             Text {
@@ -351,22 +351,22 @@ Rectangle {
                 font.weight: Font.DemiBold
             }
             ChipButton { text: "+"; onClicked: panel.zoomIn() }
-            ChipButton { text: "适应"; onClicked: panel.fitCanvas() }
+            ChipButton { text: qsTr("Fit"); onClicked: panel.fitCanvas() }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
             ChipButton {
-                text: "平移"
+                text: qsTr("Pan")
                 iconName: "pan"
                 active: panel.panMode
                 onClicked: panel.setPanMode(!panel.panMode)
             }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
             ChipButton {
-                text: panel.fullscreen ? "退出全屏" : "全屏"
+                text: panel.fullscreen ? qsTr("Exit Fullscreen") : qsTr("Fullscreen")
                 onClicked: panel.fullscreenToggled()
             }
             Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
             ChipButton {
-                text: "自动收起"
+                text: qsTr("Auto Collapse")
                 active: panel.autoFold
                 onClicked: panel.autoFold = !panel.autoFold
             }
@@ -376,7 +376,7 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 14
             anchors.verticalCenter: parent.verticalCenter
-            text: nodeModel.count + " 节点 · " + panel.edgeList.length + " 连线"
+            text: nodeModel.count + qsTr(" Node · ") + panel.edgeList.length + qsTr(" Connection")
             color: Theme.fgFaint
             font.family: Theme.fontMono
             font.pixelSize: Theme.fs2xs
@@ -497,7 +497,7 @@ Rectangle {
                 }
                 Text {
                     visible: panel.schemeView
-                    text: "（方案）"
+                    text: qsTr("(Scheme)")
                     color: Theme.fgFaint
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.fs2xs
@@ -814,7 +814,7 @@ Rectangle {
                             y: model.y
                             nodeId: model.id
                             nodeType: model.type
-                            nodeName: model.name
+                            nodeName: qsTr(model.name)
                             nodeSub: model.sub
                             selected: model.id === panel.selectedId
                             panMode: panel.panMode
@@ -905,7 +905,7 @@ Rectangle {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "方案视图"
+                    text: qsTr("Scheme View")
                     color: Theme.fgBase
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.fsMd
@@ -915,7 +915,7 @@ Rectangle {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: "当前展示方案级属性。请从流程列表选择具体流程，进入流程画板编辑工具对象。"
+                    text: qsTr("Showing scheme properties. Select a process to edit its tools.")
                     color: Theme.fgFaint
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.fsXs
@@ -923,7 +923,7 @@ Rectangle {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "SCHEME LEVEL · NO FLOW SELECTED"
+                    text: qsTr("SCHEME LEVEL · NO FLOW SELECTED")
                     color: Theme.brandInk
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.fs2xs
@@ -1048,16 +1048,16 @@ Rectangle {
                 width: legend1.width + 22
                 height: 16
                 Rectangle { width: 16; height: 2; y: 7; radius: 1; color: Theme.brand }
-                Text { id: legend1; x: 22; text: "数据流"; color: Theme.fgFaint; font.family: Theme.fontMono; font.pixelSize: Theme.fs2xs }
+                Text { id: legend1; x: 22; text: qsTr("Data Flow"); color: Theme.fgFaint; font.family: Theme.fontMono; font.pixelSize: Theme.fs2xs }
             }
             Item {
                 width: legend2.width + 22
                 height: 16
                 Rectangle { width: 16; height: 2; y: 7; radius: 1; color: Theme.danger }
-                Text { id: legend2; x: 22; text: "异常分支"; color: Theme.fgFaint; font.family: Theme.fontMono; font.pixelSize: Theme.fs2xs }
+                Text { id: legend2; x: 22; text: qsTr("Exception Branch"); color: Theme.fgFaint; font.family: Theme.fontMono; font.pixelSize: Theme.fs2xs }
             }
             Text {
-                text: "从输出引脚拖到输入引脚连线 · 输入引脚单连接 · 输出引脚可多路扇出"
+                text: qsTr("Drag from output pin to input pin · single input connection · fan-out allowed")
                 color: Theme.fgFaint
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fs2xs

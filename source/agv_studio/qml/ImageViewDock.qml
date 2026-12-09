@@ -4,8 +4,8 @@ import QtQuick
 DockFrame {
     id: dock
     index: "01"
-    title: "图像视窗"
-    sideText: "帧 " + studio.frame.frame + " · " + (viewMode === "3d" ? "CAM 03" : "CAM 01")
+    title: qsTr("Image View")
+    sideText: qsTr("Frame ") + studio.frame.frame + " · " + (viewMode === "3d" ? "CAM 03" : "CAM 01")
     sideDotColor: Theme.brand
     property bool fullscreen: false
     signal fullscreenToggled()
@@ -119,18 +119,18 @@ DockFrame {
         height: 30
         spacing: 5
 
-        ChipButton { text: "放大"; onClicked: dock.zoom = Math.min(2.5, dock.zoom + 0.25) }
-        ChipButton { text: "缩小"; onClicked: dock.zoom = Math.max(0.5, dock.zoom - 0.25) }
-        ChipButton { text: "适应"; active: dock.zoom === 1.0; onClicked: dock.zoom = 1.0 }
+        ChipButton { text: qsTr("Zoom In"); onClicked: dock.zoom = Math.min(2.5, dock.zoom + 0.25) }
+        ChipButton { text: qsTr("Zoom Out"); onClicked: dock.zoom = Math.max(0.5, dock.zoom - 0.25) }
+        ChipButton { text: qsTr("Fit"); active: dock.zoom === 1.0; onClicked: dock.zoom = 1.0 }
         Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         ChipButton {
-            text: "十字线"
+            text: qsTr("Crosshair")
             active: dock.showCross
             enabled: dock.viewMode === "2d"
             onClicked: dock.showCross = !dock.showCross
         }
         ChipButton {
-            text: "检测框"
+            text: qsTr("Detection Box")
             active: dock.showBox
             enabled: dock.viewMode === "2d"
             onClicked: dock.showBox = !dock.showBox
@@ -147,7 +147,7 @@ DockFrame {
         }
         Rectangle { width: 2; height: 16; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         ChipButton {
-            text: dock.fullscreen ? "退出全屏" : "全屏"
+            text: dock.fullscreen ? qsTr("Exit Fullscreen") : qsTr("Fullscreen")
             onClicked: dock.fullscreenToggled()
         }
     }

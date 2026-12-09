@@ -4,10 +4,10 @@ import QtQuick
 DockFrame {
     id: dock
     index: "02"
-    title: "本帧判定"
-    sideText: "实时"
+    title: qsTr("Frame Verdict")
+    sideText: qsTr("Live")
     collapsible: true
-    collapsedTitle: "本帧判定"
+    collapsedTitle: qsTr("Frame Verdict")
     readonly property bool ok: studio.frame.ok
 
     Column {
@@ -72,10 +72,10 @@ DockFrame {
 
         Repeater {
             model: [
-                { label: "匹配得分", value: studio.frame.score },
-                { label: "定位坐标", value: studio.frame.pos },
-                { label: "缺陷数量", value: studio.frame.defects },
-                { label: "检测耗时", value: studio.frame.time }
+                { label: qsTr("Match Score"), value: studio.frame.score },
+                { label: qsTr("Position"), value: studio.frame.pos },
+                { label: qsTr("Defect Count"), value: studio.frame.defects },
+                { label: qsTr("Detection Time"), value: studio.frame.time }
             ]
             Item {
                 width: parent.width

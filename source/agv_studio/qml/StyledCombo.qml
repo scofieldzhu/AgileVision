@@ -24,7 +24,7 @@ Item {
             anchors.right: chevron.left
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: combo.value
+            text: qsTr(combo.value)
             color: Theme.fgStrong
             font.family: Theme.fontMono
             font.pixelSize: Theme.fsSm
@@ -76,7 +76,7 @@ Item {
                         anchors.left: parent.left
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        text: modelData
+                        text: qsTr(modelData)
                         color: modelData === combo.value ? Theme.brandInk : Theme.fgBase
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.fsSm

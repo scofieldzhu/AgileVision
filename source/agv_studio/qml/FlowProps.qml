@@ -20,7 +20,7 @@ Flickable {
         Column {
             width: parent.width
             spacing: 4
-            FieldLabel { text: "流程名称" }
+            FieldLabel { text: qsTr("Process Name") }
             StyledField {
                 id: nameField
                 width: parent.width
@@ -35,7 +35,7 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "版本号" }
+                FieldLabel { text: qsTr("Version") }
                 StyledField {
                     id: versionField
                     width: parent.width
@@ -46,11 +46,11 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "运行模式" }
+                FieldLabel { text: qsTr("Run Mode") }
                 StyledCombo {
                     id: modeCombo
                     width: parent.width
-                    options: ["连续运行", "触发运行", "单次运行"]
+                    options: [qsTr("Continuous Run"), qsTr("Triggered Run"), qsTr("Single Run")]
                     value: studio.flowMeta.mode
                     onSelected: function(v) { studio.setFlowMetaValue("mode", v) }
                 }
@@ -60,7 +60,7 @@ Flickable {
         Column {
             width: parent.width
             spacing: 4
-            FieldLabel { text: "流程描述" }
+            FieldLabel { text: qsTr("Process Description") }
             StyledField {
                 id: descField
                 width: parent.width
@@ -72,7 +72,7 @@ Flickable {
         Column {
             width: parent.width
             spacing: 4
-            FieldLabel { text: "失败重试" }
+            FieldLabel { text: qsTr("Retry on Failure") }
             Row {
                 width: parent.width
                 spacing: 10
@@ -88,7 +88,7 @@ Flickable {
                     onValueEdited: studio.setFlowMetaValue("retry", v)
                 }
                 ValueBadge {
-                    text: Number(retrySlider.value).toFixed(0) + " 次"
+                    text: Number(retrySlider.value).toFixed(0) + qsTr(" times")
                 }
             }
         }
@@ -111,7 +111,7 @@ Flickable {
                         anchors.left: timeoutSwitch.right
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "超时保护"
+                        text: qsTr("Timeout Guard")
                         color: Theme.fgBase
                         font.family: Theme.fontUi
                         font.pixelSize: Theme.fsSm
@@ -121,18 +121,18 @@ Flickable {
             Column {
                 width: (parent.width - 8) / 2
                 spacing: 4
-                FieldLabel { text: "流程统计" }
+                FieldLabel { text: qsTr("Process Statistics") }
                 Row {
                     width: parent.width
                     spacing: 6
                     StatChip {
                         width: (parent.width - 6) / 2
-                        label: "工具"
+                        label: qsTr("Tools")
                         value: studio.flowMeta.toolCount
                     }
                     StatChip {
                         width: (parent.width - 6) / 2
-                        label: "连线"
+                        label: qsTr("Connections")
                         value: studio.flowMeta.edgeCount
                     }
                 }
@@ -150,13 +150,13 @@ Flickable {
             width: parent.width
             spacing: 8
             AppButton {
-                text: "应用到流程"
+                text: qsTr("Apply to Process")
                 variant: "primary"
                 width: (parent.width - 8) / 2
                 onClicked: studio.applyFlowMeta()
             }
             AppButton {
-                text: "重置"
+                text: qsTr("Reset")
                 width: (parent.width - 8) / 2
                 onClicked: studio.resetFlowMeta()
             }

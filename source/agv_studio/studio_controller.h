@@ -164,8 +164,8 @@ namespace agv::studio {
         int param_tab_ = 0;
         bool running_ = false;
         bool dirty_ = true;
-        QString run_state_ = QStringLiteral("就绪");
-        QString project_name_ = QStringLiteral("连接器检测");
+        QString run_state_ = QStringLiteral("Ready");
+        QString project_name_ = QStringLiteral("Connector Inspection");
         QString project_path_;
         int frame_no_ = 1284;
         int count_ok_ = 1256;

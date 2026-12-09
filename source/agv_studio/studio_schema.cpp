@@ -134,20 +134,20 @@ namespace agv::studio {
                 ToolSchema schema;
                 schema.kind = ToolKind::kCapture;
                 schema.type_key = "capture";
-                schema.display_name = "图像采集";
+                schema.display_name = "Image Capture";
                 schema.clsid = "studio.capture";
                 schema.sub_prefix = "CAPTURE";
                 schema.fields = {
-                MakeSelect("camera", "相机", 0, "CAM 01 / 1280×960", {"CAM 01 / 1280×960", "CAM 02 / 640×480"}),
-                MakeSelect("trigger", "触发模式", 0, "软件触发", {"软件触发", "硬件触发", "连续采集"}),
-                MakeRangeInt("exposure", "曝光时间", 0, 12, 1, 100, 1, "ms"),
-                MakeRangeFloat("gain", "增益", 0, 1, 0.5, 4, 0.1, 1, ""),
-                MakeSelect("pixel_format", "像素格式", 1, "Mono8", {"Mono8", "Mono16", "RGB8"}),
-                MakeRangeInt("contrast", "对比度", 1, 0, -50, 50, 1, ""),
-                MakeSwitch("auto_white_balance", "自动白平衡", 1, false),
-                MakeText("trigger_signal", "触发信号", 2, "DI0 / 上升沿"),
-                MakeText("done_signal", "采集完成", 2, "DO1 / 20ms"),
-                MakeText("camera_address", "相机地址", 2, "192.168.1.30")
+                MakeSelect("camera", "Camera", 0, "CAM 01 / 1280×960", {"CAM 01 / 1280×960", "CAM 02 / 640×480"}),
+                MakeSelect("trigger", "Trigger Mode", 0, "Software Trigger", {"Software Trigger", "Hardware Trigger", "Continuous Capture"}),
+                MakeRangeInt("exposure", "Exposure Time", 0, 12, 1, 100, 1, "ms"),
+                MakeRangeFloat("gain", "Gain", 0, 1, 0.5, 4, 0.1, 1, ""),
+                MakeSelect("pixel_format", "Pixel Format", 1, "Mono8", {"Mono8", "Mono16", "RGB8"}),
+                MakeRangeInt("contrast", "Contrast", 1, 0, -50, 50, 1, ""),
+                MakeSwitch("auto_white_balance", "Auto White Balance", 1, false),
+                MakeText("trigger_signal", "Trigger Signal", 2, "DI0 / Rising Edge"),
+                MakeText("done_signal", "Capture Done", 2, "DO1 / 20ms"),
+                MakeText("camera_address", "Camera Address", 2, "192.168.1.30")
                 };
                 list.push_back(std::move(schema));
             }
@@ -156,24 +156,24 @@ namespace agv::studio {
                 ToolSchema schema;
                 schema.kind = ToolKind::kLocate;
                 schema.type_key = "locate";
-                schema.display_name = "模板匹配";
+                schema.display_name = "Template Matching";
                 schema.clsid = "studio.locate";
                 schema.sub_prefix = "LOCATE";
                 schema.fields = {
-                MakeTemplate("template_image", "模板图像", 0, "ref_connector.png"),
-                MakeRangeFloat("match_threshold", "匹配阈值", 0, 0.85, 0, 1, 0.01, 2, ""),
-                MakeRangeFloat("min_score", "最小得分", 0, 0.8, 0, 1, 0.01, 2, ""),
-                MakeXywh("search_roi", "搜索区域（像素）", 0, 120, 80, 400, 240),
-                MakeText("rotation_range", "旋转范围", 0, "-15°  ~  +15°"),
-                MakeText("scale_range", "缩放范围", 0, "0.90  ~  1.10"),
-                MakeSwitch("subpixel", "亚像素精度", 0, true),
-                MakeRangeInt("max_matches", "最大匹配数", 1, 4, 1, 20, 1, ""),
-                MakeRangeInt("pyramid_levels", "金字塔层数", 1, 3, 1, 8, 1, ""),
-                MakeSelect("match_mode", "匹配模式", 1, "高精度", {"高速", "标准", "高精度"}),
-                MakeSwitch("ignore_occlusion", "忽略遮挡", 1, false),
-                MakeText("score_output", "得分输出", 2, "REGISTER 4.0"),
-                MakeText("position_output", "位置输出", 2, "REGISTER 4.1 / 4.2"),
-                MakeText("fail_signal", "失败信号", 2, "DO3 / 50ms")
+                MakeTemplate("template_image", "Template Image", 0, "ref_connector.png"),
+                MakeRangeFloat("match_threshold", "Match Threshold", 0, 0.85, 0, 1, 0.01, 2, ""),
+                MakeRangeFloat("min_score", "Min Score", 0, 0.8, 0, 1, 0.01, 2, ""),
+                MakeXywh("search_roi", "Search Region (px)", 0, 120, 80, 400, 240),
+                MakeText("rotation_range", "Rotation Range", 0, "-15°  ~  +15°"),
+                MakeText("scale_range", "Scale Range", 0, "0.90  ~  1.10"),
+                MakeSwitch("subpixel", "Sub-pixel Precision", 0, true),
+                MakeRangeInt("max_matches", "Max Matches", 1, 4, 1, 20, 1, ""),
+                MakeRangeInt("pyramid_levels", "Pyramid Levels", 1, 3, 1, 8, 1, ""),
+                MakeSelect("match_mode", "Match Mode", 1, "High Precision", {"High Speed", "Standard", "High Precision"}),
+                MakeSwitch("ignore_occlusion", "Ignore Occlusion", 1, false),
+                MakeText("score_output", "Score Output", 2, "REGISTER 4.0"),
+                MakeText("position_output", "Position Output", 2, "REGISTER 4.1 / 4.2"),
+                MakeText("fail_signal", "Fail Signal", 2, "DO3 / 50ms")
                 };
                 list.push_back(std::move(schema));
             }
@@ -182,20 +182,20 @@ namespace agv::studio {
                 ToolSchema schema;
                 schema.kind = ToolKind::kMeasure;
                 schema.type_key = "measure";
-                schema.display_name = "尺寸测量";
+                schema.display_name = "Dimension Measurement";
                 schema.clsid = "studio.measure";
                 schema.sub_prefix = "MEASURE";
                 schema.fields = {
-                MakeXywh("measure_roi", "测量区域（像素）", 0, 180, 124, 280, 44),
-                MakeSelect("measure_type", "测量类型", 0, "两点间距", {"两点间距", "卡尺宽度", "圆直径", "角度"}),
-                MakeRangeInt("edge_threshold", "边缘阈值", 0, 35, 1, 100, 1, ""),
-                MakeRangeFloat("calibration", "标定系数", 0, 0.0301, 0.001, 1, 0.0001, 4, "mm/px"),
-                MakeSelect("interpolation", "插值方式", 1, "亚像素", {"最近邻", "双线性", "亚像素"}),
-                MakeRangeInt("filter_window", "滤波窗口", 1, 5, 1, 21, 2, "px"),
-                MakeSwitch("output_contour", "输出轮廓", 1, true),
-                MakeText("value_output", "测量值输出", 2, "REGISTER 4.4"),
-                MakeText("upper_limit", "上限", 2, "12.20 mm"),
-                MakeText("lower_limit", "下限", 2, "11.80 mm")
+                MakeXywh("measure_roi", "Measurement Region (px)", 0, 180, 124, 280, 44),
+                MakeSelect("measure_type", "Measurement Type", 0, "Two-point Distance", {"Two-point Distance", "Caliper Width", "Circle Diameter", "Angle"}),
+                MakeRangeInt("edge_threshold", "Edge Threshold", 0, 35, 1, 100, 1, ""),
+                MakeRangeFloat("calibration", "Calibration Factor", 0, 0.0301, 0.001, 1, 0.0001, 4, "mm/px"),
+                MakeSelect("interpolation", "Interpolation", 1, "Sub-pixel", {"Nearest Neighbor", "Bilinear", "Sub-pixel"}),
+                MakeRangeInt("filter_window", "Filter Window", 1, 5, 1, 21, 2, "px"),
+                MakeSwitch("output_contour", "Output Contour", 1, true),
+                MakeText("value_output", "Measurement Output", 2, "REGISTER 4.4"),
+                MakeText("upper_limit", "Upper Limit", 2, "12.20 mm"),
+                MakeText("lower_limit", "Lower Limit", 2, "11.80 mm")
                 };
                 list.push_back(std::move(schema));
             }
@@ -204,21 +204,21 @@ namespace agv::studio {
                 ToolSchema schema;
                 schema.kind = ToolKind::kDefect;
                 schema.type_key = "defect";
-                schema.display_name = "缺陷检测";
+                schema.display_name = "Defect Detection";
                 schema.clsid = "studio.defect";
                 schema.sub_prefix = "DEFECT";
                 schema.fields = {
-                MakeXywh("defect_roi", "检测区域（像素）", 0, 316, 120, 40, 44),
-                MakeRangeFloat("defect_threshold", "检测阈值", 0, 0.72, 0, 1, 0.01, 2, ""),
-                MakeRangeInt("min_area", "最小面积", 0, 12, 1, 200, 1, "px"),
-                MakeSelect("defect_type", "缺陷类型", 0, "划痕 / 缺针", {"划痕 / 缺针", "污渍", "变形", "全部"}),
-                MakeSwitch("fail_on_defect", "检出即 NG", 0, true),
-                MakeRangeInt("morph_kernel", "形态学核", 1, 3, 1, 15, 2, "px"),
-                MakeSwitch("draw_defect_box", "显示缺陷框", 1, true),
-                MakeSwitch("save_defect_image", "保存缺陷图", 1, true),
-                MakeText("defect_count_output", "缺陷数量", 2, "REGISTER 4.6"),
-                MakeText("ng_signal", "NG 信号", 2, "DO4 / 100ms"),
-                MakeText("save_path", "图片存盘", 2, "D:/NG Images/{frame}.png")
+                MakeXywh("defect_roi", "Inspection Region (px)", 0, 316, 120, 40, 44),
+                MakeRangeFloat("defect_threshold", "Detection Threshold", 0, 0.72, 0, 1, 0.01, 2, ""),
+                MakeRangeInt("min_area", "Min Area", 0, 12, 1, 200, 1, "px"),
+                MakeSelect("defect_type", "Defect Type", 0, "Scratch / Missing Pin", {"Scratch / Missing Pin", "Stain", "Deformation", "All"}),
+                MakeSwitch("fail_on_defect", "NG on Detect", 0, true),
+                MakeRangeInt("morph_kernel", "Morphological Kernel", 1, 3, 1, 15, 2, "px"),
+                MakeSwitch("draw_defect_box", "Show Defect Box", 1, true),
+                MakeSwitch("save_defect_image", "Save Defect Image", 1, true),
+                MakeText("defect_count_output", "Defect Count", 2, "REGISTER 4.6"),
+                MakeText("ng_signal", "NG Signal", 2, "DO4 / 100ms"),
+                MakeText("save_path", "Save Image", 2, "D:/NG Images/{frame}.png")
                 };
                 list.push_back(std::move(schema));
             }
@@ -227,18 +227,18 @@ namespace agv::studio {
                 ToolSchema schema;
                 schema.kind = ToolKind::kOcr;
                 schema.type_key = "ocr";
-                schema.display_name = "字符识别";
+                schema.display_name = "Character Recognition";
                 schema.clsid = "studio.ocr";
                 schema.sub_prefix = "OCR";
                 schema.fields = {
-                MakeXywh("ocr_roi", "识别区域（像素）", 0, 150, 300, 200, 40),
-                MakeSelect("charset", "字符库", 0, "数字 + 大写字母", {"仅数字", "数字 + 大写字母", "自定义"}),
-                MakeRangeFloat("confidence", "识别置信度", 0, 0.9, 0, 1, 0.01, 2, ""),
-                MakeSwitch("allow_rotation", "允许旋转", 0, false),
-                MakeRangeInt("char_height", "字符高度", 1, 22, 8, 80, 1, "px"),
-                MakeText("expect_format", "期望格式", 1, "A####-###"),
-                MakeText("result_output", "识别结果", 2, "STRING 0"),
-                MakeText("compare_template", "比对模板", 2, "批次码规则")
+                MakeXywh("ocr_roi", "OCR Region (px)", 0, 150, 300, 200, 40),
+                MakeSelect("charset", "Character Set", 0, "Digits + Uppercase Letters", {"Digits Only", "Digits + Uppercase Letters", "Custom"}),
+                MakeRangeFloat("confidence", "Recognition Confidence", 0, 0.9, 0, 1, 0.01, 2, ""),
+                MakeSwitch("allow_rotation", "Allow Rotation", 0, false),
+                MakeRangeInt("char_height", "Character Height", 1, 22, 8, 80, 1, "px"),
+                MakeText("expect_format", "Expected Format", 1, "A####-###"),
+                MakeText("result_output", "Recognition Result", 2, "STRING 0"),
+                MakeText("compare_template", "Reference Template", 2, "Batch Code Rule")
                 };
                 list.push_back(std::move(schema));
             }
@@ -247,17 +247,23 @@ namespace agv::studio {
                 ToolSchema schema;
                 schema.kind = ToolKind::kLogic;
                 schema.type_key = "logic";
-                schema.display_name = "逻辑判断";
+                schema.display_name = "Logic Judgment";
                 schema.clsid = "studio.logic";
                 schema.sub_prefix = "LOGIC";
                 schema.fields = {
-                MakeSelect("expression", "判定表达式", 0, "定位 AND 测量 AND 缺陷", {"全部通过", "定位 AND 测量 AND 缺陷", "自定义表达式"}),
-                MakeText("custom_expression", "自定义表达式", 0, "score > 0.85 && defect == 0"),
-                MakeSwitch("stop_on_ng", "任一 NG 即停线", 0, true),
-                MakeRangeInt("retry_count", "NG 重试次数", 1, 2, 0, 10, 1, ""),
-                MakeSwitch("record_fail_frame", "记录失败帧", 1, true),
-                MakeText("verdict_output", "综合判定", 2, "REGISTER 4.8"),
-                MakeText("plc_handshake", "PLC 握手", 2, "DO0 / READY")
+                MakeSelect(
+                    "expression",
+                    "Verdict Expression",
+                    0,
+                    "Locate AND Measure AND Defect",
+                    {"All Passed", "Locate AND Measure AND Defect", "Custom Expression"}
+                ),
+                MakeText("custom_expression", "Custom Expression", 0, "score > 0.85 && defect == 0"),
+                MakeSwitch("stop_on_ng", "Stop Line on Any NG", 0, true),
+                MakeRangeInt("retry_count", "NG Retry Count", 1, 2, 0, 10, 1, ""),
+                MakeSwitch("record_fail_frame", "Record Failed Frames", 1, true),
+                MakeText("verdict_output", "Overall Verdict", 2, "REGISTER 4.8"),
+                MakeText("plc_handshake", "PLC Handshake", 2, "DO0 / READY")
                 };
                 list.push_back(std::move(schema));
             }
@@ -266,18 +272,18 @@ namespace agv::studio {
                 ToolSchema schema;
                 schema.kind = ToolKind::kOutput;
                 schema.type_key = "output";
-                schema.display_name = "结果输出";
+                schema.display_name = "Result Output";
                 schema.clsid = "studio.output";
                 schema.sub_prefix = "OUTPUT";
                 schema.fields = {
-                MakeSelect("output_mode", "输出方式", 0, "PLC + CSV", {"仅 PLC", "PLC + CSV", "数据库", "TCP 上报"}),
-                MakeText("csv_path", "CSV 路径", 0, "D:/Inspection/result.csv"),
-                MakeSwitch("include_image", "包含图像", 0, false),
-                MakeSwitch("realtime_upload", "实时上传", 0, true),
-                MakeText("plc_address", "PLC 地址", 1, "192.168.1.20"),
-                MakeRangeInt("timeout", "超时时间", 1, 500, 50, 5000, 50, "ms"),
-                MakeText("write_register", "写入寄存器", 2, "REGISTER 4.0 - 4.9"),
-                MakeText("trigger_ack", "触发确认", 2, "DI1")
+                MakeSelect("output_mode", "Output Method", 0, "PLC + CSV", {"PLC Only", "PLC + CSV", "Database", "TCP Report"}),
+                MakeText("csv_path", "CSV Path", 0, "D:/Inspection/result.csv"),
+                MakeSwitch("include_image", "Include Image", 0, false),
+                MakeSwitch("realtime_upload", "Real-time Upload", 0, true),
+                MakeText("plc_address", "PLC Address", 1, "192.168.1.20"),
+                MakeRangeInt("timeout", "Timeout", 1, 500, 50, 5000, 50, "ms"),
+                MakeText("write_register", "Write Register", 2, "REGISTER 4.0 - 4.9"),
+                MakeText("trigger_ack", "Trigger Ack", 2, "DI1")
                 };
                 list.push_back(std::move(schema));
             }

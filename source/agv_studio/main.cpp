@@ -23,6 +23,7 @@
 #include <QDir>
 #include <QStandardPaths>
 #include <QLoggingCategory>
+#include <QTranslator>
 #include <cstdio>
 #include <string>
 
@@ -92,7 +93,7 @@ namespace
         const std::string flow_two_name = document.flowName(1);
         const int flow_two_nodes = document.flowNodeCount(1);
         agv::studio::SchemeMeta scheme = document.schemeMeta();
-        scheme.name = "自检方案";
+        scheme.name = "Self-check Scheme";
         document.setSchemeMeta(scheme);
         agv::studio::FlowMeta flow_meta = document.flowMeta(1);
         flow_meta.retry = 4;
@@ -120,7 +121,7 @@ namespace
 
         // 多流程：新增 / 删除一个流程，切回索引 0 后确认节点仍可访问。
         const int before_flow_count = restored.flowCount();
-        const int created_index = restored.createFlow("自检流程");
+        const int created_index = restored.createFlow("Self-check Process");
         const bool flow_index_ok = created_index == before_flow_count && restored.flowCount() == before_flow_count + 1;
         const bool flow_created = flow_index_ok && restored.flowNodeCount(created_index) == 1;
         const bool flow_deleted = restored.deleteFlow(created_index) && restored.flowCount() == before_flow_count;
@@ -129,9 +130,9 @@ namespace
         const bool frame_pass = frame_ok && frame.valid && frame.frame == 1285 && tool_count == 6;
         const bool data_pass = !data.isEmpty() && loaded && restored.tools().size() == 6;
         const bool edge_pass = restored_edges == 7 && locate_x == 190 && locate_name == "LOCATE_01";
-        const bool flow_names_ok = flow_two_name == "外观检测 · v1.0" && restored.flowName(1) == "外观检测 · v1.0";
+        const bool flow_names_ok = flow_two_name == "Appearance Inspection · v1.0" && restored.flowName(1) == "Appearance Inspection · v1.0";
         const bool flow_counts_ok = flow_count == 3 && flow_two_nodes == 4 && restored.flowCount() == 3 && restored.flowNodeCount(0) == 6;
-        const bool meta_name_ok = restored.schemeMeta().name == "自检方案";
+        const bool meta_name_ok = restored.schemeMeta().name == "Self-check Scheme";
         const bool meta_flow_stats_ok = total_tools == 14 && first_edges == 7;
         const bool meta_stats_ok = restored.flowMeta(1).retry == 4 && meta_flow_stats_ok && restored.flowEdgeCount(1) == 4;
         const bool meta_ok = meta_name_ok && meta_stats_ok;
@@ -151,7 +152,7 @@ namespace
 
         const QString plugin_dir = QCoreApplication::applicationDirPath();
         StudioDocument document;
-        document.loadToolboxPlugins(plugin_dir.toStdString());
+        document.loadToolboxPlugins(plugin_dir);
         const auto* info = document.findPluginByType("image_source");
         const bool found = info != nullptr && info->clsid == "image-source-tool";
         std::fprintf(stderr, "[toolbox-selftest] plugin_dir=%s found=%d\n", plugin_dir.toUtf8().constData(), found ? 1 : 0);
@@ -263,6 +264,15 @@ int main(int argc, char* argv[])
         }
     }
     QGuiApplication app(argc, argv);
+
+    // 默认加载中文翻译：源码保留英文源文（tr()/qsTr()），界面显示中文。
+    QTranslator translator;
+    const bool zh_loaded = translator.load(QStringLiteral(":/i18n/agv_studio_zh_CN.qm"));
+    if(zh_loaded){
+        QCoreApplication::installTranslator(&translator);
+    }
+    std::fprintf(stderr, "[i18n] zh_CN loaded=%d\n", zh_loaded ? 1 : 0);
+
     QGuiApplication::setApplicationName("AGV Studio");
     QGuiApplication::setOrganizationName("AgileVision");
     qInstallMessageHandler(StudioMessageHandler);
