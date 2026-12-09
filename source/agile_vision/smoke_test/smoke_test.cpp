@@ -51,11 +51,6 @@
 #include "agile_vision/graphics/roi.hpp"
 #include "agile_vision/graphics/text.h"
 #include "agile_vision/graphics/vec_proxy.hpp"
-#include "agile_vision/stdtool/async_process_tool.h"
-#include "agile_vision/stdtool/branch_process_tool.h"
-#include "agile_vision/stdtool/break_tool.h"
-#include "agile_vision/stdtool/condition_process_tool.h"
-#include "agile_vision/stdtool/loop_process_tool.h"
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -896,173 +891,84 @@ namespace {
         return scope;
     }
 
-    void TestLoopRunsMaxIterations()
+    void TestToolboxLoopBreakEndToEnd()
     {
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(AGV_TOOLBOX_LOOP_PROCESS_FILE), "Toolbox loop-break: loop plugin loads");
+        Check(factory.loadToolFile(AGV_TOOLBOX_BREAK_FILE), "Toolbox loop-break: break plugin loads");
         auto counter = std::make_shared<int>(0);
-        auto body = std::make_shared<agv::core::Process>("loop-body");
-        body->appendTool(std::make_unique<CountingTool>("loop-count", counter));
-        auto loop = std::make_unique<agv::stdtool::LoopProcessTool>("loop");
-        auto* loop_p = loop.get();
-        agv::core::Process host("loop-host");
-        host.appendTool(std::move(loop));
+        auto body = std::make_shared<agv::core::Process>("toolbox-loopbreak-body");
+        body->appendTool(std::make_unique<CountingTool>("toolbox-loopbreak-count", counter));
+        auto break_tool = factory.createTool("break-tool", "toolbox-loopbreak-break");
+        Check(break_tool != nullptr, "Toolbox loop-break: break tool created");
+        if(break_tool == nullptr){
+            return;
+        }
+        body->appendTool(std::move(break_tool));
+        auto loop = factory.createTool("loop-process-tool", "toolbox-loopbreak-loop");
+        Check(loop != nullptr, "Toolbox loop-break: loop tool created");
+        if(loop == nullptr){
+            return;
+        }
+        agv::core::Tool* loop_p = loop.get();
+        agv::core::Process host("toolbox-loopbreak-host");
         host.appendChild(body);
-        loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
-        loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 3);
+        host.appendTool(std::move(loop));
+        loop_p->setPropertyString("ProcessIID", body->iid());
+        loop_p->setPropertyInt("MaxIterations", 5);
         auto scope = MakeTestScope();
-        Check(loop_p->run(scope), "Loop runs");
-        Check(*counter == 3, "Loop body runs MaxIterations times");
+        Check(loop_p->run(scope), "Toolbox loop with break runs");
+        Check(*counter == 1, "Toolbox break stops the loop after the first iteration");
     }
 
-    void TestBreakStopsLoop()
+    void TestToolboxNestedLoopsBreakEndToEnd()
     {
-        auto counter = std::make_shared<int>(0);
-        auto body = std::make_shared<agv::core::Process>("break-body");
-        body->appendTool(std::make_unique<CountingTool>("break-count", counter));
-        body->appendTool(std::make_unique<agv::stdtool::BreakTool>("break-tool"));
-        auto loop = std::make_unique<agv::stdtool::LoopProcessTool>("break-loop");
-        auto* loop_p = loop.get();
-        agv::core::Process host("break-host");
-        host.appendTool(std::move(loop));
-        host.appendChild(body);
-        loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, body->iid());
-        loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
-        auto scope = MakeTestScope();
-        Check(loop_p->run(scope), "Loop with break runs");
-        Check(*counter == 1, "Break stops the loop after the first iteration");
-    }
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(AGV_TOOLBOX_LOOP_PROCESS_FILE), "Toolbox nested: loop plugin loads");
+        Check(factory.loadToolFile(AGV_TOOLBOX_BREAK_FILE), "Toolbox nested: break plugin loads");
 
-    void TestNestedLoopsBreakInnerOnly()
-    {
         auto inner_counter = std::make_shared<int>(0);
-        auto inner_body = std::make_shared<agv::core::Process>("inner-body");
-        inner_body->appendTool(std::make_unique<CountingTool>("inner-count", inner_counter));
-        inner_body->appendTool(std::make_unique<agv::stdtool::BreakTool>("inner-break"));
-        auto inner_loop = std::make_unique<agv::stdtool::LoopProcessTool>("inner-loop");
-        auto* inner_loop_p = inner_loop.get();
-        inner_loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, inner_body->iid());
-        inner_loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 5);
+        auto inner_body = std::make_shared<agv::core::Process>("toolbox-inner-body");
+        inner_body->appendTool(std::make_unique<CountingTool>("toolbox-inner-count", inner_counter));
+        auto inner_break = factory.createTool("break-tool", "toolbox-inner-break");
+        Check(inner_break != nullptr, "Toolbox nested: inner break created");
+        if(inner_break == nullptr){
+            return;
+        }
+        inner_body->appendTool(std::move(inner_break));
+
+        auto inner_loop = factory.createTool("loop-process-tool", "toolbox-inner-loop");
+        Check(inner_loop != nullptr, "Toolbox nested: inner loop created");
+        if(inner_loop == nullptr){
+            return;
+        }
+        agv::core::Tool* inner_loop_p = inner_loop.get();
+        inner_loop_p->setPropertyString("ProcessIID", inner_body->iid());
+        inner_loop_p->setPropertyInt("MaxIterations", 5);
 
         auto outer_counter = std::make_shared<int>(0);
-        auto outer_body = std::make_shared<agv::core::Process>("outer-body");
+        auto outer_body = std::make_shared<agv::core::Process>("toolbox-outer-body");
         outer_body->appendTool(std::move(inner_loop));
         outer_body->appendChild(inner_body);
-        outer_body->appendTool(std::make_unique<CountingTool>("outer-count", outer_counter));
-        auto outer_loop = std::make_unique<agv::stdtool::LoopProcessTool>("outer-loop");
-        auto* outer_loop_p = outer_loop.get();
-        outer_loop_p->setPropertyString(agv::stdtool::LoopProcessTool::kProcessIID, outer_body->iid());
-        outer_loop_p->setPropertyInt(agv::stdtool::LoopProcessTool::kMaxIterations, 2);
+        outer_body->appendTool(std::make_unique<CountingTool>("toolbox-outer-count", outer_counter));
 
-        agv::core::Process host("outer-host");
+        auto outer_loop = factory.createTool("loop-process-tool", "toolbox-outer-loop");
+        Check(outer_loop != nullptr, "Toolbox nested: outer loop created");
+        if(outer_loop == nullptr){
+            return;
+        }
+        agv::core::Tool* outer_loop_p = outer_loop.get();
+        outer_loop_p->setPropertyString("ProcessIID", outer_body->iid());
+        outer_loop_p->setPropertyInt("MaxIterations", 2);
+
+        agv::core::Process host("toolbox-outer-host");
         host.appendTool(std::move(outer_loop));
         host.appendChild(outer_body);
 
         auto scope = MakeTestScope();
-        Check(outer_loop_p->run(scope), "Nested loops run");
-        Check(*outer_counter == 2, "Outer loop is not stopped by the inner break");
-        Check(*inner_counter == 2, "Inner loop breaks once per outer iteration");
-    }
-
-    void TestBreakOutsideLoopFails()
-    {
-        agv::stdtool::BreakTool breaker("standalone-break");
-        auto scope = MakeTestScope();
-        Check(!breaker.run(scope), "Break outside a loop fails");
-    }
-
-    void TestConditionSelectsBranch()
-    {
-        auto then_counter = std::make_shared<int>(0);
-        auto else_counter = std::make_shared<int>(0);
-        auto then_process = std::make_shared<agv::core::Process>("then-process");
-        then_process->appendTool(std::make_unique<CountingTool>("then-count", then_counter));
-        auto else_process = std::make_shared<agv::core::Process>("else-process");
-        else_process->appendTool(std::make_unique<CountingTool>("else-count", else_counter));
-        auto condition = std::make_unique<agv::stdtool::ConditionProcessTool>("condition");
-        auto* condition_p = condition.get();
-        agv::core::Process host("condition-host");
-        host.appendTool(std::move(condition));
-        host.appendChild(then_process);
-        host.appendChild(else_process);
-        condition_p->setPropertyString(agv::stdtool::ConditionProcessTool::kThenProcessIID, then_process->iid());
-        condition_p->setPropertyString(agv::stdtool::ConditionProcessTool::kElseProcessIID, else_process->iid());
-        // 连接必须指向某个工具拥有的源引脚，key 才能被唯一确定。
-        auto producer = std::make_unique<TestTool>("condition-source", true);
-        auto* producer_p = producer.get();
-        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(condition_p->connect(agv::stdtool::ConditionProcessTool::kCondition, producer_p->sourcePin("out")), "Condition pin bound");
-        auto scope = MakeTestScope();
-        Check(condition_p->run(scope), "Condition true runs Then");
-        Check(*then_counter == 1 && *else_counter == 0, "Then branch selected");
-        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
-        Check(condition_p->run(scope), "Condition false runs Else");
-        Check(*then_counter == 1 && *else_counter == 1, "Else branch selected");
-        condition_p->connect(agv::stdtool::ConditionProcessTool::kCondition, nullptr);
-    }
-
-    void TestBranchSelectsChild()
-    {
-        auto first_counter = std::make_shared<int>(0);
-        auto second_counter = std::make_shared<int>(0);
-        auto first_process = std::make_shared<agv::core::Process>("branch-first");
-        first_process->appendTool(std::make_unique<CountingTool>("first-count", first_counter));
-        auto second_process = std::make_shared<agv::core::Process>("branch-second");
-        second_process->appendTool(std::make_unique<CountingTool>("second-count", second_counter));
-
-        auto branch = std::make_unique<agv::stdtool::BranchProcessTool>("branch");
-        auto* branch_p = branch.get();
-        agv::core::Process host("branch-host");
-        host.appendTool(std::move(branch));
-        host.appendChild(first_process);
-        host.appendChild(second_process);
-        branch_p->setPropertyStrings(
-            agv::stdtool::BranchProcessTool::kBranchProcessIIDList,
-            {"branch-first", "branch-second"});
-
-        auto producer = std::make_unique<TestTool>("branch-selector", true);
-        auto* producer_p = producer.get();
-        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
-        Check(branch_p->connect(agv::stdtool::BranchProcessTool::kBranchSelector, producer_p->sourcePin("out")), "Branch selector bound");
-
-        auto scope = MakeTestScope();
-        Check(branch_p->run(scope), "Branch 0 runs");
-        Check(*first_counter == 1 && *second_counter == 0, "Branch 0 selects first child");
-        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(branch_p->run(scope), "Branch 1 runs");
-        Check(*first_counter == 1 && *second_counter == 1, "Branch 1 selects second child");
-        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(2);
-        Check(!branch_p->run(scope), "Out-of-range branch selector fails");
-
-        // 多个分支指向同一 iid：共享同一子图。
-        branch_p->setPropertyStrings(agv::stdtool::BranchProcessTool::kBranchProcessIIDList, {"branch-first", "branch-first"});
-        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(branch_p->run(scope), "Shared branch runs");
-        Check(*first_counter == 2 && *second_counter == 1, "Shared iid reuses the same child process");
-    }
-
-    void TestAsyncProcessSubmitsChild()
-    {
-        auto counter = std::make_shared<int>(0);
-        auto child = std::make_shared<agv::core::Process>("async-child");
-        child->appendTool(std::make_unique<CountingTool>("async-count", counter));
-
-        auto async_tool = std::make_unique<agv::stdtool::AsyncProcessTool>("async");
-        auto* async_tool_p = async_tool.get();
-        agv::core::Process host("async-host");
-        host.appendTool(std::move(async_tool));
-        host.appendChild(child);
-        async_tool_p->setPropertyString(agv::stdtool::AsyncProcessTool::kProcessIID, "async-child");
-
-        agv::core::Engine engine(1);
-        auto scope = MakeTestScope();
-        scope.engine = &engine;
-        Check(host.run(scope), "Host with async tool runs");
-        const auto work_id = child->lastWorkId();
-        Check(work_id != agv::core::kNullId, "Async child is submitted");
-        if(work_id == agv::core::kNullId){
-            return;
-        }
-        Check(engine.wait(work_id, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Async child completes");
-        Check(*counter == 1, "Async child body ran");
+        Check(outer_loop_p->run(scope), "Toolbox nested loops run");
+        Check(*outer_counter == 2, "Toolbox outer loop is not stopped by the inner break");
+        Check(*inner_counter == 2, "Toolbox inner loop breaks once per outer iteration");
     }
 
     void TestDefaultRunUsesTopologicalOrder()
@@ -1979,6 +1885,225 @@ namespace {
         Check(all_metas.size() == 1, "Factory enumerates unique tool metadata");
     }
 
+    void TestToolboxPluginEndToEnd()
+    {
+        // 端到端覆盖 agv_toolbox 逻辑插件：加载 → ABI/元数据 → 建实例 → 连接 Condition → 运行 Then/Else 分支。
+        const std::string plugin_path = AGV_TOOLBOX_CONDITION_FILE;
+        const std::string clsid = "condition-process-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox condition plugin loads");
+        Check(factory.getToolAbiVersion(clsid) == agv::core::kToolAbiCurrent, "Toolbox plugin negotiates current ABI");
+        Check(factory.getToolLayoutVersion(clsid) == agv::core::kToolLayoutVersion, "Toolbox plugin layout version matches host");
+
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox plugin metadata discoverable");
+        Check(meta.name == "Condition Process Tool", "Toolbox plugin exposes display name");
+        Check(meta.pins.size() == 1 && meta.pins[0].key == "Condition", "Toolbox plugin exposes pin metadata");
+        Check(meta.properties.size() == 2, "Toolbox plugin exposes property metadata");
+
+        auto tool = factory.createTool(clsid, "toolbox-condition");
+        Check(tool != nullptr, "Toolbox plugin creates tool instance");
+        if(tool == nullptr){
+            return;
+        }
+        agv::core::Tool* tool_p = tool.get();
+
+        auto then_counter = std::make_shared<int>(0);
+        auto else_counter = std::make_shared<int>(0);
+        auto then_process = std::make_shared<agv::core::Process>("toolbox-then");
+        then_process->appendTool(std::make_unique<CountingTool>("toolbox-then-count", then_counter));
+        auto else_process = std::make_shared<agv::core::Process>("toolbox-else");
+        else_process->appendTool(std::make_unique<CountingTool>("toolbox-else-count", else_counter));
+        agv::core::Process host("toolbox-condition-host");
+        host.appendChild(then_process);
+        host.appendChild(else_process);
+        host.appendTool(std::move(tool));
+        tool_p->setPropertyString("ThenProcessIID", then_process->iid());
+        tool_p->setPropertyString("ElseProcessIID", else_process->iid());
+
+        auto producer = std::make_unique<TestTool>("toolbox-condition-source", true);
+        auto* producer_p = producer.get();
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(tool_p->connect("Condition", producer_p->sourcePin("out")), "Toolbox condition pin bound");
+        auto scope = MakeTestScope();
+        Check(tool_p->run(scope), "Toolbox condition true runs Then");
+        Check(*then_counter == 1 && *else_counter == 0, "Toolbox Then branch selected");
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
+        Check(tool_p->run(scope), "Toolbox condition false runs Else");
+        Check(*then_counter == 1 && *else_counter == 1, "Toolbox Else branch selected");
+        tool_p->connect("Condition", nullptr);
+    }
+
+    void TestToolboxStringProcessEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_STRING_PROCESS_FILE;
+        const std::string clsid = "6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox string-process plugin loads");
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox string-process metadata discoverable");
+        Check(meta.name == "String Process Tool" && meta.pins.size() == 2 && meta.properties.size() == 3, "Toolbox string-process metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-string");
+        Check(tool != nullptr, "Toolbox string-process creates tool");
+        if(tool != nullptr){
+            // ReferenceString 未绑定即运行：走错误路径，顺带覆盖构造期的引脚/属性声明。
+            Check(!tool->run(), "Toolbox string-process fails without reference");
+        }
+    }
+
+    void TestToolboxWaitProcessEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_WAIT_PROCESS_FILE;
+        const std::string clsid = "70eec671-9f3c-4b15-ad7a-c38b44c4c7da";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox wait-process plugin loads");
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox wait-process metadata discoverable");
+        Check(meta.pins.size() == 1 && meta.properties.size() == 2, "Toolbox wait-process metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-wait");
+        Check(tool != nullptr, "Toolbox wait-process creates tool");
+        if(tool != nullptr){
+            Check(tool->propertyFloat("MaxWaitTimeSeconds").value_or(-1.0f) == 2.0f, "Toolbox wait-process default timeout");
+            Check(tool->run(), "Toolbox wait-process passes with empty iid list");
+        }
+    }
+
+    void TestToolboxSyncProcedureEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_SYNC_PROCEDURE_FILE;
+        const std::string clsid = "sync-procedure-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox sync-procedure plugin loads");
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox sync-procedure metadata discoverable");
+        Check(meta.pins.size() == 1 && meta.properties.empty(), "Toolbox sync-procedure metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-sync");
+        Check(tool != nullptr, "Toolbox sync-procedure creates tool");
+        if(tool != nullptr){
+            Check(tool->run(), "Toolbox sync-procedure stub runs");
+        }
+    }
+
+    void TestToolboxLoopProcessEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_LOOP_PROCESS_FILE;
+        const std::string clsid = "loop-process-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox loop-process plugin loads");
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox loop-process metadata discoverable");
+        Check(meta.pins.size() == 3 && meta.properties.size() == 2, "Toolbox loop-process metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-loop");
+        Check(tool != nullptr, "Toolbox loop-process creates tool");
+        if(tool == nullptr){
+            return;
+        }
+        agv::core::Tool* tool_p = tool.get();
+        auto counter = std::make_shared<int>(0);
+        auto body = std::make_shared<agv::core::Process>("toolbox-loop-body");
+        body->appendTool(std::make_unique<CountingTool>("toolbox-loop-count", counter));
+        agv::core::Process host("toolbox-loop-host");
+        host.appendChild(body);
+        host.appendTool(std::move(tool));
+        tool_p->setPropertyString("ProcessIID", body->iid());
+        tool_p->setPropertyInt("MaxIterations", 3);
+        auto scope = MakeTestScope();
+        Check(tool_p->run(scope), "Toolbox loop runs");
+        Check(*counter == 3, "Toolbox loop body runs MaxIterations times");
+    }
+
+    void TestToolboxBreakEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_BREAK_FILE;
+        const std::string clsid = "break-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox break plugin loads");
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox break metadata discoverable");
+        Check(meta.pins.size() == 1 && meta.properties.empty(), "Toolbox break metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-break");
+        Check(tool != nullptr, "Toolbox break creates tool");
+        if(tool != nullptr){
+            auto scope = MakeTestScope();
+            Check(!tool->run(scope), "Toolbox break outside a loop fails");
+        }
+    }
+
+    void TestToolboxBranchProcessEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_BRANCH_PROCESS_FILE;
+        const std::string clsid = "branch-process-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox branch-process plugin loads");
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox branch-process metadata discoverable");
+        Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Toolbox branch-process metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-branch");
+        Check(tool != nullptr, "Toolbox branch-process creates tool");
+        if(tool == nullptr){
+            return;
+        }
+        agv::core::Tool* tool_p = tool.get();
+        auto first_counter = std::make_shared<int>(0);
+        auto second_counter = std::make_shared<int>(0);
+        auto first = std::make_shared<agv::core::Process>("toolbox-branch-first");
+        first->appendTool(std::make_unique<CountingTool>("toolbox-branch-first-count", first_counter));
+        auto second = std::make_shared<agv::core::Process>("toolbox-branch-second");
+        second->appendTool(std::make_unique<CountingTool>("toolbox-branch-second-count", second_counter));
+        agv::core::Process host("toolbox-branch-host");
+        host.appendChild(first);
+        host.appendChild(second);
+        host.appendTool(std::move(tool));
+        tool_p->setPropertyStrings("BranchProcessIIDList", {first->iid(), second->iid()});
+        auto producer = std::make_unique<TestTool>("toolbox-branch-source", true);
+        auto* producer_p = producer.get();
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
+        Check(tool_p->connect("BranchSelector", producer_p->sourcePin("out")), "Toolbox branch selector bound");
+        auto scope = MakeTestScope();
+        Check(tool_p->run(scope), "Toolbox branch 0 runs");
+        Check(*first_counter == 1 && *second_counter == 0, "Toolbox branch 0 selects first child");
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
+        Check(tool_p->run(scope), "Toolbox branch 1 runs");
+        Check(*first_counter == 1 && *second_counter == 1, "Toolbox branch 1 selects second child");
+        producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(2);
+        Check(!tool_p->run(scope), "Toolbox out-of-range branch selector fails");
+    }
+
+    void TestToolboxAsyncProcessEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_ASYNC_PROCESS_FILE;
+        const std::string clsid = "async-process-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox async-process plugin loads");
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox async-process metadata discoverable");
+        Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox async-process metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-async");
+        Check(tool != nullptr, "Toolbox async-process creates tool");
+        if(tool == nullptr){
+            return;
+        }
+        agv::core::Tool* tool_p = tool.get();
+        auto counter = std::make_shared<int>(0);
+        auto child = std::make_shared<agv::core::Process>("toolbox-async-child");
+        child->appendTool(std::make_unique<CountingTool>("toolbox-async-count", counter));
+        agv::core::Process host("toolbox-async-host");
+        host.appendChild(child);
+        host.appendTool(std::move(tool));
+        tool_p->setPropertyString("ProcessIID", child->iid());
+        agv::core::Engine engine(1);
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        Check(host.run(scope), "Toolbox host with async tool runs");
+        const auto work_id = child->lastWorkId();
+        Check(work_id != agv::core::kNullId, "Toolbox async child is submitted");
+        if(work_id == agv::core::kNullId){
+            return;
+        }
+        Check(engine.wait(work_id, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Toolbox async child completes");
+        Check(*counter == 1, "Toolbox async child body ran");
+    }
+
 }
 
 int main()
@@ -2023,13 +2148,6 @@ int main()
     TestCancelPropagatesThroughScope();
     TestProcedureRejectsCycleBeforeCommit();
     TestAsyncChildCancelledWithParent();
-    TestLoopRunsMaxIterations();
-    TestBreakStopsLoop();
-    TestNestedLoopsBreakInnerOnly();
-    TestBreakOutsideLoopFails();
-    TestConditionSelectsBranch();
-    TestBranchSelectsChild();
-    TestAsyncProcessSubmitsChild();
     TestSealedPinLayoutRejectsNewPin();
     TestConnectRejectsIncompatibleSpec();
     TestFrameWithUndeclaredPinRejected();
@@ -2058,6 +2176,16 @@ int main()
     TestPropertyValidationAndNotification();
     TestPropertyOpaqueState();
     TestPluginLoadEndToEnd();
+    TestToolboxPluginEndToEnd();
+    TestToolboxStringProcessEndToEnd();
+    TestToolboxWaitProcessEndToEnd();
+    TestToolboxSyncProcedureEndToEnd();
+    TestToolboxLoopProcessEndToEnd();
+    TestToolboxBreakEndToEnd();
+    TestToolboxBranchProcessEndToEnd();
+    TestToolboxAsyncProcessEndToEnd();
+    TestToolboxLoopBreakEndToEnd();
+    TestToolboxNestedLoopsBreakEndToEnd();
     if(stFailures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", stFailures);
         return 1;

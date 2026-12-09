@@ -80,7 +80,7 @@ find_package(AgileVision CONFIG REQUIRED)
 target_link_libraries(your_target PRIVATE AgileVision::agile_vision.core)
 ```
 
-导出目标：`AgileVision::agile_vision.{basic,core,stdtool}`（package 为占位模块不导出）。运行时需保证 `install/bin` 在动态库搜索路径中。
+导出目标：`AgileVision::agile_vision.{basic,core}`（package 为占位模块不导出；agv_toolbox 插件运行时加载，不参与包导出）。运行时需保证 `install/bin` 在动态库搜索路径中。
 
 ## 8.5 模块构建差异
 
@@ -88,9 +88,9 @@ target_link_libraries(your_target PRIVATE AgileVision::agile_vision.core)
 | --- | --- |
 | basic | `agv_add_module(agile_vision.basic ../system/dynamic_library_loader.cpp)`；在 `if(WIN32)` 中定义 `AGV_{BASIC,GRAPHICS,SYSTEM}_EXPORT`；额外安装 graphics/system 头文件 |
 | core | 标准模块，PUBLIC 链接 basic，定义 `AGV_CORE_EXPORT` |
-| stdtool | 标准模块，PUBLIC 链接 basic + core，定义 `AGV_STDTOOL_EXPORT` |
+| agv_toolbox 逻辑插件 | 每工具 `agv_toolbox_add_logic_plugin`：SHARED（`.agvt`），链接 basic + core |
 | package | 标准模块 + Protobuf 探测，PUBLIC 链接 basic + core，定义 `AGV_PACKAGE_EXPORT` |
-| agv_demo | `add_executable`，链接 basic + core + stdtool，`DEBUG_POSTFIX _d` |
+| agv_demo | `add_executable`，链接 basic + core，`DEBUG_POSTFIX _d` |
 
 ## 8.6 验证结果
 

@@ -25,8 +25,8 @@
 | --- | --- | --- |
 | `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`connect(sink_key, SourcePin*)`、`getSinkPin/getSourcePin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareSinkPins/declareSourcePins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
 | `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`、`createTool(clsid, iid)`、`getToolAbiVersion`、`getToolLayoutVersion`、`unloadToolFile`、`unloadAll` |
-| `StringProcessTool` | `stdtool/string_process_tool.h` | 继承 Tool，字符串触发器 |
-| `WaitProcessTool` | `stdtool/wait_process_tool.h` | 继承 Tool，等待异步过程 |
+| `StringProcessTool` | `agv_toolbox/tools/string_process/logic/string_process_tool.h` | 继承 Tool，字符串触发器 |
+| `WaitProcessTool` | `agv_toolbox/tools/wait_process/logic/wait_process_tool.h` | 继承 Tool，等待异步过程 |
 
 ## Pin 与数据
 

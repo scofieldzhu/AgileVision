@@ -10,7 +10,6 @@ target_link_libraries(agv_demo PRIVATE
     agv_build_config
     agile_vision.basic
     agile_vision.core
-    agile_vision.stdtool
 )
 
 # 多配置下由 DEBUG_POSTFIX 自动区分 agv_demo_d.exe / agv_demo.exe。

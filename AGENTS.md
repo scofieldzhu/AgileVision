@@ -39,7 +39,7 @@
 
 ## 3. 目录与模块地图
 
-源码位于 `source/agile_vision/`，按依赖自底向上分层：`test → {stdtool, package} → core → basic`（低层不依赖高层）。
+源码位于 `source/agile_vision/`，按依赖自底向上分层：`test → {agv_toolbox, package} → core → basic`（低层不依赖高层）。
 
 | 模块目录 | 职责 | 构建目标 | 命名空间 | 导出宏 |
 | --- | --- | --- | --- | --- |
@@ -47,12 +47,13 @@
 | `graphics/` | 自研二进制序列化代理框架 + 几何类型（纯头文件） | 无独立目标，头文件随 basic 安装 | `agv` | `AGV_GRAPHICS_API`（在 basic 目标中定义导出） |
 | `system/` | 跨平台动态库加载 | 无独立目标，`dynamic_library_loader.cpp` 编入 basic | `agv`（`DLL_HANDLE` 在全局） | `AGV_SYSTEM_API` |
 | `core/` | 领域对象与执行引擎（框架核心） | `agile_vision.core`（SHARED，PUBLIC 依赖 basic） | `agv::core` | `AGV_CORE_API` |
-| `stdtool/` | 标准工具集（部分实现，部分占位） | `agile_vision.stdtool`（SHARED，依赖 basic + core） | `agv::stdtool` | `AGV_STDTOOL_API` |
 | `package/` | 打包模块（占位）+ 7 个 Protobuf 契约 | `agile_vision.package`（SHARED，占位无导出符号，`NO_EXPORT`） | `agv` | `AGV_PACKAGE_API` |
 | `test/`、`smoke_test/` | 演示程序 `agv_demo` 与冒烟测试 `agv_smoke_test` | 可执行程序，由 `AGV_BUILD_TESTS` 控制 | 全局（`using agv`、`agv::core`） | — |
 | `sample_tool/` | 示例插件（`.agvt`）：插件 ABI、静态元数据与加载链路的参考实现与测试夹具 | `agv_sample_tool`（SHARED，后缀 `.agvt`） | `agv::sample` | `AGV_SAMPLE_TOOL_API` |
 
 `source/agv_studio/` 是 Qt/QML 流程工作台（可执行程序，非框架模块），由 `AGV_BUILD_STUDIO` 控制，详见其 README。
+
+`source/agv_toolbox/` 是工具插件工程（`source/` 下的 sibling，非 agile_vision 子目录）：每个工具 = 一个逻辑插件（`.agvt`）+ 一个 GUI 插件（Qt），命名空间 `agv::toolbox::<tool>`，由 `AGV_BUILD_TOOLBOX` 控制，详见其 README。
 
 辅助目录：`tools/`（规范检查/修复脚本，见第 7 节）、`docs/`（知识库）、`cmake/`（包配置模板）、`build/` `install/`（产物，已 gitignore）。
 
@@ -84,7 +85,7 @@ Solution（方案）
 
 - `agv` 根：basic/graphics/system 全部类型（`ByteBuffer`/`String`/`Time`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE`。
 - `agv::core`：公共类型 `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`（见 `core/core_typedef.h`）与 `Solution`、`Procedure`、`Process`、`Tool`、`SinkPin`/`SourcePin`（互不继承）、`PinDesc`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`Engine` 等。**`PinKey` 在 `agv::core`，不在 `agv` 根**。
-- `agv::stdtool`：`StringProcessTool`、`WaitProcessTool` 等标准工具。
+- `agv::toolbox::<tool>`：每工具独立命名空间（`StringProcessTool`、`WaitProcessTool` 等 8 个工具，逻辑与 GUI 共用）；GUI 公共接口在 `agv::toolbox`。
 - 导出宏层级：`cross_platform.h`（平台宏）→ `export_macro.h`（`AGV_WIN_DLL_*` 基础宏）→ 各 `*_export.h`（`AGV_*_API`），全部 `AGV_` 前缀。
 
 ### 4.3 运行时/构建机制
@@ -92,7 +93,7 @@ Solution（方案）
 - `agv_build_config`（INTERFACE）：统一 C++20、include（build/install 双接口）、spdlog 链接与编译宏、MSVC 警告抑制（`/wd4996 /wd4275 /wd4251`）。
 - `agv_add_module(name [NO_EXPORT] [extra_srcs...])`：统一 GLOB 源文件、建 SHARED 库、链接公共配置、`DEBUG_POSTFIX _d`、安装目标与头文件。
 - 输出目录 `bin/$<CONFIG>`（兼容单/多配置）；安装前缀默认 `install`，可被 preset 的 `installDir` 覆盖；头文件安装到 `include/agile_vision/<module>`，与源码 include 路径一致。
-- 消费者：`find_package(AgileVision CONFIG REQUIRED)` → `target_link_libraries(t PRIVATE AgileVision::agile_vision.core)`（导出 `basic/core/stdtool`，package 占位不导出）。
+- 消费者：`find_package(AgileVision CONFIG REQUIRED)` → `target_link_libraries(t PRIVATE AgileVision::agile_vision.core)`（导出 `basic/core`，package 占位不导出（agv_toolbox 插件运行时加载，不参与包导出））。
 
 ---
 
@@ -136,7 +137,7 @@ python tools/style_check.py source/agile_vision
 | 文件后缀 | `.h` 普通声明；`.hpp` 模板/header-only；模板实现不进 `.cpp` |
 | Include Guard | `#ifndef` 风格，宏名 `__<文件名去后缀>_h__` / `_hpp__`；禁止与 `#pragma once` 混用 |
 | 包含顺序（.cpp） | 自身头文件 → 跨模块（`agile_vision/...` 完整路径）→ 标准库 → 第三方 |
-| 命名空间 | 遵循 `agv` / `agv::core` / `agv::stdtool`；头文件禁 `using namespace`；文件内辅助类型放匿名命名空间；**命名空间体内每行缩进 4 空格，全库禁 tab** |
+| 命名空间 | 遵循 `agv` / `agv::core` / `agv::toolbox::<tool>`；头文件禁 `using namespace`；文件内辅助类型放匿名命名空间；**命名空间体内每行缩进 4 空格，全库禁 tab** |
 | 命名 | 类/结构体/枚举/概念 PascalCase；函数 camelCase 动词开头；**类成员 snake_case + 尾 `_`**；**结构体成员 snake_case 无尾下划线**；局部/全局 snake_case；常量 `k` + PascalCase；宏全大写下划线；`using` 而非 `typedef`；别名 `Ptr/SPtr/UPtr`、容器 `List/Dict` |
 | 枚举 | `enum class` 成员加 `k` 前缀；跨 C 边界朴素枚举用 `MODULE_` 前缀 |
 | 空格与缩进 | 关键字后不加空格（`if(1)`）；缩进 4 空格禁 tab；`case` 相对 `switch` 缩进 4 空格；三元表达式一行写完 |
@@ -171,7 +172,7 @@ python tools/style_check.py source/agile_vision
 
 | 场景 | 关键步骤（详见 `docs/05-development/extension-guide.md`） |
 | --- | --- |
-| 新增标准工具 | 在 `stdtool/` 建 `xxx_tool.h/.cpp`，继承 `agv::core::Tool`，实现 `getClsGuid()` / `requestOutputData(ExecutionScope&)`，构造函数中 `declareSinkPins/declareSourcePins` 一次性声明端口（之后由 `ToolFactory`/首次运行封闭）、`declareProperty()` 声明属性；源文件由 GLOB 自动收集 |
+| 新增标准工具 | 在 `agv_toolbox/tools/<tool>/` 下建 `logic/`（契约头 + 工具类 + `plugin_entry.cpp`）与 `gui/`（Qt 面板 + 插件入口）两个子工程；工具类继承 `agv::core::Tool`，实现 `getClsGuid()` / `requestOutputData(ExecutionScope&)`，构造函数中 `declareSinkPins/declareSourcePins` 一次性声明端口、`declareProperty()` 声明属性；`logic/CMakeLists.txt` 调 `agv_toolbox_add_logic_plugin` |
 | 新增可加载插件 | 复制 `sample_tool/` 起步：改 clsid、引脚与属性，**同步 `plugin_entry.cpp` 的静态元数据**，导出六个 C 符号（含必备的 `GetToolLayoutVersion`）；产物后缀 `.agvt`；见 `docs/05-development/extension-guide.md` §10.1.1 |
 | 新增框架模块 | 新建目录 + `CMakeLists.txt`，用 `agv_add_module()`，定义 `AGV_<MODULE>_API` 导出头，在根 `CMakeLists.txt` 按依赖顺序 `add_subdirectory`，include 用 `agile_vision/<module>/...` |
 | 接入 Protobuf 后端 | `package/CMakeLists.txt` 加 `protobuf_generate()`，以 `TopologyCodec` 为边界新增 pb 编解码器，实现领域对象 ↔ pb 双向转换（当前无后端开关） |

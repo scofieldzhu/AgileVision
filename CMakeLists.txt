@@ -10,6 +10,7 @@ enable_testing()
 # ---------------------------------------------------------------------------
 option(AGV_BUILD_TESTS "Build the test executable" ON)
 option(AGV_BUILD_STUDIO "Build the AGV Studio QML workbench" ON)
+option(AGV_BUILD_TOOLBOX "Build the per-tool plugin toolbox (logic + GUI plugins)" ON)
 option(AGV_REQUIRE_PROTOBUF "Fail configuration when Protobuf is not found" OFF)
 # 序列化后端固定为内嵌几何代理（proxy），无外部依赖；Protobuf 契约仍在 package/ 中，尚未接入。
 
@@ -104,8 +105,12 @@ endfunction()
 # ---------------------------------------------------------------------------
 add_subdirectory(source/agile_vision/basic)
 add_subdirectory(source/agile_vision/core)
-add_subdirectory(source/agile_vision/stdtool)
 add_subdirectory(source/agile_vision/package)
+
+# 工具插件工程：每个研发工具 = 逻辑插件 + GUI 插件（见 source/agv_toolbox/README.md）。
+if(AGV_BUILD_TOOLBOX)
+    add_subdirectory(source/agv_toolbox)
+endif()
 
 # AGV Studio 是框架的可视化前端，依赖 Qt 6.8；关闭该选项可保持纯框架构建。
 if(AGV_BUILD_STUDIO)

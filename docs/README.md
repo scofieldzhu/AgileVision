@@ -18,7 +18,7 @@
 | 模块 | [graphics](03-modules/graphics.md) | 绘制图元（Point/Line/Rect/Circle/PointSet/Text/Roi/Color）+ 序列化代理 |
 | 模块 | [system](03-modules/system.md) | 跨平台动态库加载 |
 | 模块 | [core](03-modules/core.md) | 领域对象与引擎的实现细节 |
-| 模块 | [stdtool](03-modules/stdtool.md) | 标准工具集（已实现与占位清单） |
+| 模块 | [agv-toolbox](03-modules/agv-toolbox.md) | 工具插件工程（每工具 = 逻辑插件 + GUI 插件） |
 | 模块 | [package](03-modules/package.md) | 打包模块与 7 个 Protobuf 契约 |
 | 模块 | [test](03-modules/test.md) | 演示程序与运行流程 |
 | 构建 | [构建与安装](04-build/build-and-install.md) | 预设、命令、产物布局 |
@@ -34,7 +34,7 @@
 ## 阅读路径建议
 
 - **新人入门**：项目总览 → 系统架构 → 领域模型 → 执行引擎与调度 → 构建与安装。
-- **开发插件工具**：领域模型 → 数据流与引脚连接 → stdtool → 扩展指南 → 编码规范。
+- **开发插件工具**：领域模型 → 数据流与引脚连接 → agv-toolbox → 扩展指南 → 编码规范。
 - **维护序列化**：序列化体系 → graphics → package → 已知问题与技术债。
 - **代码审查**：编码规范 → 质量工具链 → 已知问题与技术债。
 

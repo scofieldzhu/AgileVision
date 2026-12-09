@@ -2,10 +2,10 @@
 
 ## 10.1 新增一个标准工具
 
-以 `stdtool` 中已实现的 `StringProcessTool` / `WaitProcessTool` 为范例。
+以 `agv_toolbox` 中已迁移的 `StringProcessTool` / `WaitProcessTool` 为范例。
 
-1. **创建文件**：在 `source/agile_vision/stdtool/` 下新增 `xxx_tool.h/.cpp`，遵循 MIT 文件头、`__xxx_tool_h__` guard、命名空间 `agv::stdtool`。
-2. **继承基类**：`class AGV_STDTOOL_API XxxTool : public agv::core::Tool`。
+1. **创建子工程**：在 `source/agv_toolbox/tools/<tool>/` 下建 `logic/` 与 `gui/` 两个子工程。`logic/` 写契约头 `<tool>_contract.h`（clsid / 显示名 / 引脚属性 key，GUI 依赖它）、导出头 `<tool>_export.h`、工具类 `<tool>.h/.cpp` 与 `plugin_entry.cpp`，命名空间 `agv::toolbox::<tool>`。
+2. **继承基类**：`class XxxTool : public agv::core::Tool`（插件内类型不导出；C ABI 符号用 `<tool>_export.h` 的 `AGV_<TOOL>_TOOL_API`）。
 3. **实现纯虚函数**：
    - `std::string getClsGuid() const override` — 返回唯一 GUID（用于 `ToolFactory::createTool` 的 clsid）。
    - `bool requestOutputData(agv::core::ExecutionScope& scope) override` — 实现算法，经 SinkPin 读上游数据、写 SourcePin；`scope` 携带本次执行的引擎、取消令牌与截止时间，长耗时算法应轮询 `scope.isCancelled()`。
@@ -26,7 +26,7 @@
    - `GetToolMeta()` — 返回静态 `ToolMetaC`：`pins`/`PinMetaC` 描述输入输出端口，`properties`/`PropertyMetaC`（v3 新增）描述属性，`property_defaults`（v4 新增）是与 `properties` 等长的默认值文本数组（可为空指针）。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 与 `property_count` 上限各 256。默认值用并列数组而非扩展 `PropertyMetaC`，是为了不改变该数组步长、保住 v3 布局；宿主按 `abi_version` 决定是否读取追加字段。
 
    进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。
-6. **接入构建**：stdtool 内的工具由 GLOB 自动收集并编入 `agile_vision.stdtool`；可独立升级的算法应按 `sample_tool` 的方式做成独立插件 DLL，产物后缀 `.agvt`，由 `ToolFactory::loadToolFile` 加载。
+6. **接入构建**：`logic/CMakeLists.txt` 一行调用 `agv_toolbox_add_logic_plugin(<target> <EXPORT>)`（产物 `<target>[_d].agvt`，由 `ToolFactory::loadToolFile` 加载）；`gui/CMakeLists.txt` 一行调用 `agv_toolbox_add_gui_plugin(<target>)`（Qt 插件）；顶层 `agv_toolbox/CMakeLists.txt` 已按 `tools/<tool>/{logic,gui}` 目录 `add_subdirectory`。
 
 要点：Tool 基类构造时自动添加 `Status` SourcePin，`run(scope)` 会先做作用域检查与 Pin 兼容校验再调 `requestOutputData(scope)`，无需在派生类重复这些逻辑。
 

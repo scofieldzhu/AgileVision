@@ -1,0 +1,41 @@
+# ---------------------------------------------------------------------------
+# agv_toolbox：工具插件工程。
+#
+# 每个研发工具 = 两个子工程：
+#   - logic/：逻辑实现插件（.agvt，复用 ToolFactory 的 C ABI，框架保持不依赖 Qt）；
+#   - gui/  ：界面实现插件（Qt QPluginLoader），依赖 logic/ 的 *_contract.h 契约头。
+#
+# 详见 README.md。逻辑插件无条件构建；GUI 插件依赖 Qt6::Widgets，缺 Qt 时自动跳过。
+# ---------------------------------------------------------------------------
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/agv_toolbox_logic_plugin.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/agv_toolbox_gui_plugin.cmake")
+
+# 共享 GUI 接口（纯头文件 INTERFACE 目标），供所有 GUI 插件引用。
+add_library(agv_toolbox_interfaces INTERFACE)
+target_include_directories(agv_toolbox_interfaces INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/interfaces")
+
+# 逻辑插件（Qt-free，无条件构建）
+add_subdirectory(tools/string_process/logic)
+add_subdirectory(tools/wait_process/logic)
+add_subdirectory(tools/sync_procedure/logic)
+add_subdirectory(tools/loop_process/logic)
+add_subdirectory(tools/break_tool/logic)
+add_subdirectory(tools/condition_process/logic)
+add_subdirectory(tools/branch_process/logic)
+add_subdirectory(tools/async_process/logic)
+
+# GUI 插件（依赖 Qt6::Widgets）
+find_package(Qt6 6.8 QUIET COMPONENTS Widgets)
+if(Qt6_FOUND)
+    target_link_libraries(agv_toolbox_interfaces INTERFACE Qt6::Core)
+    add_subdirectory(tools/string_process/gui)
+    add_subdirectory(tools/wait_process/gui)
+    add_subdirectory(tools/sync_procedure/gui)
+    add_subdirectory(tools/loop_process/gui)
+    add_subdirectory(tools/break_tool/gui)
+    add_subdirectory(tools/condition_process/gui)
+    add_subdirectory(tools/branch_process/gui)
+    add_subdirectory(tools/async_process/gui)
+else()
+    message(WARNING "Qt 6.8 Widgets not found, agv_toolbox GUI plugins are skipped.")
+endif()

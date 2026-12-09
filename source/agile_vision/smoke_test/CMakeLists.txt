@@ -4,7 +4,6 @@ target_link_libraries(agv_smoke_test PRIVATE
     agv_build_config
     agile_vision.basic
     agile_vision.core
-    agile_vision.stdtool
 )
 set_target_properties(agv_smoke_test PROPERTIES DEBUG_POSTFIX "_d")
 
@@ -12,8 +11,16 @@ set_target_properties(agv_smoke_test PROPERTIES DEBUG_POSTFIX "_d")
 target_compile_definitions(agv_smoke_test PRIVATE
     AGV_SAMPLE_TOOL_FILE="$<TARGET_FILE:agv_sample_tool>"
     AGV_SAMPLE_TOOL_LEGACY_FILE="$<TARGET_FILE:agv_sample_tool_legacy>"
+    AGV_TOOLBOX_CONDITION_FILE="$<TARGET_FILE:agv_toolbox_condition_process>"
+    AGV_TOOLBOX_STRING_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_string_process>"
+    AGV_TOOLBOX_WAIT_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_wait_process>"
+    AGV_TOOLBOX_SYNC_PROCEDURE_FILE="$<TARGET_FILE:agv_toolbox_sync_procedure>"
+    AGV_TOOLBOX_LOOP_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_loop_process>"
+    AGV_TOOLBOX_BREAK_FILE="$<TARGET_FILE:agv_toolbox_break_tool>"
+    AGV_TOOLBOX_BRANCH_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_branch_process>"
+    AGV_TOOLBOX_ASYNC_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_async_process>"
 )
-add_dependencies(agv_smoke_test agv_sample_tool agv_sample_tool_legacy)
+add_dependencies(agv_smoke_test agv_sample_tool agv_sample_tool_legacy agv_toolbox_condition_process agv_toolbox_string_process agv_toolbox_wait_process agv_toolbox_sync_procedure agv_toolbox_loop_process agv_toolbox_break_tool agv_toolbox_branch_process agv_toolbox_async_process)
 
 enable_testing()
 add_test(NAME agv_smoke_test COMMAND agv_smoke_test)

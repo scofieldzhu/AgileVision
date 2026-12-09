@@ -1,6 +1,6 @@
 # test 模块
 
-演示/冒烟测试可执行程序，由顶层选项 `AGV_BUILD_TESTS`（默认 ON）控制是否构建。链接 basic + core + stdtool，Debug 产物为 `test_d.exe`。**未使用任何第三方测试框架**（无 gtest/catch2），本质是手工 demo。
+演示/冒烟测试可执行程序，由顶层选项 `AGV_BUILD_TESTS`（默认 ON）控制是否构建。链接 basic + core，Debug 产物为 `test_d.exe`。**未使用任何第三方测试框架**（无 gtest/catch2），本质是手工 demo。
 
 ## 文件
 

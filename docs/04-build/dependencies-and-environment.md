@@ -27,7 +27,7 @@
 1. 按需复制所需源码到 `source/agile_vision/vendor/ratel/`，删除外部链接。
 2. 取消 vendor 中间层与独立 `agv_ratel` 目标，源码按模块并入主源码树（basic/graphics/system）。
 3. include 路径由 `"ratel/xxx.h"` 统一改为 `"agile_vision/xxx.h"`。
-4. 命名统一：导出宏 `AGV_*_API`、命名空间 `agv` / `agv::core` / `agv::stdtool`。
+4. 命名统一：导出宏 `AGV_*_API`、命名空间 `agv` / `agv::core` / `agv::toolbox::<tool>`。
 
 当前全工程无外部 Ratel 路径或 `ratel.basic/ratel.system` 链接残留，所有导出宏已统一为 `AGV_` 前缀，无 `RATEL_*` 宏残留。部分文件头的 MIT 授权注释仍保留 Ratel 字样（历史文本，与外部库无关）。
 

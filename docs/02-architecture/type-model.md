@@ -156,7 +156,7 @@ classDiagram
             -any value_
         }
     }
-    namespace agv_stdtool {
+    namespace agv_toolbox {
         class LoopProcessTool
         class ConditionProcessTool
         class BranchProcessTool
@@ -336,7 +336,7 @@ classDiagram
 | `SinkPin --> SourcePin` | 下游引脚引用上游（非拥有） | `SinkPin::source_` |
 | `SourcePin --> SinkPin` | 上游维护的反向索引（非拥有） | `SourcePin::sinks_` |
 | `Tool --> Process` | 工具回指所属过程（非拥有） | `Tool::host_process_` |
-| 继承：各 `*Tool` → `Tool` | 标准工具与示例插件继承 `Tool` | `stdtool/`、`sample_tool/` |
+| 继承：各 `*Tool` → `Tool` | 标准工具与示例插件继承 `Tool` | `agv_toolbox/tools/*/logic/`、`sample_tool/` |
 
 ## 4. 版本与 ABI
 

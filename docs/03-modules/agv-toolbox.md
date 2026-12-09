@@ -1,0 +1,52 @@
+# agv-toolbox 模块（工具插件工程）
+
+位于 `source/agv_toolbox/`，把每个研发工具拆成**两个独立子工程**：
+
+| 子工程 | 形态 | 加载机制 | 依赖 |
+| --- | --- | --- | --- |
+| `logic/` | 逻辑实现插件 | 复用 `ToolFactory` 的 C ABI（产物 `.agvt`） | `agile_vision.core` + `agv_build_config`，**不依赖 Qt** |
+| `gui/` | 界面实现插件 | Qt `QPluginLoader`（`Q_DECLARE_INTERFACE` + `Q_PLUGIN_METADATA`） | `Qt6::Widgets` + logic 子工程的契约头（纯头文件） |
+
+**依赖方向**：`gui/ → logic/ 的 <tool>_contract.h 契约头`（单向，只认接口不认实现）。逻辑插件保持 Qt-free，从而维持「框架核心不依赖 Qt」这一既有原则。
+
+## 目录结构
+
+```text
+source/agv_toolbox/
+├── CMakeLists.txt                    # 聚合入口：公共模板 + 接口 + 各工具 logic/gui 子目录
+├── README.md
+├── cmake/
+│   ├── agv_toolbox_logic_plugin.cmake   # 逻辑插件通用模板（.agvt）
+│   └── agv_toolbox_gui_plugin.cmake     # GUI 插件通用模板（Qt 插件）
+├── interfaces/agv_tool_gui_interface.h # 共享 GUI 接口 ToolGuiPlugin 与统一 IID
+└── tools/<tool>/
+    ├── logic/   # <tool>_contract.h / <tool>_export.h / <tool>.h/.cpp / plugin_entry.cpp
+    └── gui/     # <tool>_panel.h/.cpp / gui_plugin.cpp
+```
+
+## 已迁移工具（8 个）
+
+| 工具 | clsid | 命名空间 `agv::toolbox::<tool>` |
+| --- | --- | --- |
+| StringProcessTool | `6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF` | `string_process` |
+| WaitProcessTool | `70eec671-9f3c-4b15-ad7a-c38b44c4c7da` | `wait_process` |
+| SyncProcedureTool | `sync-procedure-tool`（占位，待确认） | `sync_procedure` |
+| LoopProcessTool | `loop-process-tool` | `loop_process` |
+| BreakTool | `break-tool` | `break_tool` |
+| ConditionProcessTool | `condition-process-tool` | `condition_process` |
+| BranchProcessTool | `branch-process-tool` | `branch_process` |
+| AsyncProcessTool | `async-process-tool` | `async_process` |
+
+## 关键约定
+
+- **契约头 `<tool>_contract.h` 是唯一跨子工程边界**：逻辑插件与 GUI 插件都 include 它，但它不含 Qt 头、不链接逻辑 DLL。clsid 与原 stdtool 版本一致，保证序列化兼容。
+- 产物：逻辑插件 `agv_toolbox_<tool>[_d].agvt`，GUI 插件 `agv_toolbox_<tool>_gui[_d].dll`，统一输出到 `bin/<Config>`。
+- 每个子工程的 `CMakeLists.txt` 只写一行（调用公共模板），新增工具照抄目录即可。
+
+## 构建
+
+由根 `CMakeLists.txt` 的 `AGV_BUILD_TOOLBOX`（默认 ON）控制；逻辑插件无条件构建，GUI 插件在缺 Qt6::Widgets 时自动跳过。公共模板见 `cmake/agv_toolbox_{logic,gui}_plugin.cmake`。
+
+## 与旧 stdtool 的关系
+
+原 `agile_vision.stdtool` 模块已删除，8 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `smoke_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 仍为占位（无实现，clsid 待确认）。

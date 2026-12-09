@@ -8,7 +8,7 @@
 ┌─────────────────────────────────────────────┐
 │  应用层   test（演示程序）                    │
 ├─────────────────────────────────────────────┤
-│  工具层   stdtool（标准工具） package（打包） │
+│  工具层   agv_toolbox（工具插件） package（打包） │
 ├─────────────────────────────────────────────┤
 │  框架层   core（领域对象 + 执行引擎）          │
 ├─────────────────────────────────────────────┤
@@ -18,17 +18,17 @@
 └─────────────────────────────────────────────┘
 ```
 
-依赖方向严格向下：`test → {stdtool, package} → core → basic`。`graphics` 与 `system` 没有独立构建目标，其头文件随 basic 安装，`system/dynamic_library_loader.cpp` 由 basic 目标编译。
+依赖方向严格向下：`test → {agv_toolbox, package} → core → basic`。`graphics` 与 `system` 没有独立构建目标，其头文件随 basic 安装，`system/dynamic_library_loader.cpp` 由 basic 目标编译。
 
 ## 2.2 模块依赖关系
 
-| 模块 \ 依赖 | basic | graphics | system | core | stdtool | package |
+| 模块 \ 依赖 | basic | graphics | system | core | agv_toolbox | package |
 | --- | --- | --- | --- | --- | --- | --- |
 | basic | — | 头文件包含 | 编入其 cpp | — | — | — |
 | core | 是 | 序列化头 | 间接（经 basic） | — | — | — |
-| stdtool | 是 | — | — | 是 | — | — |
+| agv_toolbox | 是 | — | — | 是 | — | — |
 | package | 是 | — | — | 是 | — | — |
-| test | 是 | — | — | 是 | 是 | — |
+| test | 是 | — | — | 是 | — | — |
 
 CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根、spdlog 与 MSVC 警告开关；各模块通过 `agv_add_module()` 创建 SHARED 库并链接该接口目标。
 
@@ -38,7 +38,7 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 | --- | --- | --- |
 | `agv` | 公共根空间 | basic/graphics/system 全部类型（`ByteBuffer`/`String`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE` |
 | `agv::core` | 框架层 | `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`，以及 `Solution`、`Procedure`、`Process`、`Tool`、`PinDesc` 与 `SinkPin`/`SourcePin`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`GlobalVariable`、`Engine`、`RelationshipNetwork`、`ExecutionScope`、`TopologyCodec` 等 |
-| `agv::stdtool` | 工具层 | `StringProcessTool`、`WaitProcessTool` 等标准工具 |
+| `agv::toolbox::<tool>` | 工具层 | 每工具独立命名空间（`StringProcessTool`、`WaitProcessTool` 等 8 个工具） |
 | 全局 | 特殊 | `system_typedef.h` 的 `DLL_HANDLE`；`test.cpp` 的 `main` |
 
 约定：业务类归入模块子空间，公共数据类型留在 `agv` 根。`solution.cpp` 中 `DefaultCreator<Procedure*>` 的特化保留在 `agv` 根，与序列化模板所在空间一致。
@@ -53,10 +53,10 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 | `AGV_GRAPHICS_API` | `graphics/graphics_export.h` | `AGV_GRAPHICS_EXPORT` | graphics 导出声明 |
 | `AGV_SYSTEM_API` | `system/system_export.h` | `AGV_SYSTEM_EXPORT` | 动态库加载器 |
 | `AGV_CORE_API` | `core/core_export.h` | `AGV_CORE_EXPORT` | core 全部公共类 |
-| `AGV_STDTOOL_API` | `stdtool/stdtool_export.h` | `AGV_STDTOOL_EXPORT` | 标准工具类 |
+| `AGV_<TOOL>_TOOL_API` | `agv_toolbox/tools/<tool>/logic/<tool>_export.h` | `AGV_<TOOL>_TOOL_EXPORT` | 每工具逻辑插件 C ABI 符号 |
 | `AGV_PACKAGE_API` | `package/package_export.h` | `AGV_PACKAGE_EXPORT` | 打包模块 |
 
-构建侧：basic 目标在 `if(WIN32)` 中 `PRIVATE` 定义 `AGV_BASIC_EXPORT`、`AGV_GRAPHICS_EXPORT`、`AGV_SYSTEM_EXPORT`，使 system 实现与 graphics 内联代码随 basic 库导出；core/stdtool/package 在消费侧走 `dllimport`。其余模块同样用 `if(WIN32)` 定义各自的 `AGV_*_EXPORT` 开关。
+构建侧：basic 目标在 `if(WIN32)` 中 `PRIVATE` 定义 `AGV_BASIC_EXPORT`、`AGV_GRAPHICS_EXPORT`、`AGV_SYSTEM_EXPORT`，使 system 实现与 graphics 内联代码随 basic 库导出；core/package 在消费侧走 `dllimport`。其余模块同样用 `if(WIN32)` 定义各自的 `AGV_*_EXPORT` 开关。
 
 > 注意：上述 API 宏目前只在 `#ifdef PLATFORM_WIN` 分支内定义。非 Windows 平台直接编译含这些宏的非模板声明会因宏未定义报错，需构建脚本补充空定义。详见 [已知问题](../06-reference/known-issues.md)。
 
@@ -82,6 +82,6 @@ Solution（方案）
 | --- | --- |
 | `<prefix>/bin/` | 各模块 DLL / `agv_demo.exe`（Debug 为 `agv_demo_d.exe`），vcpkg 自动拷贝 spdlog/fmt 运行时 |
 | `<prefix>/lib/` | 各模块导入库 `.lib` |
-| `<prefix>/include/agile_vision/{basic,core,graphics,system,stdtool,package,test}/` | 对应模块头文件 |
+| `<prefix>/include/agile_vision/{basic,core,graphics,system,package,test}/` | 对应模块头文件 |
 
 头文件安装路径与源码 `#include "agile_vision/..."` 一致，外部消费者只需将 `<prefix>/include` 加入 include 路径。

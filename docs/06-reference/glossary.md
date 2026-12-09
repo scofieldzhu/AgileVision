@@ -35,7 +35,7 @@
 | --- | --- |
 | `agv` | AgileVision 根命名空间 |
 | `agv::core` | 框架层命名空间 |
-| `agv::stdtool` | 标准工具层命名空间 |
+| `agv::toolbox::<tool>` | 每工具插件命名空间（逻辑与 GUI 共用，如 `agv::toolbox::string_process`） |
 | `AGV_*_API` | 模块导出宏（如 `AGV_CORE_API`） |
 | `AGV_*_EXPORT` | 导出侧编译开关，构建库时定义 |
 | `AGV_*_API` | 模块导出宏统一前缀（如 `AGV_CORE_API`、`AGV_SYSTEM_API`） |
