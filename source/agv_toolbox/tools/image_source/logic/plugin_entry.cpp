@@ -45,8 +45,8 @@ namespace {
     };
 
     const agv::core::PropertyMetaC kPluginProperties[] = {
-        {.key = "Folder", .data_type = kStringType, .array_size = 1, .alias = "Image folder"},
-        {.key = "Format", .data_type = kStringType, .array_size = 1, .alias = "File format"},
+        {.key = "Folder", .data_type = kStringType, .subtype = 1, .array_size = 1, .alias = "Image folder"},
+        {.key = "Format", .data_type = kStringType, .subtype = 2, .array_size = 1, .alias = "File format"},
         {.key = "ui.x", .data_type = kIntType, .array_size = 1, .alias = "Canvas X"},
         {.key = "ui.y", .data_type = kIntType, .array_size = 1, .alias = "Canvas Y"},
         {.key = "ui.title", .data_type = kStringType, .array_size = 1, .alias = "Canvas Title"}

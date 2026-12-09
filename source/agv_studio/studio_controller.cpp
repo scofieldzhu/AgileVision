@@ -316,21 +316,28 @@ namespace agv::studio {
                 item["decimals"] = 0;
                 item["unit"] = QString();
                 item["options"] = QVariantList();
+                int editor = 2;
+                if(prop.subtype == 1){
+                    editor = 6;   // 文件夹选择
+                }else if(prop.subtype == 2){
+                    editor = 7;   // 后缀多选
+                }else if(prop.data_type == agv::core::DataType::kInt || prop.data_type == agv::core::DataType::kFloat){
+                    editor = 0;
+                }else if(prop.data_type == agv::core::DataType::kBool){
+                    editor = 3;
+                }
+                item["editor"] = editor;
                 switch(prop.data_type){
                     case agv::core::DataType::kInt:
-                        item["editor"] = 0;
                         item["value"] = tool->propertyInt(prop.key).value_or(0);
                         break;
                     case agv::core::DataType::kFloat:
-                        item["editor"] = 0;
                         item["value"] = tool->propertyFloat(prop.key).value_or(0.0f);
                         break;
                     case agv::core::DataType::kBool:
-                        item["editor"] = 3;
                         item["value"] = tool->propertyBool(prop.key).value_or(false);
                         break;
                     default:
-                        item["editor"] = 2;
                         item["value"] = QString::fromStdString(tool->propertyString(prop.key).value_or(agv::String()));
                         break;
                 }

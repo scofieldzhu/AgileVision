@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
 
 // 参数编辑器：按 schema 的 editor 枚举切换控件，属性值统一写回 Tool。
 Column {
@@ -14,6 +16,36 @@ Column {
 
     function fieldValue() {
         return field.value === undefined ? "" : field.value
+    }
+
+    // 后缀多选（editor 7）候选扩展名
+    readonly property var extOptions: [".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".gif", ".ppm", ".pgm"]
+
+    function formatParts() {
+        var text = String(root.fieldValue())
+        var parts = text.split(";")
+        var out = []
+        for(var i = 0; i < parts.length; ++i){
+            var part = parts[i].trim()
+            if(part.length > 0){
+                out.push(part)
+            }
+        }
+        return out
+    }
+    function extChecked(ext) {
+        return root.formatParts().indexOf("*" + ext) >= 0
+    }
+    function toggleExt(ext, on) {
+        var parts = root.formatParts()
+        var token = "*" + ext
+        var idx = parts.indexOf(token)
+        if(on && idx < 0){
+            parts.push(token)
+        }else if(!on && idx >= 0){
+            parts.splice(idx, 1)
+        }
+        root.valueEdited(root.field.key, parts.join(";"))
     }
 
     Text {
@@ -172,6 +204,62 @@ Column {
                     }
                 }
             }
+        }
+    }
+
+    // 6 · 文件夹选择
+    Row {
+        width: parent.width
+        height: 34
+        spacing: 8
+        visible: root.editor === 6
+
+        StyledField {
+            width: parent.width - 80
+            height: 34
+            text: root.fieldValue()
+            onTextEdited: function(v) { root.valueEdited(root.field.key, v) }
+        }
+        AppButton {
+            implicitWidth: 72
+            implicitHeight: 30
+            text: qsTr("Browse")
+            onClicked: folderDialog.open()
+        }
+    }
+
+    // 7 · 后缀多选
+    Flow {
+        width: parent.width
+        spacing: 4
+        visible: root.editor === 7
+        Repeater {
+            model: root.extOptions
+            CheckBox {
+                id: extBox
+                text: modelData
+                checked: root.extChecked(modelData)
+                onToggled: root.toggleExt(modelData, checked)
+                contentItem: Text {
+                    text: extBox.text
+                    color: Theme.fgBase
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.fsXs
+                    leftPadding: extBox.indicator ? extBox.indicator.width + extBox.spacing : 0
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+    }
+
+    FolderDialog {
+        id: folderDialog
+        onAccepted: {
+            var path = selectedFolder.toString()
+            if(path.indexOf("file:///") === 0){
+                path = path.substring(8)
+            }
+            root.valueEdited(root.field.key, decodeURIComponent(path))
         }
     }
 }

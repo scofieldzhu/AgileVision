@@ -61,6 +61,7 @@ namespace
         int screenshot_delay_ms = 1400;
         bool self_test = false;
         bool toolbox_self_test = false;
+        QString add_tool;
         bool autoplay = false;
         bool light_theme = false;
         int flow_index = -1;
@@ -209,6 +210,8 @@ namespace
                 options.self_test = true;
             }else if(arg == "--toolbox-selftest"){
                 options.toolbox_self_test = true;
+            }else if(arg == "--add-tool" && i + 1 < args.size()){
+                options.add_tool = args.at(i + 1);
             }else if(arg == "--autoplay"){
                 options.autoplay = true;
             }else if(arg == "--light"){
@@ -304,6 +307,10 @@ int main(int argc, char* argv[])
     engine.loadFromModule("AgvStudio", "Main");
     if(engine.rootObjects().isEmpty()){
         return -1;
+    }
+
+    if(!options.add_tool.isEmpty()){
+        controller.addTool(options.add_tool, QString(), QString(), 320, 160);
     }
 
     if(options.scheme_view){
