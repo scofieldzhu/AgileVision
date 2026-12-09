@@ -34,6 +34,10 @@
 
 class QWidget;
 
+namespace agv::core {
+    class Tool;
+}
+
 /// @brief 所有工具 GUI 插件共用的接口 IID；Q_PLUGIN_METADATA / Q_DECLARE_INTERFACE 都引用它。
 #define AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID "com.agilevision.toolbox.ToolGuiPlugin/1.0"
 
@@ -48,8 +52,8 @@ namespace agv::toolbox {
         virtual QString toolClsId() const = 0;
         /// @brief 工具显示名。
         virtual QString displayName() const = 0;
-        /// @brief 创建该工具的配置面板（QWidget），所有权归调用方。
-        virtual QWidget* createPanel(QWidget* parent = nullptr) = 0;
+        /// @brief 创建该工具的配置面板（QWidget），tool 可为空；所有权归调用方。
+        virtual QWidget* createPanel(agv::core::Tool* tool, QWidget* parent = nullptr) = 0;
     };
 
 }

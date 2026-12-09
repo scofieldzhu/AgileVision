@@ -1,0 +1,9 @@
+{
+    "clsid": "branch-process-tool",
+    "displayName": "Branch Process Tool",
+    "category": "Control",
+    "typeKey": "branch_process",
+    "prefix": "BRANCH_PROCESS",
+    "description": "Select one child process by branch index.",
+    "logicFile": "agv_toolbox_branch_process"
+}

@@ -59,6 +59,7 @@ namespace
         QString screenshot_path;
         int screenshot_delay_ms = 1400;
         bool self_test = false;
+        bool toolbox_self_test = false;
         bool autoplay = false;
         bool light_theme = false;
         int flow_index = -1;
@@ -144,6 +145,54 @@ namespace
         return pass ? 0 : 1;
     }
 
+    int RunToolboxSelfTest()
+    {
+        using agv::studio::StudioDocument;
+
+        const QString plugin_dir = QCoreApplication::applicationDirPath();
+        StudioDocument document;
+        document.loadToolboxPlugins(plugin_dir.toStdString());
+        const auto* info = document.findPluginByType("image_source");
+        const bool found = info != nullptr && info->clsid == "image-source-tool";
+        std::fprintf(stderr, "[toolbox-selftest] plugin_dir=%s found=%d\n", plugin_dir.toUtf8().constData(), found ? 1 : 0);
+        if(!found){
+            return 1;
+        }
+
+        const QString temp_dir = QDir::tempPath() + QStringLiteral("/agv_toolbox_selftest");
+        QDir().mkpath(temp_dir);
+        QImage test_image(8, 8, QImage::Format_RGB888);
+        test_image.fill(Qt::red);
+        if(!test_image.save(temp_dir + QStringLiteral("/img_0.png"))){
+            std::fprintf(stderr, "[toolbox-selftest] failed to save test image\n");
+            return 1;
+        }
+
+        agv::core::Tool* tool = document.addPluginTool("image-source-tool", "IMAGE_SOURCE", "", 120, 140);
+        if(tool == nullptr){
+            std::fprintf(stderr, "[toolbox-selftest] failed to create image source tool\n");
+            return 1;
+        }
+        tool->setPropertyString("Folder", temp_dir.toStdString());
+        tool->setPropertyString("Format", "*.png");
+        const bool run_ok = tool->run();
+        const agv::core::Tool& tool_ref = *tool;
+        const auto* total_pin = tool_ref.getSourcePin("TotalCount");
+        const auto* index_pin = tool_ref.getSourcePin("CurrentIndex");
+        const auto* name_pin = tool_ref.getSourcePin("CurrentFileName");
+        const auto* image_pin = tool_ref.getSourcePin("Image");
+        const int total = total_pin != nullptr ? total_pin->dataBuffer().getIntValue().value_or(-1) : -1;
+        const int index = index_pin != nullptr ? index_pin->dataBuffer().getIntValue().value_or(-1) : -1;
+        const char* file_name = name_pin != nullptr ? name_pin->dataBuffer().getStringValue() : nullptr;
+        const auto image = image_pin != nullptr ? image_pin->dataBuffer().getImageValue() : std::nullopt;
+        const bool image_ok = image.has_value() && image->data != nullptr && image->width == 8 && image->height == 8;
+        const bool pass = run_ok && total == 1 && index == 0 && file_name != nullptr && std::string(file_name) == "img_0.png" && image_ok;
+        std::fprintf(stderr, "[toolbox-selftest] run=%d total=%d index=%d file=%s image_ok=%d -> %s\n",
+            run_ok ? 1 : 0, total, index, file_name != nullptr ? file_name : "(null)", image_ok ? 1 : 0, pass ? "PASS" : "FAIL");
+        QDir(temp_dir).removeRecursively();
+        return pass ? 0 : 1;
+    }
+
     CommandLine ParseCommandLine(const QStringList& args)
     {
         CommandLine options;
@@ -157,6 +206,8 @@ namespace
                 options.screenshot_delay_ms = args.at(i + 1).toInt();
             }else if(arg == "--selftest"){
                 options.self_test = true;
+            }else if(arg == "--toolbox-selftest"){
+                options.toolbox_self_test = true;
             }else if(arg == "--autoplay"){
                 options.autoplay = true;
             }else if(arg == "--light"){
@@ -219,6 +270,9 @@ int main(int argc, char* argv[])
     const CommandLine options = ParseCommandLine(app.arguments());
     if(options.self_test){
         return RunSelfTest();
+    }
+    if(options.toolbox_self_test){
+        return RunToolboxSelfTest();
     }
 
     // 控制器先于引擎构造：引擎析构会触发 QML 对象销毁，此时文档仍需有效。

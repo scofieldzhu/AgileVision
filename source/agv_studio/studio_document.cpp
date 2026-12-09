@@ -804,4 +804,56 @@ namespace agv::studio {
         return true;
     }
 
+    void StudioDocument::loadToolboxPlugins(const std::string& dir)
+    {
+        toolbox_.load(dir, &factory_);
+    }
+
+    QVariantList StudioDocument::pluginToolsVariant() const
+    {
+        return toolbox_.toVariantList();
+    }
+
+    const PluginToolInfo* StudioDocument::findPluginByType(const std::string& type_key) const
+    {
+        return toolbox_.findByType(type_key);
+    }
+
+    const PluginToolInfo* StudioDocument::findPluginByClsid(const std::string& clsid) const
+    {
+        return toolbox_.findByClsid(clsid);
+    }
+
+    agv::core::Tool* StudioDocument::addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y)
+    {
+        agv::core::Process* current = process();
+        if(current == nullptr){
+            return nullptr;
+        }
+        std::string iid;
+        ++iid_seed_;
+        iid = "p" + std::to_string(iid_seed_);
+        while(findTool(iid) != nullptr){
+            ++iid_seed_;
+            iid = "p" + std::to_string(iid_seed_);
+        }
+        agv::core::ToolUPtr tool = factory_.createTool(clsid, iid);
+        if(tool == nullptr){
+            return nullptr;
+        }
+        if(tool->hasProperty("ui.x")){
+            tool->setPropertyInt("ui.x", ClampInt(x, 0, kMaxWorld));
+        }
+        if(tool->hasProperty("ui.y")){
+            tool->setPropertyInt("ui.y", ClampInt(y, 0, kMaxWorld));
+        }
+        if(tool->hasProperty("ui.title") && !title.empty()){
+            tool->setPropertyString("ui.title", agv::String(title));
+        }
+        tool->setName(uniqueName(prefix.empty() ? std::string("TOOL") : prefix));
+        agv::core::Tool* raw = tool.get();
+        current->appendTool(std::move(tool));
+        return raw;
+    }
+
 }

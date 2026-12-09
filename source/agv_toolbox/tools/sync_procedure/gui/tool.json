@@ -1,0 +1,9 @@
+{
+    "clsid": "sync-procedure-tool",
+    "displayName": "Sync Procedure Tool",
+    "category": "Control",
+    "typeKey": "sync_procedure",
+    "prefix": "SYNC_PROCEDURE",
+    "description": "Run a child process synchronously (placeholder).",
+    "logicFile": "agv_toolbox_sync_procedure"
+}

@@ -1,0 +1,9 @@
+{
+    "clsid": "loop-process-tool",
+    "displayName": "Loop Process Tool",
+    "category": "Control",
+    "typeKey": "loop_process",
+    "prefix": "LOOP_PROCESS",
+    "description": "Repeat a child process up to max iterations.",
+    "logicFile": "agv_toolbox_loop_process"
+}

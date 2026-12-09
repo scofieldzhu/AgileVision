@@ -50,3 +50,18 @@ source/agv_toolbox/
 ## 与旧 stdtool 的关系
 
 原 `agile_vision.stdtool` 模块已删除，8 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `smoke_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 仍为占位（无实现，clsid 待确认）。
+
+## tool.json 与插件管理器
+
+每个 GUI 插件用 `Q_PLUGIN_METADATA(IID AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID FILE "tool.json")` 内嵌元数据；
+宿主（`agv_studio` 的 `ToolboxRegistry`）扫描插件目录，读取 `QPluginLoader::metaData()["MetaData"]`，
+按 `logicFile` 用 `ToolFactory::loadToolFile` 加载对应逻辑插件，从而让工具箱条目完全由插件提供。
+
+`ToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)` 把逻辑工具实例交给界面插件，
+面板可直接读写 Tool 的属性（如 ImageSourceTool 的 Folder/Format）。
+
+### 图像源工具（ImageSourceTool）
+
+首个完整示例：逻辑插件用 Qt6::Gui 的 QImage 解码本地图像文件夹，输出 4 个引脚
+（`Image` / `TotalCount` / `CurrentFileName` / `CurrentIndex`），属性 `Folder` / `Format` 配置目录与格式。
+`agv_studio --toolbox-selftest` 覆盖：插件发现 → 创建工具 → 读文件夹 → 校验 4 个输出。

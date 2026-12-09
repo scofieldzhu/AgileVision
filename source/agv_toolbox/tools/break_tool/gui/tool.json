@@ -1,0 +1,9 @@
+{
+    "clsid": "break-tool",
+    "displayName": "Break Tool",
+    "category": "Control",
+    "typeKey": "break_tool",
+    "prefix": "BREAK",
+    "description": "Request break of the nearest loop.",
+    "logicFile": "agv_toolbox_break_tool"
+}

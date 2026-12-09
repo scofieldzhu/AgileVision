@@ -35,12 +35,12 @@ namespace agv::toolbox::branch_process {
     class BranchProcessToolGuiPlugin final : public QObject, public agv::toolbox::ToolGuiPlugin
     {
         Q_OBJECT
-        Q_PLUGIN_METADATA(IID AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID)
+        Q_PLUGIN_METADATA(IID AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID FILE "tool.json")
         Q_INTERFACES(agv::toolbox::ToolGuiPlugin)
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(QWidget* parent) override;
+        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
     };
 
     QString BranchProcessToolGuiPlugin::toolClsId() const
@@ -53,8 +53,9 @@ namespace agv::toolbox::branch_process {
         return QString::fromLatin1(kDisplayName);
     }
 
-    QWidget* BranchProcessToolGuiPlugin::createPanel(QWidget* parent)
+    QWidget* BranchProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
+        (void)tool;
         return new BranchProcessToolPanel(parent);
     }
 

@@ -1,0 +1,9 @@
+{
+    "clsid": "condition-process-tool",
+    "displayName": "Condition Process Tool",
+    "category": "Control",
+    "typeKey": "condition_process",
+    "prefix": "CONDITION_PROCESS",
+    "description": "Select Then/Else child process by condition.",
+    "logicFile": "agv_toolbox_condition_process"
+}

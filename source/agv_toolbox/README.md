@@ -51,3 +51,24 @@ source/agv_toolbox/
 - 逻辑实现与界面均为**占位**（`getClsGuid` + 空 `requestOutputData` / 空面板），
   `stdtool` 原模块保持不变，待后续逐个迁入实现。
 - 构建开关：根 `CMakeLists.txt` 的 `AGV_BUILD_TOOLBOX`（默认 ON）；GUI 插件在缺 Qt6::Widgets 时自动跳过。
+
+## tool.json（GUI 插件元数据）
+
+每个 GUI 插件通过 `Q_PLUGIN_METADATA(IID AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID FILE "tool.json")` 内嵌 `tool.json`，
+由宿主用 `QPluginLoader::metaData()["MetaData"]` 读取，字段：
+
+| 字段 | 含义 |
+| --- | --- |
+| `clsid` | 对应逻辑工具 clsid（与 .agvt 的 GetToolClsID 一致） |
+| `displayName` | 工具箱显示名 |
+| `category` | 工具箱分组 |
+| `typeKey` | 画布类型标识 |
+| `prefix` | 节点命名前缀 |
+| `description` | 说明 |
+| `logicFile` | 逻辑插件目标名（加载 `<logicFile>_d.agvt` / `<logicFile>.agvt`） |
+
+## 图像源工具（ImageSourceTool）
+
+`tools/image_source/` 是首个完整示例：逻辑插件用 Qt6::Gui 的 QImage 解码本地图像文件夹，
+输出 4 个引脚（`Image` 图像数据、`TotalCount` 总个数、`CurrentFileName` 当前文件名、`CurrentIndex` 当前序号）；
+属性 `Folder` / `Format` 配置目录与格式；GUI 插件面板可直接选择目录。

@@ -13,7 +13,7 @@ PanelFrame {
     signal toolDragFinished(real sceneX, real sceneY)
     signal toolDragCanceled()
 
-    readonly property var library: [
+    readonly property var fallbackLibrary: [
         { group: "采集", type: "capture", name: "图像采集", prefix: "CAPTURE" },
         { group: "定位与匹配", type: "locate", name: "模板匹配", prefix: "LOCATE" },
         { group: "定位与匹配", type: "locate", name: "特征定位", prefix: "FEATURE" },
@@ -23,6 +23,9 @@ PanelFrame {
         { group: "逻辑与输出", type: "logic", name: "逻辑判断", prefix: "LOGIC" },
         { group: "逻辑与输出", type: "output", name: "结果输出", prefix: "OUTPUT" }
     ]
+
+    // 工具箱数据来自 agv_toolbox 的 GUI 插件（tool.json）；插件缺失时回退内置示例。
+    readonly property var library: studio.toolbox.length > 0 ? studio.toolbox : fallbackLibrary
 
     readonly property var visibleGroups: {
         var query = panel.searchText.trim().toLowerCase()

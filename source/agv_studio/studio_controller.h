@@ -68,6 +68,7 @@ namespace agv::studio {
         Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
         Q_PROPERTY(QString projectName READ projectName NOTIFY projectChanged)
         Q_PROPERTY(QString projectPath READ projectPath NOTIFY projectChanged)
+        Q_PROPERTY(QVariantList toolbox READ toolbox NOTIFY toolboxChanged)
 
     public:
         explicit StudioController(QObject* parent = nullptr);
@@ -91,6 +92,7 @@ namespace agv::studio {
         bool dirty() const{ return dirty_; }
         QString projectName() const{ return project_name_; }
         QString projectPath() const{ return project_path_; }
+        QVariantList toolbox() const;
 
         Q_INVOKABLE void selectNode(const QString& id);
         Q_INVOKABLE void selectEdge(const QString& id);
@@ -99,6 +101,7 @@ namespace agv::studio {
             const QString& toId, const QString& toPin);
         Q_INVOKABLE void moveNode(const QString& id, int x, int y);
         Q_INVOKABLE void addTool(const QString& type, const QString& title, const QString& prefix, int x, int y);
+        Q_INVOKABLE void loadToolbox();
         Q_INVOKABLE void deleteSelected();
         Q_INVOKABLE void autoLayout(int columns);
         Q_INVOKABLE void switchFlow(int index);
@@ -129,6 +132,7 @@ namespace agv::studio {
         void selectedChanged();
         void selectedEdgeChanged();
         void paramsChanged();
+        void toolboxChanged();
         void tabChanged();
         void frameChanged();
         void flowsChanged();

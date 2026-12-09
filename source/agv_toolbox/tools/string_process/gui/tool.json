@@ -1,0 +1,9 @@
+{
+    "clsid": "6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF",
+    "displayName": "String Process Tool",
+    "category": "Control",
+    "typeKey": "string_process",
+    "prefix": "STRING_PROCESS",
+    "description": "Trigger child processes by reference string.",
+    "logicFile": "agv_toolbox_string_process"
+}

@@ -43,6 +43,8 @@ qt_add_executable(agv_studio
     studio_schema.h
     studio_tool.cpp
     studio_tool.h
+    studio_toolbox.cpp
+    studio_toolbox.h
 )
 
 qt_add_qml_module(agv_studio
@@ -60,7 +62,10 @@ set_target_properties(agv_studio PROPERTIES
 
 target_compile_features(agv_studio PRIVATE cxx_std_20)
 target_compile_options(agv_studio PRIVATE /utf-8)
-target_include_directories(agv_studio PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(agv_studio PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/source/agv_toolbox/interfaces"
+)
 target_link_libraries(agv_studio PRIVATE
     Qt6::Quick
     Qt6::QuickControls2

@@ -1,0 +1,9 @@
+{
+    "clsid": "70eec671-9f3c-4b15-ad7a-c38b44c4c7da",
+    "displayName": "Wait Process Tool",
+    "category": "Control",
+    "typeKey": "wait_process",
+    "prefix": "WAIT_PROCESS",
+    "description": "Wait for asynchronous child processes.",
+    "logicFile": "agv_toolbox_wait_process"
+}

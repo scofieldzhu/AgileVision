@@ -1,0 +1,9 @@
+{
+    "clsid": "image-source-tool",
+    "displayName": "Image Source Tool",
+    "category": "Acquisition",
+    "typeKey": "image_source",
+    "prefix": "IMAGE_SOURCE",
+    "description": "Read images from a local folder as a sequence.",
+    "logicFile": "agv_toolbox_image_source"
+}

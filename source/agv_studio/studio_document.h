@@ -38,6 +38,7 @@
 #include <QByteArray>
 #include "agile_vision/core/tool_factory.h"
 #include "studio_schema.h"
+#include "studio_toolbox.h"
 
 namespace agv::core {
     class Process;
@@ -159,6 +160,13 @@ namespace agv::studio {
         bool load(const QByteArray& data);
         std::string uniqueName(const std::string& prefix) const;
 
+        // ---- 工具箱插件（agv_toolbox）----
+        void loadToolboxPlugins(const std::string& dir);
+        QVariantList pluginToolsVariant() const;
+        const PluginToolInfo* findPluginByType(const std::string& type_key) const;
+        const PluginToolInfo* findPluginByClsid(const std::string& clsid) const;
+        agv::core::Tool* addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y);
+
     private:
         void initializeFactory();
         void connectByIndexPins(int from_index, const std::string& from_pin, int to_index, const std::string& to_pin);
@@ -168,6 +176,7 @@ namespace agv::studio {
 
         FrameSimulator simulator_;
         agv::core::ToolFactory factory_;
+        ToolboxRegistry toolbox_;
         std::unique_ptr<agv::core::Solution> solution_;
         std::map<std::string, FlowMeta> flow_meta_;
         SchemeMeta scheme_meta_;

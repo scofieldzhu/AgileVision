@@ -1,0 +1,9 @@
+{
+    "clsid": "async-process-tool",
+    "displayName": "Async Process Tool",
+    "category": "Control",
+    "typeKey": "async_process",
+    "prefix": "ASYNC_PROCESS",
+    "description": "Submit a child process asynchronously.",
+    "logicFile": "agv_toolbox_async_process"
+}
