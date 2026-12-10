@@ -1,6 +1,6 @@
 {
     "clsid": "image-source-tool",
-    "displayName": "Image Source Tool",
+    "displayName": "图像源工具",
     "category": "Acquisition",
     "typeKey": "image_source",
     "prefix": "IMAGE_SOURCE",

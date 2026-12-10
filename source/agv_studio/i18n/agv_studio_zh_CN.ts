@@ -541,11 +541,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -1744,11 +1744,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -2947,11 +2947,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -4150,11 +4150,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -5353,11 +5353,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -6556,11 +6556,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -7759,11 +7759,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -8962,11 +8962,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -10165,11 +10165,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -11368,11 +11368,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -12571,11 +12571,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -13774,11 +13774,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -14977,11 +14977,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -16180,11 +16180,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -17383,11 +17383,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -18586,11 +18586,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -19789,11 +19789,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -20992,11 +20992,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -22195,11 +22195,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -23398,11 +23398,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -24601,11 +24601,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -25804,11 +25804,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -27007,11 +27007,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -28210,11 +28210,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -29413,11 +29413,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -30616,11 +30616,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -31819,11 +31819,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -33022,11 +33022,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -34225,11 +34225,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -35428,11 +35428,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -36631,11 +36631,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -37834,11 +37834,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -39037,11 +39037,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -40240,11 +40240,11 @@
     </message>
     <message>
         <source>Image Source</source>
-        <translation>图像来源</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像来源工具</translation>
+        <translation>图像源工具</translation>
     </message>
     <message>
         <source>Image View</source>

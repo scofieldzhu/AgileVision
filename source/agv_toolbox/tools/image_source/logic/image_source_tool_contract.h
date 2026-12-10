@@ -34,7 +34,7 @@
 namespace agv::toolbox::image_source {
 
     inline constexpr const char* kClsId = "image-source-tool";
-    inline constexpr const char* kDisplayName = "Image Source Tool";
+    inline constexpr const char* kDisplayName = "图像源工具";
 
     // ---- 输出引脚 key ----
     inline constexpr const char* kImage = "Image";                     // 图像数据

@@ -50,7 +50,7 @@ namespace agv::toolbox::image_source {
 
     QString ImageSourceToolGuiPlugin::displayName() const
     {
-        return QString::fromLatin1(kDisplayName);
+        return QString::fromUtf8(kDisplayName);
     }
 
     QWidget* ImageSourceToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
