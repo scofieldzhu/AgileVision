@@ -146,7 +146,7 @@ python tools/style_check.py source/agile_vision
 | 内存 | 拥有用 `shared_ptr/unique_ptr`（别名 `SPtr/UPtr`）；非拥有用裸指针；禁裸 `new/delete`（工厂配自定义删除器、链表内部节点管理等既有例外保留）；成员声明处初始化 |
 | 序列化 | `serializeToBytes()` / `loadBytes(ptr,size)`（返回消费字节数，失败 0）；不直接序列化结构体内存 |
 | 日志 | 统一 `AGV_LOG_*` 宏（英文 + 上下文）；业务代码禁直调 `spdlog::xxx`（级别配置例外）；不用异常做流程控制 |
-| Qt UI | 静态控件/布局/尺寸优先在 `.ui` 定义，C++ 只做 ViewModel 绑定、信号槽与动态内容 |
+| Qt UI | 静态控件/布局/尺寸优先在 `.ui`（如果使用 Qt5）或 `.qml`（如果使用 Qt6）定义，C++ 只做 ViewModel 绑定、信号槽与动态内容 |
 | CMake | 根脚本统一管理；Debug 产物 `_d` 后缀；多配置不用 `CMAKE_BUILD_TYPE` 判断部署 |
 
 ---
