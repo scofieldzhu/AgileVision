@@ -51,6 +51,9 @@ namespace agv::core {
             }        
         }
         value_size_ = getSize();
+        if(ds_.major_type == DataType::kImage){
+            image_owners_.resize(value_size_);
+        }
     }
 
     DataBuffer::~DataBuffer()
@@ -169,6 +172,7 @@ namespace agv::core {
             }
         }else if(ds_.major_type == DataType::kImage){
             fundamental_bytes_.resize(count * sizeof(ImageData), Byte{0});
+            image_owners_.assign(count, nullptr);
             for(size_t i = 0; i < count; ++i){
                 uint8_t type = 0;
                 uint8_t channel = 0;
@@ -286,6 +290,9 @@ namespace agv::core {
         }else{
             bytes_table_.resize(value_size_);
         }
+        if(ds_.major_type == DataType::kImage){
+            image_owners_.resize(value_size_);
+        }
         version_.fetch_add(1, std::memory_order_relaxed);
         return true;
     }
@@ -300,6 +307,9 @@ namespace agv::core {
         if(idx >= value_size_){
             AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
             return;
+        }
+        if(ds_.major_type == DataType::kImage && idx < image_owners_.size()){
+            image_owners_.erase(image_owners_.begin() + idx);
         }
         if(IsFundamentalType(ds_.major_type)){
             const size_t type_size = GetFundamentalTypeSize(ds_.major_type);
@@ -504,6 +514,28 @@ namespace agv::core {
         }
         ImageData* pvalue = reinterpret_cast<ImageData*>(fundamental_bytes_.data());
         *(pvalue + idx) = v;
+        if(idx < image_owners_.size()){
+            image_owners_[idx].reset();
+        }
+        version_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    void DataBuffer::setImageValue(const ImageData& v, std::shared_ptr<void> owner, size_t idx)
+    {
+        std::unique_lock lk(io_mutex_);
+        if(ds_.major_type != DataType::kImage){
+            AGV_LOG_ERROR("Data buffer is not image type!");
+            return;
+        }
+        if(idx >= value_size_){
+            AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
+            return;
+        }
+        if(idx < image_owners_.size()){
+            image_owners_[idx] = std::move(owner);
+        }
+        ImageData* pvalue = reinterpret_cast<ImageData*>(fundamental_bytes_.data());
+        *(pvalue + idx) = v;
         version_.fetch_add(1, std::memory_order_relaxed);
     }
 
@@ -677,6 +709,7 @@ namespace agv::core {
         ds_ = src.ds_;
         fundamental_bytes_ = src.fundamental_bytes_;
         bytes_table_ = src.bytes_table_;
+        image_owners_ = src.image_owners_;
         value_size_ = src.value_size_;
         version_ = src.version_.load(std::memory_order_relaxed);
     }

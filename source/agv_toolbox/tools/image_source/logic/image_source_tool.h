@@ -51,7 +51,6 @@ namespace agv::toolbox::image_source {
         size_t cursor_ = 0;
         std::string last_folder_;
         std::string last_format_;
-        QImage retained_image_;
     };
 
 }

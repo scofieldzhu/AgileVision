@@ -1643,6 +1643,30 @@ namespace {
             "ImageData frame keeps core metadata but drops runtime layout hints");
     }
 
+    void TestImageDataOwnership()
+    {
+        agv::ImageData img{};
+        img.type = agv::ImageData::DT_UCHAR;
+        img.channel = 3;
+        img.bits = 8;
+        img.width = 2;
+        img.height = 2;
+        img.stride = 6;
+        img.size = 12;
+        auto owner = std::make_shared<int>(0);
+        img.data = owner.get();
+        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
+        buf.setImageValue(img, owner);
+        Check(owner.use_count() == 2, "DataBuffer keeps image owner alive");
+
+        const auto snapshot = buf.snapshot();
+        Check(owner.use_count() == 3, "DataBufferSnapshot keeps image owner alive");
+
+        agv::ImageData plain{};
+        buf.setImageValue(plain);
+        Check(owner.use_count() == 2, "Overwriting image releases owner from buffer");
+    }
+
     void TestDataBufferBoolRoundTrip()
     {
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kBool, 2));
@@ -2195,6 +2219,7 @@ int main()
     TestDataBufferPortablePayload();
     TestDataBufferImageMetadataOnly();
     TestImageDataFormatFields();
+    TestImageDataOwnership();
     TestDataBufferBoolRoundTrip();
     TestGlobalVariablePortableFrame();
     TestChildProcessTreeRoundTrip();

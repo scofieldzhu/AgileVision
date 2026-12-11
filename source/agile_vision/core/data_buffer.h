@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <shared_mutex>
 #include <string>
@@ -59,6 +60,7 @@ namespace agv::core {
         DataSpec ds_;
         ByteBuffer fundamental_bytes_;
         MultiByteBuffers bytes_table_;
+        std::vector<std::shared_ptr<void>> image_owners_;
         size_t value_size_ = 0;
         uint64_t version_ = 0;
     };
@@ -89,6 +91,8 @@ namespace agv::core {
         bool* getBoolPointer();
         const bool* getBoolPointer()const;
         void setImageValue(const ImageData& v, size_t idx = 0);
+        /// @brief 带所有者的设置：owner 让像素在本 Buffer 及快照存活期间保持有效（用于跨阶段共享）。
+        void setImageValue(const ImageData& v, std::shared_ptr<void> owner, size_t idx = 0);
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
         ImageData* getImagePointer();
         const ImageData* getImagePointer()const;
@@ -115,6 +119,7 @@ namespace agv::core {
         DataSpec ds_;
         ByteBuffer fundamental_bytes_;
         MultiByteBuffers bytes_table_;
+        std::vector<std::shared_ptr<void>> image_owners_;
         size_t value_size_ = 0;
         Time last_modify_time_ = 0;
         std::atomic_uint64_t version_{0};

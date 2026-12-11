@@ -122,8 +122,8 @@ namespace agv::toolbox::image_source {
             AGV_LOG_ERROR("Image source tool:{} failed to load:{}", name(), file);
             return false;
         }
-        retained_image_ = loaded.convertToFormat(QImage::Format_RGB888);
-        if(retained_image_.isNull()){
+        auto frame_image = std::make_shared<QImage>(loaded.convertToFormat(QImage::Format_RGB888));
+        if(frame_image->isNull()){
             AGV_LOG_ERROR("Image source tool:{} failed to convert:{}", name(), file);
             return false;
         }
@@ -131,12 +131,12 @@ namespace agv::toolbox::image_source {
         image.type = agv::ImageData::DT_UCHAR;
         image.channel = 3;
         image.bits = 8;
-        image.width = static_cast<uint32_t>(retained_image_.width());
-        image.height = static_cast<uint32_t>(retained_image_.height());
-        image.size = static_cast<uint32_t>(retained_image_.sizeInBytes());
-        image.stride = static_cast<uint32_t>(retained_image_.bytesPerLine());
+        image.width = static_cast<uint32_t>(frame_image->width());
+        image.height = static_cast<uint32_t>(frame_image->height());
+        image.size = static_cast<uint32_t>(frame_image->sizeInBytes());
+        image.stride = static_cast<uint32_t>(frame_image->bytesPerLine());
         image.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
-        image.data = retained_image_.bits();
+        image.data = frame_image->bits();
 
         auto* image_pin = getSourcePin(kImage);
         auto* total_pin = getSourcePin(kTotalCount);
@@ -147,7 +147,7 @@ namespace agv::toolbox::image_source {
             return false;
         }
         const std::string file_name = QFileInfo(QString::fromStdString(file)).fileName().toStdString();
-        image_pin->mutableDataBuffer().setImageValue(image);
+        image_pin->mutableDataBuffer().setImageValue(image, frame_image);
         total_pin->mutableDataBuffer().setIntValue(static_cast<int>(image_files_.size()));
         name_pin->mutableDataBuffer().setStringValue(file_name.c_str());
         index_pin->mutableDataBuffer().setIntValue(static_cast<int>(index));
