@@ -41,7 +41,8 @@ namespace agv::core {
     /// 任何会让既有插件二进制不兼容的改动都必须 +1；宿主要求插件精确匹配。
     /// v6：Tool 不再持有 ProcessManager（子图移到 Process），去掉 child_process_manager_。
     /// v7：DataBuffer 增加图像 owner 表，SourcePin/SinkPin 内嵌的 DataBuffer 布局随之变化。
-    constexpr int32_t kToolLayoutVersion = 7;
+    /// v8：ImageData 增加 plane_count/planes[3]，多平面（YUV420P 等）随插件 ABI 变化。
+    constexpr int32_t kToolLayoutVersion = 8;
     /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值。
     constexpr int kToolAbiV1 = 1;
     constexpr int kToolAbiV2 = 2;

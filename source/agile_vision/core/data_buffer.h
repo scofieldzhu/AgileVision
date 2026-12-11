@@ -39,6 +39,13 @@
 
 namespace agv::core {
 
+    /// @brief 图像像素持久化策略。
+    enum class ImagePayloadPolicy : uint8_t
+    {
+        kMetadataOnly = 0,   // 只存元数据（拓扑帧默认行为）
+        kEmbedPixels = 1     // 显式把像素写入独立缓冲
+    };
+
     class DataBuffer;
 
     /// @brief 数据缓冲的只读值快照。构造时拷贝源缓冲，之后与源解耦，
@@ -70,6 +77,10 @@ namespace agv::core {
     public:
         ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
+        /// @brief 按策略序列化图像像素：kMetadataOnly 返回空，kEmbedPixels 返回带版本头的像素块。
+        ByteBuffer serializeImagePixels(ImagePayloadPolicy policy = ImagePayloadPolicy::kEmbedPixels) const;
+        /// @brief 从 serializeImagePixels 的缓冲恢复像素（写回描述、平面与 owner）；返回消费字节数。
+        size_t loadImagePixels(ConsBytePtr buffer, size_t size);
         DataSpec dataSpec()const;
         size_t valueSize()const;
         bool isFixedSize()const{ return ds_.isStaticArray(); }

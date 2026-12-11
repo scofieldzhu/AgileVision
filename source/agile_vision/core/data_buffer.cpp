@@ -38,6 +38,7 @@ namespace agv::core {
     namespace{
         using VecByteProxy = agv::VecProxy<Byte>;
         using VecVBPProxy = agv::VecProxy<VecByteProxy>;
+        constexpr uint32_t kImagePixelsMagic = 0x49504741;  // "AGPI"
     }
 
     DataBuffer::DataBuffer(const DataSpec& spec)
@@ -247,6 +248,117 @@ namespace agv::core {
         // 声明值不得大于实际装载容量，避免后续按此值读写时越界。
         value_size_ = std::min<size_t>(value_size, getSize());
         version_.fetch_add(1, std::memory_order_relaxed);
+        return agv::detail::kPortableHeaderSize + payload_size;
+    }
+
+    ByteBuffer DataBuffer::serializeImagePixels(ImagePayloadPolicy policy) const
+    {
+        std::shared_lock lk(io_mutex_);
+        ByteBuffer framed;
+        if(policy == ImagePayloadPolicy::kMetadataOnly || ds_.major_type != DataType::kImage || fundamental_bytes_.empty()){
+            return framed;
+        }
+        const ImageData* img = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
+        if(img->data == nullptr || img->plane_count == 0 || img->plane_count > 3){
+            return framed;
+        }
+        ByteBuffer payload;
+        agv::detail::WriteU32(payload, img->width);
+        agv::detail::WriteU32(payload, img->height);
+        agv::detail::WriteU8(payload, img->type);
+        agv::detail::WriteU8(payload, img->channel);
+        agv::detail::WriteU8(payload, img->bits);
+        agv::detail::WriteU8(payload, img->plane_count);
+        agv::detail::WriteU16(payload, img->pixel_format);
+        agv::detail::WriteU16(payload, img->flags);
+        for(uint8_t i = 0; i < img->plane_count; ++i){
+            const ImagePlane plane = img->Plane(i);
+            agv::detail::WriteU32(payload, plane.stride);
+            agv::detail::WriteU32(payload, plane.size);
+        }
+        for(uint8_t i = 0; i < img->plane_count; ++i){
+            const ImagePlane plane = img->Plane(i);
+            if(plane.data != nullptr && plane.size > 0){
+                const auto* begin = static_cast<const Byte*>(plane.data);
+                agv::detail::AppendBytes(payload, ByteBuffer(begin, begin + plane.size));
+            }
+        }
+        agv::detail::WriteFramedBytes(framed, kImagePixelsMagic, payload);
+        return framed;
+    }
+
+    size_t DataBuffer::loadImagePixels(ConsBytePtr buffer, size_t size)
+    {
+        ConsBytePtr payload = nullptr;
+        size_t payload_size = 0;
+        if(!agv::detail::ReadFramedBytes(buffer, size, kImagePixelsMagic, payload, payload_size)){
+            return 0;
+        }
+        size_t left = payload_size;
+        ConsBytePtr cur = payload;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint8_t type = 0;
+        uint8_t channel = 0;
+        uint8_t bits = 0;
+        uint8_t plane_count = 0;
+        uint16_t pixel_format = 0;
+        uint16_t flags = 0;
+        if(!agv::detail::ReadU32(cur, left, width)
+            || !agv::detail::ReadU32(cur, left, height)
+            || !agv::detail::ReadU8(cur, left, type)
+            || !agv::detail::ReadU8(cur, left, channel)
+            || !agv::detail::ReadU8(cur, left, bits)
+            || !agv::detail::ReadU8(cur, left, plane_count)
+            || !agv::detail::ReadU16(cur, left, pixel_format)
+            || !agv::detail::ReadU16(cur, left, flags)){
+            return 0;
+        }
+        if(plane_count == 0 || plane_count > 3){
+            return 0;
+        }
+        ImagePlane planes[3];
+        for(uint8_t i = 0; i < plane_count; ++i){
+            if(!agv::detail::ReadU32(cur, left, planes[i].stride)
+                || !agv::detail::ReadU32(cur, left, planes[i].size)){
+                return 0;
+            }
+        }
+        size_t total = 0;
+        for(uint8_t i = 0; i < plane_count; ++i){
+            total += planes[i].size;
+        }
+        if(left < total){
+            return 0;
+        }
+        auto pixels = std::make_shared<ByteBuffer>(total);
+        size_t offset = 0;
+        for(uint8_t i = 0; i < plane_count; ++i){
+            if(planes[i].size > 0){
+                std::memcpy(pixels->data() + offset, cur, planes[i].size);
+                planes[i].data = pixels->data() + offset;
+                offset += planes[i].size;
+                cur += planes[i].size;
+            }else{
+                planes[i].data = nullptr;
+            }
+        }
+        ImageData img{};
+        img.type = type;
+        img.channel = channel;
+        img.bits = bits;
+        img.width = width;
+        img.height = height;
+        img.pixel_format = pixel_format;
+        img.flags = flags;
+        img.plane_count = plane_count;
+        for(uint8_t i = 0; i < plane_count; ++i){
+            img.planes[i] = planes[i];
+        }
+        img.data = img.planes[0].data;
+        img.stride = img.planes[0].stride;
+        img.size = img.planes[0].size;
+        setImageValue(img, pixels, 0);
         return agv::detail::kPortableHeaderSize + payload_size;
     }
 

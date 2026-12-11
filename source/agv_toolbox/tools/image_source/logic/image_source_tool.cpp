@@ -137,6 +137,8 @@ namespace agv::toolbox::image_source {
         image.stride = static_cast<uint32_t>(frame_image->bytesPerLine());
         image.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
         image.data = frame_image->bits();
+        image.plane_count = 1;
+        image.planes[0] = agv::ImagePlane{image.data, image.stride, image.size};
 
         auto* image_pin = getSourcePin(kImage);
         auto* total_pin = getSourcePin(kTotalCount);

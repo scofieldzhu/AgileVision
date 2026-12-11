@@ -47,9 +47,18 @@ namespace agv {
         kYUV420P, kNV12
     };
 
+    /// @brief 单个图像平面的视图（planar 格式如 YUV420P/NV12 会有多个平面）。
+    struct ImagePlane
+    {
+        void*    data = nullptr;   // 平面起始
+        uint32_t stride = 0;       // 每行字节数（含 padding）
+        uint32_t size = 0;         // 平面有效字节数
+    };
+
     /// @brief 图像值类型。
-    /// data 为借用指针，生命周期由调用方保证；stride/pixel_format/flags 为运行时布局提示，
-    /// 默认不参与拓扑持久化（序列化只保留核心元数据），需要保存像素时由上层显式持有。
+    /// data/stride/size 表示平面 0（interleaved）；planar 格式用 planes[] 表达各平面。
+    /// data 为借用指针，生命周期由调用方（或 DataBuffer 的 owner 表）保证；
+    /// stride/pixel_format/flags/planes 为运行时布局提示，默认不参与拓扑持久化。
     struct AGV_PACKED ImageData
     {
         enum DataType
@@ -66,21 +75,50 @@ namespace agv {
         uint8_t  reserved = 0;       // 对齐保留
         uint32_t width = 0;
         uint32_t height = 0;
-        uint32_t size = 0;           // 像素有效字节数
-        uint32_t stride = 0;         // 每行字节数（含 padding）；0 表示按 width*channel*(bits/8) 连续
+        uint32_t size = 0;           // 平面 0 有效字节数
+        uint32_t stride = 0;         // 平面 0 每行字节数（含 padding）；0 表示按 width*channel*(bits/8) 连续
         uint16_t pixel_format = 0;   // PixelFormat
         uint16_t flags = 0;          // bit0 planar / bit1 padded / bit2 big-endian
-        void*    data = nullptr;     // 借用指针，生命周期由调用方保证
+        void*    data = nullptr;     // 平面 0 借用指针，生命周期由调用方保证
+        uint8_t  plane_count = 1;    // 平面数：1=interleaved，2/3=planar
+        uint8_t  reserved2[7] = {};  // 对齐保留（保证 planes 8 字节对齐）
+        ImagePlane planes[3] = {};   // 每平面视图；interleaved 只用 planes[0]
 
         /// @brief 单个元素字节数（向上取整）。
         size_t ElementBytes()const{ return (static_cast<size_t>(bits) + 7) / 8; }
-        /// @brief 每行字节数：stride 优先，否则按宽度推导。
+        /// @brief 平面 0 每行字节数：stride 优先，否则按宽度推导。
         size_t RowBytes()const{ return stride != 0 ? stride : static_cast<size_t>(width) * channel * ElementBytes(); }
-        /// @brief 基础一致性校验（不校验 size 是否足够，避免末行未补齐的合法缓冲被误判）。
+        bool IsPlanar()const{ return plane_count > 1; }
+        size_t PlaneCount()const{ return plane_count; }
+
+        /// @brief 取第 idx 个平面视图；interleaved 时用 data/stride/size 兜底。
+        ImagePlane Plane(size_t idx)const
+        {
+            if(idx >= plane_count){
+                return ImagePlane{};
+            }
+            if(idx == 0 && planes[0].data == nullptr && data != nullptr){
+                return ImagePlane{data, stride, size};
+            }
+            return planes[idx];
+        }
+
+        /// @brief 基础一致性校验：类型、尺寸、通道、平面/行宽必须有效。
         bool IsValid()const
         {
-            return type != DT_UNK && width > 0 && height > 0 && channel > 0
-                && ElementBytes() > 0 && RowBytes() > 0;
+            if(type == DT_UNK || width == 0 || height == 0 || channel == 0
+                || plane_count == 0 || plane_count > 3){
+                return false;
+            }
+            if(plane_count == 1){
+                return ElementBytes() > 0 && RowBytes() > 0;
+            }
+            for(uint8_t i = 0; i < plane_count; ++i){
+                if(planes[i].stride == 0){
+                    return false;
+                }
+            }
+            return true;
         }
     };
 
