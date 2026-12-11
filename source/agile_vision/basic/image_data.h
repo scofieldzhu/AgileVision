@@ -36,8 +36,7 @@
 
 namespace agv {
 
-    /// @brief 像素格式：把「元素类型 + 通道数 + 通道顺序 + 平面布局」收敛为一个枚举。
-    /// 新代码应优先用它判断语义；ImageData::type/channel/bits 保留以兼容旧代码。
+    /// @brief 像素格式：元素类型 + 通道数 + 通道顺序 + 平面布局，用一个枚举收敛。
     enum class PixelFormat : uint16_t
     {
         kUnknown = 0,
@@ -55,63 +54,74 @@ namespace agv {
         uint32_t size = 0;         // 平面有效字节数
     };
 
-    /// @brief 图像值类型。
-    /// data/stride/size 表示平面 0（interleaved）；planar 格式用 planes[] 表达各平面。
+    /// @brief 图像值类型：像素格式 + 各平面视图（interleaved 只用 planes[0]）。
     /// data 为借用指针，生命周期由调用方（或 DataBuffer 的 owner 表）保证；
-    /// stride/pixel_format/flags/planes 为运行时布局提示，默认不参与拓扑持久化。
+    /// stride/planes 为运行时布局提示，像素默认不参与拓扑持久化。
     struct AGV_PACKED ImageData
     {
-        enum DataType
-        {
-            DT_UNK,
-            DT_UCHAR,
-            DT_USHORT,
-            DT_INT,
-            DT_FLOAT
-        };
-        uint8_t  type = DT_UNK;      // 元素类型（旧字段；新代码建议用 pixel_format）
-        uint8_t  channel = 1;        // 通道数（旧字段）
-        uint8_t  bits = 8;           // 每元素位宽（旧字段）
-        uint8_t  reserved = 0;       // 对齐保留
         uint32_t width = 0;
         uint32_t height = 0;
-        uint32_t size = 0;           // 平面 0 有效字节数
-        uint32_t stride = 0;         // 平面 0 每行字节数（含 padding）；0 表示按 width*channel*(bits/8) 连续
         uint16_t pixel_format = 0;   // PixelFormat
         uint16_t flags = 0;          // bit0 planar / bit1 padded / bit2 big-endian
-        void*    data = nullptr;     // 平面 0 借用指针，生命周期由调用方保证
         uint8_t  plane_count = 1;    // 平面数：1=interleaved，2/3=planar
-        uint8_t  reserved2[7] = {};  // 对齐保留（保证 planes 8 字节对齐）
+        uint8_t  reserved[3] = {};   // 对齐保留（保证 planes 8 字节对齐）
         ImagePlane planes[3] = {};   // 每平面视图；interleaved 只用 planes[0]
 
+        /// @brief 由像素格式推导通道数；planar 格式返回 0。
+        uint8_t Channels()const
+        {
+            switch(static_cast<PixelFormat>(pixel_format)){
+                case PixelFormat::kGray8:
+                case PixelFormat::kGray16:
+                case PixelFormat::kGray32F:
+                    return 1;
+                case PixelFormat::kRGB888:
+                case PixelFormat::kBGR888:
+                case PixelFormat::kRGB16:
+                case PixelFormat::kRGB32F:
+                    return 3;
+                case PixelFormat::kRGBA8888:
+                case PixelFormat::kBGRA8888:
+                    return 4;
+                default:
+                    return 0;
+            }
+        }
+        /// @brief 由像素格式推导每元素位宽。
+        uint8_t BitDepth()const
+        {
+            switch(static_cast<PixelFormat>(pixel_format)){
+                case PixelFormat::kGray16:
+                case PixelFormat::kRGB16:
+                    return 16;
+                case PixelFormat::kGray32F:
+                case PixelFormat::kRGB32F:
+                    return 32;
+                default:
+                    return 8;
+            }
+        }
         /// @brief 单个元素字节数（向上取整）。
-        size_t ElementBytes()const{ return (static_cast<size_t>(bits) + 7) / 8; }
+        size_t ElementBytes()const{ return (static_cast<size_t>(BitDepth()) + 7) / 8; }
         /// @brief 平面 0 每行字节数：stride 优先，否则按宽度推导。
-        size_t RowBytes()const{ return stride != 0 ? stride : static_cast<size_t>(width) * channel * ElementBytes(); }
+        size_t RowBytes()const{ return planes[0].stride != 0 ? planes[0].stride : static_cast<size_t>(width) * Channels() * ElementBytes(); }
         bool IsPlanar()const{ return plane_count > 1; }
         size_t PlaneCount()const{ return plane_count; }
 
-        /// @brief 取第 idx 个平面视图；interleaved 时用 data/stride/size 兜底。
+        /// @brief 取第 idx 个平面视图；越界返回空平面。
         ImagePlane Plane(size_t idx)const
         {
             if(idx >= plane_count){
                 return ImagePlane{};
             }
-            if(idx == 0 && planes[0].data == nullptr && data != nullptr){
-                return ImagePlane{data, stride, size};
-            }
             return planes[idx];
         }
 
-        /// @brief 基础一致性校验：类型、尺寸、通道、平面/行宽必须有效。
+        /// @brief 基础一致性校验：尺寸、平面数与各平面行宽必须有效。
         bool IsValid()const
         {
-            if(type == DT_UNK || width == 0 || height == 0 || channel == 0
-                || plane_count == 0 || plane_count > 3){
+            if(width == 0 || height == 0 || plane_count == 0 || plane_count > 3){
                 return false;
-            }
-            if(plane_count == 1){
-                return ElementBytes() > 0 && RowBytes() > 0;
             }
             for(uint8_t i = 0; i < plane_count; ++i){
                 if(planes[i].stride == 0){

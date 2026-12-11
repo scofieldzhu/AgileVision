@@ -85,12 +85,16 @@ namespace agv::core {
                 }else if(ds_.major_type == DataType::kImage){
                     ImageData img{};
                     std::memcpy(&img, raw, sizeof(img));
-                    agv::detail::WriteU8(fundamental_payload, img.type);
-                    agv::detail::WriteU8(fundamental_payload, img.channel);
-                    agv::detail::WriteU8(fundamental_payload, img.bits);
                     agv::detail::WriteU32(fundamental_payload, img.width);
                     agv::detail::WriteU32(fundamental_payload, img.height);
-                    agv::detail::WriteU32(fundamental_payload, img.size);
+                    agv::detail::WriteU16(fundamental_payload, img.pixel_format);
+                    agv::detail::WriteU16(fundamental_payload, img.flags);
+                    agv::detail::WriteU8(fundamental_payload, img.plane_count);
+                    agv::detail::WriteU8(fundamental_payload, 0);
+                    for(uint8_t i = 0; i < img.plane_count; ++i){
+                        agv::detail::WriteU32(fundamental_payload, img.planes[i].stride);
+                        agv::detail::WriteU32(fundamental_payload, img.planes[i].size);
+                    }
                 }else if(ds_.major_type == DataType::kBool){
                     bool flag = false;
                     std::memcpy(&flag, raw, sizeof(flag));
@@ -143,8 +147,6 @@ namespace agv::core {
         size_t encoded_item_size = 0;
         if(ds_.major_type == DataType::kInt || ds_.major_type == DataType::kFloat){
             encoded_item_size = 4;
-        }else if(ds_.major_type == DataType::kImage){
-            encoded_item_size = 15;
         }else if(ds_.major_type == DataType::kBool){
             encoded_item_size = 1;
         }
@@ -172,41 +174,42 @@ namespace agv::core {
                 std::memcpy(fundamental_bytes_.data() + i * sizeof(v), &v, sizeof(v));
             }
         }else if(ds_.major_type == DataType::kImage){
-            fundamental_bytes_.resize(count * sizeof(ImageData), Byte{0});
-            image_owners_.assign(count, nullptr);
-            for(size_t i = 0; i < count; ++i){
-                uint8_t type = 0;
-                uint8_t channel = 0;
-                uint8_t bits = 0;
+            fundamental_bytes_.clear();
+            image_owners_.clear();
+            while(fund_left > 0){
                 uint32_t width = 0;
                 uint32_t height = 0;
-                uint32_t image_size = 0;
-                if(!agv::detail::ReadU8(fund_cur, fund_left, type)){
+                uint16_t pixel_format = 0;
+                uint16_t flags = 0;
+                uint8_t plane_count = 0;
+                uint8_t reserved = 0;
+                if(!agv::detail::ReadU32(fund_cur, fund_left, width)
+                    || !agv::detail::ReadU32(fund_cur, fund_left, height)
+                    || !agv::detail::ReadU16(fund_cur, fund_left, pixel_format)
+                    || !agv::detail::ReadU16(fund_cur, fund_left, flags)
+                    || !agv::detail::ReadU8(fund_cur, fund_left, plane_count)
+                    || !agv::detail::ReadU8(fund_cur, fund_left, reserved)){
                     return 0;
                 }
-                if(!agv::detail::ReadU8(fund_cur, fund_left, channel)){
-                    return 0;
-                }
-                if(!agv::detail::ReadU8(fund_cur, fund_left, bits)){
-                    return 0;
-                }
-                if(!agv::detail::ReadU32(fund_cur, fund_left, width)){
-                    return 0;
-                }
-                if(!agv::detail::ReadU32(fund_cur, fund_left, height)){
-                    return 0;
-                }
-                if(!agv::detail::ReadU32(fund_cur, fund_left, image_size)){
+                if(plane_count == 0 || plane_count > 3){
                     return 0;
                 }
                 ImageData img{};
-                img.type = type;
-                img.channel = channel;
-                img.bits = bits;
                 img.width = width;
                 img.height = height;
-                img.size = image_size;
-                std::memcpy(fundamental_bytes_.data() + i * sizeof(img), &img, sizeof(img));
+                img.pixel_format = pixel_format;
+                img.flags = flags;
+                img.plane_count = plane_count;
+                for(uint8_t i = 0; i < plane_count; ++i){
+                    if(!agv::detail::ReadU32(fund_cur, fund_left, img.planes[i].stride)
+                        || !agv::detail::ReadU32(fund_cur, fund_left, img.planes[i].size)){
+                        return 0;
+                    }
+                }
+                const size_t offset = fundamental_bytes_.size();
+                fundamental_bytes_.resize(offset + sizeof(ImageData));
+                std::memcpy(fundamental_bytes_.data() + offset, &img, sizeof(img));
+                image_owners_.push_back(nullptr);
             }
         }else if(ds_.major_type == DataType::kBool){
             fundamental_bytes_.resize(count * sizeof(bool), Byte{0});
@@ -259,18 +262,16 @@ namespace agv::core {
             return framed;
         }
         const ImageData* img = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
-        if(img->data == nullptr || img->plane_count == 0 || img->plane_count > 3){
+        if(img->planes[0].data == nullptr || img->plane_count == 0 || img->plane_count > 3){
             return framed;
         }
         ByteBuffer payload;
         agv::detail::WriteU32(payload, img->width);
         agv::detail::WriteU32(payload, img->height);
-        agv::detail::WriteU8(payload, img->type);
-        agv::detail::WriteU8(payload, img->channel);
-        agv::detail::WriteU8(payload, img->bits);
-        agv::detail::WriteU8(payload, img->plane_count);
         agv::detail::WriteU16(payload, img->pixel_format);
         agv::detail::WriteU16(payload, img->flags);
+        agv::detail::WriteU8(payload, img->plane_count);
+        agv::detail::WriteU8(payload, 0);
         for(uint8_t i = 0; i < img->plane_count; ++i){
             const ImagePlane plane = img->Plane(i);
             agv::detail::WriteU32(payload, plane.stride);
@@ -298,20 +299,16 @@ namespace agv::core {
         ConsBytePtr cur = payload;
         uint32_t width = 0;
         uint32_t height = 0;
-        uint8_t type = 0;
-        uint8_t channel = 0;
-        uint8_t bits = 0;
-        uint8_t plane_count = 0;
         uint16_t pixel_format = 0;
         uint16_t flags = 0;
+        uint8_t plane_count = 0;
+        uint8_t reserved = 0;
         if(!agv::detail::ReadU32(cur, left, width)
             || !agv::detail::ReadU32(cur, left, height)
-            || !agv::detail::ReadU8(cur, left, type)
-            || !agv::detail::ReadU8(cur, left, channel)
-            || !agv::detail::ReadU8(cur, left, bits)
-            || !agv::detail::ReadU8(cur, left, plane_count)
             || !agv::detail::ReadU16(cur, left, pixel_format)
-            || !agv::detail::ReadU16(cur, left, flags)){
+            || !agv::detail::ReadU16(cur, left, flags)
+            || !agv::detail::ReadU8(cur, left, plane_count)
+            || !agv::detail::ReadU8(cur, left, reserved)){
             return 0;
         }
         if(plane_count == 0 || plane_count > 3){
@@ -344,9 +341,6 @@ namespace agv::core {
             }
         }
         ImageData img{};
-        img.type = type;
-        img.channel = channel;
-        img.bits = bits;
         img.width = width;
         img.height = height;
         img.pixel_format = pixel_format;
@@ -355,9 +349,6 @@ namespace agv::core {
         for(uint8_t i = 0; i < plane_count; ++i){
             img.planes[i] = planes[i];
         }
-        img.data = img.planes[0].data;
-        img.stride = img.planes[0].stride;
-        img.size = img.planes[0].size;
         setImageValue(img, pixels, 0);
         return agv::detail::kPortableHeaderSize + payload_size;
     }

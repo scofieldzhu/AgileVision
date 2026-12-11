@@ -1589,14 +1589,11 @@ namespace {
     void TestDataBufferImageMetadataOnly()
     {
         agv::ImageData img{};
-        img.type = agv::ImageData::DT_FLOAT;
-        img.channel = 3;
-        img.bits = 32;
+        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB32F);
         img.width = 640;
         img.height = 480;
-        img.size = 640u * 480u * 3u * 4u;
-        int local_pixel = 0;
-        img.data = &local_pixel;
+        img.plane_count = 1;
+        img.planes[0] = agv::ImagePlane{nullptr, 640u * 3u * 4u, 640u * 480u * 3u * 4u};
 
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         buf.setImageValue(img, 0);
@@ -1604,11 +1601,12 @@ namespace {
         agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         const auto used = restored.loadBytes(bytes.data(), bytes.size());
         const auto loaded = restored.getImageValue(0);
-        const bool meta_ok = loaded.has_value() && loaded->type == img.type;
-        const bool dims_ok = loaded.has_value() && loaded->channel == 3 && loaded->bits == 32 && loaded->width == 640;
-        const bool size_ok = loaded.has_value() && loaded->height == 480 && loaded->size == img.size;
+        const bool meta_ok = loaded.has_value() && loaded->pixel_format == img.pixel_format;
+        const bool dims_ok = loaded.has_value() && loaded->width == 640 && loaded->height == 480;
+        const bool size_ok = loaded.has_value() && loaded->planes[0].size == img.planes[0].size
+            && loaded->planes[0].stride == img.planes[0].stride;
         Check(
-            used == bytes.size() && meta_ok && dims_ok && size_ok && loaded->data == nullptr,
+            used == bytes.size() && meta_ok && dims_ok && size_ok && loaded->planes[0].data == nullptr,
             "ImageData frame keeps metadata and drops process-local pointer"
         );
     }
@@ -1616,45 +1614,34 @@ namespace {
     void TestImageDataFormatFields()
     {
         agv::ImageData img{};
-        img.type = agv::ImageData::DT_UCHAR;
-        img.channel = 3;
-        img.bits = 8;
+        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
         img.width = 4;
         img.height = 3;
-        img.stride = 16;
-        img.size = 48;
-        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
+        img.plane_count = 1;
+        img.planes[0] = agv::ImagePlane{nullptr, 16, 48};
         Check(img.IsValid(), "ImageData::IsValid accepts consistent image");
-        Check(img.RowBytes() == 16, "ImageData::RowBytes honors stride");
-        Check(img.ElementBytes() == 1, "ImageData::ElementBytes derives from bits");
+        Check(img.Channels() == 3 && img.BitDepth() == 8, "ImageData derives channels/bit depth from pixel format");
+        Check(img.RowBytes() == 16, "ImageData::RowBytes honors plane stride");
+        Check(img.ElementBytes() == 1, "ImageData::ElementBytes derives from bit depth");
 
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         buf.setImageValue(img, 0);
         const auto got = buf.getImageValue(0);
         Check(got.has_value() && got->pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
-                  && got->stride == 16 && got->channel == 3 && got->width == 4 && got->height == 3,
-            "ImageData format/stride survive DataBuffer in-memory round-trip");
-
-        const auto frame = buf.serializeToBytes();
-        agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
-        const auto used = restored.loadBytes(frame.data(), frame.size());
-        const auto loaded = restored.getImageValue(0);
-        Check(used == frame.size() && loaded.has_value() && loaded->stride == 0 && loaded->pixel_format == 0,
-            "ImageData frame keeps core metadata but drops runtime layout hints");
+                  && got->width == 4 && got->height == 3
+                  && got->planes[0].stride == 16 && got->planes[0].size == 48,
+            "ImageData descriptor survives DataBuffer in-memory round-trip");
     }
 
     void TestImageDataOwnership()
     {
         agv::ImageData img{};
-        img.type = agv::ImageData::DT_UCHAR;
-        img.channel = 3;
-        img.bits = 8;
+        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
         img.width = 2;
         img.height = 2;
-        img.stride = 6;
-        img.size = 12;
+        img.plane_count = 1;
         auto owner = std::make_shared<int>(0);
-        img.data = owner.get();
+        img.planes[0] = agv::ImagePlane{owner.get(), 6, 12};
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         buf.setImageValue(img, owner);
         Check(owner.use_count() == 2, "DataBuffer keeps image owner alive");
@@ -1670,12 +1657,9 @@ namespace {
     void TestImageDataMultiPlane()
     {
         agv::ImageData img{};
-        img.type = agv::ImageData::DT_UCHAR;
-        img.channel = 1;
-        img.bits = 8;
+        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kYUV420P);
         img.width = 8;
         img.height = 8;
-        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kYUV420P);
         img.plane_count = 3;
         img.planes[0] = agv::ImagePlane{nullptr, 8, 64};
         img.planes[1] = agv::ImagePlane{nullptr, 4, 16};
@@ -1687,18 +1671,12 @@ namespace {
     void TestImagePixelsPersistence()
     {
         agv::ImageData img{};
-        img.type = agv::ImageData::DT_UCHAR;
-        img.channel = 3;
-        img.bits = 8;
+        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
         img.width = 2;
         img.height = 2;
-        img.stride = 6;
-        img.size = 12;
-        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
-        auto pixels = std::make_shared<agv::ByteBuffer>(12, agv::Byte{0x5A});
-        img.data = pixels->data();
         img.plane_count = 1;
-        img.planes[0] = agv::ImagePlane{img.data, img.stride, img.size};
+        auto pixels = std::make_shared<agv::ByteBuffer>(12, agv::Byte{0x5A});
+        img.planes[0] = agv::ImagePlane{pixels->data(), 6, 12};
 
         agv::core::DataBuffer src(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         src.setImageValue(img, pixels);
@@ -1713,9 +1691,9 @@ namespace {
         Check(used == block.size() && restored.has_value()
                   && restored->width == 2 && restored->height == 2
                   && restored->pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
-                  && restored->data != nullptr,
+                  && restored->planes[0].data != nullptr,
             "loadImagePixels restores descriptor and pixels");
-        const auto* first = static_cast<const agv::Byte*>(restored->data);
+        const auto* first = static_cast<const agv::Byte*>(restored->planes[0].data);
         Check(restored.has_value() && first[0] == agv::Byte{0x5A}, "restored pixels preserve payload bytes");
     }
 

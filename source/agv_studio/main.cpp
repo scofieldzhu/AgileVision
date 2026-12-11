@@ -187,7 +187,7 @@ namespace
         const int index = index_pin != nullptr ? index_pin->dataBuffer().getIntValue().value_or(-1) : -1;
         const char* file_name = name_pin != nullptr ? name_pin->dataBuffer().getStringValue() : nullptr;
         const auto image = image_pin != nullptr ? image_pin->dataBuffer().getImageValue() : std::nullopt;
-        const bool image_ok = image.has_value() && image->data != nullptr && image->width == 8 && image->height == 8;
+        const bool image_ok = image.has_value() && image->planes[0].data != nullptr && image->width == 8 && image->height == 8;
         const bool pass = run_ok && total == 1 && index == 0 && file_name != nullptr && std::string(file_name) == "img_0.png" && image_ok;
         std::fprintf(stderr, "[toolbox-selftest] run=%d total=%d index=%d file=%s image_ok=%d -> %s\n",
             run_ok ? 1 : 0, total, index, file_name != nullptr ? file_name : "(null)", image_ok ? 1 : 0, pass ? "PASS" : "FAIL");
