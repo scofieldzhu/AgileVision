@@ -135,6 +135,8 @@ namespace {
 - **可变访问**：只读访问 `data()const`，可变访问 `mutableData()`，成对出现。
 - **序列化对**：字节序、长度、版本和失败语义保持配对一致（见 §11），遵循现有接口。
 - **静态工厂**：`static` 工厂方法用 PascalCase。
+- **类（结构体）成员函数**：用camelCase命名
+- **全局函数**：全局函数用 PascalCase。
 - **类型别名**：统一用 `using`，不用 `typedef`（历史兼容别名除外）。
 
 ### 6.3 类型别名后缀约定
@@ -220,10 +222,10 @@ else
   public:
       void doSomething();      // 普通成员函数在前
       int  getValue() const;
-
+  
       Foo();                   // 构造函数放 public 域末尾
       ~Foo();                  // 析构函数紧随其后
-
+  
   private:
       int value_;
   };
@@ -239,7 +241,7 @@ else
       :a_(a),
        b_(b)
   {}
-
+  
   // 反例：逗号放在下一项开头
   Foo::Foo(int a, int b)
       :a_(a)
