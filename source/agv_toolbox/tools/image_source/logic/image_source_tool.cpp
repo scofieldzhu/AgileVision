@@ -134,6 +134,8 @@ namespace agv::toolbox::image_source {
         image.width = static_cast<uint32_t>(retained_image_.width());
         image.height = static_cast<uint32_t>(retained_image_.height());
         image.size = static_cast<uint32_t>(retained_image_.sizeInBytes());
+        image.stride = static_cast<uint32_t>(retained_image_.bytesPerLine());
+        image.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
         image.data = retained_image_.bits();
 
         auto* image_pin = getSourcePin(kImage);

@@ -1613,6 +1613,36 @@ namespace {
         );
     }
 
+    void TestImageDataFormatFields()
+    {
+        agv::ImageData img{};
+        img.type = agv::ImageData::DT_UCHAR;
+        img.channel = 3;
+        img.bits = 8;
+        img.width = 4;
+        img.height = 3;
+        img.stride = 16;
+        img.size = 48;
+        img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
+        Check(img.IsValid(), "ImageData::IsValid accepts consistent image");
+        Check(img.RowBytes() == 16, "ImageData::RowBytes honors stride");
+        Check(img.ElementBytes() == 1, "ImageData::ElementBytes derives from bits");
+
+        agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
+        buf.setImageValue(img, 0);
+        const auto got = buf.getImageValue(0);
+        Check(got.has_value() && got->pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
+                  && got->stride == 16 && got->channel == 3 && got->width == 4 && got->height == 3,
+            "ImageData format/stride survive DataBuffer in-memory round-trip");
+
+        const auto frame = buf.serializeToBytes();
+        agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
+        const auto used = restored.loadBytes(frame.data(), frame.size());
+        const auto loaded = restored.getImageValue(0);
+        Check(used == frame.size() && loaded.has_value() && loaded->stride == 0 && loaded->pixel_format == 0,
+            "ImageData frame keeps core metadata but drops runtime layout hints");
+    }
+
     void TestDataBufferBoolRoundTrip()
     {
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kBool, 2));
@@ -2164,6 +2194,7 @@ int main()
     TestDictProxyNestedFrameRoundTrip();
     TestDataBufferPortablePayload();
     TestDataBufferImageMetadataOnly();
+    TestImageDataFormatFields();
     TestDataBufferBoolRoundTrip();
     TestGlobalVariablePortableFrame();
     TestChildProcessTreeRoundTrip();
