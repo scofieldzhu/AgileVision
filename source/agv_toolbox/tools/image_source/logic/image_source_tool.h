@@ -29,6 +29,7 @@
 #define __agv_toolbox_image_source_tool_h__
 
 #include <QImage>
+#include <mutex>
 #include <string>
 #include <vector>
 #include "agile_vision/core/tool.h"
@@ -51,6 +52,7 @@ namespace agv::toolbox::image_source {
         size_t cursor_ = 0;
         std::string last_folder_;
         std::string last_format_;
+        std::mutex mutex_;
     };
 
 }

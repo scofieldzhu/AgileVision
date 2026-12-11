@@ -85,15 +85,17 @@ namespace agv::core {
                 }else if(ds_.major_type == DataType::kImage){
                     ImageData img{};
                     std::memcpy(&img, raw, sizeof(img));
+                    // 畸形的 plane_count 不得写出超长记录，clamp 到 [0,3]；0 会被 loader 拒绝。
+                    const uint8_t plane_count = std::min<uint8_t>(img.plane_count, 3);
                     agv::detail::WriteU32(fundamental_payload, img.width);
                     agv::detail::WriteU32(fundamental_payload, img.height);
                     agv::detail::WriteU16(fundamental_payload, img.pixel_format);
                     agv::detail::WriteU16(fundamental_payload, img.flags);
-                    agv::detail::WriteU8(fundamental_payload, img.plane_count);
+                    agv::detail::WriteU8(fundamental_payload, plane_count);
                     agv::detail::WriteU8(fundamental_payload, 0);
-                    for(uint8_t i = 0; i < img.plane_count; ++i){
-                        agv::detail::WriteU32(fundamental_payload, img.planes[i].stride);
-                        agv::detail::WriteU32(fundamental_payload, img.planes[i].size);
+                    for(uint8_t p = 0; p < plane_count; ++p){
+                        agv::detail::WriteU32(fundamental_payload, img.planes[p].stride);
+                        agv::detail::WriteU32(fundamental_payload, img.planes[p].size);
                     }
                 }else if(ds_.major_type == DataType::kBool){
                     bool flag = false;
@@ -261,6 +263,11 @@ namespace agv::core {
         if(policy == ImagePayloadPolicy::kMetadataOnly || ds_.major_type != DataType::kImage || fundamental_bytes_.empty()){
             return framed;
         }
+        const size_t image_count = sizeof(ImageData) == 0 ? 0 : fundamental_bytes_.size() / sizeof(ImageData);
+        if(image_count != 1){
+            AGV_LOG_ERROR("serializeImagePixels supports single image only, count:{}", image_count);
+            return framed;
+        }
         const ImageData* img = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
         if(img->planes[0].data == nullptr || img->plane_count == 0 || img->plane_count > 3){
             return framed;
@@ -325,7 +332,7 @@ namespace agv::core {
         for(uint8_t i = 0; i < plane_count; ++i){
             total += planes[i].size;
         }
-        if(left < total){
+        if(left != total){
             return 0;
         }
         auto pixels = std::make_shared<ByteBuffer>(total);

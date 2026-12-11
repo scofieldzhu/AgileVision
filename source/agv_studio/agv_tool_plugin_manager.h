@@ -92,6 +92,8 @@ namespace agv::studio {
         const AgvToolPluginInfo* findByName(const QString& name) const;
 
         /// @brief 创建指定工具的 GUI 面板（tool 可为空）。
+        /// 返回的面板由调用方拥有；必须在 unload() / 管理器销毁前销毁，
+        /// 否则插件 DLL 卸载后面板 vtable 悬垂。
         QWidget* createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent = nullptr);
 
         /// @brief QML 工具箱数据：key 为 group/type/name/prefix/description/clsid/logicLoaded。

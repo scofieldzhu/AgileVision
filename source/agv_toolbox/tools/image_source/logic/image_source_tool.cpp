@@ -103,6 +103,7 @@ namespace agv::toolbox::image_source {
         if(scope.isCancelled()){
             return false;
         }
+        std::lock_guard<std::mutex> lk(mutex_);
         const std::string folder = propertyString(kFolder).value_or(String());
         const std::string format = propertyString(kFormat).value_or(String("*.png"));
         if(folder != last_folder_ || format != last_format_){

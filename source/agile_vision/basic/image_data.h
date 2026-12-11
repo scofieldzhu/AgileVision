@@ -123,6 +123,11 @@ namespace agv {
             if(width == 0 || height == 0 || plane_count == 0 || plane_count > 3){
                 return false;
             }
+            if(plane_count == 1){
+                // interleaved 允许 stride==0（连续布局），由 RowBytes() 按宽度推导。
+                return Channels() > 0 || planes[0].stride != 0;
+            }
+            // planar 每个平面都必须显式给出行步长。
             for(uint8_t i = 0; i < plane_count; ++i){
                 if(planes[i].stride == 0){
                     return false;

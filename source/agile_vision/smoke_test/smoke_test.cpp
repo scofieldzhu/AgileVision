@@ -1693,8 +1693,11 @@ namespace {
                   && restored->pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
                   && restored->planes[0].data != nullptr,
             "loadImagePixels restores descriptor and pixels");
-        const auto* first = static_cast<const agv::Byte*>(restored->planes[0].data);
-        Check(restored.has_value() && first[0] == agv::Byte{0x5A}, "restored pixels preserve payload bytes");
+        const agv::Byte* first = nullptr;
+        if(restored.has_value() && restored->planes[0].data != nullptr){
+            first = static_cast<const agv::Byte*>(restored->planes[0].data);
+        }
+        Check(first != nullptr && first[0] == agv::Byte{0x5A}, "restored pixels preserve payload bytes");
     }
 
     void TestDataBufferBoolRoundTrip()
