@@ -11,6 +11,8 @@ find_package(Qt6 6.8 QUIET COMPONENTS
     QuickControls2
     QuickLayouts
     QuickDialogs2
+    Widgets
+    QuickWidgets
     LinguistTools
 )
 
@@ -46,6 +48,8 @@ qt_add_executable(agv_studio
     studio_tool.h
     agv_tool_plugin_manager.cpp
     agv_tool_plugin_manager.h
+    studio_shell.cpp
+    studio_shell.h
 )
 
 qt_add_qml_module(agv_studio
@@ -86,6 +90,8 @@ target_link_libraries(agv_studio PRIVATE
     Qt6::QuickControls2
     Qt6::QuickLayouts
     Qt6::QuickDialogs2
+    Qt6::Widgets
+    Qt6::QuickWidgets
     agile_vision.core
     agv_build_config
 )

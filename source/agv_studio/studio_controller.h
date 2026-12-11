@@ -41,6 +41,8 @@ namespace agv::core {
     class Tool;
 }
 
+class QWidget;
+
 namespace agv::studio {
 
     class StudioTool;
@@ -69,6 +71,7 @@ namespace agv::studio {
         Q_PROPERTY(QString projectName READ projectName NOTIFY projectChanged)
         Q_PROPERTY(QString projectPath READ projectPath NOTIFY projectChanged)
         Q_PROPERTY(QVariantList toolbox READ toolbox NOTIFY toolboxChanged)
+        Q_PROPERTY(bool pluginPanelAvailable READ pluginPanelAvailable NOTIFY selectedChanged)
 
     public:
         explicit StudioController(QObject* parent = nullptr);
@@ -93,6 +96,8 @@ namespace agv::studio {
         QString projectName() const{ return project_name_; }
         QString projectPath() const{ return project_path_; }
         QVariantList toolbox() const;
+        /// @brief 当前选中的工具是否有 GUI 插件面板（插件工具且已注册）。
+        bool pluginPanelAvailable() const;
 
         Q_INVOKABLE void selectNode(const QString& id);
         Q_INVOKABLE void selectEdge(const QString& id);
@@ -102,6 +107,8 @@ namespace agv::studio {
         Q_INVOKABLE void moveNode(const QString& id, int x, int y);
         Q_INVOKABLE void addTool(const QString& type, const QString& title, const QString& prefix, int x, int y);
         Q_INVOKABLE void loadToolbox();
+        /// @brief 为当前选中的插件工具创建 GUI 面板（非插件工具返回 nullptr）。
+        QWidget* createSelectedPluginPanel(QWidget* parent);
         Q_INVOKABLE void deleteSelected();
         Q_INVOKABLE void autoLayout(int columns);
         Q_INVOKABLE void switchFlow(int index);

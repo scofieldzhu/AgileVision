@@ -124,6 +124,28 @@ namespace agv::studio {
         emit toolboxChanged();
     }
 
+    bool StudioController::pluginPanelAvailable() const
+    {
+        agv::core::Tool* tool = selectedToolPtr();
+        if(tool == nullptr || dynamic_cast<StudioTool*>(tool) != nullptr){
+            return false;
+        }
+        return document_.findPluginByClsid(tool->getClsGuid()) != nullptr;
+    }
+
+    QWidget* StudioController::createSelectedPluginPanel(QWidget* parent)
+    {
+        agv::core::Tool* tool = selectedToolPtr();
+        if(tool == nullptr || dynamic_cast<StudioTool*>(tool) != nullptr){
+            return nullptr;
+        }
+        const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
+        if(info == nullptr){
+            return nullptr;
+        }
+        return document_.createPluginPanel(QString::fromStdString(info->clsid), tool, parent);
+    }
+
     Tool* StudioController::selectedToolPtr() const
     {
         if(selected_id_.isEmpty()){

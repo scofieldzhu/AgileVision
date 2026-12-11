@@ -40,6 +40,8 @@
 #include "studio_schema.h"
 #include "agv_tool_plugin_manager.h"
 
+class QWidget;
+
 namespace agv::core {
     class Process;
     class Procedure;
@@ -166,6 +168,8 @@ namespace agv::studio {
         const AgvToolPluginInfo* findPluginByType(const std::string& type_key) const;
         const AgvToolPluginInfo* findPluginByClsid(const std::string& clsid) const;
         agv::core::Tool* addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y);
+        /// @brief 为插件工具创建 GUI 面板（非插件工具或未注册时返回 nullptr）。
+        QWidget* createPluginPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent);
 
     private:
         void initializeFactory();

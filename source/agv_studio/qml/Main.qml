@@ -5,15 +5,9 @@ import QtQuick.Dialogs
 import AgvStudio
 
 // AGV Studio 主窗口：8px 外边距的仪器舱 + 三段式主区 + 结果坞 + 状态条。
-Window {
+Item {
     id: window
-    width: 1520
-    height: 900
-    minimumWidth: 1180
-    minimumHeight: 760
-    visible: true
-    color: Theme.bgBody
-    title: "AGV Studio · " + studio.projectName
+    signal closeRequested()
 
     property bool toolsCollapsed: false
     property bool propsCollapsed: false
@@ -23,7 +17,7 @@ Window {
     property point dragPos: Qt.point(0, 0)
     property bool toolDragging: false
     readonly property bool textEditing: {
-        var item = window.activeFocusItem
+        var item = Window.window ? Window.window.activeFocusItem : null
         return item !== null && String(item).indexOf("Text") >= 0
     }
     property real verdictWidth: verdictCollapsed ? 38 : 260
@@ -84,6 +78,11 @@ Window {
         fullPanel = ""
     }
 
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.bgBody
+    }
+
     Canvas {
         anchors.fill: parent
         onWidthChanged: requestPaint()
@@ -125,7 +124,7 @@ Window {
             onNewRequested: studio.newProject()
             onOpenRequested: openDialog.open()
             onSaveAsRequested: saveDialog.open()
-            onCloseRequested: window.close()
+            onCloseRequested: window.closeRequested()
             onExitRequested: Qt.quit()
             onThemeToggled: Theme.dark = !Theme.dark
         }
@@ -195,7 +194,7 @@ Window {
                 Layout.preferredWidth: implicitWidth
                 expandedWidth: 306
                 collapsedWidth: 38
-                collapsed: window.propsCollapsed
+                collapsed: window.propsCollapsed || studio.pluginPanelAvailable
                 onCollapseClicked: window.propsCollapsed = !window.propsCollapsed
                 onImageFullscreenRequested: window.toggleFullscreen("imageTab")
                 onImageExitRequested: {
@@ -329,7 +328,7 @@ Window {
     Shortcut { sequence: "Ctrl+O"; onActivated: openDialog.open() }
     Shortcut { sequence: "Ctrl+S"; onActivated: window.saveProjectAction() }
     Shortcut { sequence: "Ctrl+Shift+S"; onActivated: saveDialog.open() }
-    Shortcut { sequence: "Ctrl+W"; onActivated: window.close() }
+    Shortcut { sequence: "Ctrl+W"; onActivated: window.closeRequested() }
     Shortcut {
         sequence: "Delete"
         enabled: studio.selectedEdge !== "" && !window.textEditing

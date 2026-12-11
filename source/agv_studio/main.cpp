@@ -8,12 +8,15 @@
  *   MIT License
  */
 
+#include <QApplication>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQuickWidget>
 #include <QQmlContext>
 #include <QQuickStyle>
 #include "studio_controller.h"
 #include "studio_document.h"
+#include "studio_shell.h"
 #include "agile_vision/core/tool.h"
 #include <QQuickWindow>
 #include <QKeyEvent>
@@ -266,7 +269,7 @@ int main(int argc, char* argv[])
             }
         }
     }
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
 
     // 默认加载中文翻译：源码保留英文源文（tr()/qsTr()），界面显示中文。
     QTranslator translator;
@@ -292,22 +295,22 @@ int main(int argc, char* argv[])
     agv::studio::StudioController controller;
 
     QQuickStyle::setStyle("Basic");
-    QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty("studio", &controller);
-    engine.rootContext()->setContextProperty("startLight", options.light_theme);
-    engine.rootContext()->setContextProperty("startFullPanel", options.full_panel);
-    engine.rootContext()->setContextProperty("startVerdictCollapsed", options.collapse_verdict);
-    engine.rootContext()->setContextProperty("startCanvasZoom", options.canvas_zoom);
-    engine.rootContext()->setContextProperty("startPanMode", options.pan_mode);
-    engine.rootContext()->setContextProperty("startFullExit", options.fullscreen_exit);
-    engine.rootContext()->setContextProperty("startFlowMenu", options.flow_menu);
-    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
-        [](){ QCoreApplication::exit(-1); },
-        Qt::QueuedConnection);
-    engine.loadFromModule("AgvStudio", "Main");
-    if(engine.rootObjects().isEmpty()){
+    agv::studio::StudioShell shell(&controller);
+    auto* context = shell.quickWidget()->rootContext();
+    context->setContextProperty("studio", &controller);
+    context->setContextProperty("startLight", options.light_theme);
+    context->setContextProperty("startFullPanel", options.full_panel);
+    context->setContextProperty("startVerdictCollapsed", options.collapse_verdict);
+    context->setContextProperty("startCanvasZoom", options.canvas_zoom);
+    context->setContextProperty("startPanMode", options.pan_mode);
+    context->setContextProperty("startFullExit", options.fullscreen_exit);
+    context->setContextProperty("startFlowMenu", options.flow_menu);
+    shell.loadMain();
+    if(shell.quickWidget()->status() == QQuickWidget::Error){
         return -1;
     }
+    shell.resize(1520, 900);
+    shell.show();
 
     if(!options.add_tool.isEmpty()){
         controller.addTool(options.add_tool, QString(), QString(), 320, 160);
@@ -323,7 +326,7 @@ int main(int argc, char* argv[])
         controller.setParamTab(options.param_tab);
     }
     if(options.ui_click.x() >= 0){
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        auto* window = shell.quickWidget()->quickWindow();
         if(window != nullptr){
             const QPoint point = options.ui_click;
             const bool hold = options.hold_click;
@@ -341,7 +344,7 @@ int main(int argc, char* argv[])
         }
     }
     if(options.ui_drag_from.x() >= 0){
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        auto* window = shell.quickWidget()->quickWindow();
         if(window != nullptr){
             const QPoint from = options.ui_drag_from;
             const QPoint to = options.ui_drag_to;
@@ -363,7 +366,7 @@ int main(int argc, char* argv[])
         }
     }
     if(!options.ui_key.isEmpty()){
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
+        auto* window = shell.quickWidget()->quickWindow();
         if(window != nullptr){
             const QString key_name = options.ui_key;
             QTimer::singleShot(1900, &app, [window, key_name](){
@@ -380,12 +383,8 @@ int main(int argc, char* argv[])
     }
 
     if(!options.screenshot_path.isEmpty()){
-        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().constFirst());
-        if(window == nullptr){
-            return -2;
-        }
-        QTimer::singleShot(options.screenshot_delay_ms, &app, [&app, window, options](){
-            const QImage frame = window->grabWindow();
+        QTimer::singleShot(options.screenshot_delay_ms, &app, [&app, &shell, options](){
+            const QImage frame = shell.grab().toImage();
             QDir().mkpath(QFileInfo(options.screenshot_path).absolutePath());
             if(frame.save(options.screenshot_path)){
                 std::fprintf(stderr, "[shot] %s %dx%d\n", options.screenshot_path.toUtf8().constData(), frame.width(), frame.height());

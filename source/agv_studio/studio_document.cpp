@@ -824,6 +824,11 @@ namespace agv::studio {
         return toolbox_.get(QString::fromStdString(clsid));
     }
 
+    QWidget* StudioDocument::createPluginPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent)
+    {
+        return toolbox_.createPanel(clsid, tool, parent);
+    }
+
     agv::core::Tool* StudioDocument::addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y)
     {
         agv::core::Process* current = process();
