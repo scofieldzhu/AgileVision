@@ -28,6 +28,7 @@
 #include "agv_tool_plugin_manager.h"
 #include <QDir>
 #include <QFileInfo>
+#include <QLibrary>
 #include <QJsonObject>
 #include <QVariantMap>
 #include <filesystem>
@@ -109,6 +110,8 @@ namespace agv::studio {
             {QStringLiteral("*_gui*.dll"), QStringLiteral("*_gui*.so")}, QDir::Files, QDir::Name);
         for(const QFileInfo& file : files){
             auto loader = std::make_unique<QPluginLoader>(file.absoluteFilePath());
+            // 插件 DLL 常驻进程：面板可能晚于管理器销毁，卸载 DLL 会让面板 vtable 悬垂。
+            loader->setLoadHints(QLibrary::PreventUnloadHint);
             const QJsonObject loaded_meta = loader->metaData();
             if(loaded_meta.isEmpty()){
                 continue;

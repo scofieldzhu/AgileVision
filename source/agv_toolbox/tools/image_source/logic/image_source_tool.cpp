@@ -26,6 +26,8 @@
  *   SOFTWARE.
  */
 #include "image_source_tool.h"
+#include <algorithm>
+#include <QCollator>
 #include <QDir>
 #include <QFileInfo>
 #include <QStringList>
@@ -58,10 +60,22 @@ namespace agv::toolbox::image_source {
             if(patterns.isEmpty()){
                 patterns.append(QStringLiteral("*.png"));
             }
-            const QFileInfoList entries = dir.entryInfoList(patterns, QDir::Files, QDir::Name);
-            result.reserve(static_cast<size_t>(entries.size()));
+            const QFileInfoList entries = dir.entryInfoList(patterns, QDir::Files, QDir::NoSort);
+            QStringList paths;
+            paths.reserve(entries.size());
             for(const QFileInfo& info : entries){
-                result.push_back(info.absoluteFilePath().toStdString());
+                paths.append(info.absoluteFilePath());
+            }
+            // 自然排序：img_2 排在 img_10 之前，保证「当前序号」符合直觉。
+            QCollator collator;
+            collator.setNumericMode(true);
+            collator.setCaseSensitivity(Qt::CaseInsensitive);
+            std::sort(paths.begin(), paths.end(), [&collator](const QString& lhs, const QString& rhs){
+                return collator.compare(lhs, rhs) < 0;
+            });
+            result.reserve(static_cast<size_t>(paths.size()));
+            for(const QString& path : paths){
+                result.push_back(path.toStdString());
             }
             return result;
         }
