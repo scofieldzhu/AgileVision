@@ -26,13 +26,13 @@
  *   SOFTWARE.
  */
 #include "studio_shell.h"
+#include "studio_controller.h"
 #include <QHBoxLayout>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include <QScrollArea>
 #include <QVBoxLayout>
-#include "studio_controller.h"
 
 namespace agv::studio {
 

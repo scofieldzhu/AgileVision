@@ -43,16 +43,16 @@ namespace agv::studio {
     {
         Q_OBJECT
     public:
-        explicit StudioShell(StudioController* controller, QWidget* parent = nullptr);
-        ~StudioShell() override;
         QQuickWidget* quickWidget() const{ return quick_; }
         /// @brief 设置 QML 源（须在 rootContext 上下文属性设置之后调用）。
         void loadMain();
 
-    private slots:
-        void refreshPanel();
+        explicit StudioShell(StudioController* controller, QWidget* parent = nullptr);
+        ~StudioShell() override;
 
     private:
+        void refreshPanel();
+
         StudioController* controller_ = nullptr;
         QQuickWidget* quick_ = nullptr;
         QWidget* panel_container_ = nullptr;

@@ -1619,10 +1619,10 @@ namespace {
         img.height = 3;
         img.plane_count = 1;
         img.planes[0] = agv::ImagePlane{nullptr, 16, 48};
-        Check(img.IsValid(), "ImageData::IsValid accepts consistent image");
-        Check(img.Channels() == 3 && img.BitDepth() == 8, "ImageData derives channels/bit depth from pixel format");
-        Check(img.RowBytes() == 16, "ImageData::RowBytes honors plane stride");
-        Check(img.ElementBytes() == 1, "ImageData::ElementBytes derives from bit depth");
+        Check(img.isValid(), "ImageData::isValid accepts consistent image");
+        Check(img.channels() == 3 && img.bitDepth() == 8, "ImageData derives channels/bit depth from pixel format");
+        Check(img.rowBytes() == 16, "ImageData::rowBytes honors plane stride");
+        Check(img.elementBytes() == 1, "ImageData::elementBytes derives from bit depth");
 
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         buf.setImageValue(img, 0);
@@ -1654,7 +1654,7 @@ namespace {
         Check(owner.use_count() == 2, "Overwriting image releases owner from buffer");
     }
 
-    void TestImageDataMultiPlane()
+    void TestImageDataMultiplane()
     {
         agv::ImageData img{};
         img.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kYUV420P);
@@ -1664,8 +1664,8 @@ namespace {
         img.planes[0] = agv::ImagePlane{nullptr, 8, 64};
         img.planes[1] = agv::ImagePlane{nullptr, 4, 16};
         img.planes[2] = agv::ImagePlane{nullptr, 4, 16};
-        Check(img.IsValid() && img.IsPlanar(), "ImageData accepts planar YUV420P");
-        Check(img.PlaneCount() == 3 && img.Plane(1).stride == 4, "ImageData exposes per-plane stride");
+        Check(img.isValid() && img.isPlanar(), "ImageData accepts planar YUV420P");
+        Check(img.planeCount() == 3 && img.plane(1).stride == 4, "ImageData exposes per-plane stride");
     }
 
     void TestImagePixelsPersistence()
@@ -2253,7 +2253,7 @@ int main()
     TestDataBufferImageMetadataOnly();
     TestImageDataFormatFields();
     TestImageDataOwnership();
-    TestImageDataMultiPlane();
+    TestImageDataMultiplane();
     TestImagePixelsPersistence();
     TestDataBufferBoolRoundTrip();
     TestGlobalVariablePortableFrame();

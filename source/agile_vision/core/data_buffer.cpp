@@ -280,12 +280,12 @@ namespace agv::core {
         agv::detail::WriteU8(payload, img->plane_count);
         agv::detail::WriteU8(payload, 0);
         for(uint8_t i = 0; i < img->plane_count; ++i){
-            const ImagePlane plane = img->Plane(i);
+            const ImagePlane plane = img->plane(i);
             agv::detail::WriteU32(payload, plane.stride);
             agv::detail::WriteU32(payload, plane.size);
         }
         for(uint8_t i = 0; i < img->plane_count; ++i){
-            const ImagePlane plane = img->Plane(i);
+            const ImagePlane plane = img->plane(i);
             if(plane.data != nullptr && plane.size > 0){
                 const auto* begin = static_cast<const Byte*>(plane.data);
                 agv::detail::AppendBytes(payload, ByteBuffer(begin, begin + plane.size));

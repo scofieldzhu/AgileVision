@@ -68,7 +68,7 @@ namespace agv {
         ImagePlane planes[3] = {};   // 每平面视图；interleaved 只用 planes[0]
 
         /// @brief 由像素格式推导通道数；planar 格式返回 0。
-        uint8_t Channels()const
+        uint8_t channels()const
         {
             switch(static_cast<PixelFormat>(pixel_format)){
                 case PixelFormat::kGray8:
@@ -88,7 +88,7 @@ namespace agv {
             }
         }
         /// @brief 由像素格式推导每元素位宽。
-        uint8_t BitDepth()const
+        uint8_t bitDepth()const
         {
             switch(static_cast<PixelFormat>(pixel_format)){
                 case PixelFormat::kGray16:
@@ -102,14 +102,14 @@ namespace agv {
             }
         }
         /// @brief 单个元素字节数（向上取整）。
-        size_t ElementBytes()const{ return (static_cast<size_t>(BitDepth()) + 7) / 8; }
+        size_t elementBytes()const{ return (static_cast<size_t>(bitDepth()) + 7) / 8; }
         /// @brief 平面 0 每行字节数：stride 优先，否则按宽度推导。
-        size_t RowBytes()const{ return planes[0].stride != 0 ? planes[0].stride : static_cast<size_t>(width) * Channels() * ElementBytes(); }
-        bool IsPlanar()const{ return plane_count > 1; }
-        size_t PlaneCount()const{ return plane_count; }
+        size_t rowBytes()const{ return planes[0].stride != 0 ? planes[0].stride : static_cast<size_t>(width) * channels() * elementBytes(); }
+        bool isPlanar()const{ return plane_count > 1; }
+        size_t planeCount()const{ return plane_count; }
 
         /// @brief 取第 idx 个平面视图；越界返回空平面。
-        ImagePlane Plane(size_t idx)const
+        ImagePlane plane(size_t idx)const
         {
             if(idx >= plane_count){
                 return ImagePlane{};
@@ -118,14 +118,14 @@ namespace agv {
         }
 
         /// @brief 基础一致性校验：尺寸、平面数与各平面行宽必须有效。
-        bool IsValid()const
+        bool isValid()const
         {
             if(width == 0 || height == 0 || plane_count == 0 || plane_count > 3){
                 return false;
             }
             if(plane_count == 1){
-                // interleaved 允许 stride==0（连续布局），由 RowBytes() 按宽度推导。
-                return Channels() > 0 || planes[0].stride != 0;
+                // interleaved 允许 stride==0（连续布局），由 rowBytes() 按宽度推导。
+                return channels() > 0 || planes[0].stride != 0;
             }
             // planar 每个平面都必须显式给出行步长。
             for(uint8_t i = 0; i < plane_count; ++i){
