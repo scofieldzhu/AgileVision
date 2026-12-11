@@ -6,33 +6,15 @@
  *   Copyright (c) 2026 scofieldzhu
  *  
  *   MIT License
- *  
- *   Permission is hereby granted, free of charge, to any person obtaining a copy
- *   of this software and associated documentation files (the "Software"), to deal
- *   in the Software without restriction, including without limitation the rights
- *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- *   copies of the Software, and to permit persons to whom the Software is
- *   furnished to do so, subject to the following conditions:
- *  
- *   The above copyright notice and this permission notice shall be included in all
- *   copies or substantial portions of the Software.
- *  
- *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- *   SOFTWARE.
  */
+
 #include "studio_shell.h"
 #include "studio_controller.h"
 #include <QHBoxLayout>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWidget>
-#include <QScrollArea>
-#include <QVBoxLayout>
+#include <QResizeEvent>
 
 namespace agv::studio {
 
@@ -48,30 +30,21 @@ namespace agv::studio {
 
         quick_ = new QQuickWidget(this);
         quick_->setResizeMode(QQuickWidget::SizeRootObjectToView);
-        layout->addWidget(quick_, 1);
-
-        panel_container_ = new QWidget(this);
-        panel_container_->setFixedWidth(340);
-        panel_container_->setVisible(false);
-        // 插件面板是原生 QWidget，统一套用深色主题样式，避免白底与 QML 界面割裂。
-        panel_container_->setStyleSheet(QStringLiteral(
-            "QWidget { background-color: #141a24; color: #d8e2f0; }"
-            "QLineEdit { background-color: #0d121a; color: #d8e2f0; border: 1px solid #263042; border-radius: 4px; padding: 2px 4px; }"
-            "QLabel { color: #8a97ab; }"
-            "QPushButton { background-color: #1f2a3d; color: #d8e2f0; border: 1px solid #2b394f; border-radius: 4px; padding: 2px 8px; }"));
-        auto* panel_layout = new QVBoxLayout(panel_container_);
-        panel_layout->setContentsMargins(0, 0, 0, 0);
-        panel_scroll_ = new QScrollArea(panel_container_);
-        panel_scroll_->setWidgetResizable(true);
-        panel_layout->addWidget(panel_scroll_);
-        layout->addWidget(panel_container_, 0);
+        layout->addWidget(quick_);
 
         if(controller_ != nullptr){
             connect(controller_, &StudioController::selectedChanged, this, &StudioShell::refreshPanel);
         }
     }
 
-    StudioShell::~StudioShell() = default;
+    StudioShell::~StudioShell()
+    {
+        // QML 根对象在 QQuickWidget 销毁时触发几何变化，若不先断开，会在本类析构后回调。
+        if(panel_host_ != nullptr){
+            panel_host_->disconnect(this);
+        }
+        disconnect(controller_, nullptr, this, nullptr);
+    }
 
     void StudioShell::loadMain()
     {
@@ -81,24 +54,61 @@ namespace agv::studio {
         quick_->engine()->addImportPath(QStringLiteral(":/qt/qml"));
         quick_->setSource(QUrl(QStringLiteral("qrc:/qt/qml/AgvStudio/Main.qml")));
         QObject* root = quick_->rootObject();
-        if(root != nullptr){
-            connect(root, SIGNAL(closeRequested()), this, SLOT(close()));
+        if(root == nullptr){
+            return;
         }
+        connect(root, SIGNAL(closeRequested()), this, SLOT(close()));
+        panel_host_ = root->findChild<QQuickItem*>(QStringLiteral("pluginHost"));
+        if(panel_host_ != nullptr){
+            connect(panel_host_, &QQuickItem::widthChanged, this, &StudioShell::updatePanelGeometry);
+            connect(panel_host_, &QQuickItem::heightChanged, this, &StudioShell::updatePanelGeometry);
+            connect(panel_host_, &QQuickItem::xChanged, this, &StudioShell::updatePanelGeometry);
+            connect(panel_host_, &QQuickItem::yChanged, this, &StudioShell::updatePanelGeometry);
+            connect(panel_host_, &QQuickItem::visibleChanged, this, &StudioShell::updatePanelGeometry);
+        }
+    }
+
+    void StudioShell::resizeEvent(QResizeEvent* event)
+    {
+        QWidget::resizeEvent(event);
+        updatePanelGeometry();
     }
 
     void StudioShell::refreshPanel()
     {
-        QWidget* old_panel = panel_scroll_->takeWidget();
-        if(old_panel != nullptr){
-            old_panel->deleteLater();
+        if(current_panel_ != nullptr){
+            current_panel_->deleteLater();
+            current_panel_ = nullptr;
         }
-        QWidget* panel = controller_ != nullptr ? controller_->createSelectedPluginPanel(panel_scroll_) : nullptr;
-        if(panel == nullptr){
-            panel_container_->setVisible(false);
+        if(controller_ == nullptr || panel_host_ == nullptr){
             return;
         }
-        panel_scroll_->setWidget(panel);
-        panel_container_->setVisible(true);
+        QWidget* panel = controller_->createSelectedPluginPanel(quick_);
+        if(panel == nullptr){
+            return;
+        }
+        panel->setStyleSheet(QStringLiteral(
+            "QWidget { background-color: #10161f; color: #d8e2f0; }"
+            "QLineEdit { background-color: #0b1017; color: #d8e2f0; border: 1px solid #263042; border-radius: 4px; padding: 2px 4px; }"
+            "QLabel { color: #8a97ab; }"
+            "QPushButton { background-color: #1c2739; color: #d8e2f0; border: 1px solid #2b394f; border-radius: 4px; padding: 2px 8px; }"));
+        current_panel_ = panel;
+        updatePanelGeometry();
+        panel->show();
+    }
+
+    void StudioShell::updatePanelGeometry()
+    {
+        if(panel_host_ == nullptr || current_panel_ == nullptr){
+            return;
+        }
+        if(!panel_host_->isVisible()){
+            current_panel_->hide();
+            return;
+        }
+        const QPointF top_left = panel_host_->mapToScene(QPointF(0.0, 0.0));
+        current_panel_->setGeometry(QRect(top_left.toPoint(),
+            QSize(qRound(panel_host_->width()), qRound(panel_host_->height()))));
     }
 
 }

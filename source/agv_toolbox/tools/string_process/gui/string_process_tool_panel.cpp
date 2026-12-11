@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: string_process_tool_panel.cpp
+ *   File: string_process_tool_panel.h
  *   Copyright (c) 2026 scofieldzhu
  *  
  *   MIT License
@@ -30,9 +30,8 @@
 namespace agv::toolbox::string_process {
 
     StringProcessToolPanel::StringProcessToolPanel(QWidget* parent)
-        : QWidget(parent)
+        : ToolPropertyPanel(parent)
     {
-        // TODO(迁移): 布局与控件，经 Tool::propertyInt/Float/String/Strings 读写逻辑工具属性。
     }
 
 }

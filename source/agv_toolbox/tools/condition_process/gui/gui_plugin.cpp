@@ -55,8 +55,9 @@ namespace agv::toolbox::condition_process {
 
     QWidget* ConditionProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new ConditionProcessToolPanel(parent);
+        auto* panel = new ConditionProcessToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

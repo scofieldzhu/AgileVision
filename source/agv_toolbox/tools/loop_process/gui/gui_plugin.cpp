@@ -55,8 +55,9 @@ namespace agv::toolbox::loop_process {
 
     QWidget* LoopProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new LoopProcessToolPanel(parent);
+        auto* panel = new LoopProcessToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

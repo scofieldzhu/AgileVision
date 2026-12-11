@@ -25,15 +25,15 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-#ifndef __agv_toolbox_break_tool_panel_h__
-#define __agv_toolbox_break_tool_panel_h__
+#ifndef __break_tool_panel_h__
+#define __break_tool_panel_h__
 
-#include <QWidget>
+#include "tool_property_panel.h"
 
 namespace agv::toolbox::break_tool {
 
-    /// @brief Break Tool 的配置面板（占位，界面实现子工程）。
-    class BreakToolPanel final : public QWidget
+    /// @brief BreakToolPanel 的配置面板：复用通用属性编辑器（按 Tool::propertyMetadata() 自动生成）。
+    class BreakToolPanel final : public ToolPropertyPanel
     {
         Q_OBJECT
     public:

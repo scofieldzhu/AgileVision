@@ -10,10 +10,11 @@ function(agv_toolbox_add_gui_plugin target)
     file(GLOB gui_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
     file(GLOB gui_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
 
-    qt_add_plugin(${target} ${gui_sources} ${gui_headers})
+    qt_add_plugin(${target} ${gui_sources} ${gui_headers} "${CMAKE_CURRENT_SOURCE_DIR}/../../../interfaces/tool_property_panel.h")
     target_link_libraries(${target} PRIVATE
         Qt6::Widgets
         agv_toolbox_interfaces
+        agile_vision.core
     )
     target_include_directories(${target} PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/../logic"

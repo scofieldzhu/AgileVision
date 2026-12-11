@@ -25,15 +25,15 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-#ifndef __agv_toolbox_string_process_tool_panel_h__
-#define __agv_toolbox_string_process_tool_panel_h__
+#ifndef __string_process_tool_panel_h__
+#define __string_process_tool_panel_h__
 
-#include <QWidget>
+#include "tool_property_panel.h"
 
 namespace agv::toolbox::string_process {
 
-    /// @brief String Process Tool 的配置面板（占位，界面实现子工程）。
-    class StringProcessToolPanel final : public QWidget
+    /// @brief StringProcessToolPanel 的配置面板：复用通用属性编辑器（按 Tool::propertyMetadata() 自动生成）。
+    class StringProcessToolPanel final : public ToolPropertyPanel
     {
         Q_OBJECT
     public:

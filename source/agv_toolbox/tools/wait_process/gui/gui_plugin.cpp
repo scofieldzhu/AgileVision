@@ -55,8 +55,9 @@ namespace agv::toolbox::wait_process {
 
     QWidget* WaitProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new WaitProcessToolPanel(parent);
+        auto* panel = new WaitProcessToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

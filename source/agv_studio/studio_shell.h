@@ -6,39 +6,23 @@
  *   Copyright (c) 2026 scofieldzhu
  *  
  *   MIT License
- *  
- *   Permission is hereby granted, free of charge, to any person obtaining a copy
- *   of this software and associated documentation files (the "Software"), to deal
- *   in the Software without restriction, including without limitation the rights
- *   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- *   copies of the Software, and to permit persons to whom the Software is
- *   furnished to do so, subject to the following conditions:
- *  
- *   The above copyright notice and this permission notice shall be included in all
- *   copies or substantial portions of the Software.
- *  
- *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- *   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- *   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- *   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- *   SOFTWARE.
  */
+
 #ifndef __studio_shell_h__
 #define __studio_shell_h__
 
 #include <QWidget>
 
+class QQuickItem;
 class QQuickWidget;
-class QScrollArea;
+class QResizeEvent;
 
 namespace agv::studio {
 
     class StudioController;
 
-    /// @brief Studio 宿主窗口：QML 界面（QQuickWidget）+ 右侧插件面板容器（QWidget）。
-    /// 选中插件工具时，由 GUI 插件创建的面板显示在右侧；非插件工具时隐藏。
+    /// @brief Studio 宿主窗口：QML 界面（QQuickWidget）承载 Studio；GUI 插件面板以原生
+    /// QWidget 覆盖在属性面板内容区（QML 暴露的 pluginHost），实现用插件页面替换通用属性页。
     class StudioShell : public QWidget
     {
         Q_OBJECT
@@ -50,13 +34,17 @@ namespace agv::studio {
         explicit StudioShell(StudioController* controller, QWidget* parent = nullptr);
         ~StudioShell() override;
 
+    protected:
+        void resizeEvent(QResizeEvent* event) override;
+
     private:
         void refreshPanel();
+        void updatePanelGeometry();
 
         StudioController* controller_ = nullptr;
         QQuickWidget* quick_ = nullptr;
-        QWidget* panel_container_ = nullptr;
-        QScrollArea* panel_scroll_ = nullptr;
+        QWidget* current_panel_ = nullptr;
+        QQuickItem* panel_host_ = nullptr;
     };
 
 }

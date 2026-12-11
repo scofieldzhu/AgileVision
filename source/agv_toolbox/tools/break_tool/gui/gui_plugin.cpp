@@ -55,8 +55,9 @@ namespace agv::toolbox::break_tool {
 
     QWidget* BreakToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new BreakToolPanel(parent);
+        auto* panel = new BreakToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

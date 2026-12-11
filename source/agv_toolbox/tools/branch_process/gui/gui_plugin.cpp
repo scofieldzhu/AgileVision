@@ -55,8 +55,9 @@ namespace agv::toolbox::branch_process {
 
     QWidget* BranchProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new BranchProcessToolPanel(parent);
+        auto* panel = new BranchProcessToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

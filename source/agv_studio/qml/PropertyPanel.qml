@@ -12,6 +12,7 @@ PanelFrame {
     readonly property var tabs: imageTool ? commonTabs.concat(qsTr("Image")) : commonTabs
     property alias imageTab: imageTabItem
     property alias imageHost: imageTabHost
+    readonly property bool pluginMode: studio.pluginPanelAvailable
     signal imageFullscreenRequested()
     signal imageExitRequested()
 
@@ -25,8 +26,8 @@ PanelFrame {
         id: tabsBar
         anchors.top: parent.top
         width: parent.width
-        height: panel.toolMode ? 40 : 0
-        visible: panel.toolMode
+        height: (panel.toolMode && !panel.pluginMode) ? 40 : 0
+        visible: panel.toolMode && !panel.pluginMode
         clip: true
 
         Rectangle {
@@ -76,6 +77,8 @@ PanelFrame {
 
     Item {
         id: bodyArea
+        objectName: "pluginHost"
+        visible: !panel.collapsed
         anchors.top: tabsBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
@@ -84,7 +87,7 @@ PanelFrame {
         Flickable {
             id: toolBody
             anchors.fill: parent
-            visible: panel.toolMode && studio.paramTab < 3
+            visible: panel.toolMode && studio.paramTab < 3 && !panel.pluginMode
             contentWidth: width
             contentHeight: bodyColumn.height + 36
             clip: true
@@ -158,12 +161,12 @@ PanelFrame {
         Item {
             id: imageTabHost
             anchors.fill: parent
-            visible: panel.toolMode && studio.paramTab === 3
+            visible: panel.toolMode && studio.paramTab === 3 && !panel.pluginMode
 
             ToolImageTab {
                 id: imageTabItem
                 anchors.fill: parent
-                visible: panel.toolMode && studio.paramTab === 3
+                visible: panel.toolMode && studio.paramTab === 3 && !panel.pluginMode
                 onFullscreenRequested: panel.imageFullscreenRequested()
                 onExitFullscreenRequested: panel.imageExitRequested()
             }

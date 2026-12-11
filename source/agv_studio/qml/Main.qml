@@ -194,7 +194,7 @@ Item {
                 Layout.preferredWidth: implicitWidth
                 expandedWidth: 306
                 collapsedWidth: 38
-                collapsed: window.propsCollapsed || studio.pluginPanelAvailable
+                collapsed: window.propsCollapsed
                 onCollapseClicked: window.propsCollapsed = !window.propsCollapsed
                 onImageFullscreenRequested: window.toggleFullscreen("imageTab")
                 onImageExitRequested: {

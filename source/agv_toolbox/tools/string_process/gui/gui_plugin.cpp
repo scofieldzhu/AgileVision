@@ -55,8 +55,9 @@ namespace agv::toolbox::string_process {
 
     QWidget* StringProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new StringProcessToolPanel(parent);
+        auto* panel = new StringProcessToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

@@ -25,15 +25,15 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-#ifndef __agv_toolbox_loop_process_tool_panel_h__
-#define __agv_toolbox_loop_process_tool_panel_h__
+#ifndef __loop_process_tool_panel_h__
+#define __loop_process_tool_panel_h__
 
-#include <QWidget>
+#include "tool_property_panel.h"
 
 namespace agv::toolbox::loop_process {
 
-    /// @brief Loop Process Tool 的配置面板（占位，界面实现子工程）。
-    class LoopProcessToolPanel final : public QWidget
+    /// @brief LoopProcessToolPanel 的配置面板：复用通用属性编辑器（按 Tool::propertyMetadata() 自动生成）。
+    class LoopProcessToolPanel final : public ToolPropertyPanel
     {
         Q_OBJECT
     public:

@@ -55,8 +55,9 @@ namespace agv::toolbox::async_process {
 
     QWidget* AsyncProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new AsyncProcessToolPanel(parent);
+        auto* panel = new AsyncProcessToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

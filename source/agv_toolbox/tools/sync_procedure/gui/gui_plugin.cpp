@@ -55,8 +55,9 @@ namespace agv::toolbox::sync_procedure {
 
     QWidget* SyncProcedureToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
     {
-        (void)tool;
-        return new SyncProcedureToolPanel(parent);
+        auto* panel = new SyncProcedureToolPanel(parent);
+        panel->bindTool(tool);
+        return panel;
     }
 
 }

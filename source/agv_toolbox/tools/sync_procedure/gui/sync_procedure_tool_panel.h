@@ -25,15 +25,15 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */
-#ifndef __agv_toolbox_sync_procedure_tool_panel_h__
-#define __agv_toolbox_sync_procedure_tool_panel_h__
+#ifndef __sync_procedure_tool_panel_h__
+#define __sync_procedure_tool_panel_h__
 
-#include <QWidget>
+#include "tool_property_panel.h"
 
 namespace agv::toolbox::sync_procedure {
 
-    /// @brief Sync Procedure Tool 的配置面板（占位，界面实现子工程）。
-    class SyncProcedureToolPanel final : public QWidget
+    /// @brief SyncProcedureToolPanel 的配置面板：复用通用属性编辑器（按 Tool::propertyMetadata() 自动生成）。
+    class SyncProcedureToolPanel final : public ToolPropertyPanel
     {
         Q_OBJECT
     public:
