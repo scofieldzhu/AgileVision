@@ -269,7 +269,9 @@ AgvPanel {
                 spacing: Theme.sp2
 
                 Rectangle {
-                    Layout.preferredWidth: 232
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
                     Layout.fillHeight: true
                     height: 150
                     radius: Theme.rMd
@@ -374,7 +376,8 @@ AgvPanel {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumWidth: 120
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
                     height: 150
                     radius: Theme.rMd
                     color: Theme.bgCanvas
