@@ -151,6 +151,19 @@ namespace agv::studio {
         return document_.createPluginQuickPanel(QString::fromStdString(info->clsid), tool, parent);
     }
 
+    bool StudioController::pluginPanelHasOwnHeader() const
+    {
+        agv::core::Tool* tool = selectedToolPtr();
+        if(tool == nullptr || dynamic_cast<StudioTool*>(tool) != nullptr){
+            return false;
+        }
+        const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
+        if(info == nullptr){
+            return false;
+        }
+        return document_.pluginHasQmlPanel(QString::fromStdString(info->clsid));
+    }
+
     QWidget* StudioController::createSelectedPluginPanel(QWidget* parent)
     {
         agv::core::Tool* tool = selectedToolPtr();

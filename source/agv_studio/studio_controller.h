@@ -73,6 +73,7 @@ namespace agv::studio {
         Q_PROPERTY(QString projectPath READ projectPath NOTIFY projectChanged)
         Q_PROPERTY(QVariantList toolbox READ toolbox NOTIFY toolboxChanged)
         Q_PROPERTY(bool pluginPanelAvailable READ pluginPanelAvailable NOTIFY selectedChanged)
+        Q_PROPERTY(bool pluginPanelHasOwnHeader READ pluginPanelHasOwnHeader NOTIFY selectedChanged)
 
     public:
         explicit StudioController(QObject* parent = nullptr);
@@ -99,6 +100,8 @@ namespace agv::studio {
         QVariantList toolbox() const;
         /// @brief 当前选中的工具是否有 GUI 插件面板（插件工具且已注册）。
         bool pluginPanelAvailable() const;
+        /// @brief 当前插件面板是否自带标题栏（QML 面板）。
+        bool pluginPanelHasOwnHeader() const;
 
         Q_INVOKABLE void selectNode(const QString& id);
         Q_INVOKABLE void selectEdge(const QString& id);

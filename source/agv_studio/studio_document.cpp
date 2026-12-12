@@ -824,6 +824,11 @@ namespace agv::studio {
         return toolbox_.get(QString::fromStdString(clsid));
     }
 
+    bool StudioDocument::pluginHasQmlPanel(const QString& clsid) const
+    {
+        return toolbox_.hasQmlPanel(clsid);
+    }
+
     void StudioDocument::setLanguage(const QString& locale)
     {
         toolbox_.setLanguage(locale);

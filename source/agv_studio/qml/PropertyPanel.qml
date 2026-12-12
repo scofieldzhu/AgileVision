@@ -22,6 +22,8 @@ PanelFrame {
     collapsedTitle: qsTr("Tool Properties")
     expandedChevron: "chevron-right"
     collapsedChevron: "chevron-left"
+    // QML 面板自带标题栏，此时隐藏宿主标题避免重复。
+    showHeader: !(panel.pluginMode && studio.pluginPanelHasOwnHeader)
 
     Item {
         id: tabsBar

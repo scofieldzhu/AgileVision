@@ -28,7 +28,8 @@ Rectangle {
         id: header
         anchors.top: parent.top
         width: parent.width
-        height: root.collapsed ? root.height : 42
+        height: root.collapsed ? root.height : (root.showHeader ? 42 : 0)
+        visible: root.collapsed || root.showHeader
 
         // 展开态
         Item {
@@ -148,7 +149,7 @@ Rectangle {
             width: parent.width
             height: 2
             color: Theme.strokeBase
-            visible: !root.collapsed
+            visible: !root.collapsed && root.showHeader
         }
     }
 

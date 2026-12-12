@@ -141,10 +141,27 @@ namespace agv::studio {
                 const auto release_path = std::filesystem::path(plugin_dir.absoluteFilePath(logic_name + QStringLiteral(".agvt")).toStdWString());
                 info.logic_loaded = factory->loadToolFile(debug_path) || factory->loadToolFile(release_path);
             }
-            entries_.push_back(Entry{file.absoluteFilePath(), std::move(loader), plugin, info});
+            Entry entry;
+            entry.file_path = file.absoluteFilePath();
+            entry.loader = std::move(loader);
+            entry.plugin = plugin;
+            entry.qml_plugin = qobject_cast<agv::toolbox::ToolQmlPanel*>(entry.loader->instance());
+            entry.info = info;
+            entries_.push_back(std::move(entry));
             tools_.push_back(info);
         }
         return static_cast<int>(tools_.size());
+    }
+
+    bool AgvToolPluginManager::hasQmlPanel(const QString& clsid) const
+    {
+        const std::string key = clsid.toStdString();
+        for(const auto& entry : entries_){
+            if(entry.info.clsid == key){
+                return entry.qml_plugin != nullptr;
+            }
+        }
+        return false;
     }
 
     void AgvToolPluginManager::setLanguage(const QString& locale)

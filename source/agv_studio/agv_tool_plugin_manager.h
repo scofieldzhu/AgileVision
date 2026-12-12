@@ -45,6 +45,7 @@ namespace agv::core {
 
 namespace agv::toolbox {
     class ToolGuiPlugin;
+    class ToolQmlPanel;
 }
 
 namespace agv::studio {
@@ -100,6 +101,8 @@ namespace agv::studio {
         QQuickItem* createQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent);
         /// @brief 通知所有插件切换界面语言（locale 如 "zh_CN"）。
         void setLanguage(const QString& locale);
+        /// @brief 该插件是否提供 QML 面板（自带标题栏）。
+        bool hasQmlPanel(const QString& clsid) const;
 
         /// @brief QML 工具箱数据：key 为 group/type/name/prefix/description/clsid/logicLoaded。
         QVariantList toVariantList() const;
@@ -110,6 +113,7 @@ namespace agv::studio {
             QString file_path;
             std::unique_ptr<QPluginLoader> loader;
             agv::toolbox::ToolGuiPlugin* plugin = nullptr;
+            agv::toolbox::ToolQmlPanel* qml_plugin = nullptr;
             AgvToolPluginInfo info;
         };
         std::vector<Entry> entries_;

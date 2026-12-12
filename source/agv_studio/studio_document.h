@@ -175,6 +175,8 @@ namespace agv::studio {
         QQuickItem* createPluginQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent);
         /// @brief 通知工具箱插件切换界面语言。
         void setLanguage(const QString& locale);
+        /// @brief 该插件是否提供 QML 面板（自带标题栏）。
+        bool pluginHasQmlPanel(const QString& clsid) const;
 
     private:
         void initializeFactory();
