@@ -301,7 +301,7 @@ Item {
                     color: Theme.brand
                 }
                 Text {
-                    text: window.dragTool.name !== undefined ? window.dragTool.name : ""
+                    text: window.dragTool.name !== undefined ? qsTr(window.dragTool.name) : ""
                     color: Theme.fgStrong
                     font.family: Theme.fontUi
                     font.pixelSize: Theme.fsXs

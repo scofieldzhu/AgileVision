@@ -97,7 +97,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -133,11 +133,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -225,7 +225,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -545,7 +545,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -609,7 +609,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -1041,7 +1041,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -1069,7 +1069,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -1189,7 +1189,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -1300,7 +1300,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -1336,11 +1336,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -1428,7 +1428,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -1748,7 +1748,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -1812,7 +1812,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -2244,7 +2244,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -2272,7 +2272,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -2392,7 +2392,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -2503,7 +2503,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -2539,11 +2539,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -2631,7 +2631,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -2951,7 +2951,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -3015,7 +3015,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -3447,7 +3447,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -3475,7 +3475,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -3595,7 +3595,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -3706,7 +3706,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -3742,11 +3742,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -3834,7 +3834,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -4154,7 +4154,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -4218,7 +4218,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -4650,7 +4650,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -4678,7 +4678,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -4798,7 +4798,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -4909,7 +4909,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -4945,11 +4945,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -5037,7 +5037,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -5357,7 +5357,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -5421,7 +5421,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -5853,7 +5853,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -5881,7 +5881,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -6001,7 +6001,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -6112,7 +6112,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -6148,11 +6148,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -6240,7 +6240,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -6560,7 +6560,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -6624,7 +6624,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -7056,7 +7056,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -7084,7 +7084,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -7204,7 +7204,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -7315,7 +7315,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -7351,11 +7351,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -7443,7 +7443,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -7763,7 +7763,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -7827,7 +7827,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -8259,7 +8259,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -8287,7 +8287,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -8407,7 +8407,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -8518,7 +8518,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -8554,11 +8554,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -8646,7 +8646,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -8966,7 +8966,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -9030,7 +9030,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -9462,7 +9462,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -9490,7 +9490,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -9610,7 +9610,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -9721,7 +9721,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -9757,11 +9757,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -9849,7 +9849,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -10169,7 +10169,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -10233,7 +10233,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -10665,7 +10665,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -10693,7 +10693,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -10813,7 +10813,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -10924,7 +10924,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -10960,11 +10960,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -11052,7 +11052,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -11372,7 +11372,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -11436,7 +11436,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -11868,7 +11868,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -11896,7 +11896,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -12016,7 +12016,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -12127,7 +12127,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -12163,11 +12163,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -12255,7 +12255,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -12575,7 +12575,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -12639,7 +12639,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -13071,7 +13071,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -13099,7 +13099,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -13219,7 +13219,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -13330,7 +13330,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -13366,11 +13366,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -13458,7 +13458,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -13778,7 +13778,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -13842,7 +13842,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -14274,7 +14274,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -14302,7 +14302,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -14422,7 +14422,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -14533,7 +14533,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -14569,11 +14569,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -14661,7 +14661,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -14981,7 +14981,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -15045,7 +15045,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -15477,7 +15477,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -15505,7 +15505,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -15625,7 +15625,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -15736,7 +15736,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -15772,11 +15772,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -15864,7 +15864,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -16184,7 +16184,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -16248,7 +16248,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -16680,7 +16680,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -16708,7 +16708,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -16828,7 +16828,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -16939,7 +16939,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -16975,11 +16975,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -17067,7 +17067,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -17387,7 +17387,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -17451,7 +17451,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -17883,7 +17883,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -17911,7 +17911,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -18031,7 +18031,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -18142,7 +18142,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -18178,11 +18178,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -18270,7 +18270,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -18590,7 +18590,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -18654,7 +18654,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -19086,7 +19086,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -19114,7 +19114,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -19234,7 +19234,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -19345,7 +19345,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -19381,11 +19381,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -19473,7 +19473,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -19793,7 +19793,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -19857,7 +19857,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -20289,7 +20289,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -20317,7 +20317,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -20437,7 +20437,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -20548,7 +20548,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -20584,11 +20584,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -20676,7 +20676,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -20996,7 +20996,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -21060,7 +21060,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -21492,7 +21492,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -21520,7 +21520,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -21640,7 +21640,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -21751,7 +21751,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -21787,11 +21787,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -21879,7 +21879,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -22199,7 +22199,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -22263,7 +22263,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -22695,7 +22695,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -22723,7 +22723,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -22843,7 +22843,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -22954,7 +22954,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -22990,11 +22990,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -23082,7 +23082,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -23402,7 +23402,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -23466,7 +23466,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -23898,7 +23898,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -23926,7 +23926,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -24046,7 +24046,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -24157,7 +24157,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -24193,11 +24193,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -24285,7 +24285,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -24605,7 +24605,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -24669,7 +24669,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -25101,7 +25101,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -25129,7 +25129,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -25249,7 +25249,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -25360,7 +25360,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -25396,11 +25396,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -25488,7 +25488,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -25808,7 +25808,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -25872,7 +25872,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -26304,7 +26304,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -26332,7 +26332,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -26452,7 +26452,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -26563,7 +26563,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -26599,11 +26599,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -26691,7 +26691,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -27011,7 +27011,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -27075,7 +27075,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -27507,7 +27507,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -27535,7 +27535,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -27655,7 +27655,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -27766,7 +27766,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -27802,11 +27802,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -27894,7 +27894,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -28214,7 +28214,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -28278,7 +28278,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -28710,7 +28710,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -28738,7 +28738,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -28858,7 +28858,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -28969,7 +28969,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -29005,11 +29005,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -29097,7 +29097,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -29417,7 +29417,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -29481,7 +29481,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -29913,7 +29913,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -29941,7 +29941,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -30061,7 +30061,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -30172,7 +30172,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -30208,11 +30208,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -30300,7 +30300,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -30620,7 +30620,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -30684,7 +30684,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -31116,7 +31116,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -31144,7 +31144,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -31264,7 +31264,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -31375,7 +31375,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -31411,11 +31411,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -31503,7 +31503,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -31823,7 +31823,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -31887,7 +31887,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -32319,7 +32319,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -32347,7 +32347,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -32467,7 +32467,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -32578,7 +32578,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -32614,11 +32614,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -32706,7 +32706,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -33026,7 +33026,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -33090,7 +33090,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -33522,7 +33522,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -33550,7 +33550,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -33670,7 +33670,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -33781,7 +33781,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -33817,11 +33817,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -33909,7 +33909,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -34229,7 +34229,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -34293,7 +34293,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -34725,7 +34725,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -34753,7 +34753,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -34873,7 +34873,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -34984,7 +34984,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -35020,11 +35020,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -35112,7 +35112,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -35432,7 +35432,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -35496,7 +35496,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -35928,7 +35928,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -35956,7 +35956,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -36076,7 +36076,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -36187,7 +36187,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -36223,11 +36223,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -36315,7 +36315,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -36635,7 +36635,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -36699,7 +36699,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -37131,7 +37131,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -37159,7 +37159,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -37279,7 +37279,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -37390,7 +37390,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -37426,11 +37426,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -37518,7 +37518,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -37838,7 +37838,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -37902,7 +37902,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -38334,7 +38334,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -38362,7 +38362,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -38482,7 +38482,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -38593,7 +38593,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -38629,11 +38629,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -38721,7 +38721,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -39041,7 +39041,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -39105,7 +39105,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -39537,7 +39537,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -39565,7 +39565,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -39685,7 +39685,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -39796,7 +39796,7 @@
     </message>
     <message>
         <source>Async Process Tool</source>
-        <translation>异步过程工具</translation>
+        <translation>异步过程</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -39832,11 +39832,11 @@
     </message>
     <message>
         <source>Branch Process Tool</source>
-        <translation>分支过程工具</translation>
+        <translation>分支过程</translation>
     </message>
     <message>
         <source>Break Tool</source>
-        <translation>中断工具</translation>
+        <translation>中断</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -39924,7 +39924,7 @@
     </message>
     <message>
         <source>Condition Process Tool</source>
-        <translation>条件过程工具</translation>
+        <translation>条件过程</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -40244,7 +40244,7 @@
     </message>
     <message>
         <source>Image Source Tool</source>
-        <translation>图像源工具</translation>
+        <translation>图像源</translation>
     </message>
     <message>
         <source>Image View</source>
@@ -40308,7 +40308,7 @@
     </message>
     <message>
         <source>Loop Process Tool</source>
-        <translation>循环过程工具</translation>
+        <translation>循环过程</translation>
     </message>
     <message>
         <source>Lower Limit</source>
@@ -40740,7 +40740,7 @@
     </message>
     <message>
         <source>String Process Tool</source>
-        <translation>字符串过程工具</translation>
+        <translation>字符串过程</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -40768,7 +40768,7 @@
     </message>
     <message>
         <source>Sync Procedure Tool</source>
-        <translation>同步流程工具</translation>
+        <translation>同步流程</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -40888,7 +40888,7 @@
     </message>
     <message>
         <source>Wait Process Tool</source>
-        <translation>等待过程工具</translation>
+        <translation>等待过程</translation>
     </message>
     <message>
         <source>Write Register</source>
