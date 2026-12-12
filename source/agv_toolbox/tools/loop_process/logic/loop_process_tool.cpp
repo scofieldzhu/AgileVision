@@ -100,4 +100,29 @@ namespace agv::toolbox::loop_process {
         return true;
     }
 
+    void LoopProcessTool::setMaxIterations(int value)
+    {
+        setPropertyInt(kMaxIterations, value);
+    }
+
+    int LoopProcessTool::maxIterations() const
+    {
+        return propertyInt(kMaxIterations).value_or(0);
+    }
+
+    void LoopProcessTool::setProcessIid(const std::string& value)
+    {
+        setPropertyString(kProcessIID, value);
+    }
+
+    std::string LoopProcessTool::processIid() const
+    {
+        return propertyString(kProcessIID).value_or(std::string());
+    }
+
+    LoopProcessToolInterface* AsLoopProcessToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<LoopProcessToolInterface*>(tool);
+    }
+
 }

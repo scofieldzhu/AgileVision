@@ -30,14 +30,21 @@
 
 #include "agile_vision/core/tool.h"
 #include "wait_process_tool_contract.h"
+#include "wait_process_tool_interface.h"
 
 namespace agv::toolbox::wait_process {
 
     /// @brief Wait Process Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class WaitProcessTool : public agv::core::Tool
+    class WaitProcessTool : public agv::core::Tool, public WaitProcessToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // WaitProcessToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
+        void setProcessIidList(const agv::MultiStrings& value) override;
+        agv::MultiStrings processIidList() const override;
+        void setMaxWaitTimeSeconds(float value) override;
+        float maxWaitTimeSeconds() const override;
         WaitProcessTool(const std::string& iid);
         ~WaitProcessTool() override;
 

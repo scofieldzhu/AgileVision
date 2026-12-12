@@ -67,4 +67,19 @@ namespace agv::toolbox::async_process {
         return true;
     }
 
+    void AsyncProcessTool::setProcessIid(const std::string& value)
+    {
+        setPropertyString(kProcessIID, value);
+    }
+
+    std::string AsyncProcessTool::processIid() const
+    {
+        return propertyString(kProcessIID).value_or(std::string());
+    }
+
+    AsyncProcessToolInterface* AsAsyncProcessToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<AsyncProcessToolInterface*>(tool);
+    }
+
 }

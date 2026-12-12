@@ -30,14 +30,19 @@
 
 #include "agile_vision/core/tool.h"
 #include "branch_process_tool_contract.h"
+#include "branch_process_tool_interface.h"
 
 namespace agv::toolbox::branch_process {
 
     /// @brief Branch Process Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class BranchProcessTool : public agv::core::Tool
+    class BranchProcessTool : public agv::core::Tool, public BranchProcessToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // BranchProcessToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
+        void setBranchProcessIidList(const agv::MultiStrings& value) override;
+        agv::MultiStrings branchProcessIidList() const override;
         BranchProcessTool(const std::string& iid);
         ~BranchProcessTool() override;
 

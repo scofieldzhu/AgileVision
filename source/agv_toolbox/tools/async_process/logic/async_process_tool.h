@@ -30,14 +30,19 @@
 
 #include "agile_vision/core/tool.h"
 #include "async_process_tool_contract.h"
+#include "async_process_tool_interface.h"
 
 namespace agv::toolbox::async_process {
 
     /// @brief Async Process Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class AsyncProcessTool : public agv::core::Tool
+    class AsyncProcessTool : public agv::core::Tool, public AsyncProcessToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // AsyncProcessToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
+        void setProcessIid(const std::string& value) override;
+        std::string processIid() const override;
         AsyncProcessTool(const std::string& iid);
         ~AsyncProcessTool() override;
 

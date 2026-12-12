@@ -30,14 +30,17 @@
 
 #include "agile_vision/core/tool.h"
 #include "sync_procedure_tool_contract.h"
+#include "sync_procedure_tool_interface.h"
 
 namespace agv::toolbox::sync_procedure {
 
     /// @brief Sync Procedure Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class SyncProcedureTool : public agv::core::Tool
+    class SyncProcedureTool : public agv::core::Tool, public SyncProcedureToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // SyncProcedureToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
         SyncProcedureTool(const std::string& iid);
         ~SyncProcedureTool() override;
 

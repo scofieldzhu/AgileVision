@@ -30,14 +30,21 @@
 
 #include "agile_vision/core/tool.h"
 #include "condition_process_tool_contract.h"
+#include "condition_process_tool_interface.h"
 
 namespace agv::toolbox::condition_process {
 
     /// @brief Condition Process Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class ConditionProcessTool : public agv::core::Tool
+    class ConditionProcessTool : public agv::core::Tool, public ConditionProcessToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // ConditionProcessToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
+        void setThenProcessIid(const std::string& value) override;
+        std::string thenProcessIid() const override;
+        void setElseProcessIid(const std::string& value) override;
+        std::string elseProcessIid() const override;
         ConditionProcessTool(const std::string& iid);
         ~ConditionProcessTool() override;
 

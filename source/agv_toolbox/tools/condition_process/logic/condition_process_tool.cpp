@@ -86,4 +86,29 @@ namespace agv::toolbox::condition_process {
         return target->run(scope);
     }
 
+    void ConditionProcessTool::setThenProcessIid(const std::string& value)
+    {
+        setPropertyString(kThenProcessIID, value);
+    }
+
+    std::string ConditionProcessTool::thenProcessIid() const
+    {
+        return propertyString(kThenProcessIID).value_or(std::string());
+    }
+
+    void ConditionProcessTool::setElseProcessIid(const std::string& value)
+    {
+        setPropertyString(kElseProcessIID, value);
+    }
+
+    std::string ConditionProcessTool::elseProcessIid() const
+    {
+        return propertyString(kElseProcessIID).value_or(std::string());
+    }
+
+    ConditionProcessToolInterface* AsConditionProcessToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<ConditionProcessToolInterface*>(tool);
+    }
+
 }

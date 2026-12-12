@@ -30,14 +30,21 @@
 
 #include "agile_vision/core/tool.h"
 #include "string_process_tool_contract.h"
+#include "string_process_tool_interface.h"
 
 namespace agv::toolbox::string_process {
 
     /// @brief String Process Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class StringProcessTool : public agv::core::Tool
+    class StringProcessTool : public agv::core::Tool, public StringProcessToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // StringProcessToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
+        void setProcessIidList(const agv::MultiStrings& value) override;
+        agv::MultiStrings processIidList() const override;
+        void setTriggerStringList(const agv::MultiStrings& value) override;
+        agv::MultiStrings triggerStringList() const override;
         StringProcessTool(const std::string& iid);
         ~StringProcessTool() override;
 

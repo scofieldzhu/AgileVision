@@ -86,6 +86,31 @@ namespace agv::toolbox::wait_process {
         return kClsId;
     }
 
+    void WaitProcessTool::setProcessIidList(const agv::MultiStrings& value)
+    {
+        setPropertyStrings(kProcessIIDList, value);
+    }
+
+    agv::MultiStrings WaitProcessTool::processIidList() const
+    {
+        return propertyStrings(kProcessIIDList);
+    }
+
+    void WaitProcessTool::setMaxWaitTimeSeconds(float value)
+    {
+        setPropertyFloat(kMaxWaitTimeSeconds, value);
+    }
+
+    float WaitProcessTool::maxWaitTimeSeconds() const
+    {
+        return propertyFloat(kMaxWaitTimeSeconds).value_or(0.0f);
+    }
+
+    WaitProcessToolInterface* AsWaitProcessToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<WaitProcessToolInterface*>(tool);
+    }
+
 }
 
 

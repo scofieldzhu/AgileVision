@@ -58,4 +58,9 @@ namespace agv::toolbox::break_tool {
         return true;
     }
 
+    BreakToolInterface* AsBreakToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<BreakToolInterface*>(tool);
+    }
+
 }

@@ -34,15 +34,22 @@
 #include <vector>
 #include "agile_vision/core/tool.h"
 #include "image_source_tool_contract.h"
+#include "image_source_tool_interface.h"
 
 namespace agv::toolbox::image_source {
 
     /// @brief 图像源工具：从本地文件夹按格式读取图像序列，逐帧输出图像数据与序号信息。
     /// 图像解码使用 Qt QImage（本工具逻辑插件显式依赖 Qt6::Gui，其余逻辑插件仍保持 Qt-free）。
-    class ImageSourceTool : public agv::core::Tool
+    class ImageSourceTool : public agv::core::Tool, public ImageSourceToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // ImageSourceToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
+        void setFolder(const std::string& value) override;
+        std::string folder() const override;
+        void setFormat(const std::string& value) override;
+        std::string format() const override;
         ImageSourceTool(const std::string& iid);
         ~ImageSourceTool() override;
 

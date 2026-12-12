@@ -101,5 +101,30 @@ namespace agv::toolbox::string_process {
         return false;
     }
 
+    void StringProcessTool::setProcessIidList(const agv::MultiStrings& value)
+    {
+        setPropertyStrings(kProcessIIDList, value);
+    }
+
+    agv::MultiStrings StringProcessTool::processIidList() const
+    {
+        return propertyStrings(kProcessIIDList);
+    }
+
+    void StringProcessTool::setTriggerStringList(const agv::MultiStrings& value)
+    {
+        setPropertyStrings(kTriggerStringList, value);
+    }
+
+    agv::MultiStrings StringProcessTool::triggerStringList() const
+    {
+        return propertyStrings(kTriggerStringList);
+    }
+
+    StringProcessToolInterface* AsStringProcessToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<StringProcessToolInterface*>(tool);
+    }
+
 }
 

@@ -51,4 +51,9 @@ namespace agv::toolbox::sync_procedure {
         return true;
     }
 
+    SyncProcedureToolInterface* AsSyncProcedureToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<SyncProcedureToolInterface*>(tool);
+    }
+
 }

@@ -168,4 +168,29 @@ namespace agv::toolbox::image_source {
         return true;
     }
 
+    void ImageSourceTool::setFolder(const std::string& value)
+    {
+        setPropertyString(kFolder, value);
+    }
+
+    std::string ImageSourceTool::folder() const
+    {
+        return propertyString(kFolder).value_or(std::string());
+    }
+
+    void ImageSourceTool::setFormat(const std::string& value)
+    {
+        setPropertyString(kFormat, value);
+    }
+
+    std::string ImageSourceTool::format() const
+    {
+        return propertyString(kFormat).value_or(std::string());
+    }
+
+    ImageSourceToolInterface* AsImageSourceToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<ImageSourceToolInterface*>(tool);
+    }
+
 }

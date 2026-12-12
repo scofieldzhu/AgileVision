@@ -30,14 +30,17 @@
 
 #include "agile_vision/core/tool.h"
 #include "break_tool_contract.h"
+#include "break_tool_interface.h"
 
 namespace agv::toolbox::break_tool {
 
     /// @brief Break Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class BreakTool : public agv::core::Tool
+    class BreakTool : public agv::core::Tool, public BreakToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // BreakToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
         BreakTool(const std::string& iid);
         ~BreakTool() override;
 

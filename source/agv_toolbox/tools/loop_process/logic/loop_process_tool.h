@@ -30,14 +30,21 @@
 
 #include "agile_vision/core/tool.h"
 #include "loop_process_tool_contract.h"
+#include "loop_process_tool_interface.h"
 
 namespace agv::toolbox::loop_process {
 
     /// @brief Loop Process Tool 的逻辑实现（插件内类型，宿主经基类 Tool 指针访问）。
-    class LoopProcessTool : public agv::core::Tool
+    class LoopProcessTool : public agv::core::Tool, public LoopProcessToolInterface
     {
     public:
         std::string getClsGuid()const override;
+        // LoopProcessToolInterface 实现
+        agv::core::Tool* tool() override{ return this; }
+        void setMaxIterations(int value) override;
+        int maxIterations() const override;
+        void setProcessIid(const std::string& value) override;
+        std::string processIid() const override;
         LoopProcessTool(const std::string& iid);
         ~LoopProcessTool() override;
 

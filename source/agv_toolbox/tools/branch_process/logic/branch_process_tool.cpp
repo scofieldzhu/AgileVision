@@ -79,4 +79,19 @@ namespace agv::toolbox::branch_process {
         return target->run(scope);
     }
 
+    void BranchProcessTool::setBranchProcessIidList(const agv::MultiStrings& value)
+    {
+        setPropertyStrings(kBranchProcessIIDList, value);
+    }
+
+    agv::MultiStrings BranchProcessTool::branchProcessIidList() const
+    {
+        return propertyStrings(kBranchProcessIIDList);
+    }
+
+    BranchProcessToolInterface* AsBranchProcessToolInterface(agv::core::Tool* tool)
+    {
+        return dynamic_cast<BranchProcessToolInterface*>(tool);
+    }
+
 }
