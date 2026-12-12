@@ -41,6 +41,7 @@
 #include "agv_tool_plugin_manager.h"
 
 class QWidget;
+class QQuickItem;
 
 namespace agv::core {
     class Process;
@@ -170,6 +171,8 @@ namespace agv::studio {
         agv::core::Tool* addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y);
         /// @brief 为插件工具创建 GUI 面板（非插件工具或未注册时返回 nullptr）。
         QWidget* createPluginPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent);
+        /// @brief 为插件工具创建 QML 面板（插件未实现 ToolQmlPanel 时返回 nullptr）。
+        QQuickItem* createPluginQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent);
 
     private:
         void initializeFactory();

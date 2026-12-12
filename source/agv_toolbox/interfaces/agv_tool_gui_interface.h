@@ -33,6 +33,7 @@
 #include <QtPlugin>
 
 class QWidget;
+class QQuickItem;
 
 namespace agv::core {
     class Tool;
@@ -40,6 +41,8 @@ namespace agv::core {
 
 /// @brief 所有工具 GUI 插件共用的接口 IID；Q_PLUGIN_METADATA / Q_DECLARE_INTERFACE 都引用它。
 #define AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID "com.agilevision.toolbox.ToolGuiPlugin/1.0"
+/// @brief 工具 QML 面板插件接口 IID（与 ToolGuiPlugin 可同时实现）。
+#define AGV_TOOLBOX_TOOL_QML_PANEL_IID "com.agilevision.toolbox.ToolQmlPanel/1.0"
 
 namespace agv::toolbox {
 
@@ -56,8 +59,18 @@ namespace agv::toolbox {
         virtual QWidget* createPanel(agv::core::Tool* tool, QWidget* parent = nullptr) = 0;
     };
 
+    /// @brief QML 面板插件接口：工具 GUI 用 QML 实现时实现本接口，宿主优先创建 QML 面板。
+    class ToolQmlPanel
+    {
+    public:
+        virtual ~ToolQmlPanel() = default;
+        /// @brief 创建 QML 面板（QQuickItem），parent 为宿主属性面板的宿主项；实现需 setParentItem(parent)。
+        virtual QQuickItem* createQuickPanel(agv::core::Tool* tool, QQuickItem* parent) = 0;
+    };
+
 }
 
 Q_DECLARE_INTERFACE(agv::toolbox::ToolGuiPlugin, AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID)
+Q_DECLARE_INTERFACE(agv::toolbox::ToolQmlPanel, AGV_TOOLBOX_TOOL_QML_PANEL_IID)
 
 #endif

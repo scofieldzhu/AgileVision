@@ -44,6 +44,7 @@ namespace agv::studio {
         StudioController* controller_ = nullptr;
         QQuickWidget* quick_ = nullptr;
         QWidget* current_panel_ = nullptr;
+        QQuickItem* current_quick_panel_ = nullptr;
         QQuickItem* panel_host_ = nullptr;
     };
 

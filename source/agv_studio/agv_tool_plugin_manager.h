@@ -36,6 +36,7 @@
 #include <vector>
 
 class QWidget;
+class QQuickItem;
 
 namespace agv::core {
     class Tool;
@@ -95,6 +96,8 @@ namespace agv::studio {
         /// 返回的面板由调用方拥有。插件 DLL 设置了 PreventUnloadHint 常驻进程，
         /// 因此面板可安全晚于管理器销毁。
         QWidget* createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent = nullptr);
+        /// @brief 为指定工具创建 QML 面板（插件未实现 ToolQmlPanel 时返回 nullptr）。
+        QQuickItem* createQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent);
 
         /// @brief QML 工具箱数据：key 为 group/type/name/prefix/description/clsid/logicLoaded。
         QVariantList toVariantList() const;

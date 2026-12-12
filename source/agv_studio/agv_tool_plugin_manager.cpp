@@ -147,6 +147,19 @@ namespace agv::studio {
         return static_cast<int>(tools_.size());
     }
 
+    QQuickItem* AgvToolPluginManager::createQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent)
+    {
+        const std::string key = clsid.toStdString();
+        for(auto& entry : entries_){
+            if(entry.info.clsid == key && entry.loader != nullptr){
+                if(auto* qml_plugin = qobject_cast<agv::toolbox::ToolQmlPanel*>(entry.loader->instance())){
+                    return qml_plugin->createQuickPanel(tool, parent);
+                }
+            }
+        }
+        return nullptr;
+    }
+
     QWidget* AgvToolPluginManager::createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent)
     {
         const std::string key = clsid.toStdString();

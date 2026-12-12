@@ -42,6 +42,7 @@ namespace agv::core {
 }
 
 class QWidget;
+class QQuickItem;
 
 namespace agv::studio {
 
@@ -109,6 +110,8 @@ namespace agv::studio {
         Q_INVOKABLE void loadToolbox();
         /// @brief 为当前选中的插件工具创建 GUI 面板（非插件工具返回 nullptr）。
         QWidget* createSelectedPluginPanel(QWidget* parent);
+        /// @brief 为当前选中的插件工具创建 QML 面板（未实现 ToolQmlPanel 时返回 nullptr）。
+        QQuickItem* createSelectedPluginQuickPanel(QQuickItem* parent);
         Q_INVOKABLE void deleteSelected();
         Q_INVOKABLE void autoLayout(int columns);
         Q_INVOKABLE void switchFlow(int index);

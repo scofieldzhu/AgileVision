@@ -824,6 +824,11 @@ namespace agv::studio {
         return toolbox_.get(QString::fromStdString(clsid));
     }
 
+    QQuickItem* StudioDocument::createPluginQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent)
+    {
+        return toolbox_.createQuickPanel(clsid, tool, parent);
+    }
+
     QWidget* StudioDocument::createPluginPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent)
     {
         return toolbox_.createPanel(clsid, tool, parent);

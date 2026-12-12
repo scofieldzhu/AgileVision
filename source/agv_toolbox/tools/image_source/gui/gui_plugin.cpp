@@ -26,21 +26,26 @@
  *   SOFTWARE.
  */
 #include "image_source_tool_panel.h"
+#include "image_source_panel_controller.h"
 #include "image_source_tool_contract.h"
 #include "agv_tool_gui_interface.h"
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
 
 namespace agv::toolbox::image_source {
 
     /// @brief ImageSourceTool 的 GUI 插件：按 IID 经 QPluginLoader 加载，meta 见 tool.json。
-    class ImageSourceToolGuiPlugin final : public QObject, public agv::toolbox::ToolGuiPlugin
+    class ImageSourceToolGuiPlugin final : public QObject, public agv::toolbox::ToolGuiPlugin, public agv::toolbox::ToolQmlPanel
     {
         Q_OBJECT
         Q_PLUGIN_METADATA(IID AGV_TOOLBOX_TOOL_GUI_PLUGIN_IID FILE "tool.json")
-        Q_INTERFACES(agv::toolbox::ToolGuiPlugin)
+        Q_INTERFACES(agv::toolbox::ToolGuiPlugin agv::toolbox::ToolQmlPanel)
     public:
         QString toolClsId() const override;
         QString displayName() const override;
         QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
+        QQuickItem* createQuickPanel(agv::core::Tool* tool, QQuickItem* parent) override;
     };
 
     QString ImageSourceToolGuiPlugin::toolClsId() const
@@ -58,6 +63,30 @@ namespace agv::toolbox::image_source {
         auto* panel = new ImageSourceToolPanel(parent);
         panel->bindTool(tool);
         return panel;
+    }
+
+    QQuickItem* ImageSourceToolGuiPlugin::createQuickPanel(agv::core::Tool* tool, QQuickItem* parent)
+    {
+        QQmlEngine* engine = parent != nullptr ? qmlEngine(parent) : nullptr;
+        if(engine == nullptr){
+            return nullptr;
+        }
+        QQmlComponent component(engine, QUrl(QStringLiteral("qrc:/agv_toolbox/image_source/ImageSourceToolPanel.qml")));
+        if(component.isError()){
+            return nullptr;
+        }
+        auto* controller = new ImageSourcePanelController(tool);
+        QQuickItem* item = qobject_cast<QQuickItem*>(component.createWithInitialProperties(
+            {{QStringLiteral("toolController"), QVariant::fromValue(static_cast<QObject*>(controller))}}));
+        if(item == nullptr){
+            delete controller;
+            return nullptr;
+        }
+        controller->setParent(item);
+        item->setParentItem(parent);
+        item->setWidth(parent->width());
+        item->setHeight(parent->height());
+        return item;
     }
 
 }

@@ -80,7 +80,17 @@ namespace agv::studio {
             current_panel_->deleteLater();
             current_panel_ = nullptr;
         }
+        if(current_quick_panel_ != nullptr){
+            current_quick_panel_->deleteLater();
+            current_quick_panel_ = nullptr;
+        }
         if(controller_ == nullptr || panel_host_ == nullptr){
+            return;
+        }
+        QQuickItem* quick_panel = controller_->createSelectedPluginQuickPanel(panel_host_);
+        if(quick_panel != nullptr){
+            current_quick_panel_ = quick_panel;
+            updatePanelGeometry();
             return;
         }
         QWidget* panel = controller_->createSelectedPluginPanel(quick_);
@@ -94,21 +104,33 @@ namespace agv::studio {
             "QPushButton { background-color: #1c2739; color: #d8e2f0; border: 1px solid #2b394f; border-radius: 4px; padding: 2px 8px; }"));
         current_panel_ = panel;
         updatePanelGeometry();
-        panel->show();
     }
 
     void StudioShell::updatePanelGeometry()
     {
-        if(panel_host_ == nullptr || current_panel_ == nullptr){
+        if(panel_host_ == nullptr){
             return;
         }
-        if(!panel_host_->isVisible()){
+        const bool host_visible = panel_host_->isVisible();
+        if(current_quick_panel_ != nullptr){
+            current_quick_panel_->setVisible(host_visible);
+            if(host_visible){
+                current_quick_panel_->setWidth(panel_host_->width());
+                current_quick_panel_->setHeight(panel_host_->height());
+            }
+            return;
+        }
+        if(current_panel_ == nullptr){
+            return;
+        }
+        if(!host_visible){
             current_panel_->hide();
             return;
         }
         const QPointF top_left = panel_host_->mapToScene(QPointF(0.0, 0.0));
         current_panel_->setGeometry(QRect(top_left.toPoint(),
             QSize(qRound(panel_host_->width()), qRound(panel_host_->height()))));
+        current_panel_->show();
     }
 
 }
