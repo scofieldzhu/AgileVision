@@ -147,6 +147,15 @@ namespace agv::studio {
         return static_cast<int>(tools_.size());
     }
 
+    void AgvToolPluginManager::setLanguage(const QString& locale)
+    {
+        for(auto& entry : entries_){
+            if(entry.plugin != nullptr){
+                entry.plugin->setLanguage(locale);
+            }
+        }
+    }
+
     QQuickItem* AgvToolPluginManager::createQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent)
     {
         const std::string key = clsid.toStdString();

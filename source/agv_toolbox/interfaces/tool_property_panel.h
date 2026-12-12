@@ -12,6 +12,7 @@
 #define __tool_property_panel_h__
 
 #include "agile_vision/core/tool.h"
+#include <QCoreApplication>
 #include <QCheckBox>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -66,7 +67,7 @@ namespace agv::toolbox {
                     continue;
                 }
                 const QString key = QString::fromStdString(prop.key);
-                const QString label = QString::fromStdString(prop.alias.empty() ? prop.key : prop.alias);
+                const QString label = QCoreApplication::translate("ToolPropertyPanel", prop.alias.empty() ? prop.key.c_str() : prop.alias.c_str());
                 switch(prop.data_type){
                     case agv::core::DataType::kInt: {
                         auto* editor = new QSpinBox(this);

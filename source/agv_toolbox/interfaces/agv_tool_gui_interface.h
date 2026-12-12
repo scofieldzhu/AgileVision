@@ -57,6 +57,8 @@ namespace agv::toolbox {
         virtual QString displayName() const = 0;
         /// @brief 创建该工具的配置面板（QWidget），tool 可为空；所有权归调用方。
         virtual QWidget* createPanel(agv::core::Tool* tool, QWidget* parent = nullptr) = 0;
+        /// @brief 切换界面语言（locale 如 "zh_CN"）；宿主语言变化时调用，默认不处理。
+        virtual void setLanguage(const QString& locale){ Q_UNUSED(locale); }
     };
 
     /// @brief QML 面板插件接口：工具 GUI 用 QML 实现时实现本接口，宿主优先创建 QML 面板。

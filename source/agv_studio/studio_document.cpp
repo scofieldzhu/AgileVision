@@ -824,6 +824,11 @@ namespace agv::studio {
         return toolbox_.get(QString::fromStdString(clsid));
     }
 
+    void StudioDocument::setLanguage(const QString& locale)
+    {
+        toolbox_.setLanguage(locale);
+    }
+
     QQuickItem* StudioDocument::createPluginQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent)
     {
         return toolbox_.createQuickPanel(clsid, tool, parent);

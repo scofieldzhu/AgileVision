@@ -112,6 +112,8 @@ namespace agv::studio {
         QWidget* createSelectedPluginPanel(QWidget* parent);
         /// @brief 为当前选中的插件工具创建 QML 面板（未实现 ToolQmlPanel 时返回 nullptr）。
         QQuickItem* createSelectedPluginQuickPanel(QQuickItem* parent);
+        /// @brief 通知工具箱插件切换界面语言（locale 如 "zh_CN"）。
+        Q_INVOKABLE void setLanguage(const QString& locale);
         Q_INVOKABLE void deleteSelected();
         Q_INVOKABLE void autoLayout(int columns);
         Q_INVOKABLE void switchFlow(int index);

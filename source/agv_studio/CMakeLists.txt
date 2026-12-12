@@ -64,6 +64,7 @@ qt_add_qml_module(agv_studio
 # qm 编入可执行文件资源，运行时按 ":/i18n/agv_studio_zh_CN.qm" 加载。
 qt_add_translation(studio_qm_files
     "${CMAKE_CURRENT_SOURCE_DIR}/i18n/agv_studio_zh_CN.ts"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../agv_toolbox/i18n/toolbox_zh_CN.ts"
 )
 foreach(qm_file IN LISTS studio_qm_files)
     get_filename_component(qm_alias "${qm_file}" NAME)

@@ -280,6 +280,14 @@ int main(int argc, char* argv[])
     }
     std::fprintf(stderr, "[i18n] zh_CN loaded=%d\n", zh_loaded ? 1 : 0);
 
+    // 工具箱插件共用的翻译目录（AgvUiKit 控件 + 各工具面板），与 Studio 语言保持一致。
+    QTranslator toolbox_translator;
+    const bool toolbox_loaded = toolbox_translator.load(QStringLiteral(":/i18n/toolbox_zh_CN.qm"));
+    if(toolbox_loaded){
+        QCoreApplication::installTranslator(&toolbox_translator);
+    }
+    std::fprintf(stderr, "[i18n] toolbox zh_CN loaded=%d\n", toolbox_loaded ? 1 : 0);
+
     QGuiApplication::setApplicationName("AGV Studio");
     QGuiApplication::setOrganizationName("AgileVision");
     qInstallMessageHandler(StudioMessageHandler);
@@ -318,6 +326,7 @@ int main(int argc, char* argv[])
     if(shell.quickWidget()->status() == QQuickWidget::Error){
         return -1;
     }
+    controller.setLanguage(zh_loaded ? QStringLiteral("zh_CN") : QStringLiteral("en"));
     shell.resize(1520, 900);
     shell.show();
 

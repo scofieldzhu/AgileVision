@@ -173,6 +173,8 @@ namespace agv::studio {
         QWidget* createPluginPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent);
         /// @brief 为插件工具创建 QML 面板（插件未实现 ToolQmlPanel 时返回 nullptr）。
         QQuickItem* createPluginQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent);
+        /// @brief 通知工具箱插件切换界面语言。
+        void setLanguage(const QString& locale);
 
     private:
         void initializeFactory();

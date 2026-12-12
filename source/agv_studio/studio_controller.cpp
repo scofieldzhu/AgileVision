@@ -133,6 +133,11 @@ namespace agv::studio {
         return document_.findPluginByClsid(tool->getClsGuid()) != nullptr;
     }
 
+    void StudioController::setLanguage(const QString& locale)
+    {
+        document_.setLanguage(locale);
+    }
+
     QQuickItem* StudioController::createSelectedPluginQuickPanel(QQuickItem* parent)
     {
         agv::core::Tool* tool = selectedToolPtr();

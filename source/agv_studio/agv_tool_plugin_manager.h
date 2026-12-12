@@ -98,6 +98,8 @@ namespace agv::studio {
         QWidget* createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent = nullptr);
         /// @brief 为指定工具创建 QML 面板（插件未实现 ToolQmlPanel 时返回 nullptr）。
         QQuickItem* createQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent);
+        /// @brief 通知所有插件切换界面语言（locale 如 "zh_CN"）。
+        void setLanguage(const QString& locale);
 
         /// @brief QML 工具箱数据：key 为 group/type/name/prefix/description/clsid/logicLoaded。
         QVariantList toVariantList() const;
