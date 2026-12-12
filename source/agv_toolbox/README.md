@@ -111,3 +111,19 @@ AgvPanel {
 属性 `Folder` / `Format` 配置目录与格式；GUI 插件面板可直接选择目录。
 其 QML 面板 `ImageSourceToolPanel.qml` 以 `AgvPanel + AgvFormRow + AgvTextField + AgvButton`
 组合实现，是后续工具面板接入共享样式的参考模板。
+
+## 字符串处理算子（StringOperatorTool）
+
+`tools/string_operator/` 是继 `image_source` 之后的第二个**完整实现**示例，覆盖「输入来源二选一 + 六种规则 + 试运行」全部链路：
+
+| 部件 | 说明 |
+| --- | --- |
+| 输入 | `InputString` 可选输入引脚（未绑定读手动输入属性）；属性 `UseUpstream` 切换「手动输入 / 上游绑定」 |
+| 规则 | 属性 `Operation` 取 `trim` / `substring` / `split_pick` / `replace` / `concat` / `case_convert`，各规则参数各自独立成属性，由面板按规则显隐 |
+| 输出 | `Result`(string) / `Success`(bool) / `ErrorMessage`(string)；**空串是合法结果，不得用空串判断失败** |
+| 失败语义 | 规则失败只置 `Success=false` + `ErrorMessage`，`requestOutputData` 仍返回 true，下游流程可据此分支 |
+| 配置校验 | 构造期用 `setPropertyValidator` 拒绝非法规则 ID、负数起始/长度、段号 <1、大小写目标非 0/1，属性保持原值 |
+| 面板 | `gui/StringOperatorToolPanel.qml`（AgvUiKit）：输入来源 / 处理规则 / 试运行 / 输出字段四个分区；`StringOperatorPanelController` 直接调 `Tool::run()` 并回读输出引脚，不复制算法；任何配置改动都会让上一次结果失效（`hasRun=false`），避免旧的成功态被误读 |
+| 绑定时序 | 面板的「来源」下拉枚举同流程内的字符串输出引脚，调用 `Tool::connect` 完成绑定——引脚直连仍是唯一真相源 |
+
+与 `tools/string_process/` 的区别：后者是**触发器**（按参考字符串匹配后同步/异步拉起子过程），二者语义不同、clsid 不同，互不替代。

@@ -82,7 +82,9 @@ namespace agv::toolbox {
                         editor->setRange(-1e9, 1e9);
                         editor->setDecimals(3);
                         editor->setValue(tool_->propertyFloat(prop.key).value_or(0.0f));
-                        connect(editor, &QDoubleSpinBox::valueChanged, this, [this, key](double v){ tool_->setPropertyFloat(key.toStdString(), static_cast<float>(v)); });
+                        connect(editor, &QDoubleSpinBox::valueChanged, this, [this, key](double v){
+                            tool_->setPropertyFloat(key.toStdString(), static_cast<float>(v));
+                        });
                         form_->addRow(label, editor);
                         break;
                     }
@@ -98,7 +100,9 @@ namespace agv::toolbox {
                         if(prop.array_size == 1){
                             const auto value = tool_->propertyString(prop.key);
                             editor->setText(value.has_value() ? QString::fromStdString(*value) : QString());
-                            connect(editor, &QLineEdit::editingFinished, this, [this, key, editor](){ tool_->setPropertyString(key.toStdString(), editor->text().toStdString()); });
+                            connect(editor, &QLineEdit::editingFinished, this, [this, key, editor](){
+                                tool_->setPropertyString(key.toStdString(), editor->text().toStdString());
+                            });
                         }else{
                             QStringList parts;
                             for(const auto& s : tool_->propertyStrings(prop.key)){

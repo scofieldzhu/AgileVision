@@ -1,0 +1,9 @@
+{
+    "clsid": "F0F4A7C7-1F01-4B1E-A2BC-5E5A61114C46",
+    "displayName": "String Operator",
+    "category": "Data",
+    "typeKey": "string_operator",
+    "prefix": "STRING_OPERATOR",
+    "description": "Apply one rule (trim / substring / split / replace / concat / case) to a string.",
+    "logicFile": "agv_toolbox_string_operator"
+}

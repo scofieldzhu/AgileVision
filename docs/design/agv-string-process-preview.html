@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>String Process Tool · 交互面板设计</title>
+<style>
+:root{
+  --font-ui:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-mono:Consolas,"Courier New",monospace;
+  --bg-body:#060C11;--bg-app:#0B141A;--bg-panel:#101C24;--bg-subtle:#15242E;--bg-canvas:#081219;--bg-input:#14232D;
+  --fg-strong:#F2FBFC;--fg-base:#D5E7EB;--fg-muted:#96B3BC;--fg-faint:#65828C;--fg-on-primary:#042024;
+  --stroke-subtle:#1C2E38;--stroke-base:#29424E;--stroke-strong:#3B5B68;
+  --brand:#2DE2E6;--brand-ink:#8DEFF1;--brand-tint:rgba(45,226,230,.13);
+  --success:#3EE6A8;--success-tint:rgba(62,230,168,.13);
+  --danger:#FF5C47;--danger-tint:rgba(255,92,71,.14);
+  --selection:#FFC53D;--selection-tint:rgba(255,197,61,.12);
+  --shadow:0 18px 50px rgba(0,0,0,.42);
+}
+body.light{
+  --bg-body:#E6ECEF;--bg-app:#F2F6F7;--bg-panel:#FFFFFF;--bg-subtle:#EEF4F4;--bg-canvas:#F6FAFA;--bg-input:#FFFFFF;
+  --fg-strong:#0A1E26;--fg-base:#1D3943;--fg-muted:#56727C;--fg-faint:#8AA3AB;--fg-on-primary:#FFFFFF;
+  --stroke-subtle:#E2EAEB;--stroke-base:#CDDADC;--stroke-strong:#A9C0C5;
+  --brand:#0E7C86;--brand-ink:#0A5D66;--brand-tint:rgba(14,124,134,.12);
+  --success:#127A54;--success-tint:#E6F4EE;
+  --danger:#C9301E;--danger-tint:#FCECE9;
+  --selection:#B87400;--selection-tint:rgba(184,116,0,.10);
+  --shadow:0 18px 44px rgba(15,33,41,.16);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg-body);font-family:var(--font-ui);color:var(--fg-base);padding:26px 34px}
+.sheet{width:1348px;margin:0 auto}
+.header{display:flex;align-items:baseline;gap:18px;margin-bottom:20px}
+.header h1{margin:0;font-size:22px;letter-spacing:2px;color:var(--fg-strong);font-weight:700}
+.header span{font:500 11px var(--font-mono);color:var(--fg-faint);letter-spacing:.8px}
+.layout{display:grid;grid-template-columns:484px 1fr;gap:26px;align-items:start}
+
+/* ---------- 面板 ---------- */
+.panel{width:484px;background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.head{height:42px;position:relative;display:flex;align-items:center;border-bottom:2px solid var(--stroke-base);background:var(--bg-panel)}
+.head::before{content:"";position:absolute;left:10px;top:11px;bottom:11px;width:3px;border-radius:2px;background:var(--brand)}
+.head strong{font-size:12px;letter-spacing:.6px;color:var(--fg-strong);margin-left:18px}
+.head em{position:absolute;right:14px;font:500 10px var(--font-mono);color:var(--fg-faint);font-style:normal}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.sec{font:600 10px var(--font-ui);letter-spacing:1.2px;color:var(--brand-ink)}
+
+/* 输入来源 */
+.seg{display:flex;gap:4px;padding:3px;border-radius:7px;border:1px solid var(--stroke-base);background:var(--bg-subtle)}
+.seg div{flex:1;height:26px;border-radius:5px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;font-weight:600;color:var(--fg-muted)}
+.seg div.on{background:var(--brand);color:var(--fg-on-primary)}
+.seg div svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.8}
+.formrow{display:grid;grid-template-columns:74px 1fr;align-items:center;gap:8px}
+.formrow>label{font-size:11px;font-weight:600;color:var(--fg-muted)}
+.field{height:34px;border-radius:6px;border:2px solid var(--stroke-base);background:var(--bg-input);display:flex;align-items:center;padding:0 9px;font:500 11px var(--font-mono);color:var(--fg-strong);min-width:0}
+.field .val{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.field .ph{color:var(--fg-faint)}
+.field.select::after{content:"";margin-left:auto;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--fg-muted);flex:none}
+
+/* 处理规则 */
+.paramgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.param{display:flex;flex-direction:column;gap:5px}
+.param label{font:600 9px var(--font-ui);letter-spacing:.4px;color:var(--fg-muted)}
+.param .fld{height:32px;border-radius:6px;border:2px solid var(--stroke-base);background:var(--bg-input);display:flex;align-items:center;padding:0 9px;font:500 12px var(--font-mono);color:var(--fg-strong)}
+.param .fld small{font-size:9px;color:var(--fg-faint);margin-left:7px}
+
+/* 试运行 */
+.srcline{height:30px;border-radius:6px;border:1px solid var(--stroke-subtle);background:var(--bg-subtle);display:flex;align-items:center;padding:0 10px;gap:9px;font:500 10px var(--font-mono)}
+.srcline .k{color:var(--fg-faint);letter-spacing:.5px}
+.srcline .v{color:var(--fg-base);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.result{margin-top:8px;border-radius:6px;border:1px solid var(--success);background:var(--success-tint);padding:11px 12px;display:flex;align-items:center;gap:12px}
+.result .rk{font:600 9px var(--font-mono);letter-spacing:.6px;color:var(--fg-faint)}
+.result .rv{font:700 18px var(--font-mono);color:var(--success);letter-spacing:.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.result .tag{margin-left:auto;flex:none;display:flex;align-items:center;gap:5px;font:700 9px var(--font-mono);letter-spacing:.6px;color:var(--success)}
+.result .tag svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.4}
+.drybar{display:flex;gap:8px;margin-top:8px}
+.btn{height:32px;padding:0 13px;border-radius:6px;border:2px solid var(--stroke-strong);background:var(--bg-panel);color:var(--fg-strong);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--fg-on-primary)}
+.btn.primary svg{fill:currentColor;stroke:none}
+.btn .hinttext{font:500 9px var(--font-mono);color:var(--fg-faint);font-weight:500;letter-spacing:.3px}
+
+/* 输出字段 */
+.outputs{border-radius:6px;border:1px solid var(--stroke-base);background:var(--bg-canvas);padding:3px}
+.orow{height:30px;display:flex;align-items:center;gap:9px;padding:0 9px;border-radius:3px;font:500 10px var(--font-mono)}
+.orow .oname{color:var(--fg-strong);width:104px}
+.orow .otype{color:var(--fg-faint);width:52px}
+.orow .obind{margin-left:auto;color:var(--brand-ink);display:flex;align-items:center;gap:4px;font-size:9px}
+.orow .obind svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.8}
+.hintline{font:500 9px/1.5 var(--font-mono);color:var(--fg-faint)}
+
+/* ---------- 右侧说明 ---------- */
+.notes{display:flex;flex-direction:column;gap:12px}
+.note{background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:12px;padding:14px 16px}
+.note h2{margin:0 0 10px;font-size:13px;letter-spacing:.6px;color:var(--fg-strong);font-weight:700}
+.legend{display:flex;gap:18px;align-items:center;font-size:10px;color:var(--fg-muted);margin-top:2px}
+.legend b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--stroke-subtle);border-radius:8px;padding:10px 12px;background:var(--bg-subtle)}
+.card .t{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--fg-strong);margin-bottom:6px}
+.card .n{width:18px;height:18px;border-radius:5px;background:var(--brand-tint);color:var(--brand-ink);font:700 9px var(--font-mono);display:grid;place-items:center}
+.card .n.amber{background:var(--selection-tint);color:var(--selection)}
+.card p{margin:0;font-size:10px;line-height:1.7;color:var(--fg-muted)}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font:600 9px var(--font-mono);letter-spacing:.4px;margin-left:auto}
+.tag.bind{background:var(--brand-tint);color:var(--brand-ink)}
+.tag.prev{background:var(--selection-tint);color:var(--selection)}
+
+/* 参数矩阵表 */
+table{width:100%;border-collapse:collapse;font:500 10px var(--font-mono)}
+th{text-align:left;font-weight:600;color:var(--fg-faint);font-size:9px;letter-spacing:.5px;padding:5px 8px;border-bottom:1px solid var(--stroke-base)}
+td{padding:6px 8px;border-bottom:1px solid var(--stroke-subtle);color:var(--fg-muted)}
+tr:last-child td{border-bottom:0}
+tr.cur td{background:var(--selection-tint);color:var(--fg-strong)}
+td.id{color:var(--brand-ink)}
+tr.cur td.id{color:var(--selection);font-weight:700}
+
+/* 状态两态 */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.demo{border:1px solid var(--stroke-base);border-radius:8px;padding:10px 12px;background:var(--bg-canvas)}
+.demo .lbl{font:600 9px var(--font-mono);letter-spacing:.6px;color:var(--fg-faint);margin-bottom:8px}
+.demo .rv{font:700 13px var(--font-mono);color:var(--success)}
+.demo .rv.bad{color:var(--danger)}
+.demo .meta{font:500 9px var(--font-mono);color:var(--fg-muted);margin-top:6px;line-height:1.6}
+.demo .err{font:500 9px/1.6 var(--font-mono);color:var(--danger)}
+.binddemo{display:flex;flex-direction:column;gap:5px}
+.binddemo .mini{height:26px;border-radius:5px;border:1px solid var(--stroke-base);background:var(--bg-input);padding:0 8px;display:flex;align-items:center;font:500 10px var(--font-mono);color:var(--fg-base)}
+.binddemo .mini.pick{border-color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header">
+    <h1>String Process Tool · 交互面板</h1>
+    <span>AGV UIKIT · INSTRUMENT UI V2 · 4 SECTIONS</span>
+  </div>
+
+  <div class="layout">
+    <!-- 面板效果图 -->
+    <div class="panel">
+      <div class="head"><strong>String Process</strong><em>TOOL PANEL</em></div>
+      <div class="body">
+
+        <!-- 01 输入来源 -->
+        <div>
+          <div class="sec">INPUT SOURCE</div>
+          <div class="seg" style="margin-top:9px">
+            <div class="on"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16V8m4 8V5m4 11v-6m4 6V9"/></svg>Manual Input</div>
+            <div><svg viewBox="0 0 24 24"><path d="M9 12H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4M15 12h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4M12 15v6m-3-3h6"/></svg>Bind Upstream</div>
+          </div>
+          <div class="formrow" style="margin-top:9px">
+            <label>Text</label>
+            <div class="field"><span class="val">SN-20251212-0087</span></div>
+          </div>
+        </div>
+
+        <!-- 02 处理规则 -->
+        <div>
+          <div class="sec">PROCESS RULE</div>
+          <div class="formrow" style="margin-top:9px">
+            <label>Operation</label>
+            <div class="field select"><span class="val">Split &amp; Pick</span></div>
+          </div>
+          <div class="paramgrid" style="margin-top:8px">
+            <div class="param">
+              <label>Delimiter</label>
+              <div class="fld">-<small>char</small></div>
+            </div>
+            <div class="param">
+              <label>Segment No.</label>
+              <div class="fld">2<small>from 1</small></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 03 试运行 -->
+        <div>
+          <div class="sec">DRY RUN</div>
+          <div class="srcline" style="margin-top:9px"><span class="k">ORIGINAL</span><span class="v">SN-20251212-0087</span></div>
+          <div class="result">
+            <span class="rk">RESULT</span>
+            <span class="rv">20251212</span>
+            <span class="tag"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>SUCCESS</span>
+          </div>
+          <div class="drybar">
+            <div class="btn primary"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Dry Run</div>
+            <div class="btn"><span class="hinttext">Runs once with current input &amp; rule</span></div>
+          </div>
+        </div>
+
+        <!-- 04 输出字段 -->
+        <div>
+          <div class="sec">OUTPUT FIELDS</div>
+          <div class="outputs" style="margin-top:9px">
+            <div class="orow"><span class="oname">result</span><span class="otype">string</span><span class="obind"><svg viewBox="0 0 24 24"><path d="M9 12H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4M15 12h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4"/></svg>output</span></div>
+            <div class="orow"><span class="oname">success</span><span class="otype">bool</span><span class="obind"><svg viewBox="0 0 24 24"><path d="M9 12H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4M15 12h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4"/></svg>output</span></div>
+            <div class="orow"><span class="oname">errorMessage</span><span class="otype">string</span><span class="obind"><svg viewBox="0 0 24 24"><path d="M9 12H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h4M15 12h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4"/></svg>output</span></div>
+          </div>
+          <div class="hintline" style="margin-top:8px">Empty string is a valid result — success is decided by the success flag, never by result length.</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 右侧说明 -->
+    <div class="notes">
+      <div class="note">
+        <h2>交互分区与数据绑定</h2>
+        <div class="legend">
+          <span><b style="background:var(--brand)"></b>真实绑定（读写工具属性）</span>
+          <span><b style="background:var(--selection)"></b>试运行预览（仅展示本次执行）</span>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="t"><span class="n">01</span>输入来源<span class="tag bind">绑定</span></div>
+          <p>Manual / Bind 二选一。绑定时选择上游算子及其字符串输出字段（如「读码1.识别结果」），读入的当前字符串显示在输入行。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">02</span>处理规则<span class="tag bind">绑定</span></div>
+          <p>下拉框选择操作 ID；参数区只显示当前操作所需字段（见下方矩阵），切换操作即更换参数组。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n amber">03</span>试运行<span class="tag prev">预览</span></div>
+          <p>始终显示原始文本与结果预览。点击「Dry Run」用当前输入与规则执行一次；失败时以红色显示具体原因。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">04</span>输出字段<span class="tag bind">绑定</span></div>
+          <p>result / success / errorMessage 供下游引用。空字符串是有效结果，是否成功只看 success 标志。</p>
+        </div>
+      </div>
+
+      <div class="note">
+        <h2>操作 × 参数矩阵（首版 6 种，无正则 / 无串联 / 无分支）</h2>
+        <table>
+          <thead><tr><th style="width:96px">操作 ID</th><th style="width:110px">名称</th><th>参数（仅显示所需项）</th></tr></thead>
+          <tbody>
+            <tr><td class="id">trim</td><td>去首尾空白</td><td>— 无参数</td></tr>
+            <tr><td class="id">substring</td><td>截取</td><td>起始位置（从 0 开始）、长度</td></tr>
+            <tr class="cur"><td class="id">split_pick</td><td>分割取段</td><td>分隔符、段号（从 1 开始）</td></tr>
+            <tr><td class="id">replace</td><td>查找替换</td><td>查找文本、替换文本</td></tr>
+            <tr><td class="id">concat</td><td>拼接</td><td>追加文本</td></tr>
+            <tr><td class="id">case_convert</td><td>大小写转换</td><td>转大写 / 转小写</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <h2>状态示例 · 试运行成功 / 失败</h2>
+        <div class="duo">
+          <div class="demo">
+            <div class="lbl">SUCCESS · SEGMENT 2</div>
+            <div class="rv">result = "20251212"</div>
+            <div class="meta">success = true<br>errorMessage = ""</div>
+          </div>
+          <div class="demo">
+            <div class="lbl">FAILED · SEGMENT 4</div>
+            <div class="rv bad">result = ""</div>
+            <div class="err">仅分出 3 段，无法取第 4 段</div>
+            <div class="meta">success = false</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="note">
+        <h2>输入来源两态 · 手动 / 绑定上游</h2>
+        <div class="duo">
+          <div class="demo">
+            <div class="lbl">MANUAL INPUT</div>
+            <div class="binddemo">
+              <div class="mini pick">SN-20251212-0087</div>
+            </div>
+          </div>
+          <div class="demo">
+            <div class="lbl">BIND UPSTREAM</div>
+            <div class="binddemo">
+              <div class="mini">上游算子：读码1</div>
+              <div class="mini">输出字段：识别结果</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="note">
+        <h2>共享样式来源</h2>
+        <p style="margin:0;font-size:10px;line-height:1.8;color:var(--fg-muted)">
+          面板外壳 AgvPanel（42px 纯色标题栏 + 四角圆角 + 左侧品牌信号条）、AgvSegmented、AgvFormRow、AgvTextField、AgvComboBox、AgvButton、AgvIcon、AgvLabel 均来自 <b style="color:var(--brand-ink)">AgvUiKit</b> 共享模块。颜色、字号、间距、圆角全部取自 Theme.qml 令牌；参数区随操作动态切换，无冗余控件。
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
