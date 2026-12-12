@@ -143,8 +143,8 @@ Item {
                 id: toolbox
                 Layout.fillHeight: true
                 Layout.preferredWidth: implicitWidth
-                // 工具盒 : 流程图 : 属性面板 ≈ 1 : 4 : 1（1/6 面板宽度）。
-                expandedWidth: Math.max(180, Math.round((mainGrid.width - 16) / 6))
+                // 工具盒 : 属性面板 : 流程图 ≈ 1 : 1.5 : 4（共 6.5 份）。
+                expandedWidth: Math.max(180, Math.round((mainGrid.width - 16) / 6.5))
                 collapsedWidth: 38
                 collapsed: window.toolsCollapsed
                 onCollapseClicked: window.toolsCollapsed = !window.toolsCollapsed
@@ -194,8 +194,8 @@ Item {
                 id: props
                 Layout.fillHeight: true
                 Layout.preferredWidth: implicitWidth
-                // 与工具盒等宽（1:1），流程图占 4 份。
-                expandedWidth: Math.max(180, Math.round((mainGrid.width - 16) / 6))
+                // 属性面板为工具盒的 1.5 倍，流程图占 4 份。
+                expandedWidth: Math.max(180, Math.round((mainGrid.width - 16) * 1.5 / 6.5))
                 collapsedWidth: 38
                 collapsed: window.propsCollapsed
                 onCollapseClicked: window.propsCollapsed = !window.propsCollapsed
