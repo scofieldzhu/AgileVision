@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Image Source Tool · 交互面板设计</title>
+<style>
+:root{
+  --font-ui:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-mono:Consolas,"Courier New",monospace;
+  --bg-body:#060C11;--bg-app:#0B141A;--bg-panel:#101C24;--bg-subtle:#15242E;--bg-canvas:#081219;--bg-input:#14232D;
+  --fg-strong:#F2FBFC;--fg-base:#D5E7EB;--fg-muted:#96B3BC;--fg-faint:#65828C;--fg-on-primary:#042024;
+  --stroke-subtle:#1C2E38;--stroke-base:#29424E;--stroke-strong:#3B5B68;
+  --brand:#2DE2E6;--brand-ink:#8DEFF1;--brand-tint:rgba(45,226,230,.13);
+  --success:#3EE6A8;--success-tint:rgba(62,230,168,.13);
+  --danger:#FF5C47;--danger-tint:rgba(255,92,71,.14);
+  --selection:#FFC53D;--selection-tint:rgba(255,197,61,.12);
+  --shadow:0 18px 50px rgba(0,0,0,.42);
+}
+body.light{
+  --bg-body:#E6ECEF;--bg-app:#F2F6F7;--bg-panel:#FFFFFF;--bg-subtle:#EEF4F4;--bg-canvas:#F6FAFA;--bg-input:#FFFFFF;
+  --fg-strong:#0A1E26;--fg-base:#1D3943;--fg-muted:#56727C;--fg-faint:#8AA3AB;--fg-on-primary:#FFFFFF;
+  --stroke-subtle:#E2EAEB;--stroke-base:#CDDADC;--stroke-strong:#A9C0C5;
+  --brand:#0E7C86;--brand-ink:#0A5D66;--brand-tint:rgba(14,124,134,.12);
+  --success:#127A54;--success-tint:#E6F4EE;
+  --danger:#C9301E;--danger-tint:#FCECE9;
+  --selection:#B87400;--selection-tint:rgba(184,116,0,.10);
+  --shadow:0 18px 44px rgba(15,33,41,.16);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg-body);font-family:var(--font-ui);color:var(--fg-base);padding:26px 34px}
+.sheet{width:1360px;margin:0 auto}
+.header{display:flex;align-items:baseline;gap:18px;margin-bottom:20px}
+.header h1{margin:0;font-size:22px;letter-spacing:2px;color:var(--fg-strong);font-weight:700}
+.header span{font:500 11px var(--font-mono);color:var(--fg-faint);letter-spacing:.8px}
+.layout{display:grid;grid-template-columns:624px 1fr;gap:26px;align-items:start}
+
+/* ---------- 面板 ---------- */
+.panel{width:624px;background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.head{height:42px;position:relative;display:flex;align-items:center;border-bottom:2px solid var(--stroke-base);background:var(--bg-panel)}
+.head::before{content:"";position:absolute;left:10px;top:11px;bottom:11px;width:3px;border-radius:2px;background:var(--brand)}
+.head strong{font-size:12px;letter-spacing:.6px;color:var(--fg-strong);margin-left:18px}
+.head em{position:absolute;right:14px;font:500 10px var(--font-mono);color:var(--fg-faint);font-style:normal}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.sec{font:600 10px var(--font-ui);letter-spacing:1.2px;color:var(--brand-ink)}
+.row{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px}
+.row>label{font-size:11px;font-weight:600;color:var(--fg-muted)}
+.field-row{display:flex;gap:8px;align-items:center}
+.field{height:34px;flex:1;border-radius:6px;border:2px solid var(--stroke-base);background:var(--bg-input);display:flex;align-items:center;padding:0 9px;font-size:11px;color:var(--fg-strong);min-width:0}
+.field .ph{color:var(--fg-faint);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.btn{height:32px;padding:0 11px;border-radius:6px;border:2px solid var(--stroke-strong);background:var(--bg-panel);color:var(--fg-strong);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.btn.icon{width:32px;padding:0;justify-content:center}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--fg-on-primary)}
+.btn.primary svg{fill:currentColor;stroke:none}
+.status{height:26px;border-radius:4px;display:flex;align-items:center;gap:7px;padding:0 10px;font:500 10px var(--font-mono);letter-spacing:.4px}
+.status.ok{background:var(--success-tint);border:1px solid var(--success);color:var(--success)}
+.dot{width:6px;height:6px;border-radius:3px;background:currentColor}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:24px;padding:0 11px;border-radius:999px;border:2px solid var(--stroke-base);background:var(--bg-input);color:var(--fg-muted);font:600 10px var(--font-mono);letter-spacing:.4px;display:flex;align-items:center;gap:5px}
+.chip.on{border-color:var(--brand);background:var(--brand-tint);color:var(--brand-ink)}
+.chip svg{width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;display:none}
+.chip.on svg{display:block}
+.field.mono{font-family:var(--font-mono);font-size:10px}
+.stat{height:62px;border-radius:6px;border:1px solid var(--stroke-base);background:var(--bg-subtle);display:flex;align-items:center;padding:0 10px;gap:10px}
+.stat .col{display:flex;flex-direction:column;gap:4px}
+.stat .big{font:700 15px var(--font-mono);color:var(--brand-ink)}
+.stat .val{font:500 12px var(--font-mono);color:var(--fg-strong)}
+.stat .cap{font:500 9px var(--font-mono);color:var(--fg-faint);letter-spacing:.6px}
+.stat .vline{width:1px;align-self:stretch;background:var(--stroke-base)}
+.framezone{display:flex;gap:10px;align-items:stretch}
+.list{flex:0 0 232px;height:150px;border-radius:6px;border:1px solid var(--stroke-base);background:var(--bg-canvas);padding:3px 9px 3px 3px;overflow:hidden;position:relative}
+.imgview{flex:1;min-width:0;height:150px;border-radius:6px;border:1px solid var(--stroke-base);background:var(--bg-canvas);overflow:hidden;display:flex;flex-direction:column}
+.imgcanvas{flex:1;position:relative;overflow:hidden}
+.imgcanvas .scene{position:absolute;inset:0;width:100%;height:100%}
+.camtag,.recttag{position:absolute;top:7px;font:600 9px var(--font-mono);letter-spacing:.5px;padding:2px 6px;border-radius:3px}
+.camtag{left:7px;background:var(--brand-tint);color:var(--brand-ink)}
+.recttag{right:7px;background:var(--bg-panel);color:var(--fg-muted)}
+.imgfoot{height:24px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 9px;border-top:1px solid var(--stroke-base);background:var(--bg-subtle);font:500 9px var(--font-mono)}
+.imgfoot .fn{color:var(--fg-base)}
+.imgfoot .res{color:var(--fg-faint)}
+.frow{height:30px;display:flex;align-items:center;gap:8px;padding:0 6px;border-radius:3px;position:relative;font:500 10px var(--font-mono)}
+.frow.sel{background:var(--selection-tint);border:1px solid var(--selection);color:var(--fg-strong)}
+.frow:not(.sel){color:var(--fg-base)}
+.frow .num{color:var(--fg-faint);width:18px}
+.frow.sel .num{color:var(--selection);font-weight:700}
+.frow .ico{width:12px;height:12px;stroke:var(--fg-faint);fill:none;stroke-width:1.6;flex:none}
+.frow.sel .ico{stroke:var(--brand-ink)}
+.frow .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow.sel .bar{position:absolute;left:0;top:3px;bottom:3px;width:2px;background:var(--selection)}
+.vscroll{position:absolute;right:2px;top:3px;bottom:3px;width:6px;border-radius:3px;background:var(--bg-subtle)}
+.vthumb{position:absolute;left:1px;right:1px;top:16px;height:52px;border-radius:2px;background:var(--stroke-strong);opacity:.85}
+.loop{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--fg-muted)}
+.sw{width:34px;height:18px;border-radius:9px;background:var(--brand);border:2px solid var(--brand);position:relative}
+.sw::after{content:"";position:absolute;right:3px;top:1px;width:12px;height:12px;border-radius:6px;background:#fff}
+.cur{height:68px;border-radius:6px;border:1px solid var(--stroke-base);background:var(--bg-subtle);padding:10px 12px;display:flex;flex-direction:column;justify-content:center;gap:5px}
+.cur .nm{font:700 12px var(--font-mono);color:var(--fg-strong)}
+.cur .meta{display:flex;gap:14px;font:500 10px var(--font-mono)}
+.cur .meta .idx{color:var(--brand-ink)}
+.cur .meta .rdy{color:var(--success);letter-spacing:.6px}
+.hint{font:500 9px/1.5 var(--font-mono);color:var(--fg-faint)}
+
+/* ---------- 右侧说明 ---------- */
+.notes{display:flex;flex-direction:column;gap:12px}
+.note{background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:12px;padding:14px 16px}
+.note h2{margin:0 0 10px;font-size:13px;letter-spacing:.6px;color:var(--fg-strong);font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--stroke-subtle);border-radius:8px;padding:10px 12px;background:var(--bg-subtle)}
+.card .t{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--fg-strong);margin-bottom:6px}
+.card .n{width:18px;height:18px;border-radius:5px;background:var(--brand-tint);color:var(--brand-ink);font:700 9px var(--font-mono);display:grid;place-items:center}
+.card .n.amber{background:var(--selection-tint);color:var(--selection)}
+.card p{margin:0;font-size:10px;line-height:1.7;color:var(--fg-muted)}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font:600 9px var(--font-mono);letter-spacing:.4px;margin-left:auto}
+.tag.bind{background:var(--brand-tint);color:var(--brand-ink)}
+.tag.prev{background:var(--selection-tint);color:var(--selection)}
+.legend{display:flex;gap:18px;align-items:center;font-size:10px;color:var(--fg-muted);margin-top:2px}
+.legend b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header">
+    <h1>Image Source Tool · 交互面板</h1>
+    <span>AGV UIKIT · INSTRUMENT UI V2 · 7 SECTIONS</span>
+  </div>
+
+  <div class="layout">
+    <!-- 面板效果图 -->
+    <div class="panel">
+      <div class="head"><strong>Image Source</strong><em>TOOL PANEL</em></div>
+      <div class="body">
+
+        <div>
+          <div class="sec">SOURCE FOLDER</div>
+          <div class="row" style="margin-top:9px">
+            <label>Path</label>
+            <div class="field-row">
+              <div class="field"><span class="ph">D:/vision/images</span></div>
+              <div class="btn"><svg viewBox="0 0 24 24"><path d="M3 6h7l2 2.5h9V19H3zM3 10h18"/></svg>Browse</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec">FILE FORMAT</div>
+          <div class="chips" style="margin-top:9px">
+            <div class="chip on"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>PNG</div>
+            <div class="chip on"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>JPG</div>
+            <div class="chip on"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>JPEG</div>
+            <div class="chip"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>BMP</div>
+            <div class="chip"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>TIF</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec">SCAN RESULT</div>
+          <div class="stat" style="margin-top:9px">
+            <div class="col"><span class="big">128</span><span class="cap">FRAMES</span></div>
+            <div class="vline"></div>
+            <div class="col" style="flex:1"><span class="val">42 / 128</span><span class="cap">CURSOR</span></div>
+            <div class="btn icon"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg></div>
+          </div>
+        </div>
+
+        <div class="loop"><span>Loop preview</span><div class="sw"></div></div>
+
+        <div>
+          <div class="sec">FRAME LIST · PREVIEW</div>
+          <div class="framezone" style="margin-top:9px">
+            <div class="list">
+              <div class="frow"><span class="num">40</span><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/></svg><span class="nm">img_0040.png</span></div>
+              <div class="frow"><span class="num">41</span><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/></svg><span class="nm">img_0041.png</span></div>
+              <div class="frow sel"><span class="bar"></span><span class="num">42</span><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/></svg><span class="nm">img_0042.png</span></div>
+              <div class="frow"><span class="num">43</span><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/></svg><span class="nm">img_0043.png</span></div>
+              <div class="frow"><span class="num">44</span><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/></svg><span class="nm">img_0044.png</span></div>
+              <div class="frow"><span class="num">45</span><svg class="ico" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/></svg><span class="nm">img_0045.png</span></div>
+              <div class="vscroll"><div class="vthumb"></div></div>
+            </div>
+            <div class="imgview">
+              <div class="imgcanvas">
+                <svg class="scene" viewBox="0 0 240 132" preserveAspectRatio="xMidYMid slice">
+                  <defs>
+                    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--stroke-subtle)" stroke-width="1"/></pattern>
+                    <radialGradient id="glow" cx="50%" cy="46%" r="60%"><stop offset="0" stop-color="rgba(45,226,230,.10)"/><stop offset="1" stop-color="rgba(45,226,230,0)"/></radialGradient>
+                  </defs>
+                  <rect width="240" height="132" fill="url(#grid)"/>
+                  <rect width="240" height="132" fill="url(#glow)"/>
+                  <rect x="74" y="34" width="92" height="64" rx="4" fill="rgba(45,226,230,.05)" stroke="var(--brand)" stroke-width="1.4" stroke-dasharray="5 3"/>
+                  <rect x="98" y="50" width="44" height="32" rx="2" fill="rgba(45,226,230,.12)" stroke="var(--brand)" stroke-width="1.2"/>
+                  <circle cx="120" cy="66" r="8" fill="none" stroke="var(--brand-ink)" stroke-width="1"/>
+                  <path d="M120 8v22M120 102v22M20 66h56M164 66h56" stroke="var(--brand-ink)" stroke-width="1" opacity=".55"/>
+                  <path d="M112 66h16M120 58v16" stroke="var(--brand)" stroke-width="1.2"/>
+                </svg>
+                <span class="camtag">CAM 0 · LIVE</span>
+                <span class="recttag">ROI · 92 × 64</span>
+              </div>
+              <div class="imgfoot"><span class="fn">img_0042.png</span><span class="res">640 × 480</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sec">CURRENT FRAME</div>
+          <div class="cur" style="margin-top:9px">
+            <div class="nm">img_0042.png</div>
+            <div class="meta"><span class="idx">42 / 128</span><span class="rdy">READY TO OUTPUT</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧说明 -->
+    <div class="notes">
+      <div class="note">
+        <h2>交互分区与数据绑定</h2>
+        <div class="legend">
+          <span><b style="background:var(--brand)"></b>真实绑定（读写工具属性 / 扫描文件）</span>
+          <span><b style="background:var(--selection)"></b>运行时预览（不写回工具）</span>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="t"><span class="n">01</span>目录与浏览<span class="tag bind">绑定</span></div>
+          <p>路径输入与 Browse 打开目录对话框；写入 controller.folder。扫描结果（帧总数与游标）统一由 SCAN RESULT 区显示。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">02</span>格式筛选<span class="tag bind">绑定</span></div>
+          <p>PNG / JPG / JPEG / BMP / TIF 多选 chip，勾选结果拼成分号字符串写回 controller.format，并直接作为目录扫描过滤器。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">03</span>扫描统计<span class="tag bind">绑定</span></div>
+          <p>FolderListModel 按 nameFilters 扫描，显示帧总数与当前游标；刷新按钮重置预览游标并重新扫描目录。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">04</span>帧文件列表<span class="tag bind">绑定</span></div>
+          <p>真实文件名列表，条目超出时显示垂直滚动条（AgvScrollBar.AsNeeded）；选中行以信号黄高亮并显示左侧色条；点击任一行同步预览游标与当前帧信息。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n amber">05</span>循环预览<span class="tag prev">预览</span></div>
+          <p>Loop preview 开关移至帧列表上方，控制预览游标到达末帧后是否循环回第一帧；引擎运行时的帧推进由工具自身负责，此处不改写。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">06</span>当前帧信息<span class="tag bind">绑定</span></div>
+          <p>显示当前预览文件名、序号 / 总数与就绪状态；数据来源为列表选中项的 fileName 角色。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">07</span>图像预览<span class="tag bind">绑定</span></div>
+          <p>与帧列表左右并列的实时视窗，Image 绑定列表选中项的 filePath，显示当前帧画面、ROI 框与分辨率；底部标注文件名与图像尺寸。</p>
+        </div>
+      </div>
+      <div class="note">
+        <h2>共享样式来源</h2>
+        <p style="margin:0;font-size:10px;line-height:1.8;color:var(--fg-muted)">
+          面板外壳 AgvPanel（42px 纯色标题栏 + 四角圆角 + 左侧品牌信号条）、AgvFormRow、AgvTextField、AgvButton、AgvIcon、AgvSwitch、AgvLabel、AgvScrollBar 均来自 <b style="color:var(--brand-ink)">AgvUiKit</b> 共享模块；refresh / loop / image 图标已并入共享图标表。颜色、字号、间距、圆角全部取自 Theme.qml 令牌。
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -43,6 +43,33 @@ Canvas {
             { d: "M4 4h11v16H4z", mode: "stroke" },
             { d: "M15 12h6M18 9l3 3-3 3", mode: "stroke" }
         ]},
+        "first": { view: 24, paths: [
+            { d: "M6 5v14", mode: "stroke", width: 2.2 },
+            { d: "M19 5l-10 7 10 7z", mode: "fill" }
+        ]},
+        "previous": { view: 24, paths: [
+            { d: "M18 5l-10 7 10 7z", mode: "fill" }
+        ]},
+        "next": { view: 24, paths: [
+            { d: "M6 5l10 7-10 7z", mode: "fill" }
+        ]},
+        "last": { view: 24, paths: [
+            { d: "M18 5v14", mode: "stroke", width: 2.2 },
+            { d: "M5 5l10 7-10 7z", mode: "fill" }
+        ]},
+        "refresh": { view: 24, paths: [
+            { d: "M20 11a8 8 0 1 0-2.3 6.2", mode: "stroke" },
+            { d: "M20 5v6h-6", mode: "stroke" }
+        ]},
+        "loop": { view: 24, paths: [
+            { d: "M4 9V7a3 3 0 0 1 3-3h10l-2-2M20 15v2a3 3 0 0 1-3 3H7l2 2", mode: "stroke" },
+            { d: "M17 4l2 2-2 2M7 18l-2 2 2 2", mode: "stroke" }
+        ]},
+        "image": { view: 24, paths: [
+            { d: "M3 5h18v14H3z", mode: "stroke" },
+            { d: "M3 16l5-5 4 4 3-3 6 6", mode: "stroke" },
+            { d: "M15.5 9a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z", mode: "fill" }
+        ]},
         "play": { view: 24, paths: [ { d: "M7 4l13 8-13 8z", mode: "fill" } ] },
         "pause": { view: 24, paths: [
             { d: "M6 4h4v16H6z", mode: "fill" },

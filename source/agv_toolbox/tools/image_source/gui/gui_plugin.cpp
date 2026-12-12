@@ -73,6 +73,7 @@ namespace agv::toolbox::image_source {
         }
         QQmlComponent component(engine, QUrl(QStringLiteral("qrc:/agv_toolbox/image_source/ImageSourceToolPanel.qml")));
         if(component.isError()){
+            qWarning("ImageSourceToolPanel.qml load failed: %s", qPrintable(component.errorString()));
             return nullptr;
         }
         auto* controller = new ImageSourcePanelController(tool);
