@@ -25,6 +25,7 @@
 #include <QImage>
 #include <QDir>
 #include <QStandardPaths>
+#include <QLibrary>
 #include <QLoggingCategory>
 #include <QTranslator>
 #include <cstdio>
@@ -293,6 +294,14 @@ int main(int argc, char* argv[])
 
     // 控制器先于引擎构造：引擎析构会触发 QML 对象销毁，此时文档仍需有效。
     agv::studio::StudioController controller;
+
+    // AgvUiKit 是共享 QML 模块（DLL）：宿主没有引用其 C++ 符号时链接器不会让 exe 依赖该 DLL，
+    // 这里显式加载，注册 DLL 资源里的 AgvUiKit 模块，避免 "module AgvUiKit is not installed"。
+    QLibrary uikit_library(QStringLiteral("agv_uikit"));
+    uikit_library.setLoadHints(QLibrary::PreventUnloadHint);
+    if(!uikit_library.load()){
+        std::fprintf(stderr, "[warn] agv_uikit load failed: %s\n", qPrintable(uikit_library.errorString()));
+    }
 
     QQuickStyle::setStyle("Basic");
     agv::studio::StudioShell shell(&controller);
