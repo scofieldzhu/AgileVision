@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 01 · 图像视窗：取景器 + 坐标/缩放读数 + 视图工具条。
 DockFrame {

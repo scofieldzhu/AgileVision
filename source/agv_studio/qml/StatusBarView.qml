@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 底部状态条：运行态 / 帧率 / 计数 / PLC / 时钟。
 Rectangle {

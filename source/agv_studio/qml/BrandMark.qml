@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 品牌标记：取景框 + 检测靶心，与设计稿的 #mark 同构。
 Canvas {

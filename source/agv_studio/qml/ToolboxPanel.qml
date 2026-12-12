@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 工具箱：分组工具库 + 搜索 + 拖拽入画布。
 PanelFrame {

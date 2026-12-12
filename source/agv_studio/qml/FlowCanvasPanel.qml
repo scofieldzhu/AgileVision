@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 import QtQuick.Controls
 
 // 流程画布：多流程切换 / 缩放平移 / 全屏 / 760×340 世界坐标中的节点与连线。

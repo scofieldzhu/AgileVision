@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 工具属性 · 图像页：图像类工具的内嵌取景器、缩放与显示选项。
 Item {

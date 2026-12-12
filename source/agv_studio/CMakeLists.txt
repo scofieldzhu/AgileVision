@@ -32,7 +32,7 @@ foreach(qml_file IN LISTS studio_qml_files)
     get_filename_component(qml_alias "${qml_file}" NAME)
     set_source_files_properties(${qml_file} PROPERTIES QT_RESOURCE_ALIAS ${qml_alias})
 endforeach()
-set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+# Theme 与基础控件已上移到 AgvUiKit；本模块只保留业务组件。
 
 qt_add_executable(agv_studio
     main.cpp
@@ -92,6 +92,7 @@ target_link_libraries(agv_studio PRIVATE
     Qt6::QuickDialogs2
     Qt6::Widgets
     Qt6::QuickWidgets
+    agv_uikit
     agile_vision.core
     agv_build_config
 )

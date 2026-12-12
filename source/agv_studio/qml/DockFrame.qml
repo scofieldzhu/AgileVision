@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 结果坞面板：42px 头部 + 编号徽标 + 右侧状态；可折叠为 38px 竖排标题（本帧判定）。
 Rectangle {

@@ -1,22 +1,15 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import AgvUiKit 1.0
 
-// ImageSourceTool 的 QML 配置面板：选择图像文件夹与格式，经控制器读写工具属性。
-Control {
+// ImageSourceTool 的 QML 配置面板：使用 AgvUiKit 共享控件，经控制器读写工具属性。
+AgvPanel {
     id: root
     required property var toolController
 
-    palette.window: "#10161f"
-    palette.windowText: "#d8e2f0"
-    palette.base: "#0b1017"
-    palette.text: "#d8e2f0"
-    palette.button: "#1c2739"
-    palette.buttonText: "#d8e2f0"
-    palette.placeholderText: "#5f6c80"
-
-    background: Rectangle { color: root.palette.window }
+    title: qsTr("Image Source")
+    sideText: "TOOL PANEL"
 
     Component.onCompleted: {
         if(root.toolController){
@@ -33,33 +26,42 @@ Control {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
-        spacing: 12
+        spacing: Theme.sp3
 
-        RowLayout {
+        AgvLabel {
+            text: "IMAGE SOURCE"
+            variant: "section"
+        }
+
+        AgvFormRow {
             Layout.fillWidth: true
-            spacing: 8
-            Label { text: qsTr("Folder"); Layout.preferredWidth: 60 }
-            TextField {
-                id: folderField
-                Layout.fillWidth: true
-                placeholderText: qsTr("Select image folder")
-                onEditingFinished: if(root.toolController) root.toolController.folder = text
-            }
-            Button {
-                text: qsTr("Browse")
-                onClicked: folderDialog.open()
+            label: qsTr("Folder")
+            RowLayout {
+                anchors.fill: parent
+                spacing: Theme.sp2
+                AgvTextField {
+                    id: folderField
+                    Layout.fillWidth: true
+                    mono: false
+                    placeholder: qsTr("Select image folder")
+                    onEditingFinished: if(root.toolController) root.toolController.folder = text
+                }
+                AgvButton {
+                    text: qsTr("Browse")
+                    iconName: "folder"
+                    onClicked: folderDialog.open()
+                }
             }
         }
 
-        RowLayout {
+        AgvFormRow {
             Layout.fillWidth: true
-            spacing: 8
-            Label { text: qsTr("Format"); Layout.preferredWidth: 60 }
-            TextField {
+            label: qsTr("Format")
+            AgvTextField {
                 id: formatField
-                Layout.fillWidth: true
-                placeholderText: "*.png;*.jpg"
+                anchors.fill: parent
+                mono: true
+                placeholder: "*.png;*.jpg"
                 onEditingFinished: if(root.toolController) root.toolController.format = text
             }
         }

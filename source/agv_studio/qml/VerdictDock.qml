@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 02 · 本帧判定：OK / NG 大信号 + 四项读数。
 DockFrame {

@@ -1,8 +1,8 @@
 pragma Singleton
 import QtQuick
 
-// AGV Studio · Instrument UI v2
-// 深色仪器舱 / 画布即主角 / 三色信号系统。
+// AgvUiKit 共享视觉令牌 · Instrument UI v2
+// AgvStudio 与所有 AgvToolbox 工具面板共用这一份事实源。
 // 颜色令牌与 docs/design/agv-studio-impact.html 的 CSS 变量一一对应。
 QtObject {
     id: theme

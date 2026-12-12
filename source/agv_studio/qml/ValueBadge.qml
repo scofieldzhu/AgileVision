@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 滑块右侧的数值框，与工具栏读数保持同一套等宽风格。
 Rectangle {

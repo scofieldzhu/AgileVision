@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 import QtQuick.Controls
 
 // 标题栏：品牌 / 主菜单 / 方案面包屑 / 运行控制 / 外观。

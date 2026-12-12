@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 右下角轻提示：设计稿的 toast，2s 后自动收起。
 Item {

@@ -14,6 +14,7 @@ function(agv_toolbox_add_gui_plugin target)
     target_link_libraries(${target} PRIVATE
         Qt6::Widgets
         agv_toolbox_interfaces
+        agv_uikit
         agile_vision.core
     )
     target_include_directories(${target} PRIVATE

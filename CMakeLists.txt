@@ -107,6 +107,10 @@ add_subdirectory(source/agile_vision/basic)
 add_subdirectory(source/agile_vision/core)
 add_subdirectory(source/agile_vision/package)
 
+# AgvUiKit：Studio 主界面与工具面板共享的 QML 设计系统（Theme + 基础控件）。
+# 需先于两个消费方加入，保证 AgvUiKit 目标在链接时已定义。
+add_subdirectory(source/agv_uikit)
+
 # 工具插件工程：每个研发工具 = 逻辑插件 + GUI 插件（见 source/agv_toolbox/README.md）。
 if(AGV_BUILD_TOOLBOX)
     add_subdirectory(source/agv_toolbox)

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AgvUiKit · 共享基础控件样式总览</title>
+<style>
+:root{
+  --font-ui:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-mono:Consolas,"Courier New",monospace;
+  --bg-body:#060C11;--bg-app:#0B141A;--bg-panel:#101C24;--bg-subtle:#15242E;--bg-input:#14232D;
+  --fg-strong:#F2FBFC;--fg-base:#D5E7EB;--fg-muted:#96B3BC;--fg-faint:#65828C;--fg-on-primary:#042024;
+  --stroke-subtle:#1C2E38;--stroke-base:#29424E;--stroke-strong:#3B5B68;
+  --brand:#2DE2E6;--brand-ink:#8DEFF1;--danger:#FF5C47;--success:#3EE6A8;--warning:#FFC25C;
+  --brand-tint:rgba(45,226,230,.14);
+}
+body.light{
+  --bg-body:#E6ECEF;--bg-app:#F2F6F7;--bg-panel:#FFFFFF;--bg-subtle:#EEF4F4;--bg-input:#FFFFFF;
+  --fg-strong:#0A1E26;--fg-base:#1D3943;--fg-muted:#56727C;--fg-faint:#8AA3AB;--fg-on-primary:#FFFFFF;
+  --stroke-subtle:#E2EAEB;--stroke-base:#CDDADC;--stroke-strong:#A9C0C5;
+  --brand:#0E7C86;--brand-ink:#0A5D66;--danger:#C9301E;--success:#127A54;--warning:#B87618;
+  --brand-tint:rgba(14,124,134,.12);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg-body);font-family:var(--font-ui);color:var(--fg-base);padding:20px 28px}
+.sheet{width:1320px;margin:0 auto}
+.header{display:flex;align-items:baseline;gap:16px;margin-bottom:18px}
+.header h1{margin:0;font-size:21px;letter-spacing:2px;color:var(--fg-strong);font-weight:700}
+.header span{font:500 11px var(--font-mono);color:var(--fg-faint);letter-spacing:.8px}
+.layout{display:grid;grid-template-columns:880px 1fr;gap:18px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:14px;overflow:hidden;box-shadow:0 12px 34px rgba(0,0,0,.22)}
+.head{height:42px;position:relative;display:flex;align-items:center;padding:0 16px;border-bottom:2px solid var(--stroke-base)}
+.head::before{content:"";position:absolute;left:10px;top:11px;bottom:11px;width:3px;border-radius:2px;background:var(--brand)}
+.head strong{font-size:12px;letter-spacing:.6px;color:var(--fg-strong);margin-left:8px}
+.head em{margin-left:auto;font:500 10px var(--font-mono);color:var(--fg-faint);font-style:normal;letter-spacing:.4px}
+.body{padding:12px 16px 14px}
+.section{font:600 10px var(--font-ui);letter-spacing:1.2px;color:var(--brand-ink);margin:0 0 9px}
+.section:not(:first-child){margin-top:14px}
+.row{display:grid;grid-template-columns:86px 1fr;align-items:center;gap:10px;min-height:34px;margin-bottom:7px}
+.row>label{font-size:11px;font-weight:600;color:var(--fg-muted)}
+.row .hint{font:500 10px var(--font-mono);color:var(--fg-faint);margin-left:8px}
+.field{height:34px;border-radius:6px;border:2px solid var(--stroke-base);background:var(--bg-input);display:flex;align-items:center;padding:0 10px;font-size:12px;color:var(--fg-strong)}
+.field.mono{font-family:var(--font-mono)}
+.field.placeholder{color:var(--fg-faint)}
+.field.focus{border-color:var(--brand)}
+.field.disabled{opacity:.45}
+.field-group{display:flex;gap:8px;align-items:center}
+.field-group .field{flex:1}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:2px solid var(--stroke-strong);background:var(--bg-panel);color:var(--fg-strong);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--fg-on-primary)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#2A0C07}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--fg-muted)}
+.btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.switch{width:34px;height:18px;border-radius:9px;background:var(--brand);border:2px solid var(--brand);position:relative;box-shadow:0 0 0 1px var(--brand),0 0 10px rgba(45,226,230,.26)}
+.switch::after{content:"";position:absolute;right:3px;top:1px;width:12px;height:12px;border-radius:6px;background:var(--fg-on-primary)}
+.switch.off{background:var(--stroke-strong);border-color:var(--stroke-base);box-shadow:none}
+.switch.off::after{right:auto;left:3px;background:var(--fg-muted)}
+.box{width:16px;height:16px;border-radius:4px;border:2px solid var(--stroke-base);background:var(--bg-input);flex:none}
+.box.on{background:var(--brand);border-color:var(--brand);display:grid;place-items:center}
+.box.on svg{width:12px;height:12px;stroke:var(--fg-on-primary);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.radio{width:16px;height:16px;border-radius:50%;border:2px solid var(--stroke-base);background:var(--bg-input);display:grid;place-items:center;flex:none}
+.radio.on{border-color:var(--brand)}
+.radio.on::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.pick{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg-base)}
+.pick-group{display:flex;gap:20px;align-items:center;padding:8px 10px;border:1px dashed var(--stroke-base);border-radius:8px;width:max-content}
+.toggle-btn{height:32px;padding:0 14px;border-radius:6px;border:2px solid var(--stroke-strong);background:var(--bg-panel);color:var(--fg-strong);font-size:12px;font-weight:600;display:grid;place-items:center}
+.toggle-btn.on{border-color:var(--brand);background:var(--brand-tint);color:var(--brand-ink)}
+.spin{height:34px;border-radius:6px;border:2px solid var(--stroke-base);background:var(--bg-input);display:flex;align-items:center;position:relative}
+.spin .val{flex:1;text-align:right;padding-right:8px;font:500 12px var(--font-mono);color:var(--fg-strong)}
+.spin .arrows{width:22px;align-self:stretch;border-left:1px solid var(--stroke-base);display:flex;flex-direction:column}
+.spin .arrows i{flex:1;display:grid;place-items:center;font:700 10px var(--font-mono);color:var(--fg-muted)}
+.spin .arrows i:first-child{border-bottom:1px solid var(--stroke-base)}
+.seg{height:30px;border:2px solid var(--stroke-base);border-radius:6px;background:var(--bg-subtle);display:flex;overflow:hidden;margin-left:6px}
+.seg span{width:46px;display:grid;place-items:center;font:700 10px var(--font-mono);letter-spacing:.6px;color:var(--fg-muted);border-right:2px solid var(--stroke-base)}
+.seg span:last-child{border-right:none}
+.seg span.on{background:var(--brand);color:var(--fg-on-primary)}
+.slider{height:4px;border-radius:2px;background:var(--stroke-base);position:relative;flex:1}
+.slider::before{content:"";position:absolute;left:0;top:0;bottom:0;width:24%;border-radius:2px;background:var(--brand)}
+.slider::after{content:"";position:absolute;left:24%;top:50%;width:14px;height:14px;border-radius:7px;background:var(--brand);transform:translate(-50%,-50%);border:2px solid var(--bg-panel)}
+.slider-val{width:48px;text-align:right;font:500 12px var(--font-mono);color:var(--fg-strong)}
+.scroll-demo{height:72px;border:2px solid var(--stroke-base);border-radius:6px;background:var(--bg-input);display:flex;overflow:hidden}
+.scroll-list{flex:1;padding:6px 10px;display:flex;flex-direction:column;gap:6px;font-size:11px;color:var(--fg-muted)}
+.scroll-list div{border-bottom:1px solid var(--stroke-subtle);padding-bottom:5px}
+.scroll-bar{width:6px;background:var(--bg-subtle);display:flex;justify-content:center;padding-top:6px}
+.scroll-bar i{width:4px;height:44px;border-radius:2px;background:var(--stroke-strong)}
+.lab{font-size:11px;color:var(--fg-muted)}
+.lab.strong{font-size:12px;font-weight:700;color:var(--fg-strong)}
+.lab.hint{font:500 10px var(--font-mono);color:var(--fg-faint)}
+.divider{height:2px;background:var(--stroke-subtle);margin:12px 0}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:14px;padding:18px}
+.card h2{margin:0 0 4px;font-size:12px;letter-spacing:1px;color:var(--fg-strong)}
+.card .sub{font:500 10px var(--font-mono);color:var(--fg-faint);margin-bottom:14px}
+.swatches{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.sw{height:36px;border-radius:6px;border:1px solid var(--stroke-base);display:flex;align-items:center;gap:8px;padding:0 8px;font:500 10px var(--font-mono);color:var(--fg-base)}
+.sw i{width:18px;height:18px;border-radius:4px;flex:none;border:1px solid rgba(128,128,128,.35)}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.metric{border:1px solid var(--stroke-base);border-radius:6px;padding:8px 10px;background:var(--bg-subtle)}
+.metric b{display:block;font:700 13px var(--font-mono);color:var(--brand-ink)}
+.metric span{font-size:10px;color:var(--fg-faint)}
+.inventory{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;font-size:11px;color:var(--fg-base)}
+.inventory div{display:flex;align-items:center;gap:6px}
+.inventory b{color:var(--success);font-weight:700}
+.note{font-size:11px;line-height:1.8;color:var(--fg-muted);border-top:2px solid var(--stroke-subtle);padding-top:12px;margin-top:14px}
+.note b{color:var(--fg-strong)}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header">
+    <h1>AgvUiKit · 共享基础控件总览</h1>
+    <span>INSTRUMENT UI v2 · 与 AGV STUDIO 同源令牌 · 19 COMPONENTS</span>
+  </div>
+
+  <div class="layout">
+    <div class="stack">
+      <!-- 表单输入 -->
+      <section class="panel">
+        <div class="head"><strong>表单输入</strong><em>FORM FIELDS</em></div>
+        <div class="body">
+          <p class="section">AGVTEXTFIELD · 输入框</p>
+          <div class="row"><label>常规</label><div class="field placeholder">Select image folder</div></div>
+          <div class="row"><label>聚焦 / 等宽</label><div class="field mono focus">*.png;*.jpg</div></div>
+          <div class="row"><label>禁用</label><div class="field disabled">只读内容</div></div>
+
+          <p class="section">AGVCOMBOBOX / AGVSPINBOX · 选择与步进</p>
+          <div class="row"><label>下拉框</label><div class="field">连续采集 <span style="margin-left:auto;color:var(--fg-muted)">⌄</span></div></div>
+          <div class="row"><label>数字步进</label><div class="spin"><div class="val">120 ms</div><div class="arrows"><i>▲</i><i>▼</i></div></div></div>
+
+          <p class="section">AGVLABEL · 文本层级</p>
+          <div class="row" style="min-height:24px"><label>字段标签</label><div class="lab">阈值设置</div></div>
+          <div class="row" style="min-height:24px;margin-bottom:0"><label>分区眉标</label><div class="lab hint">IMAGE SOURCE · 10px MONO / 辅助说明</div></div>
+        </div>
+      </section>
+
+      <!-- 选择控件 -->
+      <section class="panel">
+        <div class="head"><strong>选择控件</strong><em>SELECTION</em></div>
+        <div class="body">
+          <p class="section">AGVCHECKBOX · 复选框</p>
+          <div class="row"><label>复选状态</label><div class="field-group">
+            <div class="pick"><span class="box on"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg></span>已启用</div>
+            <div class="pick"><span class="box"></span>未启用</div>
+          </div></div>
+
+          <p class="section">AGVRADIOBUTTON + AGVBUTTONGROUP · 单选互斥</p>
+          <div class="row"><label>运行模式</label><div class="pick-group">
+            <div class="pick"><span class="radio on"></span>连续运行</div>
+            <div class="pick"><span class="radio"></span>触发运行</div>
+            <div class="pick"><span class="radio"></span>单次运行</div>
+          </div></div>
+
+          <p class="section">AGVSWITCH / AGVTOGGLEBUTTON · 开关与切换</p>
+          <div class="row"><label>开关</label><div class="field-group">
+            <div class="switch"></div><span class="lab">开启</span>
+            <div class="switch off" style="margin-left:18px"></div><span class="lab">关闭</span>
+          </div></div>
+          <div class="row" style="margin-bottom:0"><label>切换按钮</label><div class="field-group">
+            <div class="toggle-btn on">2D 视图</div>
+            <div class="toggle-btn">3D 视图</div>
+            <div class="toggle-btn on">锁定参数</div>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- 操作与浏览 -->
+      <section class="panel">
+        <div class="head"><strong>操作与浏览</strong><em>ACTIONS &amp; VIEW</em></div>
+        <div class="body">
+          <p class="section">AGVBUTTON · 按钮四种形态</p>
+          <div class="row"><label>按钮</label><div class="field-group">
+            <div class="btn">重置</div>
+            <div class="btn primary">应用</div>
+            <div class="btn danger">停止</div>
+            <div class="btn ghost">辅助操作</div>
+            <div class="seg"><span class="on">2D</span><span>3D</span></div>
+          </div></div>
+
+          <p class="section">AGVSLIDER · 仪器滑块</p>
+          <div class="row"><label>延迟时间</label><div class="field-group"><div class="slider"></div><div class="slider-val">120 ms</div></div></div>
+
+          <p class="section">AGVSCROLLBAR · 细滚动条</p>
+          <div class="row" style="margin-bottom:0"><label>列表浏览</label><div class="scroll-demo">
+            <div class="scroll-list"><div>CAM 01 · 帧 1284 · OK</div><div>CAM 02 · 帧 1285 · OK</div><div>CAM 01 · 帧 1286 · NG</div></div>
+            <div class="scroll-bar"><i></i></div>
+          </div></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="side">
+      <div class="card">
+        <h2>设计令牌 · TOKENS</h2>
+        <div class="sub">Theme.qml / pragma Singleton</div>
+        <div class="swatches">
+          <div class="sw"><i style="background:#2DE2E6"></i>#2DE2E6 品牌</div>
+          <div class="sw"><i style="background:#FF5C47"></i>#FF5C47 危险</div>
+          <div class="sw"><i style="background:#3EE6A8"></i>#3EE6A8 成功</div>
+          <div class="sw"><i style="background:#FFC25C"></i>#FFC25C 警告</div>
+          <div class="sw"><i style="background:#101C24"></i>#101C24 面板</div>
+          <div class="sw"><i style="background:#29424E"></i>#29424E 描边</div>
+        </div>
+        <div class="divider"></div>
+        <div class="metrics">
+          <div class="metric"><b>14px</b><span>面板四角圆角</span></div>
+          <div class="metric"><b>34px</b><span>输入行高</span></div>
+          <div class="metric"><b>32px</b><span>按钮高度</span></div>
+          <div class="metric"><b>2px</b><span>统一描边宽度</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>控件清单 · INVENTORY</h2>
+        <div class="sub">source/agv_toolbox/qml/</div>
+        <div class="inventory">
+          <div><b>✓</b>AgvButton</div><div><b>✓</b>AgvCheckBox</div>
+          <div><b>✓</b>AgvRadioButton</div><div><b>✓</b>AgvButtonGroup</div>
+          <div><b>✓</b>AgvComboBox</div><div><b>✓</b>AgvSpinBox</div>
+          <div><b>✓</b>AgvTextField</div><div><b>✓</b>AgvLabel</div>
+          <div><b>✓</b>AgvSwitch</div><div><b>✓</b>AgvToggleButton</div>
+          <div><b>✓</b>AgvSlider</div><div><b>✓</b>AgvSegmented</div>
+          <div><b>✓</b>AgvScrollBar</div><div><b>✓</b>AgvPanel</div>
+          <div><b>✓</b>AgvFormRow</div><div><b>✓</b>AgvIcon</div>
+          <div><b>✓</b>AgvDivider</div><div><b>✓</b>Theme</div>
+        </div>
+        <div class="note">
+          <b>共享方式</b><br>
+          Studio 与所有工具面板 <b>import AgvUiKit 1.0</b> 即可获得同一套令牌、布局与交互反馈；
+          明暗主题由 <b>Theme.dark</b> 一处切换，全量控件同步换肤。
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>

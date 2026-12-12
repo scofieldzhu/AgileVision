@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 画布工具栏 / 图像工具栏上的文字按钮，28px 高，可选中，可带图标。
 Item {

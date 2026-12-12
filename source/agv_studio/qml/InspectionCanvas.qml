@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 取景器渲染：2D 灰度连接器视图 / 3D 高度图。
 // 全部用 Canvas 绘制，随舞台尺寸缩放；检测框、十字线、读数都由属性驱动。

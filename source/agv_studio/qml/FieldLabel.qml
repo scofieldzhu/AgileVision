@@ -1,10 +1,6 @@
 import QtQuick
+import AgvUiKit 1.0 as UiKit
 
-// 流程/方案属性区的小号字段标签（设计稿 .flow-props label）。
-Text {
-    color: Theme.fgMuted
-    font.family: Theme.fontUi
-    font.pixelSize: Theme.fsXs
-    font.weight: Font.DemiBold
-    elide: Text.ElideRight
+// 兼容层：Studio 既有类型名映射到 AgvUiKit 共享控件，实现来自公共模块。
+UiKit.AgvLabel {
 }

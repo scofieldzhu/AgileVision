@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 import QtQuick.Controls
 
 // 工具/流程/方案属性：按当前选择在三种表单间切换。

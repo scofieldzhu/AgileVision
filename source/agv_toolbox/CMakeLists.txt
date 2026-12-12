@@ -14,7 +14,7 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/agv_toolbox_gui_plugin.cmake")
 add_library(agv_toolbox_interfaces INTERFACE)
 target_include_directories(agv_toolbox_interfaces INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/interfaces")
 
-find_package(Qt6 6.8 QUIET COMPONENTS Widgets Quick)
+find_package(Qt6 6.8 QUIET COMPONENTS Widgets Quick QuickControls2 QuickLayouts)
 
 # 逻辑插件（Qt-free，无条件构建）
 add_subdirectory(tools/string_process/logic)
@@ -27,7 +27,9 @@ add_subdirectory(tools/branch_process/logic)
 add_subdirectory(tools/async_process/logic)
 
 if(Qt6_FOUND)
+    qt_standard_project_setup()
     target_link_libraries(agv_toolbox_interfaces INTERFACE Qt6::Core)
+    # 共享控件来自 source/agv_uikit（AgvUiKit）；GUI 面板统一 import AgvUiKit 1.0。
     # 图像源逻辑插件依赖 Qt6::Gui（QImage 解码）
     add_subdirectory(tools/image_source/logic)
 endif()

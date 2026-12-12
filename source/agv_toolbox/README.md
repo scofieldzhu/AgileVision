@@ -44,6 +44,43 @@ source/agv_toolbox/
   统一输出到 `bin/<Config>`。
 - 每个子工程的 `CMakeLists.txt` 只写一行（调用通用模板），新增工具时照抄目录即可。
 
+## 共享 QML 控件样式（AgvUiKit 模块）
+
+工具面板统一以 QML 作为界面平台。共享样式由 `source/agv_uikit/` 提供（URI `AgvUiKit`），
+与 AGV Studio 主界面**共用同一份 Theme 单例与基础控件**，是设计系统的单一事实源。
+通用模板 `cmake/agv_toolbox_gui_plugin.cmake` 已链接该模块，新增工具无需重复配置。
+
+面板接入方式：
+
+```qml
+import AgvUiKit 1.0
+
+AgvPanel {
+    title: qsTr("My Tool")
+    AgvFormRow {
+        label: qsTr("Threshold")
+        AgvTextField { anchors.fill: parent; placeholder: "0.80" }
+    }
+}
+```
+
+| 控件 | 用途 |
+| --- | --- |
+| `Theme`（单例） | 颜色/字号/间距/圆角令牌，`Theme.dark` 可整体切换明暗 |
+| `AgvPanel` | 四角圆角面板外壳，42px 纯色标题栏 + 信号条，默认属性 `body` 放置内容 |
+| `AgvFormRow` | 左标签右控件的表单行，默认属性 `field` 放置输入控件 |
+| `AgvButton` / `AgvSegmented` | 按钮（default/primary/danger/running/ghost）与分段切换 |
+| `AgvTextField` / `AgvComboBox` | 输入框与下拉框，统一 2px 描边与焦点反馈 |
+| `AgvCheckBox` / `AgvRadioButton` / `AgvButtonGroup` | 复选、单选与互斥按钮组 |
+| `AgvSwitch` / `AgvToggleButton` | 开关与保持激活态的切换按钮 |
+| `AgvSlider` / `AgvSpinBox` | 仪器滑块与数字步进输入 |
+| `AgvLabel` / `AgvIcon` / `AgvDivider` / `AgvScrollBar` | 文本、矢量图标、分隔线、细滚动条 |
+
+`source/agv_uikit/qml/AgvControlsPreview.qml` 是控件总览，可直接用 Qt 的 `qml` 工具加载预览。
+`tools/image_source/gui/ImageSourceToolPanel.qml` 是接入范例：面板只用共享控件，
+硬编码 palette 与布局尺寸已全部移除。Studio 侧通过薄包装保留 `AppButton`、`StyledField` 等
+既有类型名，实现同样来自 AgvUiKit，因此业务组件无需改动。
+
 ## 当前状态
 
 - 8 个工具的 logic/gui 子工程骨架已就位（StringProcessTool / WaitProcessTool / SyncProcedureTool /
@@ -72,3 +109,5 @@ source/agv_toolbox/
 `tools/image_source/` 是首个完整示例：逻辑插件用 Qt6::Gui 的 QImage 解码本地图像文件夹，
 输出 4 个引脚（`Image` 图像数据、`TotalCount` 总个数、`CurrentFileName` 当前文件名、`CurrentIndex` 当前序号）；
 属性 `Folder` / `Format` 配置目录与格式；GUI 插件面板可直接选择目录。
+其 QML 面板 `ImageSourceToolPanel.qml` 以 `AgvPanel + AgvFormRow + AgvTextField + AgvButton`
+组合实现，是后续工具面板接入共享样式的参考模板。

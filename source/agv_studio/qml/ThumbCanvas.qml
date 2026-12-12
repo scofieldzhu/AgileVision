@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 模板缩略图：一帧极简的连接器取景，用于参数面板。
 Canvas {

@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 import QtQuick.Controls
 
 // 流程属性：名称/版本/运行模式/描述 + 重试与超时 + 统计（设计稿 .flow-props）。

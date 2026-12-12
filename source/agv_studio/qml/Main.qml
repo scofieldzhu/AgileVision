@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Dialogs

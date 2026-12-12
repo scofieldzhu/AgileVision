@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 import QtQuick.Controls
 
 // 方案属性：名称/版本/描述 + Modbus TCP + 节拍 + 统计（设计稿 .flow-props）。

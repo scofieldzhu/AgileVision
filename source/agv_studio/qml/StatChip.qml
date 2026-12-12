@@ -1,4 +1,5 @@
 import QtQuick
+import AgvUiKit 1.0
 
 // 流程/方案属性里的统计卡片：标签 + 等宽数值。
 Rectangle {
