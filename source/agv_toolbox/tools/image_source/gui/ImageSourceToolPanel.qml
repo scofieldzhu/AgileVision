@@ -9,7 +9,6 @@ AgvPanel {
     required property var toolController
 
     title: qsTr("Image Source")
-    sideText: "TOOL PANEL"
 
     Component.onCompleted: {
         if(root.toolController){

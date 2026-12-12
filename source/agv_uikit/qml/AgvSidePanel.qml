@@ -162,4 +162,35 @@ Rectangle {
         visible: !root.collapsed
         clip: true
     }
+
+    // 无宿主标题栏（QML 面板自带标题）时，提供悬浮折叠按钮。
+    Rectangle {
+        id: floatCollapseButton
+        anchors.right: parent.right
+        anchors.rightMargin: 8
+        anchors.top: parent.top
+        anchors.topMargin: 8
+        width: 26
+        height: 26
+        radius: Theme.rSm
+        z: 2
+        visible: !root.collapsed && !root.showHeader
+        color: floatCollapseMouse.containsMouse ? Theme.bgSelected : Theme.bgPanel
+        border.width: 1
+        border.color: floatCollapseMouse.containsMouse ? Theme.brand : Theme.strokeBase
+        AgvIcon {
+            anchors.centerIn: parent
+            width: 10
+            height: 10
+            name: root.expandedChevron
+            color: floatCollapseMouse.containsMouse ? Theme.brand : Theme.fgMuted
+        }
+        MouseArea {
+            id: floatCollapseMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.collapseClicked()
+        }
+    }
 }
