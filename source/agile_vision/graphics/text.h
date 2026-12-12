@@ -30,8 +30,9 @@
 #define __agile_vision_graphics_text_h__
 
 #include <cstddef>
+#include <string>
+#include <utility>
 #include "agile_vision/basic/basic_typedef.h"
-#include "agile_vision/basic/string_proxy.h"
 #include "agile_vision/basic/portable_stream.h"
 #include "agile_vision/graphics/graphics_typedef.h"
 #include "agile_vision/graphics/color.h"
@@ -49,9 +50,8 @@ namespace agv {
         void writeTo(detail::ByteWriter& writer)const
         {
             const auto start = writer.beginFrame(detail::kTextMagic);
-            StringProxy sp;
-            sp = content;
-            detail::AppendBytes(writer.buffer(), sp.serializeToBytes());
+            // 直接写字符串帧，避免为 content 构造一次性包装对象。
+            detail::WriteString(writer.buffer(), content);
             position.writeTo(writer);
             color.writeTo(writer);
             detail::WriteScalar(writer.buffer(), font_size);
@@ -76,8 +76,8 @@ namespace agv {
             ConsBytePtr cur = payload;
             size_t left = payload_size;
 
-            StringProxy sp;
-            auto used = sp.loadBytes(cur, left);
+            std::string content_text;
+            auto used = detail::ReadString(cur, left, content_text);
             if(used == 0 || used > left){
                 return 0;
             }
@@ -105,7 +105,7 @@ namespace agv {
                 return 0;
             }
 
-            content = sp.stdStr();
+            content = std::move(content_text);
             position = pos;
             color = col;
             font_size = fs;

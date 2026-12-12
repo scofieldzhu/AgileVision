@@ -25,7 +25,7 @@
 
 | 类型 | 魔数 | 载荷编码 |
 | --- | --- | --- |
-| `StringProxy` | `STRP` | `[uint32 字节数][UTF-8 字节]` |
+| 字符串（`WriteString`/`ReadString`） | `STRP` | `[uint32 字节数][UTF-8 字节]` |
 | `ArrayX<T,N>` | `ARRX` | N 个标量，按 `sizeof(T)` 小端写出 |
 | `ElementProxy<T>` | `ELMP` | 单个标量小端（T 为算术类型且 ≥4 字节） |
 | `VecProxy<E>` | `VECP` | `[uint32 元素数][元素字节流依次拼接]`；算术元素用小端标量，复杂元素逐个 `serializeToBytes` |

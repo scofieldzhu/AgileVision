@@ -30,7 +30,6 @@
 #define __agile_vision_graphics_element_proxy_hpp__
 
 #include <type_traits>
-#include "agile_vision/basic/string_proxy.h"
 #include "agile_vision/basic/portable_stream.h"
 
 namespace agv {

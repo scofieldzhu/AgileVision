@@ -29,9 +29,10 @@
 #include "global_variable.h"
 #include "agile_vision/graphics/element_proxy.hpp"
 #include "agile_vision/graphics/proxy_combine.hpp"
-#include "agile_vision/basic/string_proxy.h"
 #include "agile_vision/basic/portable_stream.h"
 #include <cstring>
+#include <string>
+#include <utility>
 using namespace agv;
 
 namespace agv::core {
@@ -65,9 +66,7 @@ namespace agv::core {
         }else if(data_type_ == DT_STRING){
             const auto* val = std::any_cast<std::string>(&value_);
             const std::string str_value = val == nullptr ? std::string() : *val;
-            StringProxy proxy;
-            proxy = str_value;
-            agv::detail::AppendBytes(payload, proxy.serializeToBytes());
+            agv::detail::WriteString(payload, str_value);
         }
         ByteBuffer framed;
         agv::detail::WriteFramedBytes(framed, agv::detail::kGlobalVariableMagic, payload);
@@ -107,14 +106,14 @@ namespace agv::core {
             }
             value_ = std::make_any<float>(float_value);
         }else{
-            StringProxy proxy;
-            const auto str_used = proxy.loadBytes(cur, left);
+            std::string str_value;
+            const auto str_used = agv::detail::ReadString(cur, left, str_value);
             if(str_used == 0 || str_used > left){
                 return 0;
             }
             cur += str_used;
             left -= str_used;
-            value_ = std::make_any<std::string>(proxy.stdStr());
+            value_ = std::make_any<std::string>(std::move(str_value));
         }
         if(left != 0){
             return 0;

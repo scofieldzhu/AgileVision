@@ -31,6 +31,8 @@
 
 #include <bit>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include "agile_vision/basic/basic_typedef.h"
 
@@ -41,7 +43,7 @@ namespace agv::detail {
     constexpr size_t kPortableHeaderSize = 12;
 
     // 帧魔数按 ASCII 小端排列，便于直接查看字节流前缀。
-    constexpr uint32_t kStringProxyMagic = 0x50525453;     // "STRP"
+    constexpr uint32_t kStringMagic = 0x50525453;          // "STRP"
     constexpr uint32_t kArrayXMagic = 0x58525241;          // "ARRX"
     constexpr uint32_t kElementProxyMagic = 0x504D4C45;    // "ELMP"
     constexpr uint32_t kVecProxyMagic = 0x50434556;        // "VECP"
@@ -233,12 +235,14 @@ namespace agv::detail {
     }
 
     // 接受任意对象指针，便于追加 char/std::byte 等来源的原始数据而不丢失字节值。
+    // 一次性扩容后整段拷贝，避免逐字节 push_back 反复重分配。
     inline void AppendBytes(ByteBuffer& out, const void* data, size_t size)
     {
-        const auto* bytes = static_cast<const unsigned char*>(data);
-        for(size_t i = 0; i < size; ++i){
-            out.push_back(static_cast<Byte>(bytes[i]));
+        if(size == 0){
+            return;
         }
+        const auto* bytes = static_cast<const Byte*>(data);
+        out.insert(out.end(), bytes, bytes + size);
     }
 
     // 统一帧头：[magic:u32][version:u32][payload_size:u32]，字段均为小端。
@@ -302,6 +306,35 @@ namespace agv::detail {
     private:
         ByteBuffer& out_;
     };
+
+    // 字符串帧（STRP）的统一读写：Text / VecProxy / DictProxy / GlobalVariable 共用这一份实现。
+    // 嵌套容器（VecProxy/DictProxy/Text）直接调用这两个函数，不必为每个元素构造临时代理对象。
+    inline void WriteString(ByteBuffer& out, std::string_view text)
+    {
+        ByteWriter writer(out);
+        const auto start = writer.beginFrame(kStringMagic);
+        WriteU32(out, static_cast<uint32_t>(text.size()));
+        AppendBytes(out, text.data(), text.size());
+        writer.endFrame(start);
+    }
+
+    // 返回消费的字节数，失败返回 0 且不修改 text；帧内多一字节或少一字节都判为损坏。
+    inline size_t ReadString(ConsBytePtr buffer, size_t size, std::string& text)
+    {
+        ConsBytePtr payload = nullptr;
+        size_t payload_size = 0;
+        if(!ReadFramedBytes(buffer, size, kStringMagic, payload, payload_size)){
+            return 0;
+        }
+        ConsBytePtr cur = payload;
+        size_t left = payload_size;
+        uint32_t text_size = 0;
+        if(!ReadU32(cur, left, text_size) || text_size != left){
+            return 0;
+        }
+        text.assign(reinterpret_cast<const char*>(cur), static_cast<size_t>(text_size));
+        return kPortableHeaderSize + payload_size;
+    }
 
 }
 

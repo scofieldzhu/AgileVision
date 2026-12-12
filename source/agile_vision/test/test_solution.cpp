@@ -30,15 +30,13 @@
 #include "agile_vision/core/procedure.h"
 #include "agile_vision/core/solution.h"
 #include "agile_vision/core/tool.h"
-#include "agile_vision/basic/string_proxy.h"
+#include "agile_vision/basic/str_util.h"
 #include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/core/tool_factory.h"
 #include "agile_vision/basic/log_service.h"
 using namespace agv;
 using namespace agv::core;
 using namespace std::filesystem;
-
-using UIDGen = StringProxy;
 
 namespace {
     ToolFactory stToolFactory;
@@ -67,8 +65,7 @@ void InitProcess(ProcessPtr p)
     _AUTO_FUNC_TRACK_
     path img_path = stExecDir;
     img_path /= "ImageCalib.bmp";
-    UIDGen iid_gen;
-    ToolUPtr local_image = stToolFactory.createTool(stLocalImage2dClsId, iid_gen.NewUID().stdStr());
+    ToolUPtr local_image = stToolFactory.createTool(stLocalImage2dClsId, NewUid());
     // 属性由工具自身声明；外部插件尚未迁移到属性 API 时这里返回 false，只记录不阻断演示。
     const bool path_ok = local_image->setPropertyString(kImagePath, img_path.string());
     const bool dir_ok = local_image->setPropertyInt(kDirType, 0);
@@ -81,8 +78,7 @@ void InitProcess(ProcessPtr p)
 void InitProcedure(Solution* sln)
 {
     _AUTO_FUNC_TRACK_
-    UIDGen iid_gen;
-    ProcedurePtr pc = sln->createProcedure(iid_gen.NewUID().stdStr());
+    ProcedurePtr pc = sln->createProcedure(NewUid());
     InitProcess(pc->mutableRoot());
 }
 

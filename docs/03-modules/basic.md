@@ -12,7 +12,7 @@
 | `export_macro.h` | `AGV_WIN_DLL_*`、`AGV_EXTERN_C_*` | 基础导出/C 接口宏 |
 | `basic_export.h` | `AGV_BASIC_API` | 基础模块 API 宏（含内嵌基础工具） |
 | `log_service.h` | `AGV_LOG_*`、`GetLogger()`/`SetLogger()` | 全项目统一日志门面 |
-| `string_proxy.h/.cpp` | `StringProxy` | UTF-8 字符串、序列化、UID、数值转换、编码转换 |
+| `str_util.h/.cpp` | `ToString` / `ToInt32` / `ToWide` / `NewUid` 等 | 数值解析、编码转换、ASCII 大小写、UID 生成 |
 | `time_util.h/.cpp` | `TimeTracker`、`Timestamp` | 毫秒级计时器、线程安全原子计数器 |
 | `dbg_tracker.h/.cpp` | `DbgTracker`、`_AUTO_FUNC_TRACK_` | RAII 函数进入/离开跟踪 |
 | `thread_pool.h/.cpp` | `ThreadPool` | 固定 worker 数任务队列 |
@@ -42,16 +42,28 @@
 
 `log_service.h` 提供 `AGV_LOG_TRACE/DEBUG/INFO/WARN/ERROR/CRITICAL` 六个宏，统一经 `agv::GetLogger()` 记录；`details::SetLogger()` 可注入自定义 logger，未注入时使用 spdlog 默认 logger。规范 §12 要求：业务代码禁止直接调用 `spdlog::xxx`，日志消息用英文。
 
-## StringProxy
+## 字符串编解码
 
-`class AGV_BASIC_API StringProxy final`，内部持 `std::string stdstr_`（UTF-8）。四组能力：
+`agv` 里没有专门的字符串类型：业务与领域模型直接用 `String`（= `std::string`，UTF-8 契约）。字节流侧只需要一对自由函数，位于 `basic/portable_stream.h`：
 
-| 组 | 接口 |
+| 接口 | 语义 |
 | --- | --- |
-| 序列化 | `serializeToBytes()` → `[uint32 长度][UTF-8 字节]`；`loadBytes()` 反向解析 |
-| UID | 静态 `NewUID()`：Windows 用 `CoCreateGuid`，Linux 用 `uuid_generate_random` |
-| 数值转换 | `FromInt/FromUInt/FromLargeInt/FromLargeUInt/FromDouble` 与 `toXxx()` |
-| 编码转换 | `toLower/toUpper`；`decodeToWString/encodeFromWString`；`decodeToLocale/encodeFromLocale`（Windows 在 UTF-8/ACP 间转换，其他平台记 AGV_LOG_ERROR 返回空） |
+| `detail::WriteString(ByteBuffer&, std::string_view)` | 写 `STRP` 帧：12 字节帧头 + `[uint32 字节数][UTF-8 字节]`，单趟写入 |
+| `detail::ReadString(ConsBytePtr, size_t, std::string&)` | 反向解析，返回消费字节数；失败返回 0 且**不修改目标字符串**（先校验后提交） |
+
+`Text`、`VecProxy<std::string>`、`DictProxy`、`GlobalVariable` 都直接调用这两个函数，不再为每个字符串构造一次性包装对象；帧格式与魔数 `STRP` 保持不变。
+
+## str_util（字符串工具）
+
+自由函数，`namespace agv`，随 `agile_vision.basic` 导出：
+
+| 组 | 接口 | 语义 |
+| --- | --- | --- |
+| 数值 | `ToString(T)`、`ToInt32/ToUInt32/ToInt64/ToUInt64/ToDouble` | `to_chars`/`from_chars` 实现，**不受全局 locale 影响**；解析必须整串消费，失败返回 `std::nullopt`；浮点用最短可逆表示 |
+| 编码 | `ToWide`、`ToUtf8` | UTF-8 ↔ `wchar_t`（Windows 为 UTF-16、Linux 为 UCS-4），支持非 BMP 码点；非法序列返回空并记日志，**不抛异常** |
+| 本地代码页 | `AcpToUtf8`、`Utf8ToAcp` | 本地代码页是 Windows 概念，其他平台返回空并记日志 |
+| 大小写 | `ToLowerAscii`、`ToUpperAscii` | 只转换 ASCII 字母，UTF-8 多字节序列原样保留，不使用 locale |
+| UID | `NewUid()` | RFC 4122 v4，小写 `8-4-4-4-12`，各平台格式一致 |
 
 ## 并发与 ID
 

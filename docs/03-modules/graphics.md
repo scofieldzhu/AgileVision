@@ -52,7 +52,7 @@
 ### VecProxy<E, Ref>
 
 - 算术元素：`[uint32 数量][连续原始字节]`。
-- `std::string` 元素：逐个 `StringProxy` 编码。
+- `std::string` 元素：逐个 `detail::WriteString` 编码（`STRP` 帧，不构造临时对象）；读取用 `detail::ReadString`。
 - 可序列化对象：逐个 `serializeToBytes` 拼接；加载用 `DefaultCreator<E>::Create()` 创建后 `loadBytes` 回填。
 - 提供成对的 `mutableData()/data()`。
 

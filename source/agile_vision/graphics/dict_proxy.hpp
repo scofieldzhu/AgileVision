@@ -30,7 +30,6 @@
 #define __agile_vision_graphics_dict_proxy_hpp__
 
 #include <map>
-#include "agile_vision/basic/string_proxy.h"
 #include "agile_vision/basic/portable_stream.h"
 #include "agile_vision/graphics/vec_proxy.hpp"
 

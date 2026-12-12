@@ -31,7 +31,6 @@
 #include <iterator>
 #include <algorithm>
 #include <type_traits>
-#include "agile_vision/basic/string_proxy.h"
 #include "agile_vision/basic/portable_stream.h"
 #include "agile_vision/graphics/is_serializable.hpp"
 #include "agile_vision/graphics/default_creator.hpp"
@@ -39,7 +38,7 @@
 namespace agv {
 
     template <class E>
-    concept VecProxySerializableMember = VecMemberSerializable<E, BytePtr, ConsBytePtr> && !std::same_as<E, StringProxy>;
+    concept VecProxySerializableMember = VecMemberSerializable<E, BytePtr, ConsBytePtr>;
 
     // std::byte 与算术类型一样按单字节标量编码。
     template <class E>
@@ -76,7 +75,7 @@ namespace agv {
             }else{
                 for(const auto& v : list){
                     if constexpr(std::is_same_v<element_type, std::string>){
-                        detail::AppendBytes(out, StringProxy(v).serializeToBytes());
+                        detail::WriteString(out, v);
                     }else{
                         detail::AppendBytes(out, v.serializeToBytes());
                     }
@@ -132,9 +131,7 @@ namespace agv {
                     E e = default_creator::Create();
                     size_t finish_size = 0;
                     if constexpr(std::is_same_v<element_type, std::string>){
-                        StringProxy strp;
-                        finish_size = strp.loadBytes(cur, left);
-                        e = strp.stdStr();
+                        finish_size = detail::ReadString(cur, left, e);
                     }else{
                         finish_size = e.loadBytes(cur, left);
                     }

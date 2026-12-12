@@ -25,6 +25,7 @@
  */
 
 #include "agile_vision/basic/portable_stream.h"
+#include "agile_vision/basic/str_util.h"
 #include "agile_vision/core/data_buffer.h"
 #include "agile_vision/core/data_spec.h"
 #include "agile_vision/core/engine.h"
@@ -59,6 +60,7 @@
 #include <future>
 #include <mutex>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace {
@@ -1524,29 +1526,111 @@ namespace {
 
     void TestPortableFrameRejectsCorruption()
     {
-        agv::StringProxy src("agile-vision");
-        auto bytes = src.serializeToBytes();
+        agv::ByteBuffer bytes;
+        agv::detail::WriteString(bytes, "agile-vision");
 
         auto bad_magic = bytes;
         bad_magic[0] = agv::Byte{0};
-        agv::StringProxy dst_magic;
-        Check(dst_magic.loadBytes(bad_magic.data(), bad_magic.size()) == 0, "StringProxy rejects bad magic");
+        std::string decoded;
+        Check(agv::detail::ReadString(bad_magic.data(), bad_magic.size(), decoded) == 0, "String frame rejects bad magic");
 
         auto bad_version = bytes;
         bad_version[4] = agv::Byte{9};
-        agv::StringProxy dst_version;
-        Check(dst_version.loadBytes(bad_version.data(), bad_version.size()) == 0, "StringProxy rejects bad version");
+        Check(agv::detail::ReadString(bad_version.data(), bad_version.size(), decoded) == 0, "String frame rejects bad version");
 
         auto with_tail = bytes;
         with_tail.push_back(agv::Byte{0});
-        agv::StringProxy dst_tail;
-        const auto used = dst_tail.loadBytes(with_tail.data(), with_tail.size());
-        Check(used == bytes.size() && dst_tail.stdStr() == "agile-vision", "StringProxy consumes exactly one frame");
+        decoded.clear();
+        const auto used = agv::detail::ReadString(with_tail.data(), with_tail.size(), decoded);
+        Check(used == bytes.size() && decoded == "agile-vision", "String frame consumes exactly one frame");
 
         auto truncated = bytes;
         truncated.resize(agv::detail::kPortableHeaderSize - 1);
-        agv::StringProxy dst_truncated;
-        Check(dst_truncated.loadBytes(truncated.data(), truncated.size()) == 0, "StringProxy rejects truncated header");
+        Check(agv::detail::ReadString(truncated.data(), truncated.size(), decoded) == 0, "String frame rejects truncated header");
+    }
+
+    void TestStringFrameCommitsAtEnd()
+    {
+        agv::ByteBuffer empty_frame;
+        agv::detail::WriteString(empty_frame, "");
+        std::string restored = "placeholder";
+        const auto empty_used = agv::detail::ReadString(empty_frame.data(), empty_frame.size(), restored);
+        Check(empty_used == empty_frame.size() && restored.empty(), "Empty string round-trips through one frame");
+
+        agv::ByteBuffer malformed;
+        agv::detail::WriteU32(malformed, agv::detail::kStringMagic);
+        agv::detail::WriteU32(malformed, agv::detail::kPortableStreamVersion);
+        agv::detail::WriteU32(malformed, 6);
+        agv::detail::WriteU32(malformed, 1);
+        malformed.push_back(agv::Byte{'x'});
+        malformed.push_back(agv::Byte{'y'});
+        std::string kept = "keep";
+        const auto malformed_used = agv::detail::ReadString(malformed.data(), malformed.size(), kept);
+        Check(malformed_used == 0, "String frame rejects a payload with trailing bytes");
+        Check(kept == "keep", "Failed ReadString leaves the target string unchanged");
+    }
+
+    void TestStrUtilNumericConversions()
+    {
+        Check(agv::ToString(int32_t(-7)) == "-7", "ToString writes signed integers");
+        Check(agv::ToString(uint64_t(18446744073709551615ull)) == "18446744073709551615", "ToString writes the full uint64 range");
+
+        const double third = 1.0 / 3.0;
+        const auto parsed_third = agv::ToDouble(agv::ToString(third));
+        Check(parsed_third.has_value() && *parsed_third == third, "ToString/ToDouble round-trips a repeating fraction");
+
+        const double tiny = 1e-7;
+        const auto parsed_tiny = agv::ToDouble(agv::ToString(tiny));
+        Check(parsed_tiny.has_value() && *parsed_tiny == tiny, "ToString/ToDouble round-trips small magnitudes");
+
+        Check(!agv::ToInt32("abc").has_value(), "ToInt32 rejects non-numeric text");
+        Check(!agv::ToInt32("12abc").has_value(), "ToInt32 rejects trailing garbage");
+        Check(!agv::ToInt32(" 42 ").has_value(), "ToInt32 rejects surrounding blanks");
+        Check(agv::ToInt32("-42").value_or(0) == -42, "ToInt32 parses negative values");
+        Check(!agv::ToUInt32("-1").has_value(), "ToUInt32 rejects negative values instead of wrapping");
+        Check(!agv::ToInt32("").has_value(), "ToInt32 rejects empty text");
+    }
+
+    void TestStrUtilEncodingConversions()
+    {
+        const std::string utf8_cn = "\xE4\xB8\xAD\xE6\x96\x87";
+        const std::wstring wide_cn = agv::ToWide(utf8_cn);
+        Check(wide_cn.size() == 2 && agv::ToUtf8(wide_cn) == utf8_cn, "UTF-8 and wide text round-trip for BMP characters");
+
+        const std::string utf8_emoji = "\xF0\x9F\x99\x82";
+        const std::wstring wide_emoji = agv::ToWide(utf8_emoji);
+        const size_t expected_width = sizeof(wchar_t) == 4 ? 1 : 2;
+        const bool width_ok = wide_emoji.size() == expected_width;
+        Check(width_ok && agv::ToUtf8(wide_emoji) == utf8_emoji, "UTF-8 and wide text round-trip for non-BMP characters");
+
+        Check(agv::ToWide("\xC3\x28").empty(), "ToWide rejects a broken continuation byte");
+        Check(agv::ToWide("\xED\xA0\x80").empty(), "ToWide rejects a surrogate code point");
+
+        std::string mixed = "\xE4\xB8\xAD" "AbC";
+        agv::ToUpperAscii(mixed);
+        Check(mixed == "\xE4\xB8\xAD" "ABC", "ToUpperAscii converts ASCII and keeps UTF-8 bytes");
+        agv::ToLowerAscii(mixed);
+        Check(mixed == "\xE4\xB8\xAD" "abc", "ToLowerAscii converts ASCII and keeps UTF-8 bytes");
+
+        const std::string acp_text = agv::Utf8ToAcp(utf8_cn);
+    #ifdef PLATFORM_WIN
+        Check(!acp_text.empty() && agv::AcpToUtf8(acp_text) == utf8_cn, "ACP conversion round-trips without a trailing NUL");
+        Check(agv::AcpToUtf8(acp_text).size() == utf8_cn.size(), "ACP conversion keeps the exact byte count");
+    #else
+        Check(acp_text.empty(), "ACP conversion is Windows-only");
+    #endif
+    }
+
+    void TestNewUidFormat()
+    {
+        const std::string uid = agv::NewUid();
+        const bool size_ok = uid.size() == 36;
+        const bool dashes_ok = size_ok && uid[8] == '-' && uid[13] == '-' && uid[18] == '-' && uid[23] == '-';
+        const bool lower_ok = size_ok && uid.find_first_not_of("0123456789abcdef-") == std::string::npos;
+        const bool version_ok = size_ok && uid[14] == '4';
+        const bool variant_ok = size_ok && (uid[19] == '8' || uid[19] == '9' || uid[19] == 'a' || uid[19] == 'b');
+        Check(size_ok && dashes_ok && lower_ok && version_ok && variant_ok, "NewUid emits lowercase RFC 4122 v4 text");
+        Check(agv::NewUid() != uid, "NewUid generates distinct identifiers");
     }
 
     void TestVecProxyRejectsOversizedCountInFrame()
@@ -1569,7 +1653,7 @@ namespace {
         agv::DictProxy<int, std::string> dst;
         const auto used = dst.loadBytes(bytes.data(), bytes.size());
         const auto& data = dst.data();
-        Check(used == bytes.size() && data.size() == 2 && data.at(1) == "one" && data.at(2) == "two", "DictProxy frame survives nested StringProxy payload");
+        Check(used == bytes.size() && data.size() == 2 && data.at(1) == "one" && data.at(2) == "two", "DictProxy frame survives a nested string payload");
     }
 
     void TestDataBufferPortablePayload()
@@ -2247,6 +2331,10 @@ int main()
     TestTopologyFrameRejectsMalformed();
     TestPortableFrameHeaderAndEndian();
     TestPortableFrameRejectsCorruption();
+    TestStringFrameCommitsAtEnd();
+    TestStrUtilNumericConversions();
+    TestStrUtilEncodingConversions();
+    TestNewUidFormat();
     TestVecProxyRejectsOversizedCountInFrame();
     TestDictProxyNestedFrameRoundTrip();
     TestDataBufferPortablePayload();

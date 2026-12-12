@@ -32,7 +32,7 @@
 - `Solution::createProcedure` / `run`
 - `Procedure` / `Process` / `Tool` 的层级操作
 - `Tool::setPropertyString` / `setPropertyInt`（属性按 key 写入，由工具声明）
-- `StringProxy::NewUID()` 生成 UID（别名 `UIDGen`）
+- `NewUid()`（`basic/str_util.h`）生成 UID
 - `_AUTO_FUNC_TRACK_` 与 `AGV_LOG_TRACE`
 
 ## 运行前提

@@ -56,7 +56,7 @@
 | `WkId` / `kNullId` | 同上 | 工作 ID 类型与空值 |
 | `ByteBuffer` / `String` | `basic/basic_typedef.h` | 字节向量 / 字符串 |
 | `ImageData` | `basic/image_data.h` | 图像描述（packed） |
-| `StringProxy` | `basic/string_proxy.h` | 字符串封装、序列化、UID、转换 |
+| `ToString` / `ToInt32` / `ToWide` / `NewUid` | `basic/str_util.h` | 数值解析、编码转换、ASCII 大小写、UID |
 | `Timestamp` / `TimeTracker` | `basic/time_util.h` | 原子计数 / 计时器 |
 | `IdSeed<T>` | `basic/id_seed.hpp` | ID 生成器（非线程安全） |
 | `DirectedGraph<V,A,K>` | `core/directed_graph.hpp` | 有向图，支持判环 |
@@ -82,7 +82,7 @@
 
 | 类型 | 头文件 | 用途 |
 | --- | --- | --- |
-| `StringProxy` | `basic/string_proxy.h` | `[len][utf8]` |
+| （字符串） | `basic/portable_stream.h` | `detail::WriteString/ReadString`，`[len][utf8]` |
 | `ArrayX<T,N>` | `graphics/array_x.hpp` | 定长数组 |
 | `VecProxy<E,Ref>` | `graphics/vec_proxy.hpp` | `[count][元素流]` |
 | `DictProxy<K,V,Ref>` | `graphics/dict_proxy.hpp` | map 序列化 |
