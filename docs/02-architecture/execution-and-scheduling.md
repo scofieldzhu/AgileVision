@@ -99,7 +99,7 @@ core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投
 - 有数据依赖的工具严格按拓扑序执行（建序反了会被自动修正）；
 - 互不依赖的工具仍保持配置顺序（初始化、日志类工具不会被重排）。
 
-计划在 `appendTool/insertTool/removeTool`、`connect`、拓扑帧加载后置 dirty；`ensureExecutionPlan()` 可显式编译，`invalidateExecutionPlan()` 可显式失效。有环时编译失败、本次工作失败且**一个工具都不执行**。需要旧"按配置顺序、不判环"语义的调用方改用 `ProcessRunMode::kConfiguredOrder`。
+计划在 `appendTool/insertTool/removeTool`、`connect`、拓扑帧加载后由 `Tool`/`TopologyCodec` 置 dirty（`invalidateExecutionPlan` 为私有），Engine 工作线程在执行前编译/复用计划。有环时编译失败、本次工作失败且**一个工具都不执行**。需要旧"按配置顺序、不判环"语义的调用方改用 `ProcessRunMode::kConfiguredOrder`。
 
 代价：`kTopological` 首次执行会建一次图（O(V+E)），之后复用缓存；运行期不允许改拓扑（改动只会置 dirty，当前帧仍按已取出的计划执行）。
 
@@ -202,6 +202,6 @@ struct ExecutionScope
 - 控制流工具需要"跑完子过程再继续"时用 `ProcessRunner::runChildInline(child, scope)`：在当前线程内联执行，直接复用父 scope，不占用额外 worker。
 - 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌；调用 `commit(..., &parent_scope)` 时令牌与截止时间从父 scope 继承：父级取消/超时会级联到它，子级取消不影响父级。
 - `Process` / `Solution` 没有无参或同步执行入口；`Tool::run()` 仍保留为工具单次执行（插件预览/测试），不属于过程级执行入口。
-- `Solution::run()` 的判环已并入计划：`Process::validateExecutionPlanRecursive()` 递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`Process::checkDataflowCycle()` 保留为只读诊断接口（内部仍用临时图）。
+- 判环已并入计划：`Process::execute`（以及 Engine 循环入口的 `validateExecutionPlanRecursive`）递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`Process::checkDataflowCycle()` 降为私有诊断接口（内部仍用临时图）。
 
-**与 RunContext 的关系**：`RunContext` 已删除，core 只保留异步执行（`Engine::commit`）；需要同步语义的调用方自行 `commit + wait`。工作号由 `Engine` 返回、`Solution` 记录，过程侧用 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。
+**与 RunContext 的关系**：`RunContext` 已删除，core 只保留异步执行（`Engine::commit` / `startLoop`）；需要同步语义的调用方自行 `commit + wait`。工作号由 `Engine` 返回并按 `WkId` 管理，过程侧用私有的 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。

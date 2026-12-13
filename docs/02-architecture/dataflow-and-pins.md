@@ -54,7 +54,7 @@
 - 两者**互不继承**，公共描述（`DataSpec`、别名、弃用标记、所属工具）由组合的 `PinDesc` 提供，统一经 `pin->desc()` 读取。
 - SinkPin：`optional_` 标记可选；`bind/unbind` 管理上游绑定；`setDefaultValue` 安装 fallback，`dataBuffer()` 已绑定读上游、未绑定读 fallback（配置项既可写死也可被上游驱动）。
 - SourcePin：`attach`（去重追加）、`detach`、`detachAll`、`sinks`、`mutableDataBuffer/dataBuffer`。
-- 配置值不是引脚：见 `ToolProperty`（`property.h`），由 Tool 声明并独立成帧段，详见 [领域模型 3.7.1](domain-model.md)。
+- 配置值不是引脚：见 `ToolProperty`（`tool_property.h`），由 Tool 声明并独立成帧段，详见 [领域模型 3.7.1](domain-model.md)。
 
 ## 5.4 连接建立流程
 
@@ -94,7 +94,7 @@
 
 - `Tool::collectLinks()` 从本工具的 SinkPin 绑定关系派生 `ToolLinkage` 列表（生产引脚键通过反查生产者字典得到）。
 - `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子 Process），先登记所有工具顶点，再由各工具的 `collectLinks()` 建立弧。
-- `Process::checkDataflowCycle()` 基于派生图判环；`Engine::commit` 的工作在进入工具循环前由 `Process::execute` 编译执行计划，检测到回路时本次工作失败且一个工具都不执行，避免数据流自引用导致的死锁或未定义行为。
+- `Engine::commit` 的工作在进入工具循环前由 `Process::execute` 编译执行计划（内部经由派生图判环），检测到回路时本次工作失败且一个工具都不执行，避免数据流自引用导致的死锁或未定义行为。
 
 图不再单独维护连接状态，仅在执行前即时派生，因此不存在“图与 Pin 两份状态”不一致的风险。旧的基于图网络做兼容校验的代码保持注释。
 

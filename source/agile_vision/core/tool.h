@@ -38,7 +38,7 @@
 #include <vector>
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
-#include "agile_vision/core/property.h"
+#include "agile_vision/core/tool_property.h"
 #include "agile_vision/core/tool_metadata.h"
 #include "agile_vision/core/tool_linkage.h"
 

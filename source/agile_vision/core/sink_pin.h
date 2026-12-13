@@ -31,7 +31,7 @@
 
 #include "agile_vision/core/data_buffer.h"
 #include "agile_vision/core/pin_desc.h"
-#include "agile_vision/core/property.h"
+#include "agile_vision/core/tool_property.h"
 
 namespace agv::core {
 

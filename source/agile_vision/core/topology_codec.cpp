@@ -32,7 +32,7 @@
 #include "sink_pin.h"
 #include "source_pin.h"
 #include "process.h"
-#include "property.h"
+#include "tool_property.h"
 #include "tool.h"
 #include "tool_factory.h"
 #include "agile_vision/basic/log_service.h"

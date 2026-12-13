@@ -64,17 +64,6 @@ namespace agv::core {
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
         size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
         /// @brief 本类不提供同步执行入口：执行统一由 Engine::commit 异步驱动。
-        /// 需要同步等待的调用方自行 commit + wait（控制流工具可经 ProcessRunner::runChildInline 内联执行子过程）。
-        /// @brief 编译或复用执行计划；有环时返回 false。
-        bool ensureExecutionPlan();
-        /// @brief 递归校验本过程及全部子过程的执行计划；有环时返回 false。
-        bool validateExecutionPlanRecursive();
-        /// @brief 按 Pin 连接构建依赖图并判环；作为流程级预检。
-        bool checkDataflowCycle()const;
-        /// @brief 使执行计划失效；工具或连接发生变更后调用。
-        void invalidateExecutionPlan();
-        /// @brief 最近一次异步提交的工作号；用于等待/取消该过程（不参与序列化）。
-        WkId lastWorkId()const{ return last_work_id_.load(); }
         void appendTool(ToolUPtr t);
         /// @brief 接受派生类的默认 unique_ptr：释放后包成带删除器的 ToolUPtr（组合所有权转移）。
         template <typename T>
@@ -126,6 +115,16 @@ namespace agv::core {
         bool executeConfigured(ExecutionScope& scope);
         /// @brief 按依赖分层并行执行。
         bool executeParallelLayers(ExecutionScope& scope);
+        /// @brief 编译或复用执行计划；有环时返回 false。
+        bool ensureExecutionPlan();
+        /// @brief 递归校验本过程及全部子过程的执行计划；有环时返回 false（Engine 循环入口使用）。
+        bool validateExecutionPlanRecursive();
+        /// @brief 按 Pin 连接构建依赖图并判环；诊断用。
+        bool checkDataflowCycle()const;
+        /// @brief 使执行计划失效；工具/连接变更时由 Tool、TopologyCodec 或 Process 自身调用。
+        void invalidateExecutionPlan();
+        /// @brief 最近一次异步提交的工作号；供 ProcessRunner 等待/取消该过程。
+        WkId lastWorkId()const{ return last_work_id_.load(); }
         void setLastWorkId(WkId w){ last_work_id_.store(w); }
         void setParentProcess(Process* p){ parent_process_ = p; }
         bool runTools(const std::vector<ToolPtr>& ordered_tools);

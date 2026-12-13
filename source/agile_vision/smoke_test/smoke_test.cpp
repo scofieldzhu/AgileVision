@@ -51,6 +51,7 @@
 #include "agile_vision/graphics/text.h"
 #include "agile_vision/graphics/vec_proxy.hpp"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -412,9 +413,18 @@ namespace {
         agv::core::SourcePin* self_pi;
         self_pi = tool_b_p->sourcePin("self_out");
         Check(tool_b_p->connect("in", self_pi), "Self loop connection established");
-        Check(process.checkDataflowCycle(), "Process detects dataflow cycle");
+        agv::core::Engine engine(1);
+        const auto cyclic_id = engine.commit(&process, agv::core::Engine::ResultCallback());
+        Check(cyclic_id != agv::core::kNullId, "Cyclic process work submitted");
+        Check(engine.wait(cyclic_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Cyclic work completes");
+        agv::core::WorkResult cyclic_result;
+        Check(engine.getResult(cyclic_id, &cyclic_result) && !cyclic_result.success, "Process detects dataflow cycle");
         tool_b_p->connect("in", nullptr);
-        Check(!process.checkDataflowCycle(), "Process passes acyclic dataflow");
+        const auto acyclic_id = engine.commit(&process, agv::core::Engine::ResultCallback());
+        Check(acyclic_id != agv::core::kNullId, "Acyclic process work submitted");
+        Check(engine.wait(acyclic_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Acyclic work completes");
+        agv::core::WorkResult acyclic_result;
+        Check(engine.getResult(acyclic_id, &acyclic_result) && acyclic_result.success, "Process passes acyclic dataflow");
     }
 
     void TestConnectRejectsIncompatibleSpec()
@@ -728,7 +738,7 @@ namespace {
         {
             auto* process = hostProcess();
             if(engine_ != nullptr && process != nullptr){
-                engine_->cancel(process->lastWorkId(), true);
+                engine_->cancel(engine_->get(process), true);
                 cancelled_self = true;
             }
             return true;
@@ -912,6 +922,28 @@ namespace {
 
     private:
         std::shared_ptr<int> counter_;
+    };
+
+    // 原子计数版：用于跨线程轮询子过程是否已执行。
+    class AtomicCountingTool : public agv::core::Tool
+    {
+    public:
+        AtomicCountingTool(const std::string& iid, std::shared_ptr<std::atomic<int>> counter)
+            : agv::core::Tool(iid),
+              counter_(std::move(counter))
+        {
+        }
+        std::string getClsGuid()const override{ return "atomic-counting-tool"; }
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope&) override
+        {
+            counter_->fetch_add(1);
+            return true;
+        }
+
+    private:
+        std::shared_ptr<std::atomic<int>> counter_;
     };
 
     agv::core::PropertyValue IntDefault(int v)
@@ -2327,9 +2359,9 @@ namespace {
             return;
         }
         agv::core::Tool* tool_p = tool.get();
-        auto counter = std::make_shared<int>(0);
+        auto counter = std::make_shared<std::atomic<int>>(0);
         auto child = std::make_shared<agv::core::Process>("toolbox-async-child");
-        child->appendTool(std::make_unique<CountingTool>("toolbox-async-count", counter));
+        child->appendTool(std::make_unique<AtomicCountingTool>("toolbox-async-count", counter));
         agv::core::Process host("toolbox-async-host");
         host.appendChild(child);
         host.appendTool(std::move(tool));
@@ -2338,13 +2370,11 @@ namespace {
         auto scope = MakeTestScope();
         scope.engine = &engine;
         Check(RunProcessSync(engine, &host, scope), "Toolbox host with async tool runs");
-        const auto work_id = child->lastWorkId();
-        Check(work_id != agv::core::kNullId, "Toolbox async child is submitted");
-        if(work_id == agv::core::kNullId){
-            return;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while(counter->load() == 0 && std::chrono::steady_clock::now() < deadline){
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
-        Check(engine.wait(work_id, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Toolbox async child completes");
-        Check(*counter == 1, "Toolbox async child body ran");
+        Check(counter->load() == 1, "Toolbox async child submitted and ran once");
     }
 
 }

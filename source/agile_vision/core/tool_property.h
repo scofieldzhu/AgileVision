@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *  
- *   File: property.h
+ *   File: tool_property.h
  *   Copyright (c) 2023-2024 scofieldzhu
  *  
  *   MIT License
@@ -25,8 +25,8 @@
  *   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  *   SOFTWARE.
  */ 
-#ifndef __agile_vision_core_property_h__
-#define __agile_vision_core_property_h__
+#ifndef __agile_vision_core_tool_property_h__
+#define __agile_vision_core_tool_property_h__
 
 #include "agile_vision/core/core_typedef.h"
 #include "agile_vision/core/data_buffer.h"

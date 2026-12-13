@@ -9,7 +9,7 @@
 | 基础定义 | `core_typedef.h`、`core_export.h`、`serialization_frame.h`、`execution_scope.h/.cpp`、`tool_linkage.h` |
 | 数据层 | `data_spec.h/.cpp`、`data_buffer.h/.cpp`、`global_variable.h/.cpp` |
 | Pin 层 | `pin_desc.h`、`sink_pin.h/.cpp`、`source_pin.h/.cpp` |
-| 工具层 | `tool.h/.cpp`、`property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
+| 工具层 | `tool.h/.cpp`、`tool_property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
 | 流程层 | `process.h/.cpp`、`process_runner.h/.cpp` |
 | 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp` |
 | 持久化层 | `topology_codec.h/.cpp` |

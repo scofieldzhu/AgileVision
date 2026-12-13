@@ -24,7 +24,6 @@ classDiagram
             +removeChild(iid) void
             +findChild(iid, recursive) ConstProcessPtr
             +getRoot() ConstProcessPtr
-            +ensureExecutionPlan() bool
             -execute(scope, mode) bool
         }
         class ProcessRunMode {

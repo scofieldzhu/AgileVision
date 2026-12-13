@@ -7,7 +7,7 @@
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
 | `ProcessRunMode` | `core/process.h` | `kTopological`（默认）、`kConfiguredOrder`、`kParallelLayers`；由 `Engine::commit` 指定 |
-| `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`ensureExecutionPlan()`、`invalidateExecutionPlan()`、`validateExecutionPlanRecursive()`、`checkDataflowCycle()`、`lastWorkId()`、`findChild`、`getRoot`（无公共执行入口，执行由 `Engine::commit` 驱动） |
+| `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`findChild`、`getRoot`、`serializeToBytes/loadBytes`（无公共执行入口，执行由 `Engine::commit` 驱动；计划编译/失效、判环、`lastWorkId` 均为内部接口） |
 | `Process` 子图 | `core/process.h` | `appendChild`、`removeChild`、`clearChildren`、`findChild(iid, recursive)`（const/非 const 重载）、`parent`、`getRoot` |
 
 ## 执行引擎
@@ -35,7 +35,7 @@
 | `PinDesc` | `core/pin_desc.h` | 值对象 `spec/alias/deprecated/owner`，由三类引脚组合持有（无继承、无虚函数） |
 | `SinkPin` | `core/sink_pin.h` | `bind(SourcePin*, PinKey)/unbind`、`source/sourceKey`、`optional`、`setDefaultValue`、`hasFallback`、`dataBuffer`、`desc` |
 | `SourcePin` | `core/source_pin.h` | `mutableDataBuffer/dataBuffer`、`attach/detach/sinks`、`desc` |
-| `PropertyDesc` / `ToolProperty` | `core/property.h` | 属性描述（spec/alias）与值容器；由 Tool 声明，不参与数据流连接 |
+| `PropertyDesc` / `ToolProperty` | `core/tool_property.h` | 属性描述（spec/alias）与值容器；由 Tool 声明，不参与数据流连接 |
 | `DataSpec` | `core/data_spec.h` | `Single*/StaticArray/DynamicArray`、`compatibleWith`、`isStaticArray/isDynamicArray` |
 | `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`resize`、`valueSize`、`lastModifyTime` |
 | `ToolLinkage` | `core/tool_linkage.h` | `source`、`source_key`、`sink`、`sink_key`、`isValid` |

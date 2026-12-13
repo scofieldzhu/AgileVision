@@ -1,7 +1,7 @@
 # 数据类型模型设计决策（DataType）
 
 > 本文件固化 `agv::core::DataType` 的取舍结论，作为后续实现的依据。结论以当前源码为准，落地后需与代码同步。
-> 相关源码：`core/core_typedef.h`、`core/data_spec.h`、`core/data_buffer.h/.cpp`、`core/property.h`、`core/tool_metadata.h`、`package/common.proto`。
+> 相关源码：`core/core_typedef.h`、`core/data_spec.h`、`core/data_buffer.h/.cpp`、`core/tool_property.h`、`core/tool_metadata.h`、`package/common.proto`。
 
 ## 1. 背景
 
