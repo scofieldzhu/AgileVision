@@ -114,6 +114,8 @@
 
 - 第 43 组（删除 Solution，Engine 独立）：删除 `solution.h/.cpp` 与 `TopologyCodec` 的方案帧（`kSolutionFrameMagic`、`Write/Read(Solution)`）；工程直接是一棵根 `Process` 树，`Process::serializeToBytes/loadBytes` 编码整棵树。`Engine` 改为独立实例，新增 `LoopOptions` 与 `startLoop/stopLoop/isLooping/waitLoop` 承接原 `Solution` 的循环执行。Studio 改为持有根 `Process` + `Engine`（流程=子过程，文件=`Process` 帧），demo/测试改用 `Engine::commit + wait`；删除 `solution.proto`。旧方案帧文件不再可读（产品未发布）。Release/Debug 构建与测试通过。
 
+- 第 44 组（Process 执行必须经 Engine）：`Process::execute` 入口校验 `scope.engine`，为空直接记录错误并返回 false；`ProcessRunMode::kParallelLayers` 删除 `std::async` 回退，统一走 `Engine::runBatch` 并检查返回值（入队失败该层记为失败）；`process_run_control::RunChildInline` 同样要求 `scope.engine` 非空。纯 `Tool::run` 预览仍可无引擎。toolbox 控制流用例补建 Engine，冒烟新增"空引擎内联执行被拒绝"断言。Release/Debug 构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

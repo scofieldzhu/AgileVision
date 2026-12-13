@@ -165,12 +165,12 @@ namespace agv::core {
         }
         // 子过程段：子图由 Process 聚合引用（方案 B，v5；v6 去掉 active_iid）。
         detail::WriteU32(payload, detail::kChildProcessSegmentMagic);
-        const bool has_children = !process.child_processes_.empty();
+        const bool has_children = !process.children_.empty();
         detail::WriteU8(payload, has_children ? 1 : 0);
         if(has_children){
-            detail::WriteU32(payload, static_cast<uint32_t>(process.child_processes_.size()));
+            detail::WriteU32(payload, static_cast<uint32_t>(process.children_.size()));
             ++ctx.depth;
-            for(const auto& child : process.child_processes_){
+            for(const auto& child : process.children_){
                 const auto child_bytes = child == nullptr ? ByteBuffer() : WriteProcess(*child, ctx);
                 if(child_bytes.empty()){
                     return ByteBuffer();
@@ -388,8 +388,8 @@ namespace agv::core {
         out.iid_ = loaded_iid;
         out.alias_ = loaded_alias;
         out.tools_ = std::move(new_tools);
-        out.child_processes_ = std::move(restored_children);
-        for(const auto& child : out.child_processes_){
+        out.children_ = std::move(restored_children);
+        for(const auto& child : out.children_){
             if(child != nullptr){
                 child->setParentProcess(&out);
             }

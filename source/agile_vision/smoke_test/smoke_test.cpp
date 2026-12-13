@@ -533,6 +533,8 @@ namespace {
         Check(agv::core::process_run_control::RunChildInline(&child, scope), "process_run_control inline child run succeeds");
         Check(tool_p->runCount() == 1, "process_run_control inline child run executes child tool");
         agv::core::ExecutionScope empty_scope;
+        Check(!agv::core::process_run_control::RunChildInline(&child, empty_scope), "process_run_control inline run rejects a scope without engine");
+        Check(tool_p->runCount() == 1, "Rejected inline run executes no tool");
         Check(agv::core::process_run_control::RunAsync(&child, empty_scope) == agv::core::kNullId, "process_run_control rejects a scope without engine");
     }
 
@@ -980,7 +982,9 @@ namespace {
         host.appendTool(std::move(loop));
         loop_p->setPropertyString("ProcessIID", body->iid());
         loop_p->setPropertyInt("MaxIterations", 5);
+        agv::core::Engine engine(1);
         auto scope = MakeTestScope();
+        scope.engine = &engine;
         Check(loop_p->run(scope), "Toolbox loop with break runs");
         Check(*counter == 1, "Toolbox break stops the loop after the first iteration");
     }
@@ -1029,7 +1033,9 @@ namespace {
         host.appendTool(std::move(outer_loop));
         host.appendChild(outer_body);
 
+        agv::core::Engine engine(1);
         auto scope = MakeTestScope();
+        scope.engine = &engine;
         Check(outer_loop_p->run(scope), "Toolbox nested loops run");
         Check(*outer_counter == 2, "Toolbox outer loop is not stopped by the inner break");
         Check(*inner_counter == 2, "Toolbox inner loop breaks once per outer iteration");
@@ -2200,7 +2206,9 @@ namespace {
         auto* producer_p = producer.get();
         producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
         Check(tool_p->connect("Condition", producer_p->sourcePin("out")), "Toolbox condition pin bound");
+        agv::core::Engine engine(1);
         auto scope = MakeTestScope();
+        scope.engine = &engine;
         Check(tool_p->run(scope), "Toolbox condition true runs Then");
         Check(*then_counter == 1 && *else_counter == 0, "Toolbox Then branch selected");
         producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
@@ -2282,7 +2290,9 @@ namespace {
         host.appendTool(std::move(tool));
         tool_p->setPropertyString("ProcessIID", body->iid());
         tool_p->setPropertyInt("MaxIterations", 3);
+        agv::core::Engine engine(1);
         auto scope = MakeTestScope();
+        scope.engine = &engine;
         Check(tool_p->run(scope), "Toolbox loop runs");
         Check(*counter == 3, "Toolbox loop body runs MaxIterations times");
     }
@@ -2334,7 +2344,9 @@ namespace {
         auto* producer_p = producer.get();
         producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
         Check(tool_p->connect("BranchSelector", producer_p->sourcePin("out")), "Toolbox branch selector bound");
+        agv::core::Engine engine(1);
         auto scope = MakeTestScope();
+        scope.engine = &engine;
         Check(tool_p->run(scope), "Toolbox branch 0 runs");
         Check(*first_counter == 1 && *second_counter == 0, "Toolbox branch 0 selects first child");
         producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);

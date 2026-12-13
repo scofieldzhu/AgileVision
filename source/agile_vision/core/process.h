@@ -91,16 +91,16 @@ namespace agv::core {
         // ---- 子过程：Process 共享持有子图（shared_ptr），工具按 iid 引用（方案 B） ----
         using ProcessSPtr = std::shared_ptr<Process>;
         using ProcessList = std::vector<ProcessSPtr>;
-        size_t sizeOfChildren()const{ return child_processes_.size(); }
-        ProcessList child()const{ return child_processes_; }
+        size_t sizeOfChildren()const{ return children_.size(); }
+        ProcessList child()const{ return children_; }
         void appendChild(ProcessSPtr p);
         void removeChild(const std::string& iid);
         void clearChildren();
         ConstProcessPtr findChild(const std::string& iid, bool recursive)const;
         /// @brief 非 const 重载：语义与 const 版本相同，返回可变指针（与 parent()/getRoot() 保持一致）。
         ProcessPtr findChild(const std::string& iid, bool recursive);
-        ConstProcessPtr parent()const{ return parent_process_; }
-        ProcessPtr parent(){ return parent_process_; }
+        ConstProcessPtr parent()const{ return parent_; }
+        ProcessPtr parent(){ return parent_; }
         Process* getRoot();
         const Process* getRoot()const;
         explicit Process(const std::string& iid);
@@ -131,14 +131,14 @@ namespace agv::core {
         /// @brief 最近一次异步提交的工作号；供 process_run_control 等待/取消该过程。
         WkId lastWorkId()const{ return last_work_id_.load(); }
         void setLastWorkId(WkId w){ last_work_id_.store(w); }
-        void setParentProcess(Process* p){ parent_process_ = p; }
+        void setParentProcess(Process* p){ parent_ = p; }
         bool runTools(const std::vector<ToolPtr>& ordered_tools);
         /// @brief 调用方须持有 run_mutex_。
         bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope);
         /// @brief 调用方须持有 run_mutex_；按稳定 Kahn 分层生成计划。
         bool compileExecutionPlanLocked();
-        ProcessList child_processes_;
-        Process* parent_process_ = nullptr;
+        ProcessList children_;
+        Process* parent_ = nullptr;
         std::string iid_;
         String alias_{"null"};
         ToolList tools_;

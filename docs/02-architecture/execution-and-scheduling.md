@@ -72,7 +72,7 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 
 ## 4.5 执行模式：统一异步
 
-core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`；循环由 `Engine::startLoop` 编排。
+core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`；循环由 `Engine::startLoop` 编排。**任何 Process 执行（含内联子过程）都要求 `scope.engine` 非空**，缺引擎直接失败；只有纯 `Tool::run` 预览/测试可以不带引擎。
 
 | 层次 | 异步入口 | 说明 |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投
 
 代价：`kTopological` 首次执行会建一次图（O(V+E)），之后复用缓存；运行期不允许改拓扑（改动只会置 dirty，当前帧仍按已取出的计划执行）。
 
-并行策略的执行后端：`scope.engine` 非空时经 `Engine::runBatch` 在线程池上执行（受 `Engine` 的并发上限约束）；为空时退化为 `std::async`。若调用本身发生在池线程内，`runBatch` 改为顺序执行，避免与线程数耦合导致的饥饿。
+并行策略的执行后端：统一经 `Engine::runBatch` 在线程池上执行（受 `Engine` 的并发上限约束），不再有 `std::async` 回退。若调用本身发生在池线程内，`runBatch` 改为顺序执行，避免同池等待造成饥饿；入队失败（引擎停止/池拒绝）时该层工具记为失败。
 
 运行期状态不再存在共享的 `RunContext` 里：引擎、工作号、取消令牌、截止时间与循环控制都只在当次 `ExecutionScope` 中。
 
@@ -148,7 +148,7 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 
 | 接口 | 说明 |
 | --- | --- |
-| `process_run_control::RunChildInline(child, scope)` | 框架内部用：在当前线程内联执行子过程（继承取消令牌/截止时间，不占 worker） |
+| `process_run_control::RunChildInline(child, scope)` | 框架内部用：在当前线程内联执行子过程（要求 `scope.engine` 非空；继承取消令牌/截止时间，不占 worker） |
 | `process_run_control::RunAsync(child, scope)` | 异步提交子过程，令牌挂到父令牌上，返回 work_id |
 | `process_run_control::Wait(child, scope, timeout)` | 按 `engine->get(child)` 或过程记录的最近工作号等待；从未提交返回 kNotFound |
 | `process_run_control::FindChild(host, iid)` | 沿宿主根进程递归按 iid 查找子过程 |

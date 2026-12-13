@@ -106,7 +106,7 @@
 
 ### 5.8.1 阶段屏障并行执行
 
-`RelationshipNetwork::topologicalLevels()` 基于 Kahn 算法逐层推进，把工具分成若干"互不依赖"的层。`ProcessRunMode::kParallelLayers` 对每层用 `std::async` 并发执行全部工具，并等待该层所有 future 完成后才进入下一层：
+`RelationshipNetwork::topologicalLevels()` 基于 Kahn 算法逐层推进，把工具分成若干"互不依赖"的层。`ProcessRunMode::kParallelLayers` 把每层任务提交给 `Engine::runBatch` 并发执行，并等待该层全部完成后才进入下一层：
 
 - **同层无写冲突**：每个 SourcePin 只属于一个工具，同层工具互不依赖，因此不会出现两个工具同时写同一 DataBuffer；多个消费者并发读同一上游缓冲由 DataBuffer 的共享锁保护。
 - **层间 happens-before**：future 的完成建立跨阶段同步，下一层读取的一定是上一层写入完成后的数据。

@@ -309,7 +309,7 @@ classDiagram
 要点：
 
 - `Work` 是 `Engine` 的私有嵌套结构，图中单独列出只为展示字段；`ExecutionScope` 以**值**成员放在 `Work` 内。
-- `ExecutionScope` 由 `Engine::commit` 创建，沿 `Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 显式下传，不依赖 thread-local。
+- `ExecutionScope` 由 `Engine::commit` 创建，沿 `Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 显式下传，不依赖 thread-local；`Process::execute` 要求 `scope.engine` 非空（执行必须经 Engine）。
 - 控制流工具需要跑完子过程再继续时用 `process_run_control::RunChildInline`（当前线程内联执行、复用父 scope）；异步执行用 `commit(child, cb, &scope)` 继承父令牌与截止时间。
 - 持久化统一走 `TopologyCodec`，领域对象的 `serializeToBytes/loadBytes` 只是兼容门面。
 

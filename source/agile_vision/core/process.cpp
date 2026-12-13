@@ -36,7 +36,6 @@
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/graphics/graphics.h"
 #include <algorithm>
-#include <future>
 #include <ranges>
 #include <unordered_map>
 using namespace agv;
@@ -54,31 +53,31 @@ namespace agv::core {
 
     void Process::appendChild(ProcessSPtr p)
     {
-        if(p && std::find(child_processes_.begin(), child_processes_.end(), p) == child_processes_.end()){
-            child_processes_.push_back(p);
+        if(p && std::find(children_.begin(), children_.end(), p) == children_.end()){
+            children_.push_back(p);
             p->setParentProcess(this);
         }
     }
 
     void Process::removeChild(const std::string& iid)
     {
-        auto it = std::find_if(child_processes_.begin(), child_processes_.end(), [&iid](const auto& p){
+        auto it = std::find_if(children_.begin(), children_.end(), [&iid](const auto& p){
             return p != nullptr && p->iid() == iid;
         });
-        if(it != child_processes_.end()){
+        if(it != children_.end()){
             (*it)->setParentProcess(nullptr);
-            child_processes_.erase(it);
+            children_.erase(it);
         }
     }
 
     void Process::clearChildren()
     {
-        for(const auto& p : child_processes_){
+        for(const auto& p : children_){
             if(p != nullptr){
                 p->setParentProcess(nullptr);
             }
         }
-        child_processes_.clear();
+        children_.clear();
     }
 
     void Process::setAlias(const String& s)
@@ -132,6 +131,11 @@ namespace agv::core {
 
     bool Process::execute(ExecutionScope& scope, ProcessRunMode mode)
     {
+        // 统一约束：Process 只能由 Engine 驱动执行（含内联子过程），没有引擎一律拒绝。
+        if(scope.engine == nullptr){
+            AGV_LOG_ERROR("Process:{} execution requires an engine", iid_);
+            return false;
+        }
         switch(mode){
             case ProcessRunMode::kConfiguredOrder:
                 return executeConfigured(scope);
@@ -190,7 +194,7 @@ namespace agv::core {
         std::vector<ProcessPtr> children;
         {
             std::lock_guard lk(run_mutex_);
-            for(const auto& child : child_processes_){
+            for(const auto& child : children_){
                 if(child != nullptr){
                     children.push_back(child.get());
                 }
@@ -326,28 +330,11 @@ namespace agv::core {
                 );
                 slots.push_back(i);
             }
-            // 有 engine 时走它的线程池（受并发上限约束）；没有 engine 时退化为 std::async。
-            if(engine != nullptr){
-                engine->runBatch(tasks);
-            }else{
-                std::vector<std::future<void>> futures;
-                futures.reserve(tasks.size());
-                for(size_t k = 0; k < tasks.size(); ++k){
-                    try{
-                        futures.push_back(std::async(std::launch::async, tasks[k]));
-                    }catch(const std::exception& e){
-                        AGV_LOG_ERROR("Start tool task failed: {}", e.what());
-                        results[slots[k]] = 0;
-                    }
-                }
-                for(auto& future : futures){
-                    try{
-                        future.get();
-                    }catch(const std::exception& e){
-                        AGV_LOG_ERROR("Parallel tool task failed: {}", e.what());
-                    }catch(...){
-                        AGV_LOG_ERROR("Parallel tool task failed with unknown exception");
-                    }
+            // 统一经引擎线程池（受并发上限约束）；调用本身在池线程内时 runBatch 退化为顺序执行。
+            if(!engine->runBatch(tasks)){
+                AGV_LOG_ERROR("Process:{} failed to submit parallel layer tasks", iid_);
+                for(const size_t slot : slots){
+                    results[slot] = 0;
                 }
             }
             // 屏障：本层全部完成后才进入下一层，建立跨阶段的 happens-before。
@@ -440,13 +427,13 @@ namespace agv::core {
 
     ConstProcessPtr Process::findChild(const std::string &iid, bool recursive) const
     {
-        for(const auto& child : child_processes_){
+        for(const auto& child : children_){
             if(child != nullptr && child->iid() == iid){
                 return child.get();
             }
         }
         if(recursive){
-            for(const auto& child : child_processes_){
+            for(const auto& child : children_){
                 if(child == nullptr){
                     continue;
                 }
@@ -466,8 +453,8 @@ namespace agv::core {
     const Process* Process::getRoot() const
     {
         const Process* current = this;
-        while(current->parent_process_ != nullptr){
-            current = current->parent_process_;
+        while(current->parent_ != nullptr){
+            current = current->parent_;
         }
         return current;
     }

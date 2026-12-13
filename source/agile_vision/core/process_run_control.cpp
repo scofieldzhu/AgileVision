@@ -48,11 +48,12 @@ namespace agv::core::process_run_control {
 
     bool RunChildInline(ProcessPtr child, ExecutionScope& scope)
     {
-        if(child == nullptr){
-            AGV_LOG_ERROR("Invalid child process for inline run!");
+        if(child == nullptr || scope.engine == nullptr){
+            AGV_LOG_ERROR("Invalid child process or engine for inline run!");
             return false;
         }
-        // 内联执行不要求 scope.engine：子过程在当前线程直接跑，引擎只影响异步子工作。
+        // 内联执行在当前线程直接跑、不额外占用 worker，但同样要求父 Engine：
+        // 子过程内的异步提交与并行层都需要引擎。
         return Access::runInline(child, scope);
     }
 
