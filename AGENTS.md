@@ -78,7 +78,7 @@ Engine（独立实例，使用方持有）── commit / startLoop ──> Proc
 - 工具属性（Property）**不是引脚**：由 Tool 子类在构造时 `declareProperty()` 声明，框架负责持久化与反射（`propertyMetadata()`），运行期统一经 `propertyInt/Float/String/Strings()` 读写。
 - `RelationshipNetwork` 由 Pin 连接**即时派生**为只读依赖图；Pin 直连是唯一运行时真相源，不要维护第二份连接状态。
 - 持久化集中在 `TopologyCodec`（`core/topology_codec.h`）：领域对象上的 `serializeToBytes/loadBytes` 只是兼容门面；**引脚数据不落盘**，帧里只有结构、引脚元数据、连接表与属性值。
-- 运行期上下文用 `ExecutionScope`（`core/execution_scope.h`）：`Engine::commit` 为每个工作创建，`Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 逐层显式下传，**没有 thread-local、没有 RunContext**。core 只提供异步执行；控制流工具需要跑完子过程再继续时用 `ProcessRunner::runChildInline(child, scope)`（当前线程内联执行）；异步子过程用 `commit(child, cb, &scope)` 继承父令牌与截止时间。
+- 运行期上下文用 `ExecutionScope`（`core/execution_scope.h`）：`Engine::commit` 为每个工作创建，`Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 逐层显式下传，**没有 thread-local、没有 RunContext**。core 只提供异步执行；控制流工具需要跑完子过程再继续时用 `process_run_control::RunChildInline(child, scope)`（当前线程内联执行）；异步子过程用 `commit(child, cb, &scope)` 继承父令牌与截止时间。
 
 ### 4.2 命名空间与导出
 

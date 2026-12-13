@@ -30,7 +30,7 @@
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/process.h"
-#include "agile_vision/core/process_runner.h"
+#include "agile_vision/core/process_run_control.h"
 
 namespace agv::toolbox::branch_process {
 
@@ -77,7 +77,7 @@ namespace agv::toolbox::branch_process {
             AGV_LOG_ERROR("Branch tool:{} cannot find child process:{}", name(), branch_iid);
             return false;
         }
-        return ProcessRunner::runChildInline(target, scope);
+        return process_run_control::RunChildInline(target, scope);
     }
 
     void BranchProcessTool::setBranchProcessIidList(const agv::MultiStrings& value)

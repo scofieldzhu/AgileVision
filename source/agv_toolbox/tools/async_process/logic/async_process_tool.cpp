@@ -30,7 +30,7 @@
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/process.h"
-#include "agile_vision/core/process_runner.h"
+#include "agile_vision/core/process_run_control.h"
 
 namespace agv::toolbox::async_process {
 
@@ -60,7 +60,7 @@ namespace agv::toolbox::async_process {
             AGV_LOG_ERROR("Async process tool:{} cannot find child process:{}", name(), iid);
             return false;
         }
-        if(ProcessRunner::runAsync(target, scope) == kNullId){
+        if(process_run_control::RunAsync(target, scope) == kNullId){
             AGV_LOG_ERROR("Async process tool:{} failed to submit child process:{}", name(), iid);
             return false;
         }

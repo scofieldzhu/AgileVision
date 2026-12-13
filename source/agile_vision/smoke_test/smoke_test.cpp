@@ -34,7 +34,7 @@
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/process.h"
-#include "agile_vision/core/process_runner.h"
+#include "agile_vision/core/process_run_control.h"
 #include "agile_vision/core/relationship_network.h"
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/tool.h"
@@ -518,7 +518,7 @@ namespace {
         Check(!RunProcessSync(&proc, agv::core::ProcessRunMode::kParallelLayers), "Process refuses parallel run on cycle");
     }
 
-    void TestProcessRunnerSyncAndFind()
+    void TestProcessRunControlInlineAndFind()
     {
         agv::core::Engine engine(2);
         agv::core::Process host("runner_host");
@@ -530,10 +530,10 @@ namespace {
         agv::core::ExecutionScope scope;
         scope.engine = &engine;
         scope.abort = std::make_shared<agv::core::AbortToken>();
-        Check(agv::core::ProcessRunner::runChildInline(&child, scope), "ProcessRunner inline child run succeeds");
-        Check(tool_p->runCount() == 1, "ProcessRunner inline child run executes child tool");
+        Check(agv::core::process_run_control::RunChildInline(&child, scope), "process_run_control inline child run succeeds");
+        Check(tool_p->runCount() == 1, "process_run_control inline child run executes child tool");
         agv::core::ExecutionScope empty_scope;
-        Check(agv::core::ProcessRunner::runAsync(&child, empty_scope) == agv::core::kNullId, "ProcessRunner rejects a scope without engine");
+        Check(agv::core::process_run_control::RunAsync(&child, empty_scope) == agv::core::kNullId, "process_run_control rejects a scope without engine");
     }
 
     void TestSyncRunProcessPropagatesFailure()
@@ -837,7 +837,7 @@ namespace {
                 if(seen_engine == nullptr){
                     return false;
                 }
-                if(!agv::core::ProcessRunner::runChildInline(child_, scope)){
+                if(!agv::core::process_run_control::RunChildInline(child_, scope)){
                     return false;
                 }
             }
@@ -2398,7 +2398,7 @@ int main()
     TestDataflowCycleDetection();
     TestTopologicalOrder();
     TestTopologicalSortRejectsCycle();
-    TestProcessRunnerSyncAndFind();
+    TestProcessRunControlInlineAndFind();
     TestSyncRunProcessPropagatesFailure();
     TestWorkResultCallbackAndQuery();
     TestEngineAggregatesWork();

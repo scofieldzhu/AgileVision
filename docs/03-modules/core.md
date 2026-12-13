@@ -10,7 +10,7 @@
 | 数据层 | `data_spec.h/.cpp`、`data_buffer.h/.cpp`、`global_variable.h/.cpp` |
 | Pin 层 | `pin_desc.h`、`sink_pin.h/.cpp`、`source_pin.h/.cpp` |
 | 工具层 | `tool.h/.cpp`、`tool_property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
-| 流程层 | `process.h/.cpp`、`process_runner.h/.cpp` |
+| 流程层 | `process.h/.cpp`、`process_run_control.h/.cpp` |
 | 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp` |
 | 持久化层 | `topology_codec.h/.cpp` |
 
@@ -24,7 +24,7 @@
 | `ToolFactory` | 动态加载工具 DLL 或注册进程内构造器，供反序列化重建工具；类布局校验、ABI 协商与元数据发现 | [序列化体系](../02-architecture/serialization.md) |
 | `ToolMetadata` / `PinMetadata` / `PropertyMetadata` | 值语义元数据（UI 配置界面数据源），由 C ABI `ToolMetaC`（v3 含属性数组）立即拷贝得到 | [扩展指南](../05-development/extension-guide.md) |
 | `Process` 子图 | Process 聚合子 Process 列表（appendChild/findChild，`shared_ptr` 共享持有），工具按 iid 引用 | 同上 |
-| `ProcessRunner` | 子过程统一执行入口：异步提交、等待、按 iid 查找、内部内联执行（`runChildInline`） | [执行引擎](../02-architecture/execution-and-scheduling.md) |
+| `process_run_control` | 子过程运行控制命名空间：内联执行、异步提交、等待、按 iid 查找 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `PinDesc` / `SinkPin` / `SourcePin` | 两类互不继承的端口 + 组合的描述值对象；Tool 以两张类型化字典持有 |
 | `ToolProperty` / `PropertyDesc` | 工具属性：值容器 + 描述，独立于引脚表，按 `PRPS` 段持久化 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
 | `DataSpec`/`DataBuffer`/`DataBufferSnapshot` | 数据规格、带版本与读写锁的存储、值语义快照 | 同上 |

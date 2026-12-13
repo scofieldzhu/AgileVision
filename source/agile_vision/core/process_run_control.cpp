@@ -2,7 +2,7 @@
  *   AgileVison is a generic vision framework, which provides some functional modules
  *   to make you more easier to fast construct your project vison solution implementation.
  *
- *   File: process_runner.cpp
+ *   File: process_run_control.cpp
  *   Copyright (c) 2023-2024 scofieldzhu
  *
  *   MIT License
@@ -26,24 +26,37 @@
  *   SOFTWARE.
  */
 
-#include "process_runner.h"
+#include "process_run_control.h"
 #include "agile_vision/core/execution_scope.h"
 #include "process.h"
 #include "agile_vision/basic/log_service.h"
 
-namespace agv::core {
+namespace agv::core::process_run_control {
 
-    bool ProcessRunner::runChildInline(ProcessPtr child, ExecutionScope& scope)
+    /// @brief 访问 Process 私有执行入口的桥，仅本模块内部使用。
+    struct Access
+    {
+        static bool runInline(Process* child, ExecutionScope& scope)
+        {
+            return child->execute(scope, ProcessRunMode::kTopological);
+        }
+        static WkId lastWorkId(const Process* child)
+        {
+            return child->lastWorkId();
+        }
+    };
+
+    bool RunChildInline(ProcessPtr child, ExecutionScope& scope)
     {
         if(child == nullptr){
             AGV_LOG_ERROR("Invalid child process for inline run!");
             return false;
         }
         // 内联执行不要求 scope.engine：子过程在当前线程直接跑，引擎只影响异步子工作。
-        return child->execute(scope, ProcessRunMode::kTopological);
+        return Access::runInline(child, scope);
     }
 
-    WkId ProcessRunner::runAsync(ProcessPtr child, ExecutionScope& scope)
+    WkId RunAsync(ProcessPtr child, ExecutionScope& scope)
     {
         if(scope.engine == nullptr || child == nullptr){
             AGV_LOG_ERROR("Invalid engine or child process for async run!");
@@ -52,7 +65,7 @@ namespace agv::core {
         return scope.engine->commit(child, Engine::ResultCallback(), &scope);
     }
 
-    Engine::WaitResult ProcessRunner::wait(ProcessPtr child, ExecutionScope& scope, std::chrono::milliseconds timeout)
+    Engine::WaitResult Wait(ProcessPtr child, ExecutionScope& scope, std::chrono::milliseconds timeout)
     {
         if(scope.engine == nullptr || child == nullptr){
             AGV_LOG_ERROR("Invalid engine or child process for wait!");
@@ -61,7 +74,7 @@ namespace agv::core {
         auto work_id = scope.engine->get(child);
         if(work_id == kNullId){
             // 运行表可能已清理；用过程记录的最后工作号查询完成结果，从未提交则返回 kNotFound。
-            work_id = child->lastWorkId();
+            work_id = Access::lastWorkId(child);
             if(work_id == kNullId){
                 return Engine::WaitResult::kNotFound;
             }
@@ -69,7 +82,7 @@ namespace agv::core {
         return scope.engine->wait(work_id, timeout);
     }
 
-    ProcessPtr ProcessRunner::findChild(ProcessPtr host, const std::string& iid)
+    ProcessPtr FindChild(ProcessPtr host, const std::string& iid)
     {
         if(host == nullptr){
             return nullptr;

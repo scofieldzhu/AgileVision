@@ -28,7 +28,7 @@
 
 #include "string_process_tool.h"
 #include "agile_vision/core/process.h"
-#include "agile_vision/core/process_runner.h"
+#include "agile_vision/core/process_run_control.h"
 #include "agile_vision/basic/log_service.h"
 
 namespace agv::toolbox::string_process {
@@ -54,7 +54,7 @@ namespace agv::toolbox::string_process {
 
     bool StringProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        // 子过程经 ProcessRunner 执行，作用域由当前执行线程继承（与本 scope 相同）。
+        // 子过程经 process_run_control 执行，作用域由当前执行线程继承（与本 scope 相同）。
         (void)scope;
         const auto* reference_pin = getSinkPin(kReferenceString);
         if(reference_pin == nullptr || reference_pin->source() == nullptr){
@@ -83,13 +83,13 @@ namespace agv::toolbox::string_process {
                 }
                 auto host = hostProcess();
                 if(trigger_mode){ // sync mode
-                    if(!ProcessRunner::runChildInline(process, scope)){
+                    if(!process_run_control::RunChildInline(process, scope)){
                         AGV_LOG_ERROR("Sync run process:{} failed!", process->alias());
                         return false;
                     }
                 }else{ // async mode
-                    // work_id 由 ProcessRunner 写回子过程自身的上下文，不再写入副本。
-                    if(ProcessRunner::runAsync(process, scope) == kNullId){
+                    // work_id 由 process_run_control 写回子过程自身的上下文，不再写入副本。
+                    if(process_run_control::RunAsync(process, scope) == kNullId){
                         AGV_LOG_ERROR("Commit process:{} work failed!", process->alias());
                         return false;
                     }

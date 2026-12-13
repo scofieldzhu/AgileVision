@@ -49,6 +49,11 @@ namespace agv::core {
         kParallelLayers    // 同层并行、层间屏障
     };
 
+    namespace process_run_control
+    {
+        struct Access;
+    }
+
     class AGV_CORE_API Process
     {
     public:
@@ -105,7 +110,7 @@ namespace agv::core {
         friend class Tool;
         friend class TopologyCodec;
         friend class Engine;
-        friend class ProcessRunner;
+        friend struct process_run_control::Access;
         friend struct RunThreadTask;
         /// @brief 引擎工作线程入口：按 mode 执行本过程。
         bool execute(ExecutionScope& scope, ProcessRunMode mode);
@@ -123,7 +128,7 @@ namespace agv::core {
         bool checkDataflowCycle()const;
         /// @brief 使执行计划失效；工具/连接变更时由 Tool、TopologyCodec 或 Process 自身调用。
         void invalidateExecutionPlan();
-        /// @brief 最近一次异步提交的工作号；供 ProcessRunner 等待/取消该过程。
+        /// @brief 最近一次异步提交的工作号；供 process_run_control 等待/取消该过程。
         WkId lastWorkId()const{ return last_work_id_.load(); }
         void setLastWorkId(WkId w){ last_work_id_.store(w); }
         void setParentProcess(Process* p){ parent_process_ = p; }

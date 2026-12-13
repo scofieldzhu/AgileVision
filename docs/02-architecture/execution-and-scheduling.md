@@ -54,7 +54,7 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 - `wkid_t = uint32_t`，空值 `kNullId = 0`，由 `IdSeed<wkid_t>`（basic 模块的 header-only 无符号整型 ID 生成器）顺序分配，达到最大值时回绕到初始值。
 - `Work` 内持 `std::promise<WorkResult>` 与 `std::future<WorkResult>`，供 `wait()` 阻塞等待完成信号。
 - `exist()` 通过查询 `running_work_table_` 判断工作是否仍在运行。
-- `commit()` 记录 `process->lastWorkId()`（供 `ProcessRunner::wait` 与工具取消自身工作）；`RunThreadTask` 只记录执行线程 id（`Work::runner_id`），供 `cancel()` 识别自等。
+- `commit()` 记录 `process->lastWorkId()`（供 `process_run_control::Wait` 与工具取消自身工作）；`RunThreadTask` 只记录执行线程 id（`Work::runner_id`），供 `cancel()` 识别自等。
 - 工作完成后 `RunThreadTask` 先置 promise 值、再触发回调（避免回调内 `wait()` 等自身），最后持锁登记结果并从运行表移除。
 - `commit()` 在入队失败（池已停止）时会回滚工作表并返回 `kNullId`，避免调用方永远等不到结果。
 
@@ -78,9 +78,9 @@ core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投
 | --- | --- | --- |
 | `Engine` | `commit(p, cb, parent, mode)` | 单次执行，返回 `WkId`；`mode` 选择执行策略（见 4.5.1）；`wait/cancel/getResult` 用于等待与取消 |
 | `Engine` | `startLoop / stopLoop / isLooping / waitLoop` | 循环执行（见 4.5.2），每轮内部 commit + 等待 |
-| `Process` | 无公共执行入口 | `execute(scope, mode)` 私有，仅 `Engine`（工作线程）与 `ProcessRunner`（内联子过程）可调用 |
+| `Process` | 无公共执行入口 | `execute(scope, mode)` 私有，仅 `Engine`（工作线程）与 `process_run_control`（内联子过程）可调用 |
 
-**同步语义由调用方自行实现**：需要"提交后等结果"的调用方用 `commit` + `wait`（+`getResult`）自行组装；`ProcessRunner::runChildInline()` 是框架内部的子过程内联执行器，仅供控制流工具使用，不属于公共同步接口。
+**同步语义由调用方自行实现**：需要"提交后等结果"的调用方用 `commit` + `wait`（+`getResult`）自行组装；`process_run_control::RunChildInline()` 是框架内部的子过程内联执行器，仅供控制流工具使用，不属于公共同步接口。
 
 ### 4.5.1 Process 的执行策略（由 Engine::commit 指定）
 
@@ -142,16 +142,16 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 - worker 循环 `cv_.wait`，条件为“停止 或 有任务”，取队首执行。
 - 析构置 `stop_ = true`、`notify_all()` 并 `join()` 全部线程。
 
-## 4.6.1 子过程执行入口 ProcessRunner
+## 4.6.1 子过程运行控制 process_run_control
 
-`core/process_runner.h/.cpp` 提供子过程执行的统一封装，避免各编排工具重复拼接 engine 调用：
+`core/process_run_control.h/.cpp` 以命名空间模块提供子过程运行控制，避免各编排工具重复拼接 engine 调用：
 
 | 接口 | 说明 |
 | --- | --- |
-| `runChildInline(child, scope)` | 框架内部用：在当前线程内联执行子过程（继承取消令牌/截止时间，不占 worker） |
-| `runAsync(child, scope)` | 异步提交子过程，令牌挂到父令牌上，返回 work_id |
-| `wait(child, scope, timeout)` | 按 `engine->get(child)` 或 `child->lastWorkId()` 等待；从未提交返回 kNotFound |
-| `findChild(host, iid)` | 沿宿主根进程递归按 iid 查找子过程 |
+| `process_run_control::RunChildInline(child, scope)` | 框架内部用：在当前线程内联执行子过程（继承取消令牌/截止时间，不占 worker） |
+| `process_run_control::RunAsync(child, scope)` | 异步提交子过程，令牌挂到父令牌上，返回 work_id |
+| `process_run_control::Wait(child, scope, timeout)` | 按 `engine->get(child)` 或过程记录的最近工作号等待；从未提交返回 kNotFound |
+| `process_run_control::FindChild(host, iid)` | 沿宿主根进程递归按 iid 查找子过程 |
 
 引擎与取消令牌全部来自调用方传入的 `ExecutionScope`，不再从过程上下文猜测。
 
@@ -199,7 +199,7 @@ struct ExecutionScope
 
 - `Engine::commit` 为每个工作创建 scope 并存入 `Work`；`RunThreadTask` 调 `Process::execute(work->scope, work->mode)`。
 - scope 全程显式传参：`Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)`，没有 thread-local 绑定，也没有隐式查找。
-- 控制流工具需要"跑完子过程再继续"时用 `ProcessRunner::runChildInline(child, scope)`：在当前线程内联执行，直接复用父 scope，不占用额外 worker。
+- 控制流工具需要"跑完子过程再继续"时用 `process_run_control::RunChildInline(child, scope)`：在当前线程内联执行，直接复用父 scope，不占用额外 worker。
 - 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌；调用 `commit(..., &parent_scope)` 时令牌与截止时间从父 scope 继承：父级取消/超时会级联到它，子级取消不影响父级。
 - `Process` / `Solution` 没有无参或同步执行入口；`Tool::run()` 仍保留为工具单次执行（插件预览/测试），不属于过程级执行入口。
 - 判环已并入计划：`Process::execute`（以及 Engine 循环入口的 `validateExecutionPlanRecursive`）递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`Process::checkDataflowCycle()` 降为私有诊断接口（内部仍用临时图）。

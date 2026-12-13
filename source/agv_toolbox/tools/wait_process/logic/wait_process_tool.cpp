@@ -28,7 +28,7 @@
 
 #include "wait_process_tool.h"
 #include "agile_vision/core/process.h"
-#include "agile_vision/core/process_runner.h"
+#include "agile_vision/core/process_run_control.h"
 #include "agile_vision/basic/log_service.h"
 
 namespace agv::toolbox::wait_process {
@@ -47,7 +47,7 @@ namespace agv::toolbox::wait_process {
 
     bool WaitProcessTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        // 等待本身只读作用域里的取消状态，具体子过程查找仍走 ProcessRunner。
+        // 等待本身只读作用域里的取消状态，具体子过程查找仍走 process_run_control。
         (void)scope;
         const auto iid_str_list = propertyStrings(kProcessIIDList);
         if(iid_str_list.empty()){
@@ -66,12 +66,12 @@ namespace agv::toolbox::wait_process {
         const float timeout = propertyFloat(kMaxWaitTimeSeconds).value_or(2.0f);
         const auto timeout_ms = std::chrono::milliseconds(static_cast<int>(timeout * 1000));
         for(const auto& iid_str : iid_str_list){
-            auto cur_process = ProcessRunner::findChild(host, iid_str);
+            auto cur_process = process_run_control::FindChild(host, iid_str);
             if(cur_process == nullptr){
                 AGV_LOG_ERROR("Invalid process iid:{}", iid_str);
                 return false;
             }
-            auto wait_result = ProcessRunner::wait(cur_process, scope, timeout_ms);
+            auto wait_result = process_run_control::Wait(cur_process, scope, timeout_ms);
             if(wait_result != Engine::WaitResult::kOk){
                 AGV_LOG_ERROR("Wait process[{}] time out!", iid_str);
                 return false;

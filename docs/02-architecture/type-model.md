@@ -265,11 +265,12 @@ classDiagram
             +requestBreak() void
             +breakRequested() bool
         }
-        class ProcessRunner {
-            +runChildInline(child, scope)$ bool
-            +runAsync(child, scope)$ WkId
-            +wait(child, scope, timeout)$ WaitResult
-            +findChild(host, iid)$ Process*
+        class process_run_control {
+            <<namespace>>
+            +RunChildInline(child, scope)$ bool
+            +RunAsync(child, scope)$ WkId
+            +Wait(child, scope, timeout)$ WaitResult
+            +FindChild(host, iid)$ Process*
         }
         class ToolFactory {
             -CreatorFunc creator
@@ -296,7 +297,7 @@ classDiagram
     Work ..> WorkResult : 完成后写入
     ExecutionScope --> "1" AbortToken : abort
     ExecutionScope --> "0..1" LoopControl : loop
-    ProcessRunner ..> Engine : commit / wait
+    process_run_control ..> Engine : commit / wait
     Engine ..> Process : 运行
     Process "1" ..> RelationshipNetwork : 派生依赖与分层
     RelationshipNetwork ..> ToolLinkage : 弧数据
@@ -309,7 +310,7 @@ classDiagram
 
 - `Work` 是 `Engine` 的私有嵌套结构，图中单独列出只为展示字段；`ExecutionScope` 以**值**成员放在 `Work` 内。
 - `ExecutionScope` 由 `Engine::commit` 创建，沿 `Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 显式下传，不依赖 thread-local。
-- 控制流工具需要跑完子过程再继续时用 `ProcessRunner::runChildInline`（当前线程内联执行、复用父 scope）；异步执行用 `commit(child, cb, &scope)` 继承父令牌与截止时间。
+- 控制流工具需要跑完子过程再继续时用 `process_run_control::RunChildInline`（当前线程内联执行、复用父 scope）；异步执行用 `commit(child, cb, &scope)` 继承父令牌与截止时间。
 - 持久化统一走 `TopologyCodec`，领域对象的 `serializeToBytes/loadBytes` 只是兼容门面。
 
 ## 3. 关系语义速查
