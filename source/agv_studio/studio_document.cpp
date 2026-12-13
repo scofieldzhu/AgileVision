@@ -28,6 +28,7 @@
 
 #include "studio_document.h"
 #include "studio_tool.h"
+#include "agile_vision/core/engine.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/sink_pin.h"
@@ -661,13 +662,20 @@ namespace agv::studio {
     bool StudioDocument::runFrame()
     {
         agv::core::Process* current = process();
-        if(current == nullptr){
+        if(current == nullptr || solution_ == nullptr){
             return false;
         }
         simulator_.beginFrame();
         agv::core::ExecutionScope scope;
         scope.abort = std::make_shared<agv::core::AbortToken>();
-        const bool ok = current->run(scope);
+        // 试运行由调用方自行 commit + wait：core 不再提供同步执行入口。
+        auto& engine = solution_->engine();
+        const auto work_id = engine.commit(current, agv::core::Engine::ResultCallback(), &scope);
+        bool ok = false;
+        if(work_id != agv::core::kNullId && engine.wait(work_id, std::chrono::seconds(30)) == agv::core::Engine::WaitResult::kOk){
+            agv::core::WorkResult result;
+            ok = engine.getResult(work_id, &result) && result.success;
+        }
         simulator_.finishFrame();
         return ok;
     }

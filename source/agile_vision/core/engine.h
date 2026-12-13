@@ -41,6 +41,7 @@
 #include "agile_vision/basic/thread_pool.h"
 #include "agile_vision/core/core_typedef.h"
 #include "agile_vision/core/execution_scope.h"
+#include "agile_vision/core/process.h"
 
 namespace agv::core {
 
@@ -61,8 +62,10 @@ namespace agv::core {
         using ResultCallback = std::function<void(const WorkResult&)>;
         WkId get(ProcessPtr p)const;
         /// @brief 提交异步工作；parent 非空时新工作的取消令牌挂到父令牌上（父取消→子取消）。
-        WkId commit(ProcessPtr p, FinishCallback cb, const ExecutionScope* parent = nullptr);
-        WkId commit(ProcessPtr p, ResultCallback cb, const ExecutionScope* parent = nullptr);
+        WkId commit(ProcessPtr p, FinishCallback cb, const ExecutionScope* parent = nullptr,
+            ProcessRunMode mode = ProcessRunMode::kTopological);
+        WkId commit(ProcessPtr p, ResultCallback cb, const ExecutionScope* parent = nullptr,
+            ProcessRunMode mode = ProcessRunMode::kTopological);
         void cancel(WkId w, bool wait_infinite);
         enum class WaitResult{
             kOk,        // 已完成（等待命中或提交后已结束）
@@ -74,9 +77,6 @@ namespace agv::core {
         /// @brief 查询已完成工作的结果；未找到时返回 false，不消费结果。
         bool getResult(WkId w, WorkResult* out)const;
         bool exist(WkId w)const;
-        bool syncRunProcess(ProcessPtr p);
-        /// @brief 在父作用域内同步执行子过程：继承引擎、取消令牌与截止时间。
-        bool syncRunProcess(ProcessPtr p, ExecutionScope& scope);
         using TaskBatch = std::vector<std::function<void()>>;
         /// @brief 在调用线程阻塞，直到线程池执行完全部任务。
         /// 在池自己的工作线程内调用会退化为顺序执行，避免同池等待造成线程饥饿。
@@ -89,6 +89,7 @@ namespace agv::core {
         struct Work
         {
             ProcessPtr process = nullptr;
+            ProcessRunMode mode = ProcessRunMode::kTopological;
             FinishCallback finish_callback; // 旧回调，仅在没有结果回调时触发
             ResultCallback result_callback;
             std::atomic_bool cancelled{false};

@@ -83,7 +83,7 @@ namespace agv::toolbox::string_process {
                 }
                 auto host = hostProcess();
                 if(trigger_mode){ // sync mode
-                    if(!ProcessRunner::runSync(process, scope)){
+                    if(!ProcessRunner::runChildInline(process, scope)){
                         AGV_LOG_ERROR("Sync run process:{} failed!", process->alias());
                         return false;
                     }

@@ -29,6 +29,7 @@
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/process.h"
+#include "agile_vision/core/process_runner.h"
 
 namespace agv::toolbox::condition_process {
 
@@ -83,7 +84,7 @@ namespace agv::toolbox::condition_process {
             // 条件为假且没有 Else：视为跳过，不算失败。
             return true;
         }
-        return target->run(scope);
+        return ProcessRunner::runChildInline(target, scope);
     }
 
     void ConditionProcessTool::setThenProcessIid(const std::string& value)

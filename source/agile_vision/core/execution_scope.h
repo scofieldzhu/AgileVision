@@ -67,7 +67,7 @@ namespace agv::core {
     };
 
     /// @brief 一次执行的上下文：引擎、根工作号、取消令牌与可选截止时间。
-    /// 由 Engine::commit / syncRunProcess 创建，沿执行路径显式下传；子过程复用父 scope。
+    /// 由 Engine::commit 创建，沿执行路径显式下传；内联子过程复用父 scope。
     struct AGV_CORE_API ExecutionScope
     {
         Engine* engine = nullptr;

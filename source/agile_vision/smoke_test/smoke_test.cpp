@@ -57,6 +57,7 @@
 #include <cstdio>
 #include <cstring>
 #include <future>
+#include <thread>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -347,6 +348,39 @@ namespace {
         std::mutex* order_mutex_ = nullptr;
     };
 
+    agv::core::ExecutionScope MakeTestScope()
+    {
+        agv::core::ExecutionScope scope;
+        scope.abort = std::make_shared<agv::core::AbortToken>();
+        return scope;
+    }
+
+    /// @brief 测试辅助：调用方自行实现的同步执行（commit + wait）；core 不再提供同步入口。
+    bool RunProcessSync(agv::core::Engine& engine, agv::core::Process* process, agv::core::ExecutionScope& scope,
+        agv::core::ProcessRunMode mode = agv::core::ProcessRunMode::kTopological)
+    {
+        if(process == nullptr){
+            return false;
+        }
+        const auto work_id = engine.commit(process, agv::core::Engine::ResultCallback(), &scope, mode);
+        if(work_id == agv::core::kNullId){
+            return false;
+        }
+        if(engine.wait(work_id, std::chrono::seconds(5)) != agv::core::Engine::WaitResult::kOk){
+            return false;
+        }
+        agv::core::WorkResult result;
+        return engine.getResult(work_id, &result) && result.success;
+    }
+
+    bool RunProcessSync(agv::core::Process* process, agv::core::ProcessRunMode mode = agv::core::ProcessRunMode::kTopological)
+    {
+        agv::core::Engine engine(2);
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        return RunProcessSync(engine, process, scope, mode);
+    }
+
     void TestProcessRunsAllToolsOnFailure()
     {
         // 首个工具失败不得短路跳过后续工具（原 s = s && t->run() 的行为）。
@@ -357,7 +391,7 @@ namespace {
         agv::core::Process proc("p");
         proc.appendTool(std::move(fail_tool));
         proc.appendTool(std::move(ok_tool));
-        const bool run_result = proc.run();
+        const bool run_result = RunProcessSync(&proc);
         Check(!run_result && fail_tool_p->runCount() == 1 && ok_tool_p->runCount() == 1, "Process runs all tools even if an earlier one fails");
     }
 
@@ -444,7 +478,7 @@ namespace {
             }
         }
         Check(sorted_ok && size_ok && pos_a < pos_b && pos_b < pos_c, "Topological sort restores source-before-sink order");
-        Check(proc.runInTopologicalOrder(), "Process runs tools in topological order");
+        Check(RunProcessSync(&proc), "Process runs tools in topological order");
     }
 
     void TestTopologicalSortRejectsCycle()
@@ -471,8 +505,8 @@ namespace {
         network.buildFrom(&proc, false);
         std::vector<agv::core::ConstToolPtr> order;
         Check(!network.topologicalSort(order), "Topological sort rejects cyclic graph");
-        Check(!proc.runInTopologicalOrder(), "Process refuses topological run on cycle");
-        Check(!proc.runInParallelLayers(), "Process refuses parallel run on cycle");
+        Check(!RunProcessSync(&proc), "Process refuses topological run on cycle");
+        Check(!RunProcessSync(&proc, agv::core::ProcessRunMode::kParallelLayers), "Process refuses parallel run on cycle");
     }
 
     void TestProcessRunnerSyncAndFind()
@@ -487,8 +521,8 @@ namespace {
         agv::core::ExecutionScope scope;
         scope.engine = &engine;
         scope.abort = std::make_shared<agv::core::AbortToken>();
-        Check(agv::core::ProcessRunner::runSync(&child, scope), "ProcessRunner sync run succeeds");
-        Check(tool_p->runCount() == 1, "ProcessRunner sync run executes child tool");
+        Check(agv::core::ProcessRunner::runChildInline(&child, scope), "ProcessRunner inline child run succeeds");
+        Check(tool_p->runCount() == 1, "ProcessRunner inline child run executes child tool");
         agv::core::ExecutionScope empty_scope;
         Check(agv::core::ProcessRunner::runAsync(&child, empty_scope) == agv::core::kNullId, "ProcessRunner rejects a scope without engine");
     }
@@ -496,13 +530,15 @@ namespace {
     void TestSyncRunProcessPropagatesFailure()
     {
         agv::core::Engine engine(1);
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
         agv::core::Process fail_proc("sync_fail");
         fail_proc.appendTool(std::make_unique<TestTool>("sync_fail_tool", false));
-        Check(!engine.syncRunProcess(&fail_proc), "syncRunProcess propagates tool failure");
+        Check(!RunProcessSync(engine, &fail_proc, scope), "Async execution propagates tool failure");
 
         agv::core::Process ok_proc("sync_ok");
         ok_proc.appendTool(std::make_unique<TestTool>("sync_ok_tool", true));
-        Check(engine.syncRunProcess(&ok_proc), "syncRunProcess reports success");
+        Check(RunProcessSync(engine, &ok_proc, scope), "Async execution reports success");
     }
 
     void TestWorkResultCallbackAndQuery()
@@ -591,7 +627,7 @@ namespace {
         network.buildFrom(&proc, false);
         std::vector<std::vector<agv::core::ToolPtr>> levels;
         Check(network.topologicalLevels(levels) && levels.size() == 3, "Topological layering groups independent tools");
-        Check(proc.runInParallelLayers(), "Process runs all tools in parallel layers");
+        Check(RunProcessSync(&proc, agv::core::ProcessRunMode::kParallelLayers), "Process runs all tools in parallel layers");
         const auto pos = [&order](const std::string& iid){
             auto it = std::find(order.begin(), order.end(), iid);
             return it == order.end() ? -1 : static_cast<int>(it - order.begin());
@@ -609,7 +645,8 @@ namespace {
         agv::core::Process proc("pf_root");
         proc.appendTool(std::move(tool_a));
         proc.appendTool(std::move(tool_b));
-        Check(!proc.runInParallelLayers() && tool_a_p->runCount() == 1 && tool_b_p->runCount() == 1, "Parallel layers run all tools and aggregate failure");
+        const bool parallel_ok = RunProcessSync(&proc, agv::core::ProcessRunMode::kParallelLayers);
+        Check(!parallel_ok && tool_a_p->runCount() == 1 && tool_b_p->runCount() == 1, "Parallel layers run all tools and aggregate failure");
     }
 
     void TestTopologySerializationRoundTrip()
@@ -702,7 +739,7 @@ namespace {
         agv::core::Engine* engine_ = nullptr;
     };
 
-    // 记录作用域里的引擎，用于验证 syncRunProcess 会把引擎传给工具。
+    // 记录作用域里的引擎，用于验证异步执行会把引擎传给工具。
     class EngineProbeTool : public agv::core::Tool
     {
     public:
@@ -728,8 +765,10 @@ namespace {
         auto* tool_p = tool.get();
         auto process = std::make_shared<agv::core::Process>("sync-injected");
         process->appendTool(std::move(tool));
-        Check(engine.syncRunProcess(process.get()), "syncRunProcess runs the process");
-        Check(tool_p->seen_engine == &engine, "syncRunProcess provides the engine to tools");
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        Check(RunProcessSync(engine, process.get(), scope), "Async execution runs the process");
+        Check(tool_p->seen_engine == &engine, "Async execution provides the engine to tools");
     }
 
     void TestParallelLayersUseEnginePool()
@@ -745,7 +784,7 @@ namespace {
         agv::core::ExecutionScope scope;
         scope.engine = &engine;
         scope.abort = std::make_shared<agv::core::AbortToken>();
-        Check(process->runInParallelLayers(scope), "Parallel layers run through the engine pool");
+        Check(RunProcessSync(engine, process.get(), scope, agv::core::ProcessRunMode::kParallelLayers), "Parallel layers run through the engine pool");
         Check(tool_a_p->runCount() == 1 && tool_b_p->runCount() == 1, "Engine pool executes each tool exactly once");
     }
 
@@ -789,7 +828,7 @@ namespace {
                 if(seen_engine == nullptr){
                     return false;
                 }
-                if(!seen_engine->syncRunProcess(child_, scope)){
+                if(!agv::core::ProcessRunner::runChildInline(child_, scope)){
                     return false;
                 }
             }
@@ -884,12 +923,6 @@ namespace {
         return value;
     }
 
-    agv::core::ExecutionScope MakeTestScope()
-    {
-        agv::core::ExecutionScope scope;
-        scope.abort = std::make_shared<agv::core::AbortToken>();
-        return scope;
-    }
 
     void TestToolboxLoopBreakEndToEnd()
     {
@@ -990,7 +1023,7 @@ namespace {
         agv::core::Process process("topo-default");
         process.appendTool(std::move(sink)); // 故意先入列消费者
         process.appendTool(std::move(source));
-        Check(process.run(), "Default run executes a reverse-ordered graph");
+        Check(RunProcessSync(&process), "Default run executes a reverse-ordered graph");
         const std::vector<std::string> expected{"source", "sink"};
         Check(order == expected, "Default run reorders tools by dataflow dependency");
     }
@@ -1013,7 +1046,7 @@ namespace {
         process.appendTool(std::move(second));
         process.appendTool(std::move(third));
         process.appendTool(std::move(first));
-        Check(process.run(), "Default run executes independent tools");
+        Check(RunProcessSync(&process), "Default run executes independent tools");
         const std::vector<std::string> expected{"second", "third", "first"};
         Check(order == expected, "Independent tools keep configuration order");
     }
@@ -1038,7 +1071,7 @@ namespace {
         agv::core::Process process("cycle-default");
         process.appendTool(std::move(tool_a));
         process.appendTool(std::move(tool_b));
-        Check(!process.run(), "Default run rejects a cyclic graph");
+        Check(!RunProcessSync(&process), "Default run rejects a cyclic graph");
         Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when the plan is rejected");
     }
 
@@ -1059,13 +1092,13 @@ namespace {
         agv::core::Process process("plan-invalidate");
         process.appendTool(std::move(sink));
         process.appendTool(std::move(source));
-        Check(process.run(), "First run without connection executes");
+        Check(RunProcessSync(&process), "First run without connection executes");
         Check(order == std::vector<std::string>({"early_sink", "late_source"}), "No dependency keeps configuration order");
         agv::core::SourcePin* pi;
         pi = source_p->sourcePin("out");
         Check(sink_p->connect("in", pi), "Connection added after first run");
         order.clear();
-        Check(process.run(), "Second run after topology change executes");
+        Check(RunProcessSync(&process), "Second run after topology change executes");
         Check(order == std::vector<std::string>({"late_source", "early_sink"}), "New connection invalidates the cached plan");
     }
 
@@ -1090,7 +1123,7 @@ namespace {
         process.appendTool(std::move(tool_a));
         process.appendTool(std::move(tool_b));
         // 旧语义逃生口：不建图、不判环，按配置顺序执行（即便图里有环）。
-        Check(process.runInConfiguredOrder(), "Configured-order entry ignores cycles");
+        Check(RunProcessSync(&process, agv::core::ProcessRunMode::kConfiguredOrder), "Configured-order entry ignores cycles");
         Check(tool_a_p->runCount() == 1 && tool_b_p->runCount() == 1, "Configured-order entry runs every tool once");
     }
 
@@ -1113,10 +1146,12 @@ namespace {
         auto tool = std::make_unique<TestTool>("scope-abort-tool", true);
         auto* tool_p = tool.get();
         process->appendTool(std::move(tool));
+        agv::core::Engine engine(1);
         agv::core::ExecutionScope scope;
+        scope.engine = &engine;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         scope.abort->cancel();
-        Check(!process->run(scope), "Cancelled scope refuses to run");
+        Check(!RunProcessSync(engine, process.get(), scope), "Cancelled scope refuses to run");
         Check(tool_p->runCount() == 0, "Cancelled scope runs no tool");
     }
 
@@ -1126,11 +1161,13 @@ namespace {
         auto tool = std::make_unique<TestTool>("scope-deadline-tool", true);
         auto* tool_p = tool.get();
         process->appendTool(std::move(tool));
+        agv::core::Engine engine(1);
         agv::core::ExecutionScope scope;
+        scope.engine = &engine;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         scope.has_deadline = true;
         scope.deadline = std::chrono::steady_clock::now() - std::chrono::milliseconds(1);
-        Check(!process->run(scope), "Expired scope refuses to run");
+        Check(!RunProcessSync(engine, process.get(), scope), "Expired scope refuses to run");
         Check(tool_p->runCount() == 0, "Expired scope runs no tool");
     }
 
@@ -1206,10 +1243,61 @@ namespace {
         tool_a_p->connect("in", pb);
         process->appendTool(std::move(tool_a));
         process->appendTool(std::move(tool_b));
-        solution.run(true);
+        solution.run();
         agv::core::WorkResult result;
         Check(!solution.getWorkResult("cycle-process", &result), "Solution refuses to commit a cyclic graph");
         Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when Solution rejects the cycle");
+    }
+
+    void TestSolutionSingleRunOption()
+    {
+        auto counter = std::make_shared<int>(0);
+        agv::core::Solution solution(2);
+        auto* process = solution.createProcess("single-proc");
+        Check(process != nullptr, "Solution creates process for single mode");
+        process->appendTool(std::make_unique<CountingTool>("single-count", counter));
+        agv::core::RunOptions options;
+        options.mode = agv::core::RunMode::kSingle;
+        solution.run(options);
+        Check(solution.waitAll(std::chrono::seconds(3)), "Single mode work completes");
+        Check(*counter == 1, "Single mode runs the process exactly once");
+        Check(!solution.isRunning(), "Single mode never reports looping");
+    }
+
+    void TestSolutionLoopRunsMaxCycles()
+    {
+        auto counter = std::make_shared<int>(0);
+        agv::core::Solution solution(2);
+        auto* process = solution.createProcess("loop-proc");
+        Check(process != nullptr, "Solution creates process for loop mode");
+        process->appendTool(std::make_unique<CountingTool>("loop-count", counter));
+        agv::core::RunOptions options;
+        options.mode = agv::core::RunMode::kLoop;
+        options.max_cycles = 3;
+        solution.run(options);
+        Check(solution.isRunning(), "Loop mode reports running");
+        Check(solution.waitAll(std::chrono::seconds(3)), "Loop mode finishes after max cycles");
+        Check(!solution.isRunning(), "Loop mode stops when cycles are exhausted");
+        Check(*counter == 3, "Loop mode runs the process max_cycles times");
+    }
+
+    void TestSolutionLoopStopsOnRequest()
+    {
+        auto counter = std::make_shared<int>(0);
+        agv::core::Solution solution(2);
+        auto* process = solution.createProcess("loop-stop-proc");
+        Check(process != nullptr, "Solution creates process for infinite loop");
+        process->appendTool(std::make_unique<CountingTool>("loop-stop-count", counter));
+        agv::core::RunOptions options;
+        options.mode = agv::core::RunMode::kLoop;
+        solution.run(options);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        solution.stop();
+        Check(!solution.isRunning(), "stop() ends the infinite loop");
+        const int frozen = *counter;
+        Check(frozen > 0, "Infinite loop ran at least one cycle");
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        Check(*counter == frozen, "No extra cycles run after stop()");
     }
 
     void TestAsyncChildCancelledWithParent()
@@ -2265,7 +2353,7 @@ namespace {
         agv::core::Engine engine(1);
         auto scope = MakeTestScope();
         scope.engine = &engine;
-        Check(host.run(scope), "Toolbox host with async tool runs");
+        Check(RunProcessSync(engine, &host, scope), "Toolbox host with async tool runs");
         const auto work_id = child->lastWorkId();
         Check(work_id != agv::core::kNullId, "Toolbox async child is submitted");
         if(work_id == agv::core::kNullId){
@@ -2318,6 +2406,9 @@ int main()
     TestSyncChildInheritsScope();
     TestCancelPropagatesThroughScope();
     TestSolutionRejectsCycleBeforeCommit();
+    TestSolutionSingleRunOption();
+    TestSolutionLoopRunsMaxCycles();
+    TestSolutionLoopStopsOnRequest();
     TestAsyncChildCancelledWithParent();
     TestSealedPinLayoutRejectsNewPin();
     TestConnectRejectsIncompatibleSpec();

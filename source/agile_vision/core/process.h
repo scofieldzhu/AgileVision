@@ -39,6 +39,15 @@ namespace agv::core {
 
     class ToolFactory;
     struct ExecutionScope;
+    struct RunThreadTask;
+
+    /// @brief 过程执行策略；由 Engine::commit 指定，执行始终是异步的。
+    enum class ProcessRunMode
+    {
+        kTopological,      // 默认：稳定拓扑序
+        kConfiguredOrder,  // 逃生口：按配置顺序，不判环
+        kParallelLayers    // 同层并行、层间屏障
+    };
 
     class AGV_CORE_API Process
     {
@@ -54,20 +63,8 @@ namespace agv::core {
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
         size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
-        /// @brief 默认执行入口：编译（或复用）执行计划后按**稳定拓扑序**串行执行。
-        /// 有环或计划无法编译时拒绝执行并返回 false；无依赖的工具保持配置顺序。
-        bool run();
-        /// @brief 在给定执行作用域内运行；子过程复用它即可继承取消令牌与截止时间。
-        bool run(ExecutionScope& scope);
-        /// @brief 与 run() 等价（保留旧名）；计划已缓存，重复调用不会重建依赖图。
-        bool runInTopologicalOrder();
-        /// @brief 按配置顺序执行（旧语义逃生口）：不建图、不判环。
-        bool runInConfiguredOrder();
-        bool runInConfiguredOrder(ExecutionScope& scope);
-        /// @brief 按依赖分层并行执行：同层工具并发，层间屏障等待全部完成。
-        /// 同层工具互不依赖，因此不会同时写同一 DataBuffer；跨阶段读取由屏障建立 happens-before。
-        bool runInParallelLayers();
-        bool runInParallelLayers(ExecutionScope& scope);
+        /// @brief 本类不提供同步执行入口：执行统一由 Engine::commit 异步驱动。
+        /// 需要同步等待的调用方自行 commit + wait（控制流工具可经 ProcessRunner::runChildInline 内联执行子过程）。
         /// @brief 编译或复用执行计划；有环时返回 false。
         bool ensureExecutionPlan();
         /// @brief 递归校验本过程及全部子过程的执行计划；有环时返回 false。
@@ -119,6 +116,16 @@ namespace agv::core {
         friend class Tool;
         friend class TopologyCodec;
         friend class Engine;
+        friend class ProcessRunner;
+        friend struct RunThreadTask;
+        /// @brief 引擎工作线程入口：按 mode 执行本过程。
+        bool execute(ExecutionScope& scope, ProcessRunMode mode);
+        /// @brief 稳定拓扑序执行（默认）。
+        bool executeTopological(ExecutionScope& scope);
+        /// @brief 按配置顺序执行（不建图、不判环）。
+        bool executeConfigured(ExecutionScope& scope);
+        /// @brief 按依赖分层并行执行。
+        bool executeParallelLayers(ExecutionScope& scope);
         void setLastWorkId(WkId w){ last_work_id_.store(w); }
         void setParentProcess(Process* p){ parent_process_ = p; }
         bool runTools(const std::vector<ToolPtr>& ordered_tools);

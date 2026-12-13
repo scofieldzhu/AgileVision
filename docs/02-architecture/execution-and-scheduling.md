@@ -6,8 +6,8 @@
 Solution::run()
   └─ 对每个根 Process：
        ├─ validateExecutionPlanRecursive()：有环则跳过、不提交
-       ├─ 异步：engine.commit(process, finish_cb) → 创建 ExecutionScope、记 lastWorkId
-       └─ 同步：engine.syncRunProcess(process) → Solution 记录 work_ids_[process iid]
+       ├─ engine.commit(process, finish_cb, nullptr, mode) → 创建 ExecutionScope、记 lastWorkId
+       └─ Solution 记录 work_ids_[process iid]
                  └─ Engine::commit：
                       ├─ work_id_seed_.next() 分配 wkid
                       ├─ 构造 Work{process, callbacks, scope, promise<WorkResult>, future<WorkResult>}
@@ -27,10 +27,8 @@ Solution::run()
 
 | 接口 | 说明 |
 | --- | --- |
-| `WkId commit(ProcessPtr p, ResultCallback cb, const ExecutionScope* parent = nullptr)` | 异步提交：分配工作 ID、创建 **ExecutionScope**、投递线程池任务并记录 `p->lastWorkId()`；`parent` 非空时把新令牌挂到父令牌上（父取消→子取消） |
-| `WkId commit(ProcessPtr p, FinishCallback cb, const ExecutionScope* parent = nullptr)` | 旧签名兼容重载，内部适配为结果回调后仅回传 wkid |
-| `bool syncRunProcess(ProcessPtr p)` | 自建 scope 同步执行 `p->run(scope)`，返回真实执行结果 |
-| `bool syncRunProcess(ProcessPtr p, ExecutionScope& scope)` | 在父 scope 内同步执行子过程：继承引擎、取消令牌与截止时间 |
+| `WkId commit(p, cb, parent = nullptr, mode = kTopological)` | 异步提交：分配工作 ID、创建 **ExecutionScope**、按 `ProcessRunMode` 投递线程池任务并记录 `p->lastWorkId()`；`parent` 非空时继承父令牌与截止时间（父取消/超时→子级联） |
+| `WkId commit(p, FinishCallback cb, parent, mode)` | 旧签名兼容重载，内部适配为结果回调后仅回传 wkid |
 | `bool runBatch(const TaskBatch& tasks)` | 提交一批任务并阻塞至全部完成；在池线程内调用会退化为顺序执行，避免同池等待造成线程饥饿 |
 | `wkid_t get(ProcessPtr p) const` | 查询某过程当前的工作 ID，未找到返回 `kNullId` |
 | `bool exist(wkid_t w) const` | 判断工作是否仍在运行表中 |
@@ -74,24 +72,27 @@ Solution::run()
 
 **异步子过程的级联**：在某个执行作用域内 `commit` 出去的异步子工作，会把新工作的令牌挂到父令牌上（`AbortToken::setParent`）。父级取消沿链向下生效，子级取消**不影响**父级；`WorkResult::cancelled` 同时反映直接取消与级联取消。链只在工作创建阶段建立，运行期只读。
 
-## 4.5 同步与异步模式
+## 4.5 执行模式：统一异步
 
-| 模式 | 触发 | 特征 |
+core 不提供任何同步执行入口：`Engine`、`Process`、`Solution` 的执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`。
+
+| 层次 | 异步入口 | 说明 |
 | --- | --- | --- |
-| 同步 | `Solution::run(false)` | 对每个根 Process 调用 `Engine::syncRunProcess`，阻塞至执行完成 |
-| 异步 | `Solution::run(true)`（默认） | 对每个根 Process 调用 `Engine::commit` 投递线程池并记录 `WkId`，可通过 `wait/cancel/exist` 管理 |
+| `Solution` | `run()` / `run(RunOptions)` | 对每个根过程先 `validateExecutionPlanRecursive()` 判环，再 `Engine::commit`；`kLoop` 由循环线程逐轮 commit + 等待 |
+| `Engine` | `commit(p, cb, parent, mode)` | 返回 `WkId`；`mode` 选择执行策略（见 4.5.1）；`wait/cancel/getResult` 用于等待与取消 |
+| `Process` | 无公共执行入口 | `execute(scope, mode)` 私有，仅 `Engine`（工作线程）与 `ProcessRunner`（内联子过程）可调用 |
 
-### 4.5.1 Process 的三种执行入口
+**同步语义由调用方自行实现**：需要"提交后等结果"的调用方用 `commit` + `wait`（+`getResult`）自行组装；`ProcessRunner::runChildInline()` 是框架内部的子过程内联执行器，仅供控制流工具使用，不属于公共同步接口。
 
-| 入口 | 语义 |
+### 4.5.1 Process 的执行策略（由 Engine::commit 指定）
+
+| `ProcessRunMode` | 语义 |
 | --- | --- |
-| `Solution::run(async_run)` | 先 `process->validateExecutionPlanRecursive()` 递归校验整棵过程树的计划，有环则跳过该根过程、不提交；随后提交或同步执行并记录工作号 |
-| `run()` | **默认入口**：编译（或复用）执行计划后按稳定拓扑序串行执行；有环拒绝执行 |
-| `runInTopologicalOrder()` | 与 `run()` 等价（保留旧名） |
-| `runInConfiguredOrder()` | 旧语义逃生口：严格按配置顺序执行，不建图、不判环 |
-| `runInParallelLayers()` | 同层工具并行、层间屏障等待；分层复用同一份执行计划 |
+| `kTopological`（默认） | 编译（或复用）执行计划后按稳定拓扑序串行执行；有环拒绝执行 |
+| `kConfiguredOrder` | 旧语义逃生口：严格按配置顺序执行，不建图、不判环 |
+| `kParallelLayers` | 同层工具并行、层间屏障等待；分层复用同一份执行计划 |
 
-三者共享"失败不短路 + 原子中断复位"的结果语义；并行入口额外隔离工具异常并保证层间 happens-before。
+三者共享"失败不短路 + 原子中断复位"的结果语义；并行策略额外隔离工具异常并保证层间 happens-before。
 
 **执行作用域（ExecutionScope）**：见 §4.9；默认入口与逃生口都会在进入工具循环前检查 scope 的取消与截止时间。
 
@@ -100,15 +101,35 @@ Solution::run()
 - 有数据依赖的工具严格按拓扑序执行（建序反了会被自动修正）；
 - 互不依赖的工具仍保持配置顺序（初始化、日志类工具不会被重排）。
 
-计划在 `appendTool/insertTool/removeTool`、`connect`、拓扑帧加载后置 dirty；`ensureExecutionPlan()` 可显式编译，`invalidateExecutionPlan()` 可显式失效。有环时编译失败、`run()` 返回 false 且**一个工具都不执行**。需要旧"按配置顺序、不判环"语义的调用方改用 `runInConfiguredOrder()`。
+计划在 `appendTool/insertTool/removeTool`、`connect`、拓扑帧加载后置 dirty；`ensureExecutionPlan()` 可显式编译，`invalidateExecutionPlan()` 可显式失效。有环时编译失败、本次工作失败且**一个工具都不执行**。需要旧"按配置顺序、不判环"语义的调用方改用 `ProcessRunMode::kConfiguredOrder`。
 
-代价：`run()` 首次执行会建一次图（O(V+E)），之后复用缓存；运行期不允许改拓扑（改动只会置 dirty，当前帧仍按已取出的计划执行）。
+代价：`kTopological` 首次执行会建一次图（O(V+E)），之后复用缓存；运行期不允许改拓扑（改动只会置 dirty，当前帧仍按已取出的计划执行）。
 
-并行入口的执行后端：`scope.engine` 非空时经 `Engine::runBatch` 在线程池上执行（受 `Engine` 的并发上限约束）；为空时退化为 `std::async`。若调用本身发生在池线程内，`runBatch` 改为顺序执行，避免与线程数耦合导致的饥饿。无参重载（`run()`/`runInConfiguredOrder()`/`runInParallelLayers()`）自建一个不带引擎的本地 scope，适合不涉及异步子过程的直接调用。
+并行策略的执行后端：`scope.engine` 非空时经 `Engine::runBatch` 在线程池上执行（受 `Engine` 的并发上限约束）；为空时退化为 `std::async`。若调用本身发生在池线程内，`runBatch` 改为顺序执行，避免与线程数耦合导致的饥饿。
 
 运行期状态不再存在共享的 `RunContext` 里：引擎、工作号、取消令牌、截止时间与循环控制都只在当次 `ExecutionScope` 中。
 
-`Solution` 提供批量聚合接口：`run(bool async_run)`（默认 `run()` 仍为异步，语义不变）、`waitAll(timeout)`（超时上限对整批生效）、`cancelAll(wait_infinite)`、`getWorkResult(process_iid, out)`。这样外部可以等待、取消并读取每个根过程的执行结果，而不必直接访问 Engine 私有工作表。`Solution::run()` 的异步回调按值捕获过程别名，避免根过程先于回调析构时的悬垂引用。
+`Solution` 提供批量聚合接口：`run()` / `run(const RunOptions&)`（均异步提交）、`waitAll(timeout)`（超时上限对整批生效）、`cancelAll(wait_infinite)`、`getWorkResult(process_iid, out)`。这样外部可以等待、取消并读取每个根过程的执行结果，而不必直接访问 Engine 私有工作表。`Solution::run()` 的异步回调按值捕获过程别名，避免根过程先于回调析构时的悬垂引用。
+
+### 4.5.2 Solution 运行模式
+
+`core/solution.h` 用 `RunOptions` 描述运行模式，支持**单次执行**与**循环执行**：
+
+| 字段 | 说明 |
+| --- | --- |
+| `mode` | `RunMode::kSingle`：每个根过程各执行一次；`RunMode::kLoop`：根过程反复执行直到 `stop()` 或达到 `max_cycles` |
+| `max_cycles` | 仅 `kLoop`：循环轮数上限，0 表示无限循环 |
+| `interval` | 仅 `kLoop`：每轮结束后的间隔 |
+| `stop_on_failure` | 仅 `kLoop`：单轮失败是否停止；默认 false，记录警告后继续下一轮 |
+
+语义：
+
+- **单次**：与原 `run(bool)` 完全一致；`waitAll / cancelAll / getWorkResult` 按工作号工作。
+- **循环**：为每个根过程启动一个后台循环线程并立即返回。每轮先 `validateExecutionPlanRecursive()` 判环，再以**独立的 AbortToken**（父令牌为循环令牌）同步执行——`stop()` 只中断当前轮，不会把已取消状态带进下一轮。
+- `stop()`：置停止标志、取消循环令牌并 join 全部循环线程；`isRunning()` 表示是否仍有循环线程在跑（达到 `max_cycles` 后自然变为 false）。
+- `waitAll(timeout)`：循环模式下等待循环结束（自然结束或被 stop），超时返回 false。
+- `cancelAll()`：先 `stop()` 再取消单次模式提交的工作。
+- 循环期间不要增删根过程或改拓扑；结构变更应在运行前完成。
 
 ## 4.6 线程池
 
@@ -127,7 +148,7 @@ Solution::run()
 
 | 接口 | 说明 |
 | --- | --- |
-| `runSync(child, scope)` | 在父 scope 内同步执行子过程（继承取消令牌/截止时间） |
+| `runChildInline(child, scope)` | 框架内部用：在当前线程内联执行子过程（继承取消令牌/截止时间，不占 worker） |
 | `runAsync(child, scope)` | 异步提交子过程，令牌挂到父令牌上，返回 work_id |
 | `wait(child, scope, timeout)` | 按 `engine->get(child)` 或 `child->lastWorkId()` 等待；从未提交返回 kNotFound |
 | `findChild(host, iid)` | 沿宿主根进程递归按 iid 查找子过程 |
@@ -144,7 +165,7 @@ Solution::run()
 4. `requestOutputData(scope)`：派生类实现具体算法，经 SinkPin 读取上游数据、写 SourcePin；`scope` 显式携带引擎、取消令牌与截止时间。失败则 Status=3 并返回 false。
 5. 返回 true。
 
-`Process::run()` 按序调用每个 `Tool::run()`，并以显式循环聚合结果：即使某个工具失败，其后的工具仍会继续执行，最终返回 false；失败工具不会被短路跳过。这一语义由冒烟用例 `Process runs all tools even if an earlier one fails` 守护。已执行的工具不会被回滚。
+引擎工作线程调用 `Process::execute()`，后者按序调用每个 `Tool::run()`，并以显式循环聚合结果：即使某个工具失败，其后的工具仍会继续执行，最终返回 false；失败工具不会被短路跳过。这一语义由冒烟用例 `Process runs all tools even if an earlier one fails` 守护。已执行的工具不会被回滚。
 
 ## 4.8 并发要点
 
@@ -176,11 +197,11 @@ struct ExecutionScope
 
 **生命周期与传播**：
 
-- `Engine::commit` 为每个工作创建 scope 并存入 `Work`；`RunThreadTask` 调 `Process::run(*work->scope)`。
-- scope 全程显式传参：`Process::run(scope)` → `Tool::run(scope)` → `requestOutputData(scope)`，没有 thread-local 绑定，也没有隐式查找。
-- 同步执行子过程用 `Engine::syncRunProcess(child, scope)`（或 `ProcessRunner::runSync(child, scope)`），子过程直接复用父 scope：继承引擎、取消令牌与截止时间。
-- 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌；调用 `commit(..., &parent_scope)` 时令牌挂到父令牌上：父级取消会级联到它，子级取消不影响父级。
-- 无参 `Process::run()` / `Tool::run()` 自建不带引擎的本地 scope，供脱离 Engine 的直接调用使用。
+- `Engine::commit` 为每个工作创建 scope 并存入 `Work`；`RunThreadTask` 调 `Process::execute(work->scope, work->mode)`。
+- scope 全程显式传参：`Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)`，没有 thread-local 绑定，也没有隐式查找。
+- 控制流工具需要"跑完子过程再继续"时用 `ProcessRunner::runChildInline(child, scope)`：在当前线程内联执行，直接复用父 scope，不占用额外 worker。
+- 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌；调用 `commit(..., &parent_scope)` 时令牌与截止时间从父 scope 继承：父级取消/超时会级联到它，子级取消不影响父级。
+- `Process` / `Solution` 没有无参或同步执行入口；`Tool::run()` 仍保留为工具单次执行（插件预览/测试），不属于过程级执行入口。
 - `Solution::run()` 的判环已并入计划：`Process::validateExecutionPlanRecursive()` 递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`Process::checkDataflowCycle()` 保留为只读诊断接口（内部仍用临时图）。
 
-**与 RunContext 的关系**：`RunContext` 已删除。异步标志改为 `Solution::run(bool async_run)` 的显式参数；工作号由 `Solution` 记录并返回，过程侧用 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。
+**与 RunContext 的关系**：`RunContext` 已删除，core 只保留异步执行（`Engine::commit`）；需要同步语义的调用方自行 `commit + wait`。工作号由 `Engine` 返回、`Solution` 记录，过程侧用 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。

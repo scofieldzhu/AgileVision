@@ -33,13 +33,14 @@
 
 namespace agv::core {
 
-    bool ProcessRunner::runSync(ProcessPtr child, ExecutionScope& scope)
+    bool ProcessRunner::runChildInline(ProcessPtr child, ExecutionScope& scope)
     {
-        if(scope.engine == nullptr || child == nullptr){
-            AGV_LOG_ERROR("Invalid engine or child process for sync run!");
+        if(child == nullptr){
+            AGV_LOG_ERROR("Invalid child process for inline run!");
             return false;
         }
-        return scope.engine->syncRunProcess(child, scope);
+        // 内联执行不要求 scope.engine：子过程在当前线程直接跑，引擎只影响异步子工作。
+        return child->execute(scope, ProcessRunMode::kTopological);
     }
 
     WkId ProcessRunner::runAsync(ProcessPtr child, ExecutionScope& scope)

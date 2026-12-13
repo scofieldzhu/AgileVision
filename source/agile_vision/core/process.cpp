@@ -43,17 +43,6 @@ using namespace agv;
 
 namespace agv::core {
 
-    namespace
-    {
-        /// @brief 无外部 scope 时构造一个本地作用域（脱离 Solution/Engine 直接运行的场景）。
-        ExecutionScope MakeLocalScope()
-        {
-            ExecutionScope scope;
-            scope.abort = std::make_shared<AbortToken>();
-            return scope;
-        }
-    }
-
     Process::Process(const std::string &iid)
         : iid_(iid)
     {
@@ -141,13 +130,20 @@ namespace agv::core {
         return all_succeeded;
     }
 
-    bool Process::run()
+    bool Process::execute(ExecutionScope& scope, ProcessRunMode mode)
     {
-        auto scope = MakeLocalScope();
-        return run(scope);
+        switch(mode){
+            case ProcessRunMode::kConfiguredOrder:
+                return executeConfigured(scope);
+            case ProcessRunMode::kParallelLayers:
+                return executeParallelLayers(scope);
+            case ProcessRunMode::kTopological:
+            default:
+                return executeTopological(scope);
+        }
     }
 
-    bool Process::run(ExecutionScope& scope)
+    bool Process::executeTopological(ExecutionScope& scope)
     {
         std::lock_guard lk(run_mutex_);
         if(scope.isCancelled() || scope.isExpired()){
@@ -166,18 +162,7 @@ namespace agv::core {
         return runToolsLocked(ordered_tools, &scope);
     }
 
-    bool Process::runInTopologicalOrder()
-    {
-        return run();
-    }
-
-    bool Process::runInConfiguredOrder()
-    {
-        auto scope = MakeLocalScope();
-        return runInConfiguredOrder(scope);
-    }
-
-    bool Process::runInConfiguredOrder(ExecutionScope& scope)
+    bool Process::executeConfigured(ExecutionScope& scope)
     {
         std::lock_guard lk(run_mutex_);
         if(scope.isCancelled() || scope.isExpired()){
@@ -299,13 +284,7 @@ namespace agv::core {
         return true;
     }
 
-    bool Process::runInParallelLayers()
-    {
-        auto scope = MakeLocalScope();
-        return runInParallelLayers(scope);
-    }
-
-    bool Process::runInParallelLayers(ExecutionScope& scope)
+    bool Process::executeParallelLayers(ExecutionScope& scope)
     {
         std::lock_guard __auto_lock(run_mutex_);
         if(scope.isCancelled() || scope.isExpired()){

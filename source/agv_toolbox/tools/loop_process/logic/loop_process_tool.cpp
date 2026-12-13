@@ -30,6 +30,7 @@
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/process.h"
+#include "agile_vision/core/process_runner.h"
 
 namespace agv::toolbox::loop_process {
 
@@ -82,7 +83,7 @@ namespace agv::toolbox::loop_process {
             // 每次迭代一份独立的循环控制：嵌套循环里的 Break 只影响内层。
             ExecutionScope iteration_scope = scope;
             iteration_scope.loop = std::make_shared<LoopControl>();
-            if(!body->run(iteration_scope)){
+            if(!ProcessRunner::runChildInline(body, iteration_scope)){
                 AGV_LOG_ERROR("Loop tool:{} body failed at iteration:{}", name(), iterations);
                 return false;
             }

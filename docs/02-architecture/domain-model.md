@@ -51,7 +51,7 @@ Solution  ──unique_ptr──> Engine
 | 关键成员 | `unique_ptr<Engine> engine_`、`map<string, WkId> work_ids_`、`vector<ProcessUPtr> process_list_` |
 | 构造 | `explicit Solution(size_t max_run_thread_number)`，构造时创建 Engine 并设定线程池大小 |
 | 过程管理 | `createProcess(iid)`（重复 iid 返回 `nullptr` 并告警）、`findProcess`、`removeProcess`、`removeAll`、`numberOfProcesses` |
-| 执行 | `run(bool async_run)`：对每个根 `Process` 先 `validateExecutionPlanRecursive()` 判环，再 `engine_->commit/syncRunProcess`，按 iid 记录工作号 |
+| 执行 | 一律异步：`run()` / `run(RunOptions)`（`kSingle` / `kLoop`，循环带 `max_cycles`、`interval`、`stop_on_failure`），配合 `stop()` / `isRunning()`；需等待时自行 `waitAll` 或 `commit + wait` |
 | 持久化 | `serializeToBytes()` / `loadBytes()`，经 `TopologyCodec` 编码根过程列表（领域对象上的方法为门面） |
 
 ## 3.4 流程（已并入根 Process）
@@ -66,7 +66,7 @@ Solution  ──unique_ptr──> Engine
 | --- | --- |
 | 关键成员 | `vector<ToolUPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`mutex run_mutex_`、`ProcessList child_processes_`（`vector<shared_ptr<Process>>`）、`Process* parent_process_` |
 | 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `host_process_` |
-| 执行 | `run()`（无参）自建本地 scope 后走 `run(scope)`；后者在 `run_mutex_` 内编译执行计划、按稳定拓扑序调用 `Tool::run(scope)`，失败不短路；每轮检查 scope 的取消/超时状态 |
+| 执行 | 无公共执行入口；私有 `execute(scope, mode)` 由 `Engine` 工作线程调用，在 `run_mutex_` 内编译执行计划、按 `ProcessRunMode` 调用 `Tool::run(scope)`，失败不短路；每轮检查 scope 的取消/超时状态 |
 | 层级寻址 | `findChild`（递归，沿 `child_processes_` 下钻）、`getRoot` 沿 `parent_process_` 回溯根 |
 | 持久化 | 组合 iid、alias 与各 Tool 字节流 |
 

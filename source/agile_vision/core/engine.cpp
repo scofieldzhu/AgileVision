@@ -68,7 +68,7 @@ namespace agv::core {
             try{
                 work->runner_id.store(std::this_thread::get_id());
                 // scope 由 commit() 创建并写入 engine/root_work_id/abort，这里不再重复赋值。
-                result.success = work->process->run(work->scope);
+                result.success = work->process->execute(work->scope, work->mode);
             }catch(const std::exception& e){
                 result.error = e.what();
                 AGV_LOG_ERROR("Async process run failed, work id:{}, error:{}", current_work_id, result.error);
@@ -120,22 +120,23 @@ namespace agv::core {
         return kNullId;
     }
 
-    WkId Engine::commit(ProcessPtr p, FinishCallback cb, const ExecutionScope* parent)
+    WkId Engine::commit(ProcessPtr p, FinishCallback cb, const ExecutionScope* parent, ProcessRunMode mode)
     {
         // 旧签名适配为结果回调，保持既有调用方无需改动。
         if(!cb){
-            return commit(p, ResultCallback(), parent);
+            return commit(p, ResultCallback(), parent, mode);
         }
         return commit(
             p,
             [cb](const WorkResult& result){
                 cb(result.work_id);
             },
-            parent
+            parent,
+            mode
         );
     }
 
-    WkId Engine::commit(ProcessPtr p, ResultCallback cb, const ExecutionScope* parent)
+    WkId Engine::commit(ProcessPtr p, ResultCallback cb, const ExecutionScope* parent, ProcessRunMode mode)
     {
         if(p == nullptr){
             AGV_LOG_ERROR("Null process pointer!");
@@ -143,6 +144,7 @@ namespace agv::core {
         }
         auto work = std::make_shared<Work>();
         work->process = p;
+        work->mode = mode;
         work->result_callback = cb;
         work->fut = work->prm.get_future();
         std::lock_guard lk(running_work_table_mutex_);
@@ -162,9 +164,14 @@ namespace agv::core {
         work->scope.engine = this;
         work->scope.root_work_id = new_wid;
         work->scope.abort = std::make_shared<AbortToken>();
-        // 在某个执行作用域内提交的异步子工作，挂到父令牌上：父取消 → 子取消，子取消不影响父。
-        if(parent != nullptr && parent->abort != nullptr){
-            work->scope.abort->setParent(parent->abort);
+        // 在某个执行作用域内提交的异步子工作，继承父令牌/截止时间/循环控制：
+        // 父取消 → 子取消（子取消不影响父），父超时同样约束子工作。
+        if(parent != nullptr){
+            if(parent->abort != nullptr){
+                work->scope.abort->setParent(parent->abort);
+            }
+            work->scope.has_deadline = parent->has_deadline;
+            work->scope.deadline = parent->deadline;
         }
         running_work_table_.insert({new_wid, work});
         p->setLastWorkId(new_wid);
@@ -297,38 +304,6 @@ namespace agv::core {
         }
         done->wait();
         return true;
-    }
-
-    bool Engine::syncRunProcess(ProcessPtr p)
-    {
-        if(p == nullptr){
-            AGV_LOG_ERROR("Null process pointer!");
-            return false;
-        }
-        if(get(p) != kNullId){
-            AGV_LOG_ERROR("This process:{} is in running state!", p->alias());
-            return false;
-        }
-        ExecutionScope scope;
-        scope.engine = this;
-        scope.abort = std::make_shared<AbortToken>();
-        return p->run(scope);
-    }
-
-    bool Engine::syncRunProcess(ProcessPtr p, ExecutionScope& scope)
-    {
-        if(p == nullptr){
-            AGV_LOG_ERROR("Null process pointer!");
-            return false;
-        }
-        if(get(p) != kNullId){
-            AGV_LOG_ERROR("This process:{} is in running state!", p->alias());
-            return false;
-        }
-        if(scope.engine == nullptr){
-            scope.engine = this;
-        }
-        return p->run(scope);
     }
 
 }

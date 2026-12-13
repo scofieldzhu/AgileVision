@@ -108,6 +108,10 @@
 
 - 第 40 组（删除 Procedure，方案直接持有根过程）：`Solution` 改为 `vector<ProcessUPtr> process_list_`，API 由 `createProcedure/findProcedure/removeProcedure/numberOfProcedures` 改为 `createProcess/findProcess/removeProcess/numberOfProcesses`；`run()` 对每个根 Process 先 `validateExecutionPlanRecursive()` 判环，再 commit/sync；删除 `procedure.h/.cpp`、`core_typedef` 的 `ProcedurePtr/ConstProcedurePtr` 与 `active_run`，`Process` 新增 `checkDataflowCycle()`。拓扑帧升到 **v7**：方案帧直接是 `[process_count][Process 帧...]`，**不再兼容 v6 及更早方案帧**（产品未发布）；工具/过程帧的历史记录读取保持原样。Studio 的流程对象由 `Procedure*` 改为根 `Process*`（`processAt/currentProcess`），demo/smoke_test/proto/文档同步。Release/Debug 构建与测试通过。
 
+- 第 41 组（Solution 运行模式）：新增 `RunMode{kSingle,kLoop}` 与 `RunOptions{mode, async_run, max_cycles, interval, stop_on_failure}`，`Solution::run(RunOptions)` 统一单次/循环入口；`kLoop` 为每个根过程启动后台循环线程（独立 AbortToken，父令牌用于 stop 中断当前轮），新增 `stop()/isRunning()`，`waitAll` 等待循环结束，`cancelAll` 先停循环再取消单次工作。新增用例 3 组（单次参数入口、循环 max_cycles、无限循环 stop），断言 347 → 359；Release/Debug 构建与测试通过。Studio 的 `FlowMeta.mode`（Continuous/Triggered/Single）尚未接线到该接口，可作为后续项。
+
+- 第 42 组（统一异步执行）：删除 `Engine::syncRunProcess`（两个重载）、`Process` 的全部公共执行入口（`run`/`runInTopologicalOrder`/`runInConfiguredOrder`/`runInParallelLayers` 及 scope 重载）与 `Solution` 的同步模式（`run(bool)`、`RunOptions::async_run`）。`Process` 改为私有 `execute(scope, mode)`（friend `Engine`/`ProcessRunner`）；`Engine::commit` 增加 `ProcessRunMode` 参数（`kTopological`/`kConfiguredOrder`/`kParallelLayers`），工作线程按策略执行，子工作继承父 scope 的截止时间。`ProcessRunner::runSync` 改为 `runChildInline`（框架内部内联执行子过程，控制流工具使用），不再依赖引擎同步入口；Studio 试运行与 demo/测试改为调用方自行 `commit + wait`。断言 359 保持；Release/Debug 构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

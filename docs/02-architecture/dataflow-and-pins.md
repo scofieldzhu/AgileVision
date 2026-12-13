@@ -102,16 +102,16 @@
 
 `RelationshipNetwork::topologicalSort()` 基于 Kahn 算法输出工具依赖顺序（source 先于 sink）；有环时返回 false。`buildFrom(root, recursive)` 支持递归开关，`recursive=false` 时只收集单个 Process 的直接工具，用于 Process 级调度。
 
-`Process::runInTopologicalOrder()` 是按依赖顺序执行的新入口：先判环，再按拓扑序调用工具，复用与 `run()` 相同的执行循环（同样具备失败不短路、原子中断语义）。默认 `run()` 仍按工具在 vector 中的配置顺序执行，保持向后兼容。调用方可在需要自动满足依赖顺序时改用拓扑入口。
+`ProcessRunMode::kTopological`（`Engine::commit` 的默认策略）按依赖顺序执行：先判环，再按拓扑序调用工具，具备失败不短路、原子中断语义。`kConfiguredOrder` 保留"严格按配置顺序、不建图"的逃生口。
 
 ### 5.8.1 阶段屏障并行执行
 
-`RelationshipNetwork::topologicalLevels()` 基于 Kahn 算法逐层推进，把工具分成若干"互不依赖"的层。`Process::runInParallelLayers()` 对每层用 `std::async` 并发执行全部工具，并等待该层所有 future 完成后才进入下一层：
+`RelationshipNetwork::topologicalLevels()` 基于 Kahn 算法逐层推进，把工具分成若干"互不依赖"的层。`ProcessRunMode::kParallelLayers` 对每层用 `std::async` 并发执行全部工具，并等待该层所有 future 完成后才进入下一层：
 
 - **同层无写冲突**：每个 SourcePin 只属于一个工具，同层工具互不依赖，因此不会出现两个工具同时写同一 DataBuffer；多个消费者并发读同一上游缓冲由 DataBuffer 的共享锁保护。
 - **层间 happens-before**：future 的完成建立跨阶段同步，下一层读取的一定是上一层写入完成后的数据。
 - **失败不短路**：同层所有工具都会执行，异常被隔离并记录，最终聚合失败状态；每层开始前检查 `ExecutionScope` 的取消/超时状态，取消后跳出。
-- 有环时先判环再拒绝执行；默认 `run()` 与 `runInTopologicalOrder()` 语义不变，并行是显式可选能力。
+- 有环时先判环再拒绝执行；默认 `kTopological` 语义不变，`kParallelLayers` 是显式可选策略。
 
 限制：工具若通过 Pin 之外的共享状态（全局变量、外部设备）互相通信，框架无法从派生图推断依赖，需由调用方保证同层无此类冲突。裸指针/引用式 DataBuffer API 的生命周期也仅在该阶段屏障模型下得到保证。
 

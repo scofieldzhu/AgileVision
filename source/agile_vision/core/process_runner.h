@@ -39,8 +39,9 @@ namespace agv::core {
     class AGV_CORE_API ProcessRunner
     {
     public:
-        /// @brief 在父作用域内同步执行子过程，阻塞至完成；子过程继承取消令牌与截止时间。
-        static bool runSync(ProcessPtr child, ExecutionScope& scope);
+        /// @brief 框架内部使用：在当前线程内联执行子过程（不占用引擎 worker）。
+        /// 控制流工具需要"跑完子过程再继续"时使用；不属于 Engine/Process/Solution 的公共同步执行接口。
+        static bool runChildInline(ProcessPtr child, ExecutionScope& scope);
 
         /// @brief 异步提交子过程（挂到父取消令牌上），返回工作 ID；失败返回 kNullId。
         static WkId runAsync(ProcessPtr child, ExecutionScope& scope);

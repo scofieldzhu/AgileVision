@@ -6,15 +6,17 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Solution` | `core/solution.h` | `Solution(max_threads)`、`createProcess(iid)`、`findProcess`、`removeProcess`、`run()`、`serializeToBytes/loadBytes` |
-| `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`run()`（稳定拓扑序）、`runInConfiguredOrder()`、`runInParallelLayers(scope)`、`ensureExecutionPlan()`、`invalidateExecutionPlan()`、`lastWorkId()`、`findChild`、`getRoot` |
+| `Solution` | `core/solution.h` | `Solution(max_threads)`、`createProcess(iid)`、`findProcess`、`removeProcess`、`run()`/`run(RunOptions)`、`stop()`、`isRunning()`、`serializeToBytes/loadBytes` |
+| `RunOptions` | `core/solution.h` | `mode`（`RunMode::kSingle/kLoop`）、`max_cycles`、`interval`、`stop_on_failure` |
+| `ProcessRunMode` | `core/process.h` | `kTopological`（默认）、`kConfiguredOrder`、`kParallelLayers`；由 `Engine::commit` 指定 |
+| `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`ensureExecutionPlan()`、`invalidateExecutionPlan()`、`validateExecutionPlanRecursive()`、`checkDataflowCycle()`、`lastWorkId()`、`findChild`、`getRoot`（无公共执行入口，执行由 `Engine::commit` 驱动） |
 | `Process` 子图 | `core/process.h` | `appendChild`、`removeChild`、`clearChildren`、`findChild(iid, recursive)`（const/非 const 重载）、`parent`、`getRoot` |
 
 ## 执行引擎
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Engine` | `core/engine.h` | `commit(p, cb, parent)`、`syncRunProcess(p)`/`syncRunProcess(p, scope)`、`runBatch(tasks)`、`get(p)`、`exist(w)`、`cancel(w, wait)`、`wait(w, timeout)` |
+| `Engine` | `core/engine.h` | `commit(p, cb, parent, mode)`、`runBatch(tasks)`、`get(p)`、`exist(w)`、`cancel(w, wait)`、`wait(w, timeout)`、`getResult(w, out)` |
 | `ExecutionScope` / `AbortToken` / `LoopControl` | `core/execution_scope.h` | `engine`、`root_work_id`、`abort`、`loop`、`deadline`、`isExpired/isCancelled`；不再提供 thread-local 访问器 |
 | `ThreadPool` | `basic/thread_pool.h` | `ThreadPool(n)`、`tryEnqueue(task)`、`enqueue(task)`、`isWorkerThread()` |
 

@@ -15,12 +15,25 @@ classDiagram
         class Solution {
             -unique_ptr~Engine~ engine_
             -vector~ProcessUPtr~ process_list_
-            +run(async_run) void
             +waitAll(timeout) bool
             +cancelAll(wait_infinite) void
             +createProcess(iid) Process*
             +findProcess(iid) ConstProcessPtr
             +numberOfProcesses() size_t
+            +run(options) void
+            +stop() void
+            +isRunning() bool
+        }
+        class RunMode {
+            <<enumeration>>
+            kSingle
+            kLoop
+        }
+        class RunOptions {
+            +RunMode mode
+            +uint max_cycles
+            +milliseconds interval
+            +bool stop_on_failure
         }
         class Process {
             -ProcessList child_processes_
@@ -33,9 +46,14 @@ classDiagram
             +removeChild(iid) void
             +findChild(iid, recursive) ConstProcessPtr
             +getRoot() ConstProcessPtr
-            +run(scope) bool
-            +runInParallelLayers(scope) bool
             +ensureExecutionPlan() bool
+            -execute(scope, mode) bool
+        }
+        class ProcessRunMode {
+            <<enumeration>>
+            kTopological
+            kConfiguredOrder
+            kParallelLayers
         }
         class Tool {
             <<abstract>>
@@ -160,6 +178,8 @@ classDiagram
         class ConstantIntTool
     }
 
+    Solution ..> RunOptions : run(options)
+    RunOptions "1" --> "1" RunMode
     Solution "1" *-- "0..*" Process : 拥有（根过程）
     Process "1" *-- "0..*" Tool : tools_
     Process "1" o-- "0..*" Process : child_processes_
@@ -226,10 +246,9 @@ classDiagram
             -ResultTableType completed_results_
             -IdSeed~WkId~ work_id_seed_
             -ThreadPool thread_pool_
-            +commit(p, cb, parent) WkId
+            +commit(p, cb, parent, mode) WkId
             +cancel(w, wait_infinite) void
             +wait(w, timeout) WaitResult
-            +syncRunProcess(p, scope) bool
             +runBatch(tasks) bool
             +getResult(w, out) bool
         }
@@ -267,7 +286,7 @@ classDiagram
             +breakRequested() bool
         }
         class ProcessRunner {
-            +runSync(child, scope)$ bool
+            +runChildInline(child, scope)$ bool
             +runAsync(child, scope)$ WkId
             +wait(child, scope, timeout)$ WaitResult
             +findChild(host, iid)$ Process*
@@ -297,7 +316,7 @@ classDiagram
     Work ..> WorkResult : 完成后写入
     ExecutionScope --> "1" AbortToken : abort
     ExecutionScope --> "0..1" LoopControl : loop
-    ProcessRunner ..> Engine : syncRunProcess / commit / wait
+    ProcessRunner ..> Engine : commit / wait
     Engine ..> Process : 运行
     Process "1" ..> RelationshipNetwork : 派生依赖与分层
     RelationshipNetwork ..> ToolLinkage : 弧数据
@@ -309,8 +328,8 @@ classDiagram
 要点：
 
 - `Work` 是 `Engine` 的私有嵌套结构，图中单独列出只为展示字段；`ExecutionScope` 以**值**成员放在 `Work` 内。
-- `ExecutionScope` 由 `Engine::commit` / `syncRunProcess` 创建，沿 `Process::run(scope)` → `Tool::run(scope)` → `requestOutputData(scope)` 显式下传，不依赖 thread-local。
-- 子过程同步执行复用父 scope（`ProcessRunner::runSync`）；异步执行用 `commit(child, cb, &scope)` 把取消令牌挂到父令牌上。
+- `ExecutionScope` 由 `Engine::commit` 创建，沿 `Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 显式下传，不依赖 thread-local。
+- 控制流工具需要跑完子过程再继续时用 `ProcessRunner::runChildInline`（当前线程内联执行、复用父 scope）；异步执行用 `commit(child, cb, &scope)` 继承父令牌与截止时间。
 - 持久化统一走 `TopologyCodec`，领域对象的 `serializeToBytes/loadBytes` 只是兼容门面。
 
 ## 3. 关系语义速查
@@ -318,6 +337,7 @@ classDiagram
 | 边 | 含义 | 代码位置 |
 | --- | --- | --- |
 | `Solution *-- Process` | 方案拥有根过程（`unique_ptr`），根过程即流程 | `solution.h` |
+| `Solution ..> RunOptions` | 运行模式参数（单次/循环、轮次、间隔） | `solution.h` |
 | `Process *-- Tool` | 过程拥有工具（`unique_ptr` + `ToolDeleter`） | `process.h` |
 | `Process o-- Process` | 过程聚合子过程（共享引用，方案 B） | `process.h` |
 | `Process --> Process` | 子过程回指父过程（非拥有） | `parent_process_` |
