@@ -6,7 +6,7 @@
 
 原先的 `AGV_SERIALIZER_BACKEND` 选项与 `core/serialize_policy.h` 已删除（长期无调用方）。Protobuf 契约仍保留在 `package/` 下，作为未来第二后端的规划，接入方式见 [扩展指南](../05-development/extension-guide.md) §10.3。
 
-**拓扑帧例外**：`Solution/Process/Tool` 的整链序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/ToolProperty` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
+**拓扑帧例外**：`Process/Tool` 的拓扑序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/ToolProperty` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
 
 ## 6.2 统一签名约定
 
@@ -43,7 +43,6 @@
 
 | 类 | 序列化内容 |
 | --- | --- |
-| `Solution` | 拓扑帧：根过程数量 + 每个 Process 帧（带长度前缀） |
 | `Process` | 拓扑帧：iid、alias + 每个工具帧（带长度前缀） |
 | `Tool` | 拓扑帧：clsid、iid、name + 全部 Pin 规格（类型/DataSpec/alias/deprecated/optional）+ 输入引脚绑定表 + 属性段（`PRPS`） |
 | `ToolProperty` | 直接转发 `data_buffer_.serializeToBytes()`，作为属性段的载荷 |
@@ -53,16 +52,16 @@
 
 ### 6.4.1 编解码器与领域对象的边界
 
-拓扑帧的读写在 `core/topology_codec.h/.cpp` 的 `TopologyCodec` 里，领域对象（`Solution/Process/Tool`）只保存数据与执行逻辑：
+拓扑帧的读写在 `core/topology_codec.h/.cpp` 的 `TopologyCodec` 里，领域对象（`Process/Tool`）只保存数据与执行逻辑：
 
 - `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 可以是四种类型之一。
 - 领域对象上的 `serializeToBytes()/loadBytes()` 保留为**兼容门面**，内部只有一行转发；新代码应直接用编解码器。
-- 编解码器是 `Tool/Process/Solution` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
+- 编解码器是 `Tool/Process` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
 - 这样替换后端（例如 protobuf）只需新增一个编解码器实现，不必改领域对象。
 
 ### 6.4.2 拓扑帧格式
 
-所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=4`，读取端接受 `[1, 4]` 区间：v1 把属性写在引脚记录里，v2 属性独立成段但引脚记录仍保留载荷槽，v3 起引脚记录只含元数据，v4 起绑定表去掉从未被消费的 `data_location`（**引脚数据是瞬时值，不落盘**）。各层魔数不同（AGVS/AGVR/AGVP/AGVT），避免误判。
+所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=7`，读取端接受 `[1, 7]` 区间：v1 把属性写在引脚记录里，v2 属性独立成段但引脚记录仍保留载荷槽，v3 起引脚记录只含元数据，v4 起绑定表去掉 `data_location`，v5 子过程段从工具帧移到进程帧，v6 去掉 `active_iid`，v7 删除方案帧/Procedure 层（顶层就是 Process 帧）。**引脚数据是瞬时值，不落盘**。当前魔数只有 AGVP/AGVT（过程/工具），避免误判。
 
 - 字符串与字节段：`[uint32 长度][字节]`，长度超过 64 MiB 或超出剩余缓冲区即判为畸形。
 - 工具帧的 Pin 表（只含输入/输出）：`[key][type:uint8][spec 字节段][alias][deprecated:uint8][optional:uint8]`。v1/v2 帧在该记录末尾还带一个 `[载荷字节段]`（v2 恒空，v1 用它存属性值），读取端按帧版本决定是否读它；v3 起彻底移除。
@@ -77,7 +76,7 @@
 
 ## 6.5 持久化边界与缺口
 
-当前覆盖链路：`Solution → Process → Tool → {Pin | ToolProperty} → DataBuffer → DataSpec`，并递归覆盖 `Process → 子 Process` 子过程树（任意层级）。
+当前覆盖链路：`Process → Tool → {Pin | ToolProperty} → DataBuffer → DataSpec`，并递归覆盖 `Process → 子 Process` 子过程树（任意层级）。
 
 未覆盖 / 需注意：
 
@@ -88,14 +87,13 @@
 
 ## 6.6 Protobuf 规划（package 模块）
 
-`package/` 下已有 6 个 `proto3` 消息契约，包名 `agile_vision`，依赖链 `solution → process → tool → tool_pin → {common, data_buffer} → common`：
+`package/` 下已有 5 个 `proto3` 消息契约，包名 `agile_vision`，依赖链 `process → tool → tool_pin → {common, data_buffer} → common`：
 
 | 文件 | 定义 |
 | --- | --- |
 | `common.proto` | `pbDataType`、`pbDataSpec`、`pbIntList`、`pbImage` |
 | `data_buffer.proto` | `pbDataBuffer`：ds + 五种 repeated 字段（fl/il/bl/sl/ml） |
 | `process.proto` | `pbProcess`：iid、alias、repeated pbTool |
-| `solution.proto` | `pbSolution`：repeated pbProcess |
 | `tool.proto` | `pbTool`：clsid、iid、name、三个 pin map、process_iid_list |
 | `tool_pin.proto` | `pbToolPin`、`pbProduceInfo`、`pbPropPin`、`pbOutputPin`、`pbInputPin` |
 

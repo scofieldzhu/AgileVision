@@ -27,13 +27,14 @@
  */
 
 #include "test_solution.h"
-#include "agile_vision/core/solution.h"
+#include "agile_vision/core/engine.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/basic/str_util.h"
 #include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/core/tool_factory.h"
 #include "agile_vision/basic/log_service.h"
+#include <chrono>
 using namespace agv;
 using namespace agv::core;
 using namespace std::filesystem;
@@ -75,15 +76,6 @@ void InitProcess(ProcessPtr p)
     p->appendTool(std::move(local_image));
 }
 
-void InitFlow(Solution* sln)
-{
-    _AUTO_FUNC_TRACK_
-    ProcessPtr process = sln->createProcess(NewUid());
-    if(process != nullptr){
-        InitProcess(process);
-    }
-}
-
 void Test_Solution()
 {
     _AUTO_FUNC_TRACK_
@@ -91,7 +83,11 @@ void Test_Solution()
     GetModuleFileName(NULL, exe_path, MAX_PATH);
     stExecDir = path(exe_path).parent_path();
     InitToolFactory();
-    Solution sln(3);
-    InitFlow(&sln);
-    sln.run();
+    Process root(NewUid());
+    InitProcess(&root);
+    Engine engine(3);
+    const auto work_id = engine.commit(&root, Engine::ResultCallback());
+    if(work_id != kNullId){
+        engine.wait(work_id, std::chrono::seconds(30));
+    }
 }

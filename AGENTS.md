@@ -12,7 +12,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 定位 | 基于 C++20 的通用机器视觉流程框架：视觉算法封装为可动态加载的「工具 Tool」，通过「引脚 Pin」连接成数据流图，由「方案 → 过程（根过程即流程）」两层容器组织，线程池引擎统一调度 |
+| 定位 | 基于 C++20 的通用机器视觉流程框架：视觉算法封装为可动态加载的「工具 Tool」，通过「引脚 Pin」连接成数据流图，由「工程（根 Process）→ 过程（子 Process）」两层容器组织，线程池引擎统一调度 |
 | 语言 / 标准 | C++20（`target_compile_features(... cxx_std_20)`） |
 | 构建系统 | CMake ≥ 3.21 + Visual Studio 17 2022（MSVC）x64 多配置生成器；预设 version 6 |
 | 包管理 | vcpkg，根目录 `E:/Code/vcpkg`，triplet `x64-windows` |
@@ -47,7 +47,7 @@
 | `graphics/` | 自研二进制序列化代理框架 + 几何类型（纯头文件） | 无独立目标，头文件随 basic 安装 | `agv` | `AGV_GRAPHICS_API`（在 basic 目标中定义导出） |
 | `system/` | 跨平台动态库加载 | 无独立目标，`dynamic_library_loader.cpp` 编入 basic | `agv`（`DLL_HANDLE` 在全局） | `AGV_SYSTEM_API` |
 | `core/` | 领域对象与执行引擎（框架核心） | `agile_vision.core`（SHARED，PUBLIC 依赖 basic） | `agv::core` | `AGV_CORE_API` |
-| `package/` | 打包模块（占位）+ 6 个 Protobuf 契约 | `agile_vision.package`（SHARED，占位无导出符号，`NO_EXPORT`） | `agv` | `AGV_PACKAGE_API` |
+| `package/` | 打包模块（占位）+ 5 个 Protobuf 契约 | `agile_vision.package`（SHARED，占位无导出符号，`NO_EXPORT`） | `agv` | `AGV_PACKAGE_API` |
 | `test/`、`smoke_test/` | 演示程序 `agv_demo` 与冒烟测试 `agv_smoke_test` | 可执行程序，由 `AGV_BUILD_TESTS` 控制 | 全局（`using agv`、`agv::core`） | — |
 | `sample_tool/` | 示例插件（`.agvt`）：插件 ABI、静态元数据与加载链路的参考实现与测试夹具 | `agv_sample_tool`（SHARED，后缀 `.agvt`） | `agv::sample` | `AGV_SAMPLE_TOOL_API` |
 
@@ -64,13 +64,13 @@
 ### 4.1 领域对象链
 
 ```
-Solution（方案）
- ├─ Engine（线程池调度器）
- └─ Process*（根过程，多个）
-      ├─ Tool*（工具，多个，组合：随过程销毁）
-      │    └─ 两张类型化 Pin 字典（Sink / Source）+ 属性表（Properties）
-      ├─ 子 Process（子图，聚合引用：工具按 iid 引用）→ 递归
-      └─ 每次执行一个 ExecutionScope（不入库）
+Process(root)（工程：一棵根 Process 树）
+ ├─ Tool*（工具，多个，组合：随过程销毁）
+ │    └─ 两张类型化 Pin 字典（Sink / Source）+ 属性表（Properties）
+ ├─ 子 Process（子图/流程，聚合引用：工具按 iid 引用）→ 递归
+ └─ 每次执行一个 ExecutionScope（不入库）
+
+Engine（独立实例，使用方持有）── commit / startLoop ──> Process
 ```
 
 - 工具之间**不直接互调**，只通过 Pin 引用上游 SourcePin 的 DataBuffer 交换数据；`ToolFactory` 负责从 `.agvt` 动态库创建工具实例。
@@ -83,7 +83,7 @@ Solution（方案）
 ### 4.2 命名空间与导出
 
 - `agv` 根：basic/graphics/system 全部类型（`ByteBuffer`/`String`/`Time`/`ImageData`/`StringProxy` 等）与全局 `DLL_HANDLE`。
-- `agv::core`：公共类型 `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`（见 `core/core_typedef.h`）与 `Solution`、`Process`、`Tool`、`SinkPin`/`SourcePin`（互不继承）、`PinDesc`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`Engine` 等。**`PinKey` 在 `agv::core`，不在 `agv` 根**。
+- `agv::core`：公共类型 `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`（见 `core/core_typedef.h`）与 `Process`、`Tool`、`SinkPin`/`SourcePin`（互不继承）、`PinDesc`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`Engine` 等。**`PinKey` 在 `agv::core`，不在 `agv` 根**。
 - `agv::toolbox::<tool>`：每工具独立命名空间（`StringProcessTool`、`WaitProcessTool` 等 8 个工具，逻辑与 GUI 共用）；GUI 公共接口在 `agv::toolbox`。
 - 导出宏层级：`cross_platform.h`（平台宏）→ `export_macro.h`（`AGV_WIN_DLL_*` 基础宏）→ 各 `*_export.h`（`AGV_*_API`），全部 `AGV_` 前缀。
 
@@ -201,7 +201,7 @@ python tools/style_check.py source/agile_vision
 - 机械门禁当前 0 违规；但存在已知盲区需人工覆盖：`}else` + 换行 `{` 形态（正则只匹配行首 `else`）、裸 `|`/`<<` 跨行（`OP_EOL` 未覆盖）、guard 带路径前缀、`.hpp` 用 `_h__`、缺 `Creator:` 头、错误日志缺上下文等。详见 `docs/06-reference/code-review-2026-11-28.md` 与 `known-issues.md`。
 - 已知技术债：`package` 为占位模块；`data_buffer.cpp` 部分 const 读路径无锁；`dynamic_library_loader.cpp` / `array_x.hpp` 用异常做流程控制；`CODING_STANDARD.md` 中普通函数命名口径与全库 camelCase 存在待确认冲突；`install/include` 头文件可能滞后于源码类型改名，需重新 `cmake --install` 同步。
 - 外部插件若引用旧 C ABI 类型名（`AgvBytes`→`ByteBuffer` 等）需同步新名（C ABI 结构体仅改名，布局不变）。
-- 已完成的结构改造：第 14 组引脚去继承化（删 `ToolPin`/`ConsumeInfo`）、第 15 组属性体系（`PropPin` → `declareProperty` + `property*`，拓扑帧 v2/`PRPS` 段，ABI v3）、第 16 组键生命周期与插件闭环（`PinKey` 改 `std::string`、示例插件 `sample_tool` + 端到端测试）、第 17 组属性控制权（默认值/`resetProperty`、`setPropertyValidator`/`setPropertyChangedHandler` 回调、`propertyBytes` 复杂状态逃生口）、第 18 组 ABI v4（并列默认值数组，未改 `PropertyMetaC` 布局）、第 19 组 Pin 语义清理（`PinType` → `PinDirection{kIn,kOut}`，帧 v3 引脚记录去掉载荷槽，引脚数据不落盘）、第 20 组持久化抽离（新增 `TopologyCodec`，领域对象的序列化方法降为门面）、第 21 组类布局 ABI（`kToolLayoutVersion` 精确匹配 + 反例夹具）、第 22 组执行模型（同步执行注入 engine、并行层走线程池、cancel 自等拦截）、第 23 组计划驱动默认执行（稳定拓扑序 + 计划缓存/失效 + `runInConfiguredOrder` 逃生口）、第 24 组执行作用域（`ExecutionScope` + 共享 `AbortToken`，子过程继承取消/超时）、第 25 组判环并入计划与异步取消级联（`validateExecutionPlanRecursive`、`AbortToken` 父链）、第 26 组 Tool 布局 ABI v2（`requestOutputData(ExecutionScope&)` 显式传参）、第 27 组控制流工具（`LoopControl` + Break/Loop/Condition，删除 `serialize_policy.h`）、第 28 组移除 RunContext 与 thread-local（scope 全显式传参，`commit` 带父 scope、`Procedure::run` 返回工作号）、第 29 组 Pin 布局一次性声明并封闭（`declare*Pins` + `sealPinLayout`，加载严格校验）、第 30 组 SinkPin fallback（`dataBuffer()` 已绑定读上游、未绑定读默认，Property 保持纯配置）、第 31 组 source/sink 统一命名（`SinkPin/SourcePin`，连接词汇 source/sink）、第 32 组移除 SourceRef（`SinkPin` 持有 `SourcePin*` + `PinKey`，去掉 `data_location`，拓扑帧 v4）、第 33 组子图从 Tool 移到 Process（删除 `ProcessManager`，控制流工具按 iid 引用子图，拓扑帧 v5）、第 34 组分支与异步触发工具（`BranchProcessTool` 多路分支 + 共享子图，`AsyncProcessTool` 异步提交子过程）、第 35 组工具组合所有权（`tools_` 改 `ToolUPtr`；子过程按评审保留 `shared_ptr` 共享持有）、第 36 组移除冗余中断（删 `Process::setInterrupt`/`interrupt_`，取消统一走 `ExecutionScope`）、第 37 组移除冗余 active child（删 `setActiveChildIid/activeChildIid/getActiveChildProcess` 与帧内 `active_iid`，拓扑帧 v6）、第 40 组删除 Procedure（方案直接持有根 Process，删 `active_run`，拓扑帧 v7 且不兼容旧方案帧）、第 41 组 Solution 运行模式（`RunMode{kSingle,kLoop}` + `RunOptions`、`stop()/isRunning()`）、第 42 组统一异步执行（删 `Engine::syncRunProcess` 与 `Process/Solution` 公共同步入口，`Engine::commit` 增加 `ProcessRunMode`）。详见 `docs/06-reference/known-issues.md` 第 14–42 组。
+- 已完成的结构改造：第 14 组引脚去继承化（删 `ToolPin`/`ConsumeInfo`）、第 15 组属性体系（`PropPin` → `declareProperty` + `property*`，拓扑帧 v2/`PRPS` 段，ABI v3）、第 16 组键生命周期与插件闭环（`PinKey` 改 `std::string`、示例插件 `sample_tool` + 端到端测试）、第 17 组属性控制权（默认值/`resetProperty`、`setPropertyValidator`/`setPropertyChangedHandler` 回调、`propertyBytes` 复杂状态逃生口）、第 18 组 ABI v4（并列默认值数组，未改 `PropertyMetaC` 布局）、第 19 组 Pin 语义清理（`PinType` → `PinDirection{kIn,kOut}`，帧 v3 引脚记录去掉载荷槽，引脚数据不落盘）、第 20 组持久化抽离（新增 `TopologyCodec`，领域对象的序列化方法降为门面）、第 21 组类布局 ABI（`kToolLayoutVersion` 精确匹配 + 反例夹具）、第 22 组执行模型（同步执行注入 engine、并行层走线程池、cancel 自等拦截）、第 23 组计划驱动默认执行（稳定拓扑序 + 计划缓存/失效 + `runInConfiguredOrder` 逃生口）、第 24 组执行作用域（`ExecutionScope` + 共享 `AbortToken`，子过程继承取消/超时）、第 25 组判环并入计划与异步取消级联（`validateExecutionPlanRecursive`、`AbortToken` 父链）、第 26 组 Tool 布局 ABI v2（`requestOutputData(ExecutionScope&)` 显式传参）、第 27 组控制流工具（`LoopControl` + Break/Loop/Condition，删除 `serialize_policy.h`）、第 28 组移除 RunContext 与 thread-local（scope 全显式传参，`commit` 带父 scope、`Procedure::run` 返回工作号）、第 29 组 Pin 布局一次性声明并封闭（`declare*Pins` + `sealPinLayout`，加载严格校验）、第 30 组 SinkPin fallback（`dataBuffer()` 已绑定读上游、未绑定读默认，Property 保持纯配置）、第 31 组 source/sink 统一命名（`SinkPin/SourcePin`，连接词汇 source/sink）、第 32 组移除 SourceRef（`SinkPin` 持有 `SourcePin*` + `PinKey`，去掉 `data_location`，拓扑帧 v4）、第 33 组子图从 Tool 移到 Process（删除 `ProcessManager`，控制流工具按 iid 引用子图，拓扑帧 v5）、第 34 组分支与异步触发工具（`BranchProcessTool` 多路分支 + 共享子图，`AsyncProcessTool` 异步提交子过程）、第 35 组工具组合所有权（`tools_` 改 `ToolUPtr`；子过程按评审保留 `shared_ptr` 共享持有）、第 36 组移除冗余中断（删 `Process::setInterrupt`/`interrupt_`，取消统一走 `ExecutionScope`）、第 37 组移除冗余 active child（删 `setActiveChildIid/activeChildIid/getActiveChildProcess` 与帧内 `active_iid`，拓扑帧 v6）、第 40 组删除 Procedure（方案直接持有根 Process，删 `active_run`，拓扑帧 v7 且不兼容旧方案帧）、第 41 组 Solution 运行模式（`RunMode{kSingle,kLoop}` + `RunOptions`、`stop()/isRunning()`）、第 42 组统一异步执行（删 `Engine::syncRunProcess` 与 `Process/Solution` 公共同步入口，`Engine::commit` 增加 `ProcessRunMode`）、第 43 组删除 Solution（工程 = 根 Process 树，Engine 独立并提供 startLoop，删除方案帧）。详见 `docs/06-reference/known-issues.md` 第 14–43 组。
 - 扩展点约定：**不要为了给子类加钩子而新增 Tool 虚函数**——vtable 变化会让既有插件无法加载；用 `std::function` 回调（参见 `setPropertyValidator`）。
 
 ---

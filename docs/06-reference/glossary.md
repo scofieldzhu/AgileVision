@@ -4,7 +4,7 @@
 
 | 术语 | 英文 / 类 | 含义 |
 | --- | --- | --- |
-| 方案 | `Solution` | 顶层容器与运行入口，持有 Engine 与多个根 Process |
+| 工程 | 根 `Process` | 一棵根 Process 树；子过程即流程/画布，Engine 由使用方独立持有 |
 | 流程 | 根 `Process` | 一个可执行流程单元；iid/alias/run 均由根 Process 承担 |
 | 过程 | `Process` | 基本执行单元，持有 Tool 列表，可嵌套子 Process |
 | 工具 | `Tool` | 抽象算法单元，由插件 DLL 实现，持有 Pin 字典 |
@@ -27,7 +27,7 @@
 | `Ref` 参数 | Proxy 模板的 bool 参数：false=拥有数据，true=引用宿主成员 |
 | `loadBytes` | 反序列化接口，返回已消费字节数，失败返回 0 |
 | `SerializePolicy` | 编译期序列化后端选择头（RATEL/PB） |
-| pb 前缀 | Protobuf 消息命名前缀，如 `pbSolution`、`pbDataSpec` |
+| pb 前缀 | Protobuf 消息命名前缀，如 `pbProcess`、`pbDataSpec` |
 
 ## 命名与缩写
 

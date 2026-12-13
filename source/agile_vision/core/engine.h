@@ -34,6 +34,7 @@
 #include <functional>
 #include <future>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -53,6 +54,14 @@ namespace agv::core {
         bool cancelled = false;
         std::string error;
         std::chrono::milliseconds elapsed{0};
+    };
+
+    /// @brief 循环执行参数：轮数上限（0 表示无限）、每轮间隔与失败是否停止。
+    struct AGV_CORE_API LoopOptions
+    {
+        unsigned int max_cycles = 0;
+        std::chrono::milliseconds interval{0};
+        bool stop_on_failure = false;
     };
 
     class AGV_CORE_API Engine 
@@ -77,6 +86,14 @@ namespace agv::core {
         /// @brief 查询已完成工作的结果；未找到时返回 false，不消费结果。
         bool getResult(WkId w, WorkResult* out)const;
         bool exist(WkId w)const;
+        /// @brief 在后台线程循环执行 process：每轮 commit 并等待完成，直到 stopLoop、达到 max_cycles 或失败停止。
+        bool startLoop(ProcessPtr p, const LoopOptions& options = LoopOptions());
+        /// @brief 停止并回收指定过程的循环线程；未在循环时无效果。
+        void stopLoop(ProcessPtr p);
+        /// @brief 指定过程是否仍在循环执行。
+        bool isLooping(ProcessPtr p)const;
+        /// @brief 等待循环结束（自然结束或 stopLoop），超时返回 false。
+        bool waitLoop(ProcessPtr p, std::chrono::milliseconds timeout)const;
         using TaskBatch = std::vector<std::function<void()>>;
         /// @brief 在调用线程阻塞，直到线程池执行完全部任务。
         /// 在池自己的工作线程内调用会退化为顺序执行，避免同池等待造成线程饥饿。
@@ -105,6 +122,15 @@ namespace agv::core {
         using WorkTableType = std::map<WkId, WorkSPtr>;
         using ResultTableType = std::map<WkId, WorkResult>;
         void recordResult(WkId w, const WorkResult& result); // 调用方须持 running_work_table_mutex_
+        struct LoopSession
+        {
+            std::thread worker;
+            std::shared_ptr<AbortToken> token;
+            std::atomic_bool active{true};
+        };
+        using LoopTableType = std::map<ProcessPtr, std::shared_ptr<LoopSession>>;
+        mutable std::mutex loop_mutex_;
+        LoopTableType loop_table_;
         WorkTableType running_work_table_;
         ResultTableType completed_results_;
         static constexpr size_t kMaxCompletedResults = 4096;

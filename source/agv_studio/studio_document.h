@@ -36,6 +36,8 @@
 #include <string>
 #include <vector>
 #include <QByteArray>
+#include "agile_vision/core/engine.h"
+#include "agile_vision/core/process.h"
 #include "agile_vision/core/tool_factory.h"
 #include "studio_schema.h"
 #include "agv_tool_plugin_manager.h"
@@ -45,7 +47,6 @@ class QQuickItem;
 
 namespace agv::core {
     class Process;
-    class Solution;
     class Tool;
 }
 
@@ -112,8 +113,8 @@ namespace agv::studio {
         std::mt19937 rng_{20261205u};
     };
 
-    /// @brief 工作台文档：拥有 Solution → 多个 Procedure（即画布上的“流程”）→ Process。
-    /// 节点是 Process 里的 Tool，连线是 SinkPin 绑定；保存/打开走 Solution 拓扑序列化。
+    /// @brief 工作台文档：拥有一个工程根 Process（其子过程即画布上的“流程”）与一个独立 Engine。
+    /// 节点是 Process 里的 Tool，连线是 SinkPin 绑定；保存/打开走根 Process 的拓扑序列化。
     class StudioDocument
     {
     public:
@@ -187,7 +188,8 @@ namespace agv::studio {
         FrameSimulator simulator_;
         agv::core::ToolFactory factory_;
         AgvToolPluginManager toolbox_;
-        std::unique_ptr<agv::core::Solution> solution_;
+        agv::core::Engine engine_{2};
+        agv::core::Process project_root_{"project"};
         std::map<std::string, FlowMeta> flow_meta_;
         SchemeMeta scheme_meta_;
         int current_flow_ = 0;

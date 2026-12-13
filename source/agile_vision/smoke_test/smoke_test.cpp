@@ -37,7 +37,6 @@
 #include "agile_vision/core/process_runner.h"
 #include "agile_vision/core/relationship_network.h"
 #include "agile_vision/core/serialization_frame.h"
-#include "agile_vision/core/solution.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/core/tool_factory.h"
 #include "agile_vision/core/tool_metadata.h"
@@ -564,17 +563,17 @@ namespace {
         Check(engine.wait(999999u, std::chrono::milliseconds(0)) == agv::core::Engine::WaitResult::kNotFound, "Engine wait distinguishes never-submitted work");
     }
 
-    void TestSolutionAggregation()
+    void TestEngineAggregatesWork()
     {
-        agv::core::Solution solution(2);
-        auto* process = solution.createProcess("agg_proc");
-        Check(process != nullptr, "Solution creates process for aggregation");
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("agg_proc");
         process->appendTool(std::make_unique<TestTool>("agg_tool", true));
-        solution.run();
-        Check(solution.waitAll(std::chrono::seconds(2)), "Solution waitAll completes submitted work");
+        const auto work_id = engine.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(work_id != agv::core::kNullId, "Engine commits process for aggregation");
+        Check(engine.wait(work_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Engine wait completes submitted work");
         agv::core::WorkResult result;
-        Check(solution.getWorkResult("agg_proc", &result) && result.success, "Solution exposes aggregated work result");
-        Check(!solution.getWorkResult("unknown_proc", &result), "Solution rejects unknown process result");
+        Check(engine.getResult(work_id, &result) && result.success, "Engine exposes aggregated work result");
+        Check(!engine.getResult(agv::core::kNullId, &result), "Engine rejects unknown work result");
     }
 
     void TestDataBufferSnapshotIsolation()
@@ -1221,11 +1220,10 @@ namespace {
         Check(tool_p->seen_cancelled, "cancel() reaches the running tool through the shared abort token");
     }
 
-    void TestSolutionRejectsCycleBeforeCommit()
+    void TestEngineRejectsCycleBeforeCommit()
     {
-        agv::core::Solution solution(2);
-        auto* process = solution.createProcess("cycle-process");
-        Check(process != nullptr, "Solution creates root process for cycle test");
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("cycle-process");
         const auto spec = agv::core::DataSpec::SingleInt();
         auto tool_a = std::make_unique<TestTool>("proc_cycle_a", true);
         auto* tool_a_p = tool_a.get();
@@ -1243,61 +1241,45 @@ namespace {
         tool_a_p->connect("in", pb);
         process->appendTool(std::move(tool_a));
         process->appendTool(std::move(tool_b));
-        solution.run();
+        const auto work_id = engine.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(work_id != agv::core::kNullId, "Engine accepts the work submission");
+        Check(engine.wait(work_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Cyclic work completes as failure");
         agv::core::WorkResult result;
-        Check(!solution.getWorkResult("cycle-process", &result), "Solution refuses to commit a cyclic graph");
-        Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when Solution rejects the cycle");
+        Check(engine.getResult(work_id, &result) && !result.success, "Engine marks a cyclic graph as failed");
+        Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when the plan fails to compile");
     }
 
-    void TestSolutionSingleRunOption()
+    void TestEngineLoopRunsMaxCycles()
     {
         auto counter = std::make_shared<int>(0);
-        agv::core::Solution solution(2);
-        auto* process = solution.createProcess("single-proc");
-        Check(process != nullptr, "Solution creates process for single mode");
-        process->appendTool(std::make_unique<CountingTool>("single-count", counter));
-        agv::core::RunOptions options;
-        options.mode = agv::core::RunMode::kSingle;
-        solution.run(options);
-        Check(solution.waitAll(std::chrono::seconds(3)), "Single mode work completes");
-        Check(*counter == 1, "Single mode runs the process exactly once");
-        Check(!solution.isRunning(), "Single mode never reports looping");
-    }
-
-    void TestSolutionLoopRunsMaxCycles()
-    {
-        auto counter = std::make_shared<int>(0);
-        agv::core::Solution solution(2);
-        auto* process = solution.createProcess("loop-proc");
-        Check(process != nullptr, "Solution creates process for loop mode");
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("loop-proc");
         process->appendTool(std::make_unique<CountingTool>("loop-count", counter));
-        agv::core::RunOptions options;
-        options.mode = agv::core::RunMode::kLoop;
+        agv::core::LoopOptions options;
         options.max_cycles = 3;
-        solution.run(options);
-        Check(solution.isRunning(), "Loop mode reports running");
-        Check(solution.waitAll(std::chrono::seconds(3)), "Loop mode finishes after max cycles");
-        Check(!solution.isRunning(), "Loop mode stops when cycles are exhausted");
-        Check(*counter == 3, "Loop mode runs the process max_cycles times");
+        Check(engine.startLoop(process.get(), options), "Engine starts loop");
+        Check(engine.isLooping(process.get()), "Loop reports running");
+        Check(engine.waitLoop(process.get(), std::chrono::seconds(3)), "Loop finishes after max cycles");
+        Check(!engine.isLooping(process.get()), "Loop stops when cycles are exhausted");
+        Check(*counter == 3, "Loop runs the process max_cycles times");
+        engine.stopLoop(process.get());
     }
 
-    void TestSolutionLoopStopsOnRequest()
+    void TestEngineLoopStopsOnRequest()
     {
         auto counter = std::make_shared<int>(0);
-        agv::core::Solution solution(2);
-        auto* process = solution.createProcess("loop-stop-proc");
-        Check(process != nullptr, "Solution creates process for infinite loop");
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("loop-stop-proc");
         process->appendTool(std::make_unique<CountingTool>("loop-stop-count", counter));
-        agv::core::RunOptions options;
-        options.mode = agv::core::RunMode::kLoop;
-        solution.run(options);
+        agv::core::LoopOptions options;
+        Check(engine.startLoop(process.get(), options), "Engine starts infinite loop");
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        solution.stop();
-        Check(!solution.isRunning(), "stop() ends the infinite loop");
+        engine.stopLoop(process.get());
+        Check(!engine.isLooping(process.get()), "stopLoop() ends the infinite loop");
         const int frozen = *counter;
         Check(frozen > 0, "Infinite loop ran at least one cycle");
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        Check(*counter == frozen, "No extra cycles run after stop()");
+        Check(*counter == frozen, "No extra cycles run after stopLoop()");
     }
 
     void TestAsyncChildCancelledWithParent()
@@ -1465,12 +1447,14 @@ namespace {
         Check(out_pin != nullptr && out_pin->desc().alias == "out-alias", "v2 pin metadata survives load");
     }
 
-    void TestSolutionTopologyRoundTrip()
+    void TestProjectTopologyRoundTrip()
     {
-        agv::core::Solution src(2);
-        auto* process = src.createProcess("sol_proc");
-        process->setAlias("demo");
-        process->appendTool(std::make_unique<TestTool>("sol_tool", true));
+        // 工程 = 根 Process 树：流程是根节点的子过程。
+        agv::core::Process src("project_root");
+        auto flow = std::make_shared<agv::core::Process>("sol_proc");
+        flow->setAlias("demo");
+        flow->appendTool(std::make_unique<TestTool>("sol_tool", true));
+        src.appendChild(flow);
         const auto bytes = src.serializeToBytes();
 
         agv::core::ToolFactory factory;
@@ -1480,12 +1464,12 @@ namespace {
                 return agv::core::MakeTool<TestTool>(iid, true);
             }
         );
-        agv::core::Solution restored(2);
-        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Solution loads topology frame");
-        Check(restored.numberOfProcesses() == 1, "Solution restores process count");
-        const auto* loaded_proc = restored.findProcess("sol_proc");
-        Check(loaded_proc != nullptr && loaded_proc->alias() == "demo", "Process identity survives round-trip");
-        Check(loaded_proc != nullptr && loaded_proc->sizeOfTools() == 1, "Process root tool rebuilt");
+        agv::core::Process restored("restored");
+        Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Project loads topology frame");
+        Check(restored.sizeOfChildren() == 1, "Project restores flow count");
+        const auto* loaded_proc = restored.findChild("sol_proc", false);
+        Check(loaded_proc != nullptr && loaded_proc->alias() == "demo", "Flow identity survives round-trip");
+        Check(loaded_proc != nullptr && loaded_proc->sizeOfTools() == 1, "Flow tool rebuilt");
     }
 
     void TestChildProcessTreeRoundTrip()
@@ -1587,16 +1571,16 @@ namespace {
 
     void TestTopologyFrameRejectsMalformed()
     {
-        agv::core::Solution solution(2);
+        agv::core::Process root("reject_root");
         agv::ByteBuffer truncated(8, agv::Byte{0});
-        Check(solution.loadBytes(truncated.data(), truncated.size(), nullptr) == 0, "Frame rejects truncated header");
+        Check(root.loadBytes(truncated.data(), truncated.size(), nullptr) == 0, "Frame rejects truncated header");
 
-        auto bytes = solution.serializeToBytes();
+        auto bytes = root.serializeToBytes();
         bytes[4] = agv::Byte{99}; // 版本字段低字节
-        Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0, "Frame rejects unsupported version");
+        Check(root.loadBytes(bytes.data(), bytes.size(), nullptr) == 0, "Frame rejects unsupported version");
         bytes[4] = agv::Byte{1};
         bytes[0] = agv::Byte{0}; // 魔数字段低字节
-        Check(solution.loadBytes(bytes.data(), bytes.size(), nullptr) == 0, "Frame rejects bad magic");
+        Check(root.loadBytes(bytes.data(), bytes.size(), nullptr) == 0, "Frame rejects bad magic");
     }
 
     void TestPortableFrameHeaderAndEndian()
@@ -2387,7 +2371,7 @@ int main()
     TestProcessRunnerSyncAndFind();
     TestSyncRunProcessPropagatesFailure();
     TestWorkResultCallbackAndQuery();
-    TestSolutionAggregation();
+    TestEngineAggregatesWork();
     TestDataBufferSnapshotIsolation();
     TestParallelLayersRespectDependencies();
     TestParallelLayersPropagateFailure();
@@ -2405,10 +2389,9 @@ int main()
     TestEngineVisibleInTool();
     TestSyncChildInheritsScope();
     TestCancelPropagatesThroughScope();
-    TestSolutionRejectsCycleBeforeCommit();
-    TestSolutionSingleRunOption();
-    TestSolutionLoopRunsMaxCycles();
-    TestSolutionLoopStopsOnRequest();
+    TestEngineRejectsCycleBeforeCommit();
+    TestEngineLoopRunsMaxCycles();
+    TestEngineLoopStopsOnRequest();
     TestAsyncChildCancelledWithParent();
     TestSealedPinLayoutRejectsNewPin();
     TestConnectRejectsIncompatibleSpec();
@@ -2418,7 +2401,7 @@ int main()
     TestTopologyCodecDirectUse();
     TestLegacyPropPinFrameMigration();
     TestTopologyFrameReadsV2Format();
-    TestSolutionTopologyRoundTrip();
+    TestProjectTopologyRoundTrip();
     TestTopologyFrameRejectsMalformed();
     TestPortableFrameHeaderAndEndian();
     TestPortableFrameRejectsCorruption();

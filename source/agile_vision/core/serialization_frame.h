@@ -35,8 +35,7 @@
 
 namespace agv::core::detail {
 
-    // 各层帧类型标识，ASCII 小端排列：AGVS/AGVP/AGVT（方案/过程/工具）。
-    constexpr uint32_t kSolutionFrameMagic = 0x53475641;
+    // 帧类型标识，ASCII 小端排列：AGVP/AGVT（过程/工具）。
     constexpr uint32_t kProcessFrameMagic = 0x50564741;
     constexpr uint32_t kToolFrameMagic = 0x54564741;
     // 工具帧尾部的可选子过程段标记（ASCII 小端 "PCGM"），旧帧无此段仍可解析。

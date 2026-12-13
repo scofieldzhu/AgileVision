@@ -2,12 +2,10 @@
 
 按使用频率整理的扁平索引。类名前缀均为 `agv::core::`（另行标注者除外）。
 
-## 顶层容器
+## 工程与过程
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Solution` | `core/solution.h` | `Solution(max_threads)`、`createProcess(iid)`、`findProcess`、`removeProcess`、`run()`/`run(RunOptions)`、`stop()`、`isRunning()`、`serializeToBytes/loadBytes` |
-| `RunOptions` | `core/solution.h` | `mode`（`RunMode::kSingle/kLoop`）、`max_cycles`、`interval`、`stop_on_failure` |
 | `ProcessRunMode` | `core/process.h` | `kTopological`（默认）、`kConfiguredOrder`、`kParallelLayers`；由 `Engine::commit` 指定 |
 | `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`ensureExecutionPlan()`、`invalidateExecutionPlan()`、`validateExecutionPlanRecursive()`、`checkDataflowCycle()`、`lastWorkId()`、`findChild`、`getRoot`（无公共执行入口，执行由 `Engine::commit` 驱动） |
 | `Process` 子图 | `core/process.h` | `appendChild`、`removeChild`、`clearChildren`、`findChild(iid, recursive)`（const/非 const 重载）、`parent`、`getRoot` |
@@ -16,7 +14,8 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Engine` | `core/engine.h` | `commit(p, cb, parent, mode)`、`runBatch(tasks)`、`get(p)`、`exist(w)`、`cancel(w, wait)`、`wait(w, timeout)`、`getResult(w, out)` |
+| `Engine` | `core/engine.h` | `commit(p, cb, parent, mode)`、`startLoop(p, LoopOptions)`、`stopLoop(p)`、`isLooping(p)`、`waitLoop(p, timeout)`、`runBatch(tasks)`、`cancel/wait/getResult` |
+| `LoopOptions` | `core/engine.h` | `max_cycles`（0=无限）、`interval`、`stop_on_failure` |
 | `ExecutionScope` / `AbortToken` / `LoopControl` | `core/execution_scope.h` | `engine`、`root_work_id`、`abort`、`loop`、`deadline`、`isExpired/isCancelled`；不再提供 thread-local 访问器 |
 | `ThreadPool` | `basic/thread_pool.h` | `ThreadPool(n)`、`tryEnqueue(task)`、`enqueue(task)`、`isWorkerThread()` |
 
@@ -45,7 +44,7 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `TopologyCodec` | `core/topology_codec.h` | `Write(Solution/Process/Tool)`、`Read(buffer, size, T&, ToolFactory*)` |
+| `TopologyCodec` | `core/topology_codec.h` | `Write(Process/Tool)`、`Read(buffer, size, T&, ToolFactory*)` |
 
 ## 公共类型（`namespace agv::core`）
 
@@ -94,9 +93,10 @@
 ## 常用模式片段
 
 ```cpp
-// 创建方案与根过程
-agv::core::Solution solution(3);
-auto* proc = solution.createProcess(uid);
+// 创建工程根过程与独立引擎
+agv::core::Process project("project");
+auto* flow = project.appendChild(std::make_shared<agv::core::Process>(uid));
+agv::core::Engine engine(3);
 
 // 创建工具并挂到过程（工厂）
 auto tool = factory.createTool(clsId, uid);

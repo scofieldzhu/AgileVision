@@ -32,7 +32,6 @@
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/sink_pin.h"
-#include "agile_vision/core/solution.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"
 #include <QDataStream>
@@ -210,7 +209,7 @@ namespace agv::studio {
 
     void StudioDocument::clear()
     {
-        solution_.reset();
+        project_root_.clearChildren();
         flow_meta_.clear();
         scheme_meta_ = SchemeMeta{};
         current_flow_ = 0;
@@ -220,30 +219,24 @@ namespace agv::studio {
 
     agv::core::Process* StudioDocument::appendFlow(const std::string& name)
     {
-        if(solution_ == nullptr){
-            return nullptr;
-        }
         std::string iid;
         ++flow_seed_;
         iid = "flow_" + std::to_string(flow_seed_);
-        while(solution_->findProcess(iid) != nullptr){
+        while(project_root_.findChild(iid, false) != nullptr){
             ++flow_seed_;
             iid = "flow_" + std::to_string(flow_seed_);
         }
-        agv::core::Process* flow = solution_->createProcess(iid);
-        if(flow == nullptr){
-            return nullptr;
-        }
+        auto flow = std::make_shared<agv::core::Process>(iid);
         flow->setAlias(name);
+        project_root_.appendChild(flow);
         flow_meta_[iid] = FlowMeta{};
         current_flow_ = flowCount() - 1;
-        return flow;
+        return flow.get();
     }
 
     void StudioDocument::buildDefaultProject()
     {
         clear();
-        solution_ = std::make_unique<agv::core::Solution>(2);
         SchemeMeta scheme;
         scheme.created = TodayText();
         scheme_meta_ = scheme;
@@ -295,7 +288,6 @@ namespace agv::studio {
     void StudioDocument::buildBlankProject()
     {
         clear();
-        solution_ = std::make_unique<agv::core::Solution>(2);
         SchemeMeta scheme;
         scheme.created = TodayText();
         scheme_meta_ = scheme;
@@ -314,21 +306,19 @@ namespace agv::studio {
 
     int StudioDocument::flowCount() const
     {
-        return solution_ != nullptr ? static_cast<int>(solution_->numberOfProcesses()) : 0;
+        return static_cast<int>(project_root_.sizeOfChildren());
     }
 
     agv::core::Process* StudioDocument::processAt(int index) const
     {
-        if(solution_ == nullptr || index < 0){
+        if(index < 0){
             return nullptr;
         }
-        int current = 0;
-        for(auto it = solution_->begin(); it != solution_->end(); ++it, ++current){
-            if(current == index){
-                return it->get();
-            }
+        const auto children = project_root_.child();
+        if(static_cast<size_t>(index) >= children.size()){
+            return nullptr;
         }
-        return nullptr;
+        return children[static_cast<size_t>(index)].get();
     }
 
     std::string StudioDocument::flowName(int index) const
@@ -364,9 +354,6 @@ namespace agv::studio {
 
     int StudioDocument::createFlow(const std::string& name)
     {
-        if(solution_ == nullptr){
-            return -1;
-        }
         agv::core::Process* flow = appendFlow(name.empty() ? std::string("Untitled Process") : name);
         if(flow == nullptr){
             return -1;
@@ -380,7 +367,7 @@ namespace agv::studio {
 
     bool StudioDocument::deleteFlow(int index)
     {
-        if(solution_ == nullptr || flowCount() <= 1){
+        if(flowCount() <= 1){
             return false;
         }
         agv::core::Process* flow = processAt(index);
@@ -388,7 +375,7 @@ namespace agv::studio {
             return false;
         }
         const std::string iid = flow->iid();
-        solution_->removeProcess(iid);
+        project_root_.removeChild(iid);
         flow_meta_.erase(iid);
         if(current_flow_ >= flowCount()){
             current_flow_ = flowCount() - 1;
@@ -662,19 +649,18 @@ namespace agv::studio {
     bool StudioDocument::runFrame()
     {
         agv::core::Process* current = process();
-        if(current == nullptr || solution_ == nullptr){
+        if(current == nullptr){
             return false;
         }
         simulator_.beginFrame();
         agv::core::ExecutionScope scope;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         // 试运行由调用方自行 commit + wait：core 不再提供同步执行入口。
-        auto& engine = solution_->engine();
-        const auto work_id = engine.commit(current, agv::core::Engine::ResultCallback(), &scope);
+        const auto work_id = engine_.commit(current, agv::core::Engine::ResultCallback(), &scope);
         bool ok = false;
-        if(work_id != agv::core::kNullId && engine.wait(work_id, std::chrono::seconds(30)) == agv::core::Engine::WaitResult::kOk){
+        if(work_id != agv::core::kNullId && engine_.wait(work_id, std::chrono::seconds(30)) == agv::core::Engine::WaitResult::kOk){
             agv::core::WorkResult result;
-            ok = engine.getResult(work_id, &result) && result.success;
+            ok = engine_.getResult(work_id, &result) && result.success;
         }
         simulator_.finishFrame();
         return ok;
@@ -687,9 +673,6 @@ namespace agv::studio {
 
     QByteArray StudioDocument::serialize() const
     {
-        if(solution_ == nullptr){
-            return QByteArray();
-        }
         QJsonObject scheme_object;
         scheme_object["name"] = QString::fromStdString(scheme_meta_.name);
         scheme_object["version"] = QString::fromStdString(scheme_meta_.version);
@@ -723,7 +706,7 @@ namespace agv::studio {
         root["flows"] = flows_array;
         const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
 
-        const agv::ByteBuffer buffer = solution_->serializeToBytes();
+        const agv::ByteBuffer buffer = project_root_.serializeToBytes();
         QByteArray output;
         QDataStream stream(&output, QIODevice::WriteOnly);
         stream.setVersion(QDataStream::Qt_6_5);
@@ -736,11 +719,11 @@ namespace agv::studio {
 
     bool StudioDocument::load(const QByteArray& data)
     {
-        if(solution_ == nullptr || data.isEmpty()){
+        if(data.isEmpty()){
             return false;
         }
         const QByteArray magic(kStudioFileMagic, kStudioFileMagicSize);
-        QByteArray solution_bytes = data;
+        QByteArray topology_bytes = data;
         QByteArray json;
         if(data.startsWith(magic)){
             constexpr int kHeaderSize = kStudioFileMagicSize + 4;
@@ -759,12 +742,13 @@ namespace agv::studio {
                 return false;
             }
             json = data.mid(kHeaderSize, static_cast<int>(json_size));
-            solution_bytes = data.mid(kHeaderSize + static_cast<int>(json_size));
+            topology_bytes = data.mid(kHeaderSize + static_cast<int>(json_size));
         }
 
-        const auto* bytes = reinterpret_cast<const std::byte*>(solution_bytes.constData());
-        const size_t consumed = solution_->loadBytes(bytes, static_cast<size_t>(solution_bytes.size()), &factory_);
-        if(consumed == 0 || consumed != static_cast<size_t>(solution_bytes.size()) || flowCount() <= 0){
+        const auto* bytes = reinterpret_cast<const std::byte*>(topology_bytes.constData());
+        project_root_.clearChildren();
+        const size_t consumed = project_root_.loadBytes(bytes, static_cast<size_t>(topology_bytes.size()), &factory_);
+        if(consumed == 0 || consumed != static_cast<size_t>(topology_bytes.size()) || flowCount() <= 0){
             return false;
         }
 

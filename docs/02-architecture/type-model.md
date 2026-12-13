@@ -12,29 +12,7 @@
 ```mermaid
 classDiagram
     namespace agv_core {
-        class Solution {
-            -unique_ptr~Engine~ engine_
-            -vector~ProcessUPtr~ process_list_
-            +waitAll(timeout) bool
-            +cancelAll(wait_infinite) void
-            +createProcess(iid) Process*
-            +findProcess(iid) ConstProcessPtr
-            +numberOfProcesses() size_t
-            +run(options) void
-            +stop() void
-            +isRunning() bool
-        }
-        class RunMode {
-            <<enumeration>>
-            kSingle
-            kLoop
-        }
-        class RunOptions {
-            +RunMode mode
-            +uint max_cycles
-            +milliseconds interval
-            +bool stop_on_failure
-        }
+        %% 工程 = 根 Process（无独立容器类型）；Engine 是独立实例
         class Process {
             -ProcessList child_processes_
             -Process* parent_process_
@@ -178,9 +156,6 @@ classDiagram
         class ConstantIntTool
     }
 
-    Solution ..> RunOptions : run(options)
-    RunOptions "1" --> "1" RunMode
-    Solution "1" *-- "0..*" Process : 拥有（根过程）
     Process "1" *-- "0..*" Tool : tools_
     Process "1" o-- "0..*" Process : child_processes_
     Process "0..1" --> "1" Process : parent_process_
@@ -228,10 +203,7 @@ classDiagram
 ```mermaid
 classDiagram
     namespace agv_core {
-        %% 以下四个类型在「领域对象」图中展开，这里只作为引用目标
-        class Solution {
-            <<domain object>>
-        }
+        %% 以下类型在「领域对象」图中展开，这里只作为引用目标
         class Process {
             <<domain object>>
         }
@@ -247,10 +219,19 @@ classDiagram
             -IdSeed~WkId~ work_id_seed_
             -ThreadPool thread_pool_
             +commit(p, cb, parent, mode) WkId
+            +startLoop(p, options) bool
+            +stopLoop(p) void
+            +isLooping(p) bool
+            +waitLoop(p, timeout) bool
             +cancel(w, wait_infinite) void
             +wait(w, timeout) WaitResult
             +runBatch(tasks) bool
             +getResult(w, out) bool
+        }
+        class LoopOptions {
+            +uint max_cycles
+            +milliseconds interval
+            +bool stop_on_failure
         }
         class Work {
             <<struct>>
@@ -300,8 +281,8 @@ classDiagram
             +getToolLayoutVersion(clsid) int
         }
         class TopologyCodec {
-            +Write(solution)$ ByteBuffer
-            +Read(buffer, size, solution, factory)$ size_t
+            +Write(process)$ ByteBuffer
+            +Read(buffer, size, process, factory)$ size_t
         }
         class RelationshipNetwork {
             +buildFrom(root, recursive) void
@@ -310,8 +291,8 @@ classDiagram
             +makeRelationship(linkage) void
         }
     }
-    Solution "1" *-- "1" Engine : engine_
     Engine "1" *-- "0..*" Work : running_work_table_
+    Engine ..> LoopOptions : startLoop
     Work *-- "1" ExecutionScope
     Work ..> WorkResult : 完成后写入
     ExecutionScope --> "1" AbortToken : abort
@@ -321,7 +302,7 @@ classDiagram
     Process "1" ..> RelationshipNetwork : 派生依赖与分层
     RelationshipNetwork ..> ToolLinkage : 弧数据
     ToolFactory ..> Tool : 创建
-    TopologyCodec ..> Solution : 编码 / 解码
+    TopologyCodec ..> Process : 编码 / 解码
     TopologyCodec ..> Tool : 重建
 ```
 
@@ -336,8 +317,7 @@ classDiagram
 
 | 边 | 含义 | 代码位置 |
 | --- | --- | --- |
-| `Solution *-- Process` | 方案拥有根过程（`unique_ptr`），根过程即流程 | `solution.h` |
-| `Solution ..> RunOptions` | 运行模式参数（单次/循环、轮次、间隔） | `solution.h` |
+| `Engine ..> LoopOptions` | 循环执行参数（轮次、间隔、失败策略） | `engine.h` |
 | `Process *-- Tool` | 过程拥有工具（`unique_ptr` + `ToolDeleter`） | `process.h` |
 | `Process o-- Process` | 过程聚合子过程（共享引用，方案 B） | `process.h` |
 | `Process --> Process` | 子过程回指父过程（非拥有） | `parent_process_` |

@@ -3,12 +3,10 @@
 ## 4.1 运行主链路
 
 ```
-Solution::run()
-  └─ 对每个根 Process：
-       ├─ validateExecutionPlanRecursive()：有环则跳过、不提交
-       ├─ engine.commit(process, finish_cb, nullptr, mode) → 创建 ExecutionScope、记 lastWorkId
-       └─ Solution 记录 work_ids_[process iid]
-                 └─ Engine::commit：
+Engine::commit / startLoop（使用方独立持有 Engine）
+  ├─ 单次：commit(process, cb, parent, mode) → 工作线程 execute(scope, mode)
+  └─ 循环：startLoop(process, LoopOptions) → 循环线程逐轮 commit + 等待
+       └─ Engine::commit：
                       ├─ work_id_seed_.next() 分配 wkid
                       ├─ 构造 Work{process, callbacks, scope, promise<WorkResult>, future<WorkResult>}
                       ├─ 创建 ExecutionScope{engine, root_work_id, abort}，parent 非空时挂父令牌
@@ -74,12 +72,12 @@ Solution::run()
 
 ## 4.5 执行模式：统一异步
 
-core 不提供任何同步执行入口：`Engine`、`Process`、`Solution` 的执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`。
+core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`；循环由 `Engine::startLoop` 编排。
 
 | 层次 | 异步入口 | 说明 |
 | --- | --- | --- |
-| `Solution` | `run()` / `run(RunOptions)` | 对每个根过程先 `validateExecutionPlanRecursive()` 判环，再 `Engine::commit`；`kLoop` 由循环线程逐轮 commit + 等待 |
-| `Engine` | `commit(p, cb, parent, mode)` | 返回 `WkId`；`mode` 选择执行策略（见 4.5.1）；`wait/cancel/getResult` 用于等待与取消 |
+| `Engine` | `commit(p, cb, parent, mode)` | 单次执行，返回 `WkId`；`mode` 选择执行策略（见 4.5.1）；`wait/cancel/getResult` 用于等待与取消 |
+| `Engine` | `startLoop / stopLoop / isLooping / waitLoop` | 循环执行（见 4.5.2），每轮内部 commit + 等待 |
 | `Process` | 无公共执行入口 | `execute(scope, mode)` 私有，仅 `Engine`（工作线程）与 `ProcessRunner`（内联子过程）可调用 |
 
 **同步语义由调用方自行实现**：需要"提交后等结果"的调用方用 `commit` + `wait`（+`getResult`）自行组装；`ProcessRunner::runChildInline()` 是框架内部的子过程内联执行器，仅供控制流工具使用，不属于公共同步接口。
@@ -109,27 +107,29 @@ core 不提供任何同步执行入口：`Engine`、`Process`、`Solution` 的�
 
 运行期状态不再存在共享的 `RunContext` 里：引擎、工作号、取消令牌、截止时间与循环控制都只在当次 `ExecutionScope` 中。
 
-`Solution` 提供批量聚合接口：`run()` / `run(const RunOptions&)`（均异步提交）、`waitAll(timeout)`（超时上限对整批生效）、`cancelAll(wait_infinite)`、`getWorkResult(process_iid, out)`。这样外部可以等待、取消并读取每个根过程的执行结果，而不必直接访问 Engine 私有工作表。`Solution::run()` 的异步回调按值捕获过程别名，避免根过程先于回调析构时的悬垂引用。
+Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取消的调用方自行收集 `WkId` 后逐个处理（core 不再提供容器级聚合接口）。`commit` 的异步回调按值捕获过程别名，避免过程先于回调析构时的悬垂引用。
 
-### 4.5.2 Solution 运行模式
+### 4.5.2 Engine 循环执行（startLoop）
 
-`core/solution.h` 用 `RunOptions` 描述运行模式，支持**单次执行**与**循环执行**：
+单次执行 = `commit`；循环执行由 Engine 提供：
+
+| 接口 | 说明 |
+| --- | --- |
+| `startLoop(p, LoopOptions)` | 后台循环线程：每轮先 `validateExecutionPlanRecursive()`，再 `commit` 并等待本轮完成；立即返回 |
+| `stopLoop(p)` | 取消循环令牌并 join 循环线程；当前轮通过父令牌级联取消 |
+| `isLooping(p)` | 是否仍有循环在跑（达到 `max_cycles` 后自然变 false） |
+| `waitLoop(p, timeout)` | 等待循环结束，超时返回 false |
+
+`LoopOptions`：
 
 | 字段 | 说明 |
 | --- | --- |
-| `mode` | `RunMode::kSingle`：每个根过程各执行一次；`RunMode::kLoop`：根过程反复执行直到 `stop()` 或达到 `max_cycles` |
-| `max_cycles` | 仅 `kLoop`：循环轮数上限，0 表示无限循环 |
-| `interval` | 仅 `kLoop`：每轮结束后的间隔 |
-| `stop_on_failure` | 仅 `kLoop`：单轮失败是否停止；默认 false，记录警告后继续下一轮 |
+| `max_cycles` | 轮数上限，0 表示无限循环 |
+| `interval` | 每轮结束后的间隔 |
+| `stop_on_failure` | 单轮失败是否停止；默认 false，记录警告后继续下一轮 |
 
-语义：
-
-- **单次**：与原 `run(bool)` 完全一致；`waitAll / cancelAll / getWorkResult` 按工作号工作。
-- **循环**：为每个根过程启动一个后台循环线程并立即返回。每轮先 `validateExecutionPlanRecursive()` 判环，再以**独立的 AbortToken**（父令牌为循环令牌）同步执行——`stop()` 只中断当前轮，不会把已取消状态带进下一轮。
-- `stop()`：置停止标志、取消循环令牌并 join 全部循环线程；`isRunning()` 表示是否仍有循环线程在跑（达到 `max_cycles` 后自然变为 false）。
-- `waitAll(timeout)`：循环模式下等待循环结束（自然结束或被 stop），超时返回 false。
-- `cancelAll()`：先 `stop()` 再取消单次模式提交的工作。
-- 循环期间不要增删根过程或改拓扑；结构变更应在运行前完成。
+- 循环线程不是线程池 worker，因此可以安全地"提交一轮 + 阻塞等待"，不占用池线程。
+- 循环期间不要增删子过程或改拓扑；结构变更应在运行前完成。
 
 ## 4.6 线程池
 

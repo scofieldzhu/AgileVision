@@ -2,12 +2,12 @@
 
 ## 3.1 模型总览
 
-框架的核心领域概念自上而下为：**方案（Solution）→ 过程（Process）→ 工具（Tool）→ 引脚（Pin）**。方案直接持有若干根 Process（每个根过程即一条流程/画布），Process 通过其子 Process 列表形成可递归的树结构（子图由 Process 聚合引用、工具按 iid 引用），Tool 之间通过 Pin 形成数据流图。
+框架的核心领域概念自上而下为：**工程（根 Process）→ 过程（Process）→ 工具（Tool）→ 引脚（Pin）**。工程本身就是一棵根 Process 树，根节点的子过程即流程/画布；Process 通过其子 Process 列表形成可递归的树结构（子图由 Process 聚合引用、工具按 iid 引用），Tool 之间通过 Pin 形成数据流图。Engine 不再属于任何容器，由使用方独立持有。
 
 | 概念 | 类名 | 命名空间 | 语义 |
 | --- | --- | --- | --- |
-| 方案 | `Solution` | `agv::core` | 顶层容器与运行入口，持有一个 Engine 与多个根 Process |
-| 根过程 | `Process`（根） | `agv::core` | 一个可执行流程单元；iid/alias/run 均由 Process 自身承担 |
+| 工程 | `Process`（根） | `agv::core` | 一棵根 Process 树；子过程即流程/画布，序列化即整棵树 |
+| 调度器 | `Engine` | `agv::core` | 独立实例（非容器成员），提供 commit/startLoop/wait/cancel |
 | 过程 | `Process` | `agv::core` | 基本执行单元，持有多个 Tool，可嵌套子 Process |
 | 工具 | `Tool` | `agv::core` | 抽象算法工具，由插件 DLL 实现，持有 Pin 字典与属性表 |
 | 引脚 | `SinkPin` / `SourcePin`（互不继承） | `agv::core` | 工具的数据输入/输出端口，公共描述由 `PinDesc` 组合持有 |
@@ -25,9 +25,8 @@
 ## 3.2 所有权与组合关系
 
 ```
-Solution  ──unique_ptr──> Engine
-         └──vector<unique_ptr>──> Process(root)
-                                    ├──vector<unique_ptr>──> Tool*（组合：随过程销毁）
+Engine（独立实例）
+Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁）
                                     │                         ├──map<PinKey, shared_ptr>──> SinkPin*
                                     │                         ├──map<PinKey, shared_ptr>──> SourcePin*
                                     │                         └──map<PinKey, unique_ptr>──> ToolProperty*
@@ -37,26 +36,23 @@ Solution  ──unique_ptr──> Engine
 
 关键所有权约定：
 
-- `Solution` 独占 `Engine` 与所有根 `Process`（`unique_ptr`），禁止拷贝；根 `Process` 的 `iid` 即流程 iid。
+- 工程由使用方持有一个根 `Process`（独占）；子过程为 `shared_ptr` 聚合引用，根 `Process` 的 `iid` 即工程 iid。`Engine` 独立于领域对象，由使用方按需创建。
 - `Process` 与 `Tool` 是组合：工具由 `Process` 独占负责、随过程销毁（`tools_` 为 `unique_ptr`）。
 - `Process` 与子 `Process` 是聚合：`child_processes_` 是共享引用（`shared_ptr`），子过程可被多处引用、也可独立于引用存在。`Tool` 以 `shared_ptr` 持有各 Pin，不再持有子图容器。
 - `Process` 的 `parent_process_` 与 Tool 的 `host_process_` 均为**非拥有反向指针**（前者指父 Process，后者指所属 Process）。
 
-## 3.3 Solution（方案）
+## 3.3 工程 = 根 Process 树
 
-定义于 `core/solution.h/.cpp`。
+原 `Solution` 容器已删除。一个工程就是一棵根 `Process` 树：
 
-| 项 | 内容 |
-| --- | --- |
-| 关键成员 | `unique_ptr<Engine> engine_`、`map<string, WkId> work_ids_`、`vector<ProcessUPtr> process_list_` |
-| 构造 | `explicit Solution(size_t max_run_thread_number)`，构造时创建 Engine 并设定线程池大小 |
-| 过程管理 | `createProcess(iid)`（重复 iid 返回 `nullptr` 并告警）、`findProcess`、`removeProcess`、`removeAll`、`numberOfProcesses` |
-| 执行 | 一律异步：`run()` / `run(RunOptions)`（`kSingle` / `kLoop`，循环带 `max_cycles`、`interval`、`stop_on_failure`），配合 `stop()` / `isRunning()`；需等待时自行 `waitAll` 或 `commit + wait` |
-| 持久化 | `serializeToBytes()` / `loadBytes()`，经 `TopologyCodec` 编码根过程列表（领域对象上的方法为门面） |
+- 流程/画布 = 根节点的子过程（`appendChild` / `child()` / `sizeOfChildren()`）；
+- 保存/打开 = `Process::serializeToBytes()` / `loadBytes(..., ToolFactory*)`，编码整棵树；
+- 执行 = 独立 `Engine` 的 `commit`（单次）或 `startLoop`（循环），不再有容器级 `run()`；
+- 工程元数据（名称/版本/客户信息）由上层（Studio 的 `SchemeMeta` JSON 段）自行保存，core 不感知。
 
 ## 3.4 流程（已并入根 Process）
 
-原 `Procedure` 层已删除：流程的 `iid`/`alias` 与 `run` 均由根 `Process` 承担，`Solution` 直接持有根 Process 列表（见 3.3）。产品尚未发布，旧方案文件（拓扑帧 v6 及更早）不再提供兼容读取。
+原 `Procedure` 层已删除：流程的 `iid`/`alias` 与执行均由 `Process` 承担（见 3.3）。产品尚未发布，旧方案文件（含已删除的 Solution 帧）不再提供兼容读取。
 
 ## 3.5 Process（过程）
 
@@ -138,4 +134,4 @@ Solution  ──unique_ptr──> Engine
 
 ## 3.11 持久化的边界
 
-持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Solution → Process → Tool` 的结构、引脚元数据（spec/alias/deprecated/optional）、连接表（sink key → source iid + source key）与属性值。**引脚数据（SourcePin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；进程帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Process → 子 Process` 树均可往返，深度上限 16 层、节点上限 256。`ExecutionScope` 与 `GlobalVariable` 不参与方案持久化。
+持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Process → Tool` 的结构、引脚元数据（spec/alias/deprecated/optional）、连接表（sink key → source iid + source key）与属性值。**引脚数据（SourcePin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；进程帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Process → 子 Process` 树均可往返，深度上限 16 层、节点上限 256。`ExecutionScope` 与 `GlobalVariable` 不参与方案持久化。

@@ -36,7 +36,6 @@
 
 namespace agv::core {
 
-    class Solution;
     class Process;
     class Tool;
     class ToolFactory;
@@ -52,22 +51,18 @@ namespace agv::core {
     class AGV_CORE_API TopologyCodec
     {
     public:
-        static ByteBuffer Write(const Solution& solution);
         static ByteBuffer Write(const Process& process);
         static ByteBuffer Write(const Tool& tool);
 
         /** @brief 从拓扑帧重建；factory 为空时只能复用对象里已存在的同 iid 工具。
          *  返回消费的字节数，失败返回 0（失败时对象内容保持调用前状态与否不做承诺）。 */
-        static size_t Read(ConsBytePtr buffer, size_t size, Solution& out, ToolFactory* factory = nullptr);
         static size_t Read(ConsBytePtr buffer, size_t size, Process& out, ToolFactory* factory = nullptr);
         static size_t Read(ConsBytePtr buffer, size_t size, Tool& out, ToolFactory* factory = nullptr);
 
     private:
-        static ByteBuffer WriteSolution(const Solution& solution);
         static ByteBuffer WriteProcess(const Process& process, detail::TopologyContext& ctx);
         static ByteBuffer WriteTool(const Tool& tool, detail::TopologyContext& ctx);
 
-        static size_t ReadSolution(ConsBytePtr buffer, size_t size, Solution& out, ToolFactory* factory);
         static size_t ReadProcess(ConsBytePtr buffer, size_t size, Process& out, ToolFactory* factory, detail::TopologyContext& ctx);
         static size_t ReadTool(
             ConsBytePtr buffer,

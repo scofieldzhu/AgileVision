@@ -43,6 +43,29 @@ namespace agv::core {
 
     Engine::~Engine()
     {
+        std::vector<std::shared_ptr<LoopSession>> sessions;
+        {
+            std::lock_guard lk(loop_mutex_);
+            for(auto& kv : loop_table_){
+                sessions.push_back(kv.second);
+            }
+            loop_table_.clear();
+        }
+        for(auto& session : sessions){
+            if(session != nullptr && session->token != nullptr){
+                session->token->cancel();
+            }
+        }
+        for(auto& session : sessions){
+            if(session == nullptr || !session->worker.joinable()){
+                continue;
+            }
+            if(session->worker.get_id() == std::this_thread::get_id()){
+                session->worker.detach();
+                continue;
+            }
+            session->worker.join();
+        }
     }
 
     struct RunThreadTask
@@ -262,6 +285,124 @@ namespace agv::core {
     {
         std::lock_guard lk(running_work_table_mutex_);
         return running_work_table_.find(w) != running_work_table_.end();
+    }
+
+    bool Engine::startLoop(ProcessPtr p, const LoopOptions& options)
+    {
+        if(p == nullptr){
+            AGV_LOG_ERROR("Null process pointer for loop!");
+            return false;
+        }
+        std::lock_guard lk(loop_mutex_);
+        auto it = loop_table_.find(p);
+        if(it != loop_table_.end()){
+            if(it->second != nullptr && it->second->active.load()){
+                AGV_LOG_WARN("Process:{} is already looping", p->iid());
+                return false;
+            }
+            // 上一次循环已自然结束：回收线程后重启。
+            if(it->second != nullptr && it->second->worker.joinable()){
+                it->second->worker.join();
+            }
+            loop_table_.erase(it);
+        }
+        auto session = std::make_shared<LoopSession>();
+        session->token = std::make_shared<AbortToken>();
+        loop_table_[p] = session;
+        const auto token = session->token;
+        session->worker = std::thread([this, p, token, options, session](){
+            unsigned int cycles = 0;
+            while(!token->cancelled()){
+                if(options.max_cycles != 0 && cycles >= options.max_cycles){
+                    break;
+                }
+                if(!p->validateExecutionPlanRecursive()){
+                    AGV_LOG_ERROR("Dataflow cycle detected in process:{}, stop loop", p->iid());
+                    break;
+                }
+                std::promise<bool> finished;
+                auto result = finished.get_future();
+                ExecutionScope scope;
+                scope.engine = this;
+                scope.abort = token;
+                const auto work_id = commit(
+                    p,
+                    [&finished](const WorkResult& work_result){
+                        try{
+                            finished.set_value(work_result.success);
+                        }catch(const std::future_error&){
+                        }
+                    },
+                    &scope);
+                bool ok = false;
+                if(work_id == kNullId){
+                    AGV_LOG_ERROR("Process:{} failed to submit at loop cycle:{}", p->iid(), cycles + 1);
+                }else{
+                    ok = result.get();
+                }
+                ++cycles;
+                if(!ok){
+                    if(options.stop_on_failure){
+                        AGV_LOG_ERROR("Process:{} failed at loop cycle:{}, stop loop", p->iid(), cycles);
+                        break;
+                    }
+                    AGV_LOG_WARN("Process:{} failed at loop cycle:{}, continue loop", p->iid(), cycles);
+                }
+                if(options.interval.count() > 0 && !token->cancelled()){
+                    std::this_thread::sleep_for(options.interval);
+                }
+            }
+            session->active.store(false);
+        });
+        return true;
+    }
+
+    void Engine::stopLoop(ProcessPtr p)
+    {
+        std::shared_ptr<LoopSession> session;
+        {
+            std::lock_guard lk(loop_mutex_);
+            auto it = loop_table_.find(p);
+            if(it == loop_table_.end()){
+                return;
+            }
+            session = it->second;
+            loop_table_.erase(it);
+        }
+        if(session == nullptr){
+            return;
+        }
+        if(session->token != nullptr){
+            session->token->cancel();
+        }
+        if(session->worker.joinable()){
+            if(session->worker.get_id() == std::this_thread::get_id()){
+                // 由循环线程自身触发：不能 join 自己，交给其自然退出。
+                session->worker.detach();
+            }else{
+                session->worker.join();
+            }
+        }
+        session->active.store(false);
+    }
+
+    bool Engine::isLooping(ProcessPtr p)const
+    {
+        std::lock_guard lk(loop_mutex_);
+        auto it = loop_table_.find(p);
+        return it != loop_table_.end() && it->second != nullptr && it->second->active.load();
+    }
+
+    bool Engine::waitLoop(ProcessPtr p, std::chrono::milliseconds timeout)const
+    {
+        const auto deadline = std::chrono::steady_clock::now() + timeout;
+        while(isLooping(p)){
+            if(std::chrono::steady_clock::now() >= deadline){
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        return true;
     }
 
     bool Engine::runBatch(const std::vector<std::function<void()>>& tasks)

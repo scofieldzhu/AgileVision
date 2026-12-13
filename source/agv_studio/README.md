@@ -1,7 +1,7 @@
 # AGV Studio
 
 基于 **Qt 6.8 / QML** 的流程编排工作台，界面按 [`docs/design/agv-studio-impact.html`](../../docs/design/agv-studio-impact.html)
-1:1 还原；数据层直接使用 **AgileVision** 的领域对象（`Solution → Process（根过程即流程）→ Tool`），
+1:1 还原；数据层直接使用 **AgileVision** 的领域对象（`Process（根过程即工程，子过程即流程）→ Tool`），
 画布节点就是 Process 里的工具实例，连线就是 Pin 绑定，参数就是 Tool 属性；
 流程/方案属性面板编辑的是根 Process 与方案级元数据，随工程一起保存。
 
@@ -93,14 +93,14 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 
 | 界面概念 | 框架对象 / API |
 | --- | --- |
-| 工程 | `agv::core::Solution`（2 线程 Engine，持有全部流程） |
+| 工程 | 根 `agv::core::Process`（其子过程即流程）+ 独立的 2 线程 `agv::core::Engine` |
 | 流程（画布下拉项） | 根 `agv::core::Process`，别名即流程名 |
 | 画布容器 | `agv::core::Process`（root process） |
 | 节点 | `agv::studio::StudioTool`（`agv::core::Tool` 子类，7 种 clsid） |
 | 连线 | `Tool::connect(sink, SourcePin*)`；各工具按类型声明 image/data 引脚（`studio_pins.*`） |
 | 参数 | `Tool::declareProperty / propertyInt / setPropertyFloat …` |
 | 节点位置 | 隐藏属性 `ui.x` / `ui.y`（随拓扑持久化） |
-| 保存/打开 | `Solution::serializeToBytes` / `loadBytes(..., ToolFactory*)` + JSON 元数据头，一次保存全部流程，扩展名 `.agvflow` |
+| 保存/打开 | `Process::serializeToBytes` / `loadBytes(..., ToolFactory*)` + JSON 元数据头，一次保存整棵流程树，扩展名 `.agvflow` |
 | 流程/方案属性 | 根 `Process` 别名 + 文档级 `FlowMeta` / `SchemeMeta`（JSON 段随工程持久化） |
 | 运行 | 当前流程的 `Process::run(ExecutionScope&)`，每帧同步执行一次完整拓扑 |
 | 参数面板 | `studio_schema.cpp` 静态 schema + Tool 属性反射 |
@@ -114,7 +114,7 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 
 | 参数 | 作用 |
 | --- | --- |
-| `--selftest` | 无界面自检：跑一帧 Process + 多流程 Solution 序列化往返 + 流程增删，输出 PASS/FAIL |
+| `--selftest` | 无界面自检：跑一帧 Process + 多流程根 Process 序列化往返 + 流程增删，输出 PASS/FAIL |
 | `--shot <png>` | 启动后抓取窗口截图并退出（用于视觉回归） |
 | `--shot-delay <ms>` | 截图延迟，默认 1400 |
 | `--autoplay` | 启动后自动进入运行态（截图验证用） |
@@ -148,7 +148,7 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 source/agv_studio/
 ├── main.cpp                 应用入口、截图/自检开关、日志落 stderr
 ├── studio_controller.*      QML 门面：文档投影、编辑动作、运行计时器
-├── studio_document.*        Solution/根 Process 持有者 + FrameSimulator
+├── studio_document.*        根 Process 与 Engine 持有者 + FrameSimulator
 ├── studio_tool.*            演示 Tool：引脚、属性声明、执行钩子
 ├── studio_schema.*          7 类工具的 clsid、显示名与参数模式
 ├── studio_pins.*            每类工具的 image/data 引脚表（key/名称/方向/顺序）
@@ -161,7 +161,7 @@ source/agv_studio/
   张开手掌，按下拖动立即握拳；退出平移后恢复箭头与 `SizeAll`。
 - “更换模板图像”是占位提示；模板图像尚未接入方案资源库。
 - 演示结果为确定性随机模拟，不代表真实视觉算法精度。
-- 工程文件为“JSON 元数据头 + Solution 拓扑”：可保存多流程与方案/流程属性。本次引脚布局升级后，
+- 工程文件为“JSON 元数据头 + 根 Process 拓扑”：可保存多流程与方案/流程属性。本次引脚布局升级后，
   旧版节点（104×58、固定 `In/In2/Out`）保存的 `.agvflow` 会被 TopologyCodec 的引脚布局校验拒绝，
   需用新版本重建流程；更早只保存单条 Process 的文件同样不兼容。
 - 为对齐设计稿，界面文案为中文；当前未建立翻译工程，这与仓库“英文源文 + tr()”的

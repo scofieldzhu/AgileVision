@@ -40,7 +40,7 @@ namespace agv::core {
     {
     public:
         /// @brief 框架内部使用：在当前线程内联执行子过程（不占用引擎 worker）。
-        /// 控制流工具需要"跑完子过程再继续"时使用；不属于 Engine/Process/Solution 的公共同步执行接口。
+        /// 控制流工具需要"跑完子过程再继续"时使用；不属于 Engine/Process 的公共同步执行接口。
         static bool runChildInline(ProcessPtr child, ExecutionScope& scope);
 
         /// @brief 异步提交子过程（挂到父取消令牌上），返回工作 ID；失败返回 kNullId。

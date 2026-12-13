@@ -33,7 +33,6 @@
 #include "source_pin.h"
 #include "process.h"
 #include "property.h"
-#include "solution.h"
 #include "tool.h"
 #include "tool_factory.h"
 #include "agile_vision/basic/log_service.h"
@@ -127,11 +126,6 @@ namespace agv::core {
         return it->second.get();
     }
 
-    ByteBuffer TopologyCodec::Write(const Solution &solution)
-    {
-        return WriteSolution(solution);
-    }
-
     ByteBuffer TopologyCodec::Write(const Process &process)
     {
         detail::TopologyContext ctx;
@@ -142,25 +136,6 @@ namespace agv::core {
     {
         detail::TopologyContext ctx;
         return WriteTool(tool, ctx);
-    }
-
-    ByteBuffer TopologyCodec::WriteSolution(const Solution &solution)
-    {
-        ByteBuffer payload;
-        detail::WriteU32(payload, static_cast<uint32_t>(solution.process_list_.size()));
-        for(const auto& process : solution.process_list_){
-            // 每个根过程独立计数，避免一条流程的超深/超大子图影响其他流程。
-            detail::TopologyContext process_ctx;
-            const auto bytes = process == nullptr ? ByteBuffer() : WriteProcess(*process, process_ctx);
-            if(bytes.empty()){
-                return ByteBuffer();
-            }
-            detail::WriteBytes(payload, bytes.data(), bytes.size());
-        }
-        ByteBuffer out;
-        detail::WriteFrameHeader(out, detail::kSolutionFrameMagic, static_cast<uint32_t>(payload.size()));
-        out.insert(out.end(), payload.begin(), payload.end());
-        return out;
     }
 
     ByteBuffer TopologyCodec::WriteProcess(const Process &process, detail::TopologyContext &ctx)
@@ -255,11 +230,6 @@ namespace agv::core {
         return out;
     }
 
-    size_t TopologyCodec::Read(ConsBytePtr buffer, size_t size, Solution &out, ToolFactory *factory)
-    {
-        return ReadSolution(buffer, size, out, factory);
-    }
-
     size_t TopologyCodec::Read(ConsBytePtr buffer, size_t size, Process &out, ToolFactory *factory)
     {
         detail::TopologyContext ctx;
@@ -270,47 +240,6 @@ namespace agv::core {
     {
         detail::TopologyContext ctx;
         return ReadTool(buffer, size, out, factory, ctx, nullptr);
-    }
-
-    size_t TopologyCodec::ReadSolution(ConsBytePtr buffer, size_t size, Solution &out, ToolFactory *factory)
-    {
-        if(buffer == nullptr || size < 12){
-            return 0;
-        }
-        auto cur = buffer;
-        size_t left = size;
-        uint32_t payload_size = 0;
-        uint32_t frame_version = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kSolutionFrameMagic, payload_size, &frame_version)){
-            return 0;
-        }
-        // 方案层只接受当前版本：旧帧里的 Procedure 层已删除，不再提供迁移。
-        if(frame_version != detail::kTopologyVersion){
-            AGV_LOG_ERROR("Unsupported solution frame version:{}, expected:{}", frame_version, detail::kTopologyVersion);
-            return 0;
-        }
-        uint32_t process_count = 0;
-        if(!detail::ReadU32(cur, left, process_count)){
-            return 0;
-        }
-        std::vector<Solution::ProcessUPtr> restored;
-        restored.reserve(process_count);
-        for(uint32_t i = 0; i < process_count; ++i){
-            ConsBytePtr data = nullptr;
-            size_t data_size = 0;
-            if(!detail::ReadBytes(cur, left, data, data_size)){
-                return 0;
-            }
-            auto process = std::make_unique<Process>("");
-            detail::TopologyContext process_ctx;
-            if(ReadProcess(data, data_size, *process, factory, process_ctx) == 0){
-                return 0;
-            }
-            restored.push_back(std::move(process));
-        }
-        out.removeAll();
-        out.process_list_ = std::move(restored);
-        return size - left;
     }
 
     size_t TopologyCodec::ReadProcess(ConsBytePtr buffer, size_t size, Process &out, ToolFactory *factory, detail::TopologyContext &ctx)

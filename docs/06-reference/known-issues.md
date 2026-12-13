@@ -112,6 +112,8 @@
 
 - 第 42 组（统一异步执行）：删除 `Engine::syncRunProcess`（两个重载）、`Process` 的全部公共执行入口（`run`/`runInTopologicalOrder`/`runInConfiguredOrder`/`runInParallelLayers` 及 scope 重载）与 `Solution` 的同步模式（`run(bool)`、`RunOptions::async_run`）。`Process` 改为私有 `execute(scope, mode)`（friend `Engine`/`ProcessRunner`）；`Engine::commit` 增加 `ProcessRunMode` 参数（`kTopological`/`kConfiguredOrder`/`kParallelLayers`），工作线程按策略执行，子工作继承父 scope 的截止时间。`ProcessRunner::runSync` 改为 `runChildInline`（框架内部内联执行子过程，控制流工具使用），不再依赖引擎同步入口；Studio 试运行与 demo/测试改为调用方自行 `commit + wait`。断言 359 保持；Release/Debug 构建与测试通过。
 
+- 第 43 组（删除 Solution，Engine 独立）：删除 `solution.h/.cpp` 与 `TopologyCodec` 的方案帧（`kSolutionFrameMagic`、`Write/Read(Solution)`）；工程直接是一棵根 `Process` 树，`Process::serializeToBytes/loadBytes` 编码整棵树。`Engine` 改为独立实例，新增 `LoopOptions` 与 `startLoop/stopLoop/isLooping/waitLoop` 承接原 `Solution` 的循环执行。Studio 改为持有根 `Process` + `Engine`（流程=子过程，文件=`Process` 帧），demo/测试改用 `Engine::commit + wait`；删除 `solution.proto`。旧方案帧文件不再可读（产品未发布）。Release/Debug 构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。
