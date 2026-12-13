@@ -45,7 +45,6 @@ class QQuickItem;
 
 namespace agv::core {
     class Process;
-    class Procedure;
     class Solution;
     class Tool;
 }
@@ -145,7 +144,7 @@ namespace agv::studio {
         void setFlowMeta(int index, const FlowMeta& meta);
         void resetFlowMeta(int index);
 
-        agv::core::Procedure* currentProcedure() const;
+        agv::core::Process* currentProcess() const;
         agv::core::Process* process() const;
         std::vector<agv::core::Tool*> tools() const;
         agv::core::Tool* findTool(const std::string& iid) const;
@@ -181,8 +180,8 @@ namespace agv::studio {
     private:
         void initializeFactory();
         void connectByIndexPins(int from_index, const std::string& from_pin, int to_index, const std::string& to_pin);
-        agv::core::Procedure* procedureAt(int index) const;
-        agv::core::Procedure* appendFlow(const std::string& name);
+        agv::core::Process* processAt(int index) const;
+        agv::core::Process* appendFlow(const std::string& name);
         void ensureFlowMeta();
 
         FrameSimulator simulator_;

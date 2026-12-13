@@ -6,7 +6,7 @@
 
 原先的 `AGV_SERIALIZER_BACKEND` 选项与 `core/serialize_policy.h` 已删除（长期无调用方）。Protobuf 契约仍保留在 `package/` 下，作为未来第二后端的规划，接入方式见 [扩展指南](../05-development/extension-guide.md) §10.3。
 
-**拓扑帧例外**：`Solution/Procedure/Process/Tool` 的整链序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/ToolProperty` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
+**拓扑帧例外**：`Solution/Process/Tool` 的整链序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/ToolProperty` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
 
 ## 6.2 统一签名约定
 
@@ -37,14 +37,13 @@
 
 设计核心是**存储与序列化职责分离**：每个 Proxy 模板带 `bool Ref` 参数，在“拥有数据（false）”与“引用现有数据（true）”两种特化间切换。`Ref=true` 特化把实现委托给静态 `SerializeToBytes/LoadBytes`，让实体类在序列化时把成员“喂”给临时代理对象。约束由 C++20 concept（`is_serializable.hpp`）表达。
 
-多态反序列化：`VecProxy<E*>` 依赖 `DefaultCreator<E*>::Create()` 特化创建元素。`solution.cpp` 在 `namespace agv` 特化了 `DefaultCreator<Procedure*>`，使其 `new Procedure("xxx")` 后再调 `loadBytes` 回填。
+多态反序列化：`VecProxy<E*>` 依赖 `DefaultCreator<E*>::Create()` 特化创建元素。方案的根过程列表不再走 `VecProxy`，而是由 `TopologyCodec` 直接编码/重建。
 
 ## 6.4 各核心类的持久化内容
 
 | 类 | 序列化内容 |
 | --- | --- |
-| `Solution` | 拓扑帧：流程数量 + 每个流程帧（带长度前缀） |
-| `Procedure` | 拓扑帧：iid、alias、`active_run` + 根 Process 帧 |
+| `Solution` | 拓扑帧：根过程数量 + 每个 Process 帧（带长度前缀） |
 | `Process` | 拓扑帧：iid、alias + 每个工具帧（带长度前缀） |
 | `Tool` | 拓扑帧：clsid、iid、name + 全部 Pin 规格（类型/DataSpec/alias/deprecated/optional）+ 输入引脚绑定表 + 属性段（`PRPS`） |
 | `ToolProperty` | 直接转发 `data_buffer_.serializeToBytes()`，作为属性段的载荷 |
@@ -54,11 +53,11 @@
 
 ### 6.4.1 编解码器与领域对象的边界
 
-拓扑帧的读写在 `core/topology_codec.h/.cpp` 的 `TopologyCodec` 里，领域对象（`Solution/Procedure/Process/Tool`）只保存数据与执行逻辑：
+拓扑帧的读写在 `core/topology_codec.h/.cpp` 的 `TopologyCodec` 里，领域对象（`Solution/Process/Tool`）只保存数据与执行逻辑：
 
 - `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 可以是四种类型之一。
 - 领域对象上的 `serializeToBytes()/loadBytes()` 保留为**兼容门面**，内部只有一行转发；新代码应直接用编解码器。
-- 编解码器是 `Tool/Process/Procedure/Solution` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
+- 编解码器是 `Tool/Process/Solution` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
 - 这样替换后端（例如 protobuf）只需新增一个编解码器实现，不必改领域对象。
 
 ### 6.4.2 拓扑帧格式
@@ -78,7 +77,7 @@
 
 ## 6.5 持久化边界与缺口
 
-当前覆盖链路：`Solution → Procedure → Process → Tool → {Pin | ToolProperty} → DataBuffer → DataSpec`，并递归覆盖 `Process → 子 Process` 子过程树（任意层级）。
+当前覆盖链路：`Solution → Process → Tool → {Pin | ToolProperty} → DataBuffer → DataSpec`，并递归覆盖 `Process → 子 Process` 子过程树（任意层级）。
 
 未覆盖 / 需注意：
 
@@ -89,15 +88,14 @@
 
 ## 6.6 Protobuf 规划（package 模块）
 
-`package/` 下已有 7 个 `proto3` 消息契约，包名 `agile_vision`，依赖链 `solution → procedure → process → tool → tool_pin → {common, data_buffer} → common`：
+`package/` 下已有 6 个 `proto3` 消息契约，包名 `agile_vision`，依赖链 `solution → process → tool → tool_pin → {common, data_buffer} → common`：
 
 | 文件 | 定义 |
 | --- | --- |
 | `common.proto` | `pbDataType`、`pbDataSpec`、`pbIntList`、`pbImage` |
 | `data_buffer.proto` | `pbDataBuffer`：ds + 五种 repeated 字段（fl/il/bl/sl/ml） |
-| `procedure.proto` | `pbProcedure`：iid、active_run、alias、root |
 | `process.proto` | `pbProcess`：iid、alias、repeated pbTool |
-| `solution.proto` | `pbSolution`：repeated pbProcedure |
+| `solution.proto` | `pbSolution`：repeated pbProcess |
 | `tool.proto` | `pbTool`：clsid、iid、name、三个 pin map、process_iid_list |
 | `tool_pin.proto` | `pbToolPin`、`pbProduceInfo`、`pbPropPin`、`pbOutputPin`、`pbInputPin` |
 

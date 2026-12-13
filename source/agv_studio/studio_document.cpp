@@ -29,7 +29,6 @@
 #include "studio_document.h"
 #include "studio_tool.h"
 #include "agile_vision/core/execution_scope.h"
-#include "agile_vision/core/procedure.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/solution.h"
@@ -218,7 +217,7 @@ namespace agv::studio {
         iid_seed_ = 0;
     }
 
-    agv::core::Procedure* StudioDocument::appendFlow(const std::string& name)
+    agv::core::Process* StudioDocument::appendFlow(const std::string& name)
     {
         if(solution_ == nullptr){
             return nullptr;
@@ -226,19 +225,18 @@ namespace agv::studio {
         std::string iid;
         ++flow_seed_;
         iid = "flow_" + std::to_string(flow_seed_);
-        while(solution_->findProcedure(iid) != nullptr){
+        while(solution_->findProcess(iid) != nullptr){
             ++flow_seed_;
             iid = "flow_" + std::to_string(flow_seed_);
         }
-        agv::core::Procedure* procedure = solution_->createProcedure(iid);
-        if(procedure == nullptr){
+        agv::core::Process* flow = solution_->createProcess(iid);
+        if(flow == nullptr){
             return nullptr;
         }
-        procedure->setAlias(name);
-        procedure->mutableRoot()->setAlias(name);
+        flow->setAlias(name);
         flow_meta_[iid] = FlowMeta{};
         current_flow_ = flowCount() - 1;
-        return procedure;
+        return flow;
     }
 
     void StudioDocument::buildDefaultProject()
@@ -315,10 +313,10 @@ namespace agv::studio {
 
     int StudioDocument::flowCount() const
     {
-        return solution_ != nullptr ? static_cast<int>(solution_->numberOfProcedures()) : 0;
+        return solution_ != nullptr ? static_cast<int>(solution_->numberOfProcesses()) : 0;
     }
 
-    agv::core::Procedure* StudioDocument::procedureAt(int index) const
+    agv::core::Process* StudioDocument::processAt(int index) const
     {
         if(solution_ == nullptr || index < 0){
             return nullptr;
@@ -334,11 +332,11 @@ namespace agv::studio {
 
     std::string StudioDocument::flowName(int index) const
     {
-        agv::core::Procedure* procedure = procedureAt(index);
-        if(procedure == nullptr){
+        agv::core::Process* flow = processAt(index);
+        if(flow == nullptr){
             return std::string();
         }
-        const std::string& alias = procedure->alias();
+        const std::string& alias = flow->alias();
         if(alias.empty() || alias == "unnamed"){
             return "Process " + std::to_string(index + 1);
         }
@@ -347,16 +345,16 @@ namespace agv::studio {
 
     int StudioDocument::flowNodeCount(int index) const
     {
-        agv::core::Procedure* procedure = procedureAt(index);
-        if(procedure == nullptr || procedure->root() == nullptr){
+        agv::core::Process* flow = processAt(index);
+        if(flow == nullptr){
             return 0;
         }
-        return static_cast<int>(procedure->root()->sizeOfTools());
+        return static_cast<int>(flow->sizeOfTools());
     }
 
     bool StudioDocument::setCurrentFlow(int index)
     {
-        if(procedureAt(index) == nullptr){
+        if(processAt(index) == nullptr){
             return false;
         }
         current_flow_ = index;
@@ -368,8 +366,8 @@ namespace agv::studio {
         if(solution_ == nullptr){
             return -1;
         }
-        agv::core::Procedure* procedure = appendFlow(name.empty() ? std::string("Untitled Process") : name);
-        if(procedure == nullptr){
+        agv::core::Process* flow = appendFlow(name.empty() ? std::string("Untitled Process") : name);
+        if(flow == nullptr){
             return -1;
         }
         const ToolSchema* capture = FindSchema(ToolKind::kCapture);
@@ -384,12 +382,12 @@ namespace agv::studio {
         if(solution_ == nullptr || flowCount() <= 1){
             return false;
         }
-        agv::core::Procedure* procedure = procedureAt(index);
-        if(procedure == nullptr){
+        agv::core::Process* flow = processAt(index);
+        if(flow == nullptr){
             return false;
         }
-        const std::string iid = procedure->iid();
-        solution_->removeProcedure(iid);
+        const std::string iid = flow->iid();
+        solution_->removeProcess(iid);
         flow_meta_.erase(iid);
         if(current_flow_ >= flowCount()){
             current_flow_ = flowCount() - 1;
@@ -402,18 +400,17 @@ namespace agv::studio {
 
     void StudioDocument::setFlowName(int index, const std::string& name)
     {
-        agv::core::Procedure* procedure = procedureAt(index);
-        if(procedure == nullptr){
+        agv::core::Process* flow = processAt(index);
+        if(flow == nullptr){
             return;
         }
-        procedure->setAlias(name);
-        procedure->mutableRoot()->setAlias(name);
+        flow->setAlias(name);
     }
 
     int StudioDocument::flowEdgeCount(int index) const
     {
-        agv::core::Procedure* procedure = procedureAt(index);
-        agv::core::Process* root = procedure != nullptr ? procedure->mutableRoot() : nullptr;
+        agv::core::Process* flow = processAt(index);
+        agv::core::Process* root = flow;
         if(root == nullptr){
             return 0;
         }
@@ -446,51 +443,50 @@ namespace agv::studio {
 
     FlowMeta StudioDocument::flowMeta(int index) const
     {
-        agv::core::Procedure* procedure = procedureAt(index);
-        if(procedure == nullptr){
+        agv::core::Process* flow = processAt(index);
+        if(flow == nullptr){
             return FlowMeta{};
         }
-        const auto it = flow_meta_.find(procedure->iid());
+        const auto it = flow_meta_.find(flow->iid());
         return it != flow_meta_.end() ? it->second : FlowMeta{};
     }
 
     void StudioDocument::setFlowMeta(int index, const FlowMeta& meta)
     {
-        agv::core::Procedure* procedure = procedureAt(index);
-        if(procedure == nullptr){
+        agv::core::Process* flow = processAt(index);
+        if(flow == nullptr){
             return;
         }
-        flow_meta_[procedure->iid()] = meta;
+        flow_meta_[flow->iid()] = meta;
     }
 
     void StudioDocument::resetFlowMeta(int index)
     {
-        agv::core::Procedure* procedure = procedureAt(index);
-        if(procedure == nullptr){
+        agv::core::Process* flow = processAt(index);
+        if(flow == nullptr){
             return;
         }
-        flow_meta_[procedure->iid()] = FlowMeta{};
+        flow_meta_[flow->iid()] = FlowMeta{};
     }
 
     void StudioDocument::ensureFlowMeta()
     {
         for(int i = 0; i < flowCount(); ++i){
-            agv::core::Procedure* procedure = procedureAt(i);
-            if(procedure != nullptr && flow_meta_.find(procedure->iid()) == flow_meta_.end()){
-                flow_meta_[procedure->iid()] = FlowMeta{};
+            agv::core::Process* flow = processAt(i);
+            if(flow != nullptr && flow_meta_.find(flow->iid()) == flow_meta_.end()){
+                flow_meta_[flow->iid()] = FlowMeta{};
             }
         }
     }
 
-    agv::core::Procedure* StudioDocument::currentProcedure() const
+    agv::core::Process* StudioDocument::currentProcess() const
     {
-        return procedureAt(current_flow_);
+        return processAt(current_flow_);
     }
 
     agv::core::Process* StudioDocument::process() const
     {
-        agv::core::Procedure* procedure = currentProcedure();
-        return procedure != nullptr ? procedure->mutableRoot() : nullptr;
+        return currentProcess();
     }
 
     std::vector<agv::core::Tool*> StudioDocument::tools() const
@@ -700,13 +696,13 @@ namespace agv::studio {
 
         QJsonArray flows_array;
         for(int i = 0; i < flowCount(); ++i){
-            agv::core::Procedure* procedure = procedureAt(i);
-            if(procedure == nullptr){
+            agv::core::Process* flow = processAt(i);
+            if(flow == nullptr){
                 continue;
             }
             const FlowMeta meta = flowMeta(i);
             QJsonObject flow_object;
-            flow_object["iid"] = QString::fromStdString(procedure->iid());
+            flow_object["iid"] = QString::fromStdString(flow->iid());
             flow_object["version"] = QString::fromStdString(meta.version);
             flow_object["mode"] = QString::fromStdString(meta.mode);
             flow_object["desc"] = QString::fromStdString(meta.desc);

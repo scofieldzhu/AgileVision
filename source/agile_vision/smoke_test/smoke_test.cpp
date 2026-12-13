@@ -33,7 +33,6 @@
 #include "agile_vision/core/global_variable.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
-#include "agile_vision/core/procedure.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/process_runner.h"
 #include "agile_vision/core/relationship_network.h"
@@ -372,17 +371,17 @@ namespace {
         auto* tool_b_p = tool_b.get();
         tool_a_p->addTestSourcePin("out", std::make_shared<agv::core::SourcePin>(spec));
         tool_b_p->addTestSinkPin("in", std::make_shared<agv::core::SinkPin>(spec));
-        agv::core::Procedure procedure("cyc");
-        procedure.mutableRoot()->appendTool(std::move(tool_a));
-        procedure.mutableRoot()->appendTool(std::move(tool_b));
+        agv::core::Process process("cyc");
+        process.appendTool(std::move(tool_a));
+        process.appendTool(std::move(tool_b));
         // B 的输出回连 B 的输入形成自环，用于验证环检测。
         tool_b_p->addTestSourcePin("self_out", std::make_shared<agv::core::SourcePin>(spec));
         agv::core::SourcePin* self_pi;
         self_pi = tool_b_p->sourcePin("self_out");
         Check(tool_b_p->connect("in", self_pi), "Self loop connection established");
-        Check(procedure.checkDataflowCycle(), "Procedure detects dataflow cycle");
+        Check(process.checkDataflowCycle(), "Process detects dataflow cycle");
         tool_b_p->connect("in", nullptr);
-        Check(!procedure.checkDataflowCycle(), "Procedure passes acyclic dataflow");
+        Check(!process.checkDataflowCycle(), "Process passes acyclic dataflow");
     }
 
     void TestConnectRejectsIncompatibleSpec()
@@ -532,15 +531,14 @@ namespace {
     void TestSolutionAggregation()
     {
         agv::core::Solution solution(2);
-        auto* procedure = solution.createProcedure("agg_proc");
-        Check(procedure != nullptr, "Solution creates procedure for aggregation");
-        procedure->setActiveRun(true);
-        procedure->mutableRoot()->appendTool(std::make_unique<TestTool>("agg_tool", true));
+        auto* process = solution.createProcess("agg_proc");
+        Check(process != nullptr, "Solution creates process for aggregation");
+        process->appendTool(std::make_unique<TestTool>("agg_tool", true));
         solution.run();
         Check(solution.waitAll(std::chrono::seconds(2)), "Solution waitAll completes submitted work");
         agv::core::WorkResult result;
         Check(solution.getWorkResult("agg_proc", &result) && result.success, "Solution exposes aggregated work result");
-        Check(!solution.getWorkResult("unknown_proc", &result), "Solution rejects unknown procedure result");
+        Check(!solution.getWorkResult("unknown_proc", &result), "Solution rejects unknown process result");
     }
 
     void TestDataBufferSnapshotIsolation()
@@ -1186,10 +1184,11 @@ namespace {
         Check(tool_p->seen_cancelled, "cancel() reaches the running tool through the shared abort token");
     }
 
-    void TestProcedureRejectsCycleBeforeCommit()
+    void TestSolutionRejectsCycleBeforeCommit()
     {
-        agv::core::Engine engine(2);
-        agv::core::Procedure procedure("cycle-procedure");
+        agv::core::Solution solution(2);
+        auto* process = solution.createProcess("cycle-process");
+        Check(process != nullptr, "Solution creates root process for cycle test");
         const auto spec = agv::core::DataSpec::SingleInt();
         auto tool_a = std::make_unique<TestTool>("proc_cycle_a", true);
         auto* tool_a_p = tool_a.get();
@@ -1205,11 +1204,12 @@ namespace {
         agv::core::SourcePin* pb;
         pb = tool_b_p->sourcePin("out");
         tool_a_p->connect("in", pb);
-        procedure.mutableRoot()->appendTool(std::move(tool_a));
-        procedure.mutableRoot()->appendTool(std::move(tool_b));
-        const auto wid = procedure.run(engine, true);
-        Check(wid == agv::core::kNullId, "Procedure refuses to commit a cyclic graph");
-        Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when Procedure rejects the cycle");
+        process->appendTool(std::move(tool_a));
+        process->appendTool(std::move(tool_b));
+        solution.run(true);
+        agv::core::WorkResult result;
+        Check(!solution.getWorkResult("cycle-process", &result), "Solution refuses to commit a cyclic graph");
+        Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when Solution rejects the cycle");
     }
 
     void TestAsyncChildCancelledWithParent()
@@ -1380,9 +1380,9 @@ namespace {
     void TestSolutionTopologyRoundTrip()
     {
         agv::core::Solution src(2);
-        auto* procedure = src.createProcedure("sol_proc");
-        procedure->setAlias("demo");
-        procedure->mutableRoot()->appendTool(std::make_unique<TestTool>("sol_tool", true));
+        auto* process = src.createProcess("sol_proc");
+        process->setAlias("demo");
+        process->appendTool(std::make_unique<TestTool>("sol_tool", true));
         const auto bytes = src.serializeToBytes();
 
         agv::core::ToolFactory factory;
@@ -1394,10 +1394,10 @@ namespace {
         );
         agv::core::Solution restored(2);
         Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Solution loads topology frame");
-        Check(restored.numberOfProcedures() == 1, "Solution restores procedure count");
-        const auto* loaded_proc = restored.findProcedure("sol_proc");
-        Check(loaded_proc != nullptr && loaded_proc->alias() == "demo", "Procedure identity survives round-trip");
-        Check(loaded_proc != nullptr && loaded_proc->root()->sizeOfTools() == 1, "Procedure root tool rebuilt");
+        Check(restored.numberOfProcesses() == 1, "Solution restores process count");
+        const auto* loaded_proc = restored.findProcess("sol_proc");
+        Check(loaded_proc != nullptr && loaded_proc->alias() == "demo", "Process identity survives round-trip");
+        Check(loaded_proc != nullptr && loaded_proc->sizeOfTools() == 1, "Process root tool rebuilt");
     }
 
     void TestChildProcessTreeRoundTrip()
@@ -2317,7 +2317,7 @@ int main()
     TestEngineVisibleInTool();
     TestSyncChildInheritsScope();
     TestCancelPropagatesThroughScope();
-    TestProcedureRejectsCycleBeforeCommit();
+    TestSolutionRejectsCycleBeforeCommit();
     TestAsyncChildCancelledWithParent();
     TestSealedPinLayoutRejectsNewPin();
     TestConnectRejectsIncompatibleSpec();

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 总览 | [项目总览](01-overview/project-overview.md) | 项目定位、技术栈、目录结构、快速上手 |
 | 架构 | [系统架构](02-architecture/system-architecture.md) | 分层、模块依赖、构建目标、命名空间与导出宏 |
-| 架构 | [领域模型](02-architecture/domain-model.md) | Solution → Procedure → Process → Tool → Pin 领域对象体系 |
+| 架构 | [领域模型](02-architecture/domain-model.md) | Solution → Process → Tool → Pin 领域对象体系 |
 | 架构 | [类型模型图](02-architecture/type-model.md) | 领域对象与执行/持久化的 Mermaid 类图（依据当前源码） |
 | 架构 | [数据类型模型设计决策](02-architecture/data-type-design.md) | `DataType` 的取舍：不加 double、新增 bool、移除 kUnk、冻结 subtype、图像格式归属 ImageData |
 | 架构 | [执行引擎与调度](02-architecture/execution-and-scheduling.md) | 运行入口、线程池、同步/异步、取消与等待 |

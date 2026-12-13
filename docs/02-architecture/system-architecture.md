@@ -37,11 +37,11 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 | 命名空间 | 归属 | 主要内容 |
 | --- | --- | --- |
 | `agv` | 公共根空间 | basic/graphics/system 全部类型（`ByteBuffer`/`String`/`ImageData` 等）与全局 `DLL_HANDLE` |
-| `agv::core` | 框架层 | `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`，以及 `Solution`、`Procedure`、`Process`、`Tool`、`PinDesc` 与 `SinkPin`/`SourcePin`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`GlobalVariable`、`Engine`、`RelationshipNetwork`、`ExecutionScope`、`TopologyCodec` 等 |
+| `agv::core` | 框架层 | `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`，以及 `Solution`、`Process`、`Tool`、`PinDesc` 与 `SinkPin`/`SourcePin`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`GlobalVariable`、`Engine`、`RelationshipNetwork`、`ExecutionScope`、`TopologyCodec` 等 |
 | `agv::toolbox::<tool>` | 工具层 | 每工具独立命名空间（`StringProcessTool`、`WaitProcessTool` 等 8 个工具） |
 | 全局 | 特殊 | `system_typedef.h` 的 `DLL_HANDLE`；`test.cpp` 的 `main` |
 
-约定：业务类归入模块子空间，公共数据类型留在 `agv` 根。`solution.cpp` 中 `DefaultCreator<Procedure*>` 的特化保留在 `agv` 根，与序列化模板所在空间一致。
+约定：业务类归入模块子空间，公共数据类型留在 `agv` 根。方案的根过程列表由 `TopologyCodec` 直接编码，不再依赖 `DefaultCreator` 特化。
 
 ## 2.4 导出宏体系
 
@@ -65,13 +65,12 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 ```
 Solution（方案）
  ├─ Engine（线程池调度器）
- └─ Procedure*（流程，多个）
-      └─ Process root（根过程）
-           ├─ Tool*（工具，多个，组合：随过程销毁）
-           │    └─ Pin 字典（Sink/Source）
-           ├─ 子 Process（子图，聚合引用：工具按 iid 引用）
-           │    └─ Process*（子过程）→ 递归
-           └─ 每次执行一个 ExecutionScope（引擎 / 工作号 / 取消令牌 / 截止时间 / 循环控制）
+ └─ Process*（根过程，多个）
+      ├─ Tool*（工具，多个，组合：随过程销毁）
+      │    └─ Pin 字典（Sink/Source）
+      ├─ 子 Process（子图，聚合引用：工具按 iid 引用）
+      │    └─ Process*（子过程）→ 递归
+      └─ 每次执行一个 ExecutionScope（引擎 / 工作号 / 取消令牌 / 截止时间 / 循环控制）
 ```
 
 工具之间不直接互调，而是通过 Pin 引用上游 SourcePin 的 DataBuffer 交换数据；`ToolFactory` 负责从 `.agvt` 动态库创建工具实例。详见 [领域模型](domain-model.md) 与 [数据流与引脚连接](dataflow-and-pins.md)。

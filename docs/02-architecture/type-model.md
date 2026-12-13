@@ -14,22 +14,13 @@ classDiagram
     namespace agv_core {
         class Solution {
             -unique_ptr~Engine~ engine_
-            -vector~ProcedureUPtr~ procedure_list_
+            -vector~ProcessUPtr~ process_list_
             +run(async_run) void
             +waitAll(timeout) bool
             +cancelAll(wait_infinite) void
-            +createProcedure(iid) Procedure*
-            +findProcedure(iid) ConstProcedurePtr
-            +numberOfProcedures() size_t
-        }
-        class Procedure {
-            -bool active_run_
-            -string iid_
-            -String alias_
-            -shared_ptr~Process~ root_
-            +run(engine, async_run) WkId
-            +checkDataflowCycle() bool
-            +mutableRoot() Process*
+            +createProcess(iid) Process*
+            +findProcess(iid) ConstProcessPtr
+            +numberOfProcesses() size_t
         }
         class Process {
             -ProcessList child_processes_
@@ -169,8 +160,7 @@ classDiagram
         class ConstantIntTool
     }
 
-    Solution "1" *-- "0..*" Procedure : 拥有
-    Procedure "1" *-- "1" Process : root_
+    Solution "1" *-- "0..*" Process : 拥有（根过程）
     Process "1" *-- "0..*" Tool : tools_
     Process "1" o-- "0..*" Process : child_processes_
     Process "0..1" --> "1" Process : parent_process_
@@ -327,8 +317,7 @@ classDiagram
 
 | 边 | 含义 | 代码位置 |
 | --- | --- | --- |
-| `Solution *-- Procedure` | 方案拥有流程（`unique_ptr`） | `solution.h` |
-| `Procedure *-- Process` | 流程拥有根过程（`shared_ptr`） | `procedure.h` |
+| `Solution *-- Process` | 方案拥有根过程（`unique_ptr`），根过程即流程 | `solution.h` |
 | `Process *-- Tool` | 过程拥有工具（`unique_ptr` + `ToolDeleter`） | `process.h` |
 | `Process o-- Process` | 过程聚合子过程（共享引用，方案 B） | `process.h` |
 | `Process --> Process` | 子过程回指父过程（非拥有） | `parent_process_` |

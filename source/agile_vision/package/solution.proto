@@ -1,10 +1,10 @@
 syntax = "proto3";
 
-import "procedure.proto";
+import "process.proto";
 
 package agile_vision;
 
 message pbSolution
 {
-    repeated pbProcedure procedure_list;
+    repeated pbProcess process_list = 1;
 }

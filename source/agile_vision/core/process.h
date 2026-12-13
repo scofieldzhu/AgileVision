@@ -72,6 +72,8 @@ namespace agv::core {
         bool ensureExecutionPlan();
         /// @brief 递归校验本过程及全部子过程的执行计划；有环时返回 false。
         bool validateExecutionPlanRecursive();
+        /// @brief 按 Pin 连接构建依赖图并判环；作为流程级预检。
+        bool checkDataflowCycle()const;
         /// @brief 使执行计划失效；工具或连接发生变更后调用。
         void invalidateExecutionPlan();
         /// @brief 最近一次异步提交的工作号；用于等待/取消该过程（不参与序列化）。

@@ -2,7 +2,7 @@
 
 框架核心层，命名空间 `agv::core`（公共类型在 `agv` 根），编译为 `agile_vision.core` SHARED 库，PUBLIC 依赖 basic。
 
-## 文件清单（43 个，含 CMakeLists.txt）
+## 文件清单（39 个，含 CMakeLists.txt）
 
 | 分类 | 文件 |
 | --- | --- |
@@ -10,7 +10,7 @@
 | 数据层 | `data_spec.h/.cpp`、`data_buffer.h/.cpp`、`global_variable.h/.cpp` |
 | Pin 层 | `pin_desc.h`、`sink_pin.h/.cpp`、`source_pin.h/.cpp` |
 | 工具层 | `tool.h/.cpp`、`property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
-| 流程层 | `process.h/.cpp`、`procedure.h/.cpp`、`solution.h/.cpp`、`process_manager.h/.cpp`、`process_runner.h/.cpp` |
+| 流程层 | `process.h/.cpp`、`solution.h/.cpp`、`process_runner.h/.cpp` |
 | 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp` |
 | 持久化层 | `topology_codec.h/.cpp` |
 
@@ -18,8 +18,7 @@
 
 | 类 | 关键职责 | 详见 |
 | --- | --- | --- |
-| `Solution` | 顶层容器，持有 Engine 与多个 Procedure，`run()` 为运行入口 | [领域模型](../02-architecture/domain-model.md) |
-| `Procedure` | 持有一个根 Process，决定同步/异步提交 | 同上 |
+| `Solution` | 顶层容器，持有 Engine 与多个根 Process，`run()` 为运行入口 | [领域模型](../02-architecture/domain-model.md) |
 | `Process` | 持有 Tool 列表，`run()` 按序执行并支持中断 | 同上 |
 | `Engine` | 线程池调度，commit/syncRun/wait/cancel/exist | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `Tool` | 抽象工具基类，Status Pin 状态机，Pin 兼容校验 | [领域模型](../02-architecture/domain-model.md) |

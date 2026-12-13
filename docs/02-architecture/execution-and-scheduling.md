@@ -4,11 +4,10 @@
 
 ```
 Solution::run()
-  └─ 对每个 activeRun() 的 Procedure：
-       ├─ procedure->run(*engine_, async_run) → 返回 WkId（同步为 kNullId）
-       └─ Solution 记录 work_ids_[procedure iid]
-            ├─ 异步：engine.commit(root, finish_cb) → 创建 ExecutionScope、记 lastWorkId
-            └─ 同步：engine.syncRunProcess(root)
+  └─ 对每个根 Process：
+       ├─ validateExecutionPlanRecursive()：有环则跳过、不提交
+       ├─ 异步：engine.commit(process, finish_cb) → 创建 ExecutionScope、记 lastWorkId
+       └─ 同步：engine.syncRunProcess(process) → Solution 记录 work_ids_[process iid]
                  └─ Engine::commit：
                       ├─ work_id_seed_.next() 分配 wkid
                       ├─ 构造 Work{process, callbacks, scope, promise<WorkResult>, future<WorkResult>}
@@ -79,14 +78,14 @@ Solution::run()
 
 | 模式 | 触发 | 特征 |
 | --- | --- | --- |
-| 同步 | `Procedure::run(engine, false)` | 调用 `Engine::syncRunProcess`，阻塞至执行完成，返回 `kNullId` |
-| 异步 | `Procedure::run(engine, true)`（Solution::run 默认） | `Engine::commit` 投递线程池并返回 `WkId`，可通过 `wait/cancel/exist` 管理 |
+| 同步 | `Solution::run(false)` | 对每个根 Process 调用 `Engine::syncRunProcess`，阻塞至执行完成 |
+| 异步 | `Solution::run(true)`（默认） | 对每个根 Process 调用 `Engine::commit` 投递线程池并记录 `WkId`，可通过 `wait/cancel/exist` 管理 |
 
 ### 4.5.1 Process 的三种执行入口
 
 | 入口 | 语义 |
 | --- | --- |
-| `Procedure::run(engine, async_run)` | 先 `root_->validateExecutionPlanRecursive()` 递归校验整棵过程树的计划，有环则拒绝提交；随后提交或同步执行并返回工作号 |
+| `Solution::run(async_run)` | 先 `process->validateExecutionPlanRecursive()` 递归校验整棵过程树的计划，有环则跳过该根过程、不提交；随后提交或同步执行并记录工作号 |
 | `run()` | **默认入口**：编译（或复用）执行计划后按稳定拓扑序串行执行；有环拒绝执行 |
 | `runInTopologicalOrder()` | 与 `run()` 等价（保留旧名） |
 | `runInConfiguredOrder()` | 旧语义逃生口：严格按配置顺序执行，不建图、不判环 |
@@ -109,7 +108,7 @@ Solution::run()
 
 运行期状态不再存在共享的 `RunContext` 里：引擎、工作号、取消令牌、截止时间与循环控制都只在当次 `ExecutionScope` 中。
 
-`Solution` 提供批量聚合接口：`run(bool async_run)`（默认 `run()` 仍为异步，语义不变）、`waitAll(timeout)`（超时上限对整批生效）、`cancelAll(wait_infinite)`、`getWorkResult(procedure_iid, out)`。这样外部可以等待、取消并读取每个流程的执行结果，而不必直接访问 Engine 私有工作表。`Procedure::run()` 的异步回调改为按值捕获流程别名，避免流程先于回调析构时的悬垂引用。
+`Solution` 提供批量聚合接口：`run(bool async_run)`（默认 `run()` 仍为异步，语义不变）、`waitAll(timeout)`（超时上限对整批生效）、`cancelAll(wait_infinite)`、`getWorkResult(process_iid, out)`。这样外部可以等待、取消并读取每个根过程的执行结果，而不必直接访问 Engine 私有工作表。`Solution::run()` 的异步回调按值捕获过程别名，避免根过程先于回调析构时的悬垂引用。
 
 ## 4.6 线程池
 
@@ -182,6 +181,6 @@ struct ExecutionScope
 - 同步执行子过程用 `Engine::syncRunProcess(child, scope)`（或 `ProcessRunner::runSync(child, scope)`），子过程直接复用父 scope：继承引擎、取消令牌与截止时间。
 - 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌；调用 `commit(..., &parent_scope)` 时令牌挂到父令牌上：父级取消会级联到它，子级取消不影响父级。
 - 无参 `Process::run()` / `Tool::run()` 自建不带引擎的本地 scope，供脱离 Engine 的直接调用使用。
-- `Procedure::run()` 的判环已并入计划：`validateExecutionPlanRecursive()` 递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`checkDataflowCycle()` 保留为只读诊断接口（内部仍用临时图）。
+- `Solution::run()` 的判环已并入计划：`Process::validateExecutionPlanRecursive()` 递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`Process::checkDataflowCycle()` 保留为只读诊断接口（内部仍用临时图）。
 
-**与 RunContext 的关系**：`RunContext` 已删除。异步标志改为 `Procedure::run(engine, async_run)` 的显式参数；工作号由 `Solution` 记录并返回，过程侧用 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。
+**与 RunContext 的关系**：`RunContext` 已删除。异步标志改为 `Solution::run(bool async_run)` 的显式参数；工作号由 `Solution` 记录并返回，过程侧用 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。

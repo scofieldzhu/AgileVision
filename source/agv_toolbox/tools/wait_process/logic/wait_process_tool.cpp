@@ -28,7 +28,6 @@
 
 #include "wait_process_tool.h"
 #include "agile_vision/core/process.h"
-#include "agile_vision/core/procedure.h"
 #include "agile_vision/core/process_runner.h"
 #include "agile_vision/basic/log_service.h"
 

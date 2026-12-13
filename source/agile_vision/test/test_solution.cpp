@@ -27,8 +27,8 @@
  */
 
 #include "test_solution.h"
-#include "agile_vision/core/procedure.h"
 #include "agile_vision/core/solution.h"
+#include "agile_vision/core/process.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/basic/str_util.h"
 #include "agile_vision/basic/dbg_tracker.h"
@@ -75,11 +75,13 @@ void InitProcess(ProcessPtr p)
     p->appendTool(std::move(local_image));
 }
 
-void InitProcedure(Solution* sln)
+void InitFlow(Solution* sln)
 {
     _AUTO_FUNC_TRACK_
-    ProcedurePtr pc = sln->createProcedure(NewUid());
-    InitProcess(pc->mutableRoot());
+    ProcessPtr process = sln->createProcess(NewUid());
+    if(process != nullptr){
+        InitProcess(process);
+    }
 }
 
 void Test_Solution()
@@ -90,6 +92,6 @@ void Test_Solution()
     stExecDir = path(exe_path).parent_path();
     InitToolFactory();
     Solution sln(3);
-    InitProcedure(&sln);
+    InitFlow(&sln);
     sln.run();
 }

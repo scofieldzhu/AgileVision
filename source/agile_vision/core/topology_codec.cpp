@@ -31,7 +31,6 @@
 #include <string>
 #include "sink_pin.h"
 #include "source_pin.h"
-#include "procedure.h"
 #include "process.h"
 #include "property.h"
 #include "solution.h"
@@ -133,12 +132,6 @@ namespace agv::core {
         return WriteSolution(solution);
     }
 
-    ByteBuffer TopologyCodec::Write(const Procedure &procedure)
-    {
-        detail::TopologyContext ctx;
-        return WriteProcedure(procedure, ctx);
-    }
-
     ByteBuffer TopologyCodec::Write(const Process &process)
     {
         detail::TopologyContext ctx;
@@ -154,32 +147,18 @@ namespace agv::core {
     ByteBuffer TopologyCodec::WriteSolution(const Solution &solution)
     {
         ByteBuffer payload;
-        detail::WriteU32(payload, static_cast<uint32_t>(solution.procedure_list_.size()));
-        for(const auto& procedure : solution.procedure_list_){
-            // 每个流程独立计数，与旧实现（Procedure::serializeToBytes 内新建 ctx）保持一致。
-            detail::TopologyContext procedure_ctx;
-            const auto bytes = WriteProcedure(*procedure, procedure_ctx);
+        detail::WriteU32(payload, static_cast<uint32_t>(solution.process_list_.size()));
+        for(const auto& process : solution.process_list_){
+            // 每个根过程独立计数，避免一条流程的超深/超大子图影响其他流程。
+            detail::TopologyContext process_ctx;
+            const auto bytes = process == nullptr ? ByteBuffer() : WriteProcess(*process, process_ctx);
+            if(bytes.empty()){
+                return ByteBuffer();
+            }
             detail::WriteBytes(payload, bytes.data(), bytes.size());
         }
         ByteBuffer out;
         detail::WriteFrameHeader(out, detail::kSolutionFrameMagic, static_cast<uint32_t>(payload.size()));
-        out.insert(out.end(), payload.begin(), payload.end());
-        return out;
-    }
-
-    ByteBuffer TopologyCodec::WriteProcedure(const Procedure &procedure, detail::TopologyContext &ctx)
-    {
-        ByteBuffer payload;
-        detail::WriteString(payload, procedure.iid_);
-        detail::WriteString(payload, procedure.alias_);
-        detail::WriteU8(payload, procedure.active_run_ ? 1 : 0);
-        const auto process_bytes = WriteProcess(*procedure.root_, ctx);
-        if(process_bytes.empty()){
-            return ByteBuffer();
-        }
-        detail::WriteBytes(payload, process_bytes.data(), process_bytes.size());
-        ByteBuffer out;
-        detail::WriteFrameHeader(out, detail::kProcedureFrameMagic, static_cast<uint32_t>(payload.size()));
         out.insert(out.end(), payload.begin(), payload.end());
         return out;
     }
@@ -281,11 +260,6 @@ namespace agv::core {
         return ReadSolution(buffer, size, out, factory);
     }
 
-    size_t TopologyCodec::Read(ConsBytePtr buffer, size_t size, Procedure &out, ToolFactory *factory)
-    {
-        return ReadProcedure(buffer, size, out, factory);
-    }
-
     size_t TopologyCodec::Read(ConsBytePtr buffer, size_t size, Process &out, ToolFactory *factory)
     {
         detail::TopologyContext ctx;
@@ -306,67 +280,36 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kSolutionFrameMagic, payload_size)){
+        uint32_t frame_version = 0;
+        if(!detail::ReadFrameHeader(cur, left, detail::kSolutionFrameMagic, payload_size, &frame_version)){
             return 0;
         }
-        uint32_t procedure_count = 0;
-        if(!detail::ReadU32(cur, left, procedure_count)){
+        // 方案层只接受当前版本：旧帧里的 Procedure 层已删除，不再提供迁移。
+        if(frame_version != detail::kTopologyVersion){
+            AGV_LOG_ERROR("Unsupported solution frame version:{}, expected:{}", frame_version, detail::kTopologyVersion);
             return 0;
         }
-        std::vector<Solution::ProcedureUPtr> restored;
-        restored.reserve(procedure_count);
-        for(uint32_t i = 0; i < procedure_count; ++i){
+        uint32_t process_count = 0;
+        if(!detail::ReadU32(cur, left, process_count)){
+            return 0;
+        }
+        std::vector<Solution::ProcessUPtr> restored;
+        restored.reserve(process_count);
+        for(uint32_t i = 0; i < process_count; ++i){
             ConsBytePtr data = nullptr;
             size_t data_size = 0;
             if(!detail::ReadBytes(cur, left, data, data_size)){
                 return 0;
             }
-            auto procedure = std::make_unique<Procedure>("");
-            if(ReadProcedure(data, data_size, *procedure, factory) == 0){
+            auto process = std::make_unique<Process>("");
+            detail::TopologyContext process_ctx;
+            if(ReadProcess(data, data_size, *process, factory, process_ctx) == 0){
                 return 0;
             }
-            restored.push_back(std::move(procedure));
+            restored.push_back(std::move(process));
         }
         out.removeAll();
-        out.procedure_list_ = std::move(restored);
-        return size - left;
-    }
-
-    size_t TopologyCodec::ReadProcedure(ConsBytePtr buffer, size_t size, Procedure &out, ToolFactory *factory)
-    {
-        if(buffer == nullptr || size < 12){
-            return 0;
-        }
-        auto cur = buffer;
-        size_t left = size;
-        uint32_t payload_size = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kProcedureFrameMagic, payload_size)){
-            return 0;
-        }
-        std::string loaded_iid;
-        std::string loaded_alias;
-        uint8_t active = 0;
-        ConsBytePtr process_data = nullptr;
-        size_t process_size = 0;
-        if(!detail::ReadString(cur, left, loaded_iid)){
-            return 0;
-        }
-        if(!detail::ReadString(cur, left, loaded_alias)){
-            return 0;
-        }
-        if(!detail::ReadU8(cur, left, active)){
-            return 0;
-        }
-        if(!detail::ReadBytes(cur, left, process_data, process_size)){
-            return 0;
-        }
-        detail::TopologyContext ctx;
-        if(ReadProcess(process_data, process_size, *out.root_, factory, ctx) == 0){
-            return 0;
-        }
-        out.iid_ = loaded_iid;
-        out.alias_ = loaded_alias;
-        out.active_run_ = active != 0;
+        out.process_list_ = std::move(restored);
         return size - left;
     }
 

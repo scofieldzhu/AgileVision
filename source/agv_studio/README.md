@@ -1,9 +1,9 @@
 # AGV Studio
 
 基于 **Qt 6.8 / QML** 的流程编排工作台，界面按 [`docs/design/agv-studio-impact.html`](../../docs/design/agv-studio-impact.html)
-1:1 还原；数据层直接使用 **AgileVision** 的领域对象（`Solution → Procedure（流程）→ Process → Tool`），
+1:1 还原；数据层直接使用 **AgileVision** 的领域对象（`Solution → Process（根过程即流程）→ Tool`），
 画布节点就是 Process 里的工具实例，连线就是 Pin 绑定，参数就是 Tool 属性；
-流程/方案属性面板编辑的是 Procedure 与方案级元数据，随工程一起保存。
+流程/方案属性面板编辑的是根 Process 与方案级元数据，随工程一起保存。
 
 ![AGV Studio 深色主界面](docs/studio-dark.png)
 
@@ -94,14 +94,14 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 | 界面概念 | 框架对象 / API |
 | --- | --- |
 | 工程 | `agv::core::Solution`（2 线程 Engine，持有全部流程） |
-| 流程（画布下拉项） | `agv::core::Procedure`，别名即流程名；每个流程一个 root Process |
+| 流程（画布下拉项） | 根 `agv::core::Process`，别名即流程名 |
 | 画布容器 | `agv::core::Process`（root process） |
 | 节点 | `agv::studio::StudioTool`（`agv::core::Tool` 子类，7 种 clsid） |
 | 连线 | `Tool::connect(sink, SourcePin*)`；各工具按类型声明 image/data 引脚（`studio_pins.*`） |
 | 参数 | `Tool::declareProperty / propertyInt / setPropertyFloat …` |
 | 节点位置 | 隐藏属性 `ui.x` / `ui.y`（随拓扑持久化） |
 | 保存/打开 | `Solution::serializeToBytes` / `loadBytes(..., ToolFactory*)` + JSON 元数据头，一次保存全部流程，扩展名 `.agvflow` |
-| 流程/方案属性 | `Procedure` 别名 + 文档级 `FlowMeta` / `SchemeMeta`（JSON 段随工程持久化） |
+| 流程/方案属性 | 根 `Process` 别名 + 文档级 `FlowMeta` / `SchemeMeta`（JSON 段随工程持久化） |
 | 运行 | 当前流程的 `Process::run(ExecutionScope&)`，每帧同步执行一次完整拓扑 |
 | 参数面板 | `studio_schema.cpp` 静态 schema + Tool 属性反射 |
 | 图像页 | `FrameSimulator` 的当前帧 + `InspectionCanvas` 取景器；仅 capture/locate/measure/defect/ocr 可见 |
@@ -148,7 +148,7 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 source/agv_studio/
 ├── main.cpp                 应用入口、截图/自检开关、日志落 stderr
 ├── studio_controller.*      QML 门面：文档投影、编辑动作、运行计时器
-├── studio_document.*        Solution/Procedure/Process 持有者 + FrameSimulator
+├── studio_document.*        Solution/根 Process 持有者 + FrameSimulator
 ├── studio_tool.*            演示 Tool：引脚、属性声明、执行钩子
 ├── studio_schema.*          7 类工具的 clsid、显示名与参数模式
 ├── studio_pins.*            每类工具的 image/data 引脚表（key/名称/方向/顺序）

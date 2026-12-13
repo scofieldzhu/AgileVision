@@ -106,6 +106,8 @@
 
 - 第 39 组（删除 StringProxy）：第 38 组把它裁成纯字节流门面后，全仓生产代码已无任何调用方——`vec_proxy` 只剩一条 `!same_as<E, StringProxy>` 排除约束，`text.h` 只剩一句注释，其余调用点都已改用 `WriteString/ReadString`。一个“为接口一致性而存在、却处处被特化绕开”的适配器已无价值，故整体删除 `basic/string_proxy.h/.cpp`。字符串帧保留：`detail::WriteString/ReadString`（`basic/portable_stream.h`）是唯一实现，魔数常量更名 `kStringProxyMagic` → `kStringMagic`（值仍为 `STRP`，**字节格式不变**）。`VecProxySerializableMember` 去掉排除约束；`element_proxy.hpp`/`dict_proxy.hpp`/`vec_proxy.hpp` 移除其 include。冒烟测试把 4 项帧用例改写为直接测 `ReadString`，删除只验证 `std::string` 转发的值语义用例。**ABI 提示**：类型整体消失，仓库外引用它的插件必须改造；同时消除了“导出类内含 `std::string`”的跨 DLL STL ABI 风险（第 38 组只做了文档提示）。
 
+- 第 40 组（删除 Procedure，方案直接持有根过程）：`Solution` 改为 `vector<ProcessUPtr> process_list_`，API 由 `createProcedure/findProcedure/removeProcedure/numberOfProcedures` 改为 `createProcess/findProcess/removeProcess/numberOfProcesses`；`run()` 对每个根 Process 先 `validateExecutionPlanRecursive()` 判环，再 commit/sync；删除 `procedure.h/.cpp`、`core_typedef` 的 `ProcedurePtr/ConstProcedurePtr` 与 `active_run`，`Process` 新增 `checkDataflowCycle()`。拓扑帧升到 **v7**：方案帧直接是 `[process_count][Process 帧...]`，**不再兼容 v6 及更早方案帧**（产品未发布）；工具/过程帧的历史记录读取保持原样。Studio 的流程对象由 `Procedure*` 改为根 `Process*`（`processAt/currentProcess`），demo/smoke_test/proto/文档同步。Release/Debug 构建与测试通过。
+
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。

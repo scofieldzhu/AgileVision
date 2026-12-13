@@ -10,15 +10,14 @@
 
 ## Protobuf 消息契约
 
-7 个 `proto3` 文件，包名 `agile_vision`，依赖链：`solution → procedure → process → tool → tool_pin → {common, data_buffer} → common`。这组契约完整描述了领域模型的序列化结构，与 core 的 `Solution/Procedure/Process/Tool/Pin` 一一对应。
+6 个 `proto3` 文件，包名 `agile_vision`，依赖链：`solution → process → tool → tool_pin → {common, data_buffer} → common`。这组契约完整描述了领域模型的序列化结构，与 core 的 `Solution/Process/Tool/Pin` 一一对应。
 
 | 文件 | 定义的消息 / 枚举 |
 | --- | --- |
 | `common.proto` | 枚举 `pbDataType`（PB_DT_UNK/INT/FLOAT/STRING/BYTES/IMAGE）；`pbDataSpec`、`pbIntList`、`pbImage` |
 | `data_buffer.proto` | `pbDataBuffer`：ds + 五种 repeated 字段（fl:float、il:int32、bl:bytes、sl:string、ml:pbImage） |
-| `procedure.proto` | `pbProcedure`：iid、active_run、alias、`pbProcess root` |
 | `process.proto` | `pbProcess`：iid、alias、repeated `pbTool tools` |
-| `solution.proto` | `pbSolution`：repeated `pbProcedure procedure_list` |
+| `solution.proto` | `pbSolution`：repeated `pbProcess process_list` |
 | `tool.proto` | `pbTool`：clsid、iid、name，三个 `map<string, pbPin>`（input/output/prop），`repeated string process_iid_list` |
 | `tool_pin.proto` | `pbToolPin`（基类）、`pbProduceInfo`（tool_clsid/tool_iid/pin_key/data_location）、`pbPropPin`、`pbOutputPin`、`pbInputPin` |
 

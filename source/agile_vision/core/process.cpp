@@ -220,6 +220,13 @@ namespace agv::core {
         return true;
     }
 
+    bool Process::checkDataflowCycle() const
+    {
+        RelationshipNetwork network;
+        network.buildFrom(this);
+        return network.checkCycle();
+    }
+
     void Process::invalidateExecutionPlan()
     {
         plan_dirty_.store(true);

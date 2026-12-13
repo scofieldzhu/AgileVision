@@ -4,8 +4,8 @@
 
 | 术语 | 英文 / 类 | 含义 |
 | --- | --- | --- |
-| 方案 | `Solution` | 顶层容器与运行入口，持有 Engine 与多个 Procedure |
-| 流程 | `Procedure` | 一个可执行流程单元，持有一个根 Process |
+| 方案 | `Solution` | 顶层容器与运行入口，持有 Engine 与多个根 Process |
+| 流程 | 根 `Process` | 一个可执行流程单元；iid/alias/run 均由根 Process 承担 |
 | 过程 | `Process` | 基本执行单元，持有 Tool 列表，可嵌套子 Process |
 | 工具 | `Tool` | 抽象算法单元，由插件 DLL 实现，持有 Pin 字典 |
 | 引脚 / Pin | `SinkPin` / `SourcePin` | 工具的数据端口，两类互不继承，公共描述由 `PinDesc` 组合提供 |

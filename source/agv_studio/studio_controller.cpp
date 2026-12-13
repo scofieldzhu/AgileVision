@@ -30,7 +30,6 @@
 #include "studio_pins.h"
 #include "studio_tool.h"
 #include "agv_tool_plugin_manager.h"
-#include "agile_vision/core/procedure.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"

@@ -35,9 +35,8 @@
 
 namespace agv::core::detail {
 
-    // 各层帧类型标识，ASCII 小端排列：AGVS/AGVR/AGVP/AGVT。
+    // 各层帧类型标识，ASCII 小端排列：AGVS/AGVP/AGVT（方案/过程/工具）。
     constexpr uint32_t kSolutionFrameMagic = 0x53475641;
-    constexpr uint32_t kProcedureFrameMagic = 0x52564741;
     constexpr uint32_t kProcessFrameMagic = 0x50564741;
     constexpr uint32_t kToolFrameMagic = 0x54564741;
     // 工具帧尾部的可选子过程段标记（ASCII 小端 "PCGM"），旧帧无此段仍可解析。
@@ -46,9 +45,10 @@ namespace agv::core::detail {
     constexpr uint32_t kPropertySegmentMagic = 0x53505250;
     // 拓扑帧版本：v1 属性写在引脚记录里；v2 属性独立成段但仍保留引脚载荷槽；
     // v3 起引脚记录只含元数据；v4 链接记录去掉 data_location；v5 子过程段从工具帧移到进程帧；
-    // v6 去掉子过程段里从未被消费的 active_iid 字段。
+    // v6 去掉子过程段里从未被消费的 active_iid 字段；v7 删除 Procedure 层，方案帧直接编码根过程列表。
+    // 方案帧只接受当前版本（旧方案文件不再兼容）；工具/过程帧仍保留历史记录的读取能力。
     constexpr uint32_t kTopologyMinVersion = 1;
-    constexpr uint32_t kTopologyVersion = 6;
+    constexpr uint32_t kTopologyVersion = 7;
     // 引脚记录类型（帧内判别值，与 PinDirection 解耦）：2 仅用于读取 v1 旧帧里的属性记录。
     constexpr uint8_t kPinRecordInput = 0;
     constexpr uint8_t kPinRecordOutput = 1;

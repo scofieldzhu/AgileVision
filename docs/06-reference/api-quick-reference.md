@@ -6,8 +6,7 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Solution` | `core/solution.h` | `Solution(max_threads)`、`createProcedure(iid)`、`findProcedure`、`removeProcedure`、`run()`、`serializeToBytes/loadBytes` |
-| `Procedure` | `core/procedure.h` | `mutableRoot()/root()`、`run()`、`setActiveRun`、`serializeToBytes/loadBytes` |
+| `Solution` | `core/solution.h` | `Solution(max_threads)`、`createProcess(iid)`、`findProcess`、`removeProcess`、`run()`、`serializeToBytes/loadBytes` |
 | `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`run()`（稳定拓扑序）、`runInConfiguredOrder()`、`runInParallelLayers(scope)`、`ensureExecutionPlan()`、`invalidateExecutionPlan()`、`lastWorkId()`、`findChild`、`getRoot` |
 | `Process` 子图 | `core/process.h` | `appendChild`、`removeChild`、`clearChildren`、`findChild(iid, recursive)`（const/非 const 重载）、`parent`、`getRoot` |
 
@@ -44,7 +43,7 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `TopologyCodec` | `core/topology_codec.h` | `Write(Solution/Procedure/Process/Tool)`、`Read(buffer, size, T&, ToolFactory*)` |
+| `TopologyCodec` | `core/topology_codec.h` | `Write(Solution/Process/Tool)`、`Read(buffer, size, T&, ToolFactory*)` |
 
 ## 公共类型（`namespace agv::core`）
 
@@ -93,9 +92,9 @@
 ## 常用模式片段
 
 ```cpp
-// 创建方案与流程
+// 创建方案与根过程
 agv::core::Solution solution(3);
-auto* proc = solution.createProcedure(uid);
+auto* proc = solution.createProcess(uid);
 
 // 创建工具并挂到过程（工厂）
 auto tool = factory.createTool(clsId, uid);
