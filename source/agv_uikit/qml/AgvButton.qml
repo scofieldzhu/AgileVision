@@ -5,14 +5,14 @@ Item {
     id: button
     property string text: ""
     property string iconName: ""
-    property string variant: "default"   // default | primary | danger | running | ghost
+    property string variant: "default"   // default | primary | danger | running | accent | ghost
     property bool iconOnly: false
     property bool hovered: false
     property bool pressed: false
     signal clicked()
 
     implicitHeight: 32
-    implicitWidth: iconOnly ? 32 : Math.max(variant === "primary" ? 92 : 0, contentRow.implicitWidth + 26)
+    implicitWidth: iconOnly ? 32 : Math.max((variant === "primary" || variant === "accent") ? 92 : 0, contentRow.implicitWidth + 26)
     opacity: enabled ? 1.0 : 0.45
 
     Rectangle {
@@ -23,6 +23,8 @@ Item {
         border.color: {
             if(button.variant === "primary")
                 return Theme.brand
+            if(button.variant === "accent")
+                return Theme.accent
             if((button.variant === "running" || button.variant === "danger"))
                 return Theme.danger
             if(button.variant === "ghost")
@@ -32,6 +34,8 @@ Item {
         color: {
             if(button.variant === "primary")
                 return button.pressed ? Theme.brandActive : (button.hovered ? Theme.brandHover : Theme.brand)
+            if(button.variant === "accent")
+                return button.pressed ? Theme.accent : (button.hovered ? Qt.lighter(Theme.accent, 1.18) : Theme.accent)
             if((button.variant === "running" || button.variant === "danger"))
                 return Theme.danger
             if(button.variant === "ghost")
@@ -54,6 +58,8 @@ Item {
                 color: {
                     if(button.variant === "primary")
                         return Theme.fgOnPrimary
+                    if(button.variant === "accent")
+                        return Theme.fgOnSignal
                     if((button.variant === "running" || button.variant === "danger"))
                         return Theme.fgOnSignal
                     return button.hovered ? Theme.brandInk : Theme.fgStrong
@@ -66,6 +72,8 @@ Item {
                 color: {
                     if(button.variant === "primary")
                         return Theme.fgOnPrimary
+                    if(button.variant === "accent")
+                        return Theme.fgOnSignal
                     if((button.variant === "running" || button.variant === "danger"))
                         return Theme.fgOnSignal
                     return button.hovered ? Theme.brandInk : Theme.fgStrong

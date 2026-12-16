@@ -237,10 +237,19 @@ body::before{
 .btn--primary:active{background:var(--brand-active)}
 .btn--running{
   background:var(--danger);border-color:var(--danger);color:var(--fg-on-signal);
-  box-shadow:var(--glow-danger);animation:pulseRun 1.6s ease-in-out infinite;
+  box-shadow:var(--glow-danger);
 }
 .btn--running:hover{background:var(--danger);border-color:var(--danger);color:var(--fg-on-signal)}
-@keyframes pulseRun{50%{box-shadow:0 0 0 5px rgba(255,92,71,.1),0 0 26px rgba(255,92,71,.38)}}
+.btn--loop{
+  position:relative;background:var(--accent);border-color:var(--accent);color:#fff;
+  box-shadow:0 0 18px var(--accent-tint);
+}
+.btn--loop:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn--loop .loop-ring{
+  position:absolute;inset:-5px;border-radius:10px;border:1px solid var(--accent);
+  opacity:.6;pointer-events:none;animation:pulseLoop 1.8s ease-in-out infinite;
+}
+@keyframes pulseLoop{50%{opacity:.12;box-shadow:0 0 18px var(--accent-tint)}}
 .btn--icon{min-width:32px;padding:0 9px}
 .btn--ghost{background:transparent;border-color:transparent;color:var(--fg-muted)}
 .btn--ghost:hover{background:var(--bg-hover);border-color:transparent}
@@ -268,6 +277,8 @@ body::before{
 .dot--ok{background:var(--success);box-shadow:0 0 8px var(--success)}
 .dot--ng{background:var(--danger);box-shadow:0 0 8px var(--danger)}
 .dot--brand{background:var(--brand);box-shadow:0 0 8px var(--brand)}
+.dot--accent{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.dot--warning{background:var(--warning);box-shadow:0 0 8px var(--warning)}
 
 /* ---------- 主体三栏 ---------- */
 .main-grid{display:grid;grid-template-columns:190px minmax(680px,1fr) 306px;height:794px;gap:8px}
@@ -375,10 +386,8 @@ body::before{
 }
 .flow-switch-btn:hover,.flow-switch-btn[aria-expanded="true"]{border-color:var(--brand);background:var(--bg-selected)}
 .flow-switch-btn .chev--down{transform:rotate(-45deg);border-color:var(--fg-muted)}
-/* 方案项：名称为空字符时保留按钮宽度并给出淡色层级提示 */
-.flow-switch-btn.is-scheme{min-width:132px;border-style:dashed}
-.flow-switch-btn.is-scheme::after{content:"（方案）";font:500 var(--fs-2xs)/1 var(--font-ui);color:var(--fg-faint);letter-spacing:.04em}
-.flow-switch-btn.is-scheme #flowName:empty{display:none}
+.flow-switch-btn.is-locked{opacity:.45;cursor:not-allowed;pointer-events:none}
+.flow-switch-btn.is-locked:hover{border-color:var(--stroke-base);background:var(--bg-panel)}
 .flow-pop{
   position:absolute;top:calc(100% + 8px);left:0;z-index:55;width:228px;
   background:var(--bg-panel);border:2px solid var(--stroke-base);border-radius:10px;
@@ -437,23 +446,6 @@ body.is-running .flow-wires path:not(.hot):not(.draft){stroke-dasharray:9 6;anim
 .corner.tr{right:8px;top:8px;border-right:3px solid;border-top:3px solid}
 .corner.bl{left:8px;bottom:8px;border-left:3px solid;border-bottom:3px solid}
 .corner.br{right:8px;bottom:8px;border-right:3px solid;border-bottom:3px solid}
-
-/* 方案视图：画布清空后的空状态 */
-.canvas-empty{
-  position:absolute;inset:0;z-index:1;display:none;
-  flex-direction:column;align-items:center;justify-content:center;gap:12px;
-  pointer-events:none;text-align:center;padding:24px;
-}
-.canvas-empty.show{display:flex}
-.canvas-empty .ce-mark{
-  width:58px;height:58px;display:grid;place-items:center;flex:none;
-  border:2px dashed var(--stroke-strong);border-radius:14px;
-  color:var(--brand);background:var(--bg-subtle);
-}
-.canvas-empty .ce-mark svg{width:27px;height:27px}
-.canvas-empty .ce-title{font:700 var(--fs-md)/1.4 var(--font-ui);color:var(--fg-base)}
-.canvas-empty .ce-sub{font:500 var(--fs-xs)/1.7 var(--font-ui);color:var(--fg-faint);max-width:300px}
-.canvas-empty .ce-hint{font:600 var(--fs-2xs)/1 var(--font-mono);color:var(--brand-ink);letter-spacing:.06em}
 
 .fnode{
   --nc:var(--brand);--sel:#FFC53D;
@@ -646,6 +638,7 @@ body.has-fullscreen{overflow:hidden}
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" fill="currentColor"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V7a3 3 0 0 1 3-3h10l-2-2M20 15v2a3 3 0 0 1-3 3H7l2 2"/><path d="M17 4l2 2-2 2M7 18l-2 2 2 2"/></g></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></g></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-cross" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
@@ -726,8 +719,8 @@ body.has-fullscreen{overflow:hidden}
         <span>编辑</span><span>视图</span><span>工具</span><span>帮助</span>
       </nav>
       <div class="app-actions">
-        <button class="btn btn--primary" id="runBtn" aria-label="运行流程"><svg id="runIcon" aria-hidden="true"><use href="#i-play"/></svg><span id="runLabel">运行</span></button>
-        <button class="btn" id="stopBtn" aria-label="停止流程"><svg aria-hidden="true"><use href="#i-stop"/></svg><span>停止</span></button>
+        <button class="btn btn--primary" id="singleBtn" aria-label="单次执行"><svg id="singleIcon" aria-hidden="true"><use href="#i-play"/></svg><span id="singleLabel">单次执行</span></button>
+        <button class="btn btn--loop" id="loopBtn" aria-label="循环执行"><span class="loop-ring" id="loopRing" hidden></span><svg id="loopIcon" aria-hidden="true"><use href="#i-loop"/></svg><span id="loopLabel">循环执行</span></button>
         <span class="app-sep" aria-hidden="true"></span>
         <button class="btn" id="saveBtn" aria-label="保存方案"><svg aria-hidden="true"><use href="#i-save"/></svg><span>保存</span></button>
         <span class="app-sep" aria-hidden="true"></span>
@@ -802,12 +795,6 @@ body.has-fullscreen{overflow:hidden}
                 <div id="nodeLayer"></div>
               </div>
             </div>
-          </div>
-          <div class="canvas-empty" id="canvasEmpty" aria-hidden="true">
-            <span class="ce-mark"><svg aria-hidden="true"><use href="#i-layers"/></svg></span>
-            <span class="ce-title">方案视图</span>
-            <span class="ce-sub">当前展示方案级属性。请从流程列表选择具体流程，进入流程画板编辑工具对象。</span>
-            <span class="ce-hint">SCHEME LEVEL · NO FLOW SELECTED</span>
           </div>
           <div class="canvas-frame" aria-hidden="true">
             <i class="corner tl"></i><i class="corner tr"></i>
@@ -1033,20 +1020,13 @@ body.has-fullscreen{overflow:hidden}
   flows.forEach(function(f,i){
     if(!f.version)f.version=['v1.2','v1.0','v0.9'][i]||'v1.0';
     if(f.desc==null)f.desc='';
-    if(!f.mode)f.mode='连续运行';
     if(f.retry==null)f.retry=2;
     if(f.timeout==null)f.timeout=true;
   });
-  var SCHEME_FLOW=-1;
-  var scheme={
-    name:'AGV 视觉检测方案',version:'V1.0',
-    desc:'连接器 / 外观 / 尺寸一体化视觉检测',
-    created:'2026-12-06',
-    pcIp:'192.168.1.10',plcIp:'192.168.1.20',port:502,slaveId:1,
-    cycle:120,autoSave:true
-  };
   var currentFlow=0;
   var running=false,timer=null,frame=1284,cntOk=1256,cntNg=28;
+  // 运行三态：ready 就绪 / single 单次执行 / looping 循环执行；执行属性不属于流程属性
+  var runState='ready',singleTimer=null;
 
   var nodeLayer=document.getElementById('nodeLayer');
   var wiresG=document.getElementById('wiresG');
@@ -1186,7 +1166,6 @@ body.has-fullscreen{overflow:hidden}
     });
   }
   function renderNodes(){
-    document.getElementById('canvasEmpty').classList.toggle('show',currentFlow===SCHEME_FLOW);
     nodeLayer.innerHTML=nodes.map(function(n){
       var d=PIN_DEFS[n.type],sel=n.id===activeNode?' is-sel':'';
       var rows=Math.max(d.in.length,d.out.length,1);
@@ -1314,48 +1293,6 @@ body.has-fullscreen{overflow:hidden}
     var ptabsEl=document.getElementById('ptabs');
     if(!n){
       ptabsEl.hidden=true;
-      if(currentFlow===SCHEME_FLOW){
-        document.getElementById('paramTitle').textContent='方案 · 属性';
-        document.getElementById('paramTag').textContent='SCHEME';
-        pbody.className='pbody flow-props';
-        pbody.innerHTML=
-          '<div class="prow"><label for="sc-name">方案名称</label><input class="input" id="sc-name" value="'+esc(scheme.name)+'"></div>'+
-          '<div class="prow pgrid2">'+
-            '<div><label for="sc-ver">版本号</label><input class="input" id="sc-ver" value="'+esc(scheme.version)+'"></div>'+
-            '<div><label for="sc-created">创建日期</label><input class="input" id="sc-created" value="'+esc(scheme.created)+'" readonly></div>'+
-          '</div>'+
-          '<div class="prow"><label for="sc-desc">方案描述</label><input class="input" id="sc-desc" value="'+esc(scheme.desc)+'" placeholder="输入方案用途说明"></div>'+
-          '<div class="prow"><span class="field-label">Modbus TCP 通信</span><div class="pgrid2">'+
-            '<div><label for="sc-pc">本机 IP · Client</label><input class="input" id="sc-pc" value="'+esc(scheme.pcIp)+'"></div>'+
-            '<div><label for="sc-plc">PLC IP · Server</label><input class="input" id="sc-plc" value="'+esc(scheme.plcIp)+'"></div>'+
-          '</div></div>'+
-          '<div class="prow pgrid2">'+
-            '<div><label for="sc-port">端口</label><input class="input" id="sc-port" type="number" value="'+scheme.port+'"></div>'+
-            '<div><label for="sc-slave">从站地址</label><input class="input" id="sc-slave" type="number" value="'+scheme.slaveId+'"></div>'+
-          '</div>'+
-          '<div class="prow"><label for="sc-cycle">目标节拍</label><div class="range-row"><input type="range" id="sc-cycle" min="40" max="500" step="10" value="'+scheme.cycle+'"><span class="range-val" id="sc-cycle-val">'+scheme.cycle+' ms</span></div></div>'+
-          '<div class="prow"><label class="switch'+(scheme.autoSave?' on':'')+'" id="sc-autosave"><span class="switch-track"></span>自动保存运行结果</label></div>'+
-          '<div class="prow"><span class="field-label">方案统计</span><div class="flow-stat"><span>流程 <b>'+flows.length+'</b></span><span>工具总数 <b>'+flows.reduce(function(s,f){return s+f.nodes.length;},0)+'</b></span></div></div>'+
-          '<div class="p-actions"><button class="btn btn--primary" id="applySchemeBtn">应用方案</button><button class="btn" id="resetSchemeBtn">重置</button></div>';
-        [['sc-name','name'],['sc-ver','version'],['sc-desc','desc'],['sc-pc','pcIp'],['sc-plc','plcIp'],['sc-port','port'],['sc-slave','slaveId']].forEach(function(pair){
-          document.getElementById(pair[0]).addEventListener('change',function(){scheme[pair[1]]=this.value;markDirty();});
-        });
-        document.getElementById('sc-cycle').addEventListener('input',function(){
-          scheme.cycle=+this.value;
-          document.getElementById('sc-cycle-val').textContent=scheme.cycle+' ms';
-          markDirty();
-        });
-        document.getElementById('sc-autosave').addEventListener('click',function(){
-          scheme.autoSave=!scheme.autoSave;this.classList.toggle('on',scheme.autoSave);markDirty();
-        });
-        document.getElementById('applySchemeBtn').addEventListener('click',function(){
-          toast('方案属性已应用：'+scheme.name);markDirty();
-        });
-        document.getElementById('resetSchemeBtn').addEventListener('click',function(){
-          renderParams();toast('方案属性已重置');
-        });
-        return;
-      }
       var f=flows[currentFlow];
       document.getElementById('paramTitle').textContent='流程 · 属性';
       document.getElementById('paramTag').textContent=f.id.toUpperCase();
@@ -1364,8 +1301,7 @@ body.has-fullscreen{overflow:hidden}
         '<div class="prow"><label for="fl-name">流程名称</label><input class="input" id="fl-name" value="'+esc(f.name)+'"></div>'+
         '<div class="prow pgrid2">'+
           '<div><label for="fl-ver">版本号</label><input class="input" id="fl-ver" value="'+esc(f.version)+'"></div>'+
-          '<div><label for="fl-mode">运行模式</label><select class="input" id="fl-mode">'+
-            ['连续运行','触发运行','单次运行'].map(function(m){return '<option'+(m===f.mode?' selected':'')+'>'+m+'</option>';}).join('')+'</select></div>'+
+          '<div><label for="fl-source">执行来源</label><div class="input" id="fl-source" style="color:var(--fg-muted)">运行控制区</div></div>'+
         '</div>'+
         '<div class="prow"><label for="fl-desc">流程描述</label><input class="input" id="fl-desc" value="'+esc(f.desc)+'" placeholder="输入流程用途说明"></div>'+
         '<div class="prow"><label for="fl-retry">失败重试</label><div class="range-row"><input type="range" id="fl-retry" min="0" max="5" step="1" value="'+f.retry+'"><span class="range-val" id="fl-retry-val">'+f.retry+' 次</span></div></div>'+
@@ -1377,7 +1313,6 @@ body.has-fullscreen{overflow:hidden}
       document.getElementById('fl-name').addEventListener('change',function(){f.name=this.value||'未命名流程';renderFlowUI();markDirty();});
       document.getElementById('fl-ver').addEventListener('change',function(){f.version=this.value||'v1.0';markDirty();});
       document.getElementById('fl-desc').addEventListener('change',function(){f.desc=this.value;markDirty();});
-      document.getElementById('fl-mode').addEventListener('change',function(){f.mode=this.value;markDirty();});
       document.getElementById('fl-retry').addEventListener('input',function(){f.retry=+this.value;document.getElementById('fl-retry-val').textContent=f.retry+' 次';markDirty();});
       document.getElementById('fl-timeout').addEventListener('click',function(){f.timeout=!f.timeout;this.classList.toggle('on',f.timeout);markDirty();});
       document.getElementById('applyFlowBtn').addEventListener('click',function(){toast('流程属性已应用：'+f.name);markDirty();});
@@ -1559,49 +1494,45 @@ body.has-fullscreen{overflow:hidden}
 
   // 流程管理
   function saveCurrentFlow(){
-    if(currentFlow<0)return;
     var f=flows[currentFlow];
     f.nodes=nodes;f.edges=edges;f.activeNode=activeNode;f.seq=seq;
   }
   function renderFlowUI(){
-    var isScheme=(currentFlow===SCHEME_FLOW);
-    var nameEl=document.getElementById('flowName');
-    nameEl.textContent=isScheme?'':flows[currentFlow].name;
+    document.getElementById('flowName').textContent=flows[currentFlow].name;
     var switchBtn=document.getElementById('flowSwitchBtn');
-    switchBtn.classList.toggle('is-scheme',isScheme);
-    switchBtn.title=isScheme?'方案设置 · 流程画板已清空':flows[currentFlow].name;
-    document.querySelector('.stage-title').textContent=isScheme?'SCHEME':'PROCESS FLOW';
-    document.querySelector('.stage-right').textContent=isScheme?'SCHEME MODE':'EDIT MODE';
-    var opts='<button class="flow-opt'+(isScheme?' is-current':'')+'" role="option" data-i="-1" aria-selected="'+(isScheme?'true':'false')+'">'+
-      '<span></span><span class="fo-meta">方案</span></button>';
-    opts+=flows.map(function(f,i){
+    switchBtn.title=flows[currentFlow].name;
+    document.querySelector('.stage-title').textContent='PROCESS FLOW';
+    document.querySelector('.stage-right').textContent='EDIT MODE';
+    document.getElementById('flowPop').innerHTML=flows.map(function(f,i){
       return '<button class="flow-opt'+(i===currentFlow?' is-current':'')+'" role="option" data-i="'+i+'" aria-selected="'+(i===currentFlow?'true':'false')+'">'+
         '<span>'+esc(f.name)+'</span><span class="fo-meta">'+f.nodes.length+' 节点</span></button>';
     }).join('');
-    document.getElementById('flowPop').innerHTML=opts;
   }
   function applyFlow(i,doSave){
-    if(doSave&&currentFlow>=0)saveCurrentFlow();
+    if(doSave)saveCurrentFlow();
     currentFlow=i;activeEdge=null;
-    if(i===SCHEME_FLOW){
-      nodes=[];edges=[];activeNode=null;seq=1;activeTab='basic';
-    }else{
-      var f=flows[i];
-      nodes=f.nodes;edges=f.edges;activeNode=null;seq=f.seq;activeTab='basic';
-    }
+    var f=flows[i];
+    nodes=f.nodes;edges=f.edges;activeNode=null;seq=f.seq;activeTab='basic';
     renderNodes();renderParams();renderFlowUI();
   }
-  function loadFlow(i){applyFlow(i,true);}
+  function loadFlow(i){
+    if(runState!=='ready'){setRunState(runState,'执行中不可切换流程，请先停止');return false;}
+    applyFlow(i,true);
+    setRunState('ready'); // 切换新流程时三态复位为就绪
+    toast('已切换到 '+flows[i].name);
+    return true;
+  }
   function createFlow(){
+    if(runState!=='ready'){toast('执行中不可创建流程，请先停止');return;}
     saveCurrentFlow();
-    var f={id:'f'+Date.now(),name:'未命名流程 '+(flows.length+1),version:'v1.0',desc:'',mode:'连续运行',retry:2,timeout:true,nodes:[
+    var f={id:'f'+Date.now(),name:'未命名流程 '+(flows.length+1),version:'v1.0',desc:'',retry:2,timeout:true,nodes:[
       {id:'n1',type:'capture',name:'图像采集',sub:'CAPTURE_01',x:16,y:110}
     ],edges:[],activeNode:'n1',seq:2};
     flows.push(f);applyFlow(flows.length-1,false);
     toast('已创建流程：'+f.name);
   }
   function deleteFlow(){
-    if(currentFlow===SCHEME_FLOW){toast('当前为方案视图，请先选择流程');return;}
+    if(runState!=='ready'){toast('执行中不可删除流程，请先停止');return;}
     if(flows.length<=1){toast('至少保留一个流程');return;}
     var name=flows[currentFlow].name;
     flows.splice(currentFlow,1);
@@ -1621,7 +1552,6 @@ body.has-fullscreen{overflow:hidden}
     if(!b)return;
     var i=+b.dataset.i;
     loadFlow(i);closeFlowPop();
-    toast(i===SCHEME_FLOW?'已切换到方案视图 · 流程画板已清空':'已切换到 '+flows[i].name);
   });
   document.addEventListener('click',function(e){
     if(!flowPopEl.hidden && !e.target.closest('.flow-switch'))closeFlowPop();
@@ -1789,27 +1719,64 @@ body.has-fullscreen{overflow:hidden}
     document.getElementById('sbOk').textContent='OK '+cntOk.toLocaleString();
     document.getElementById('sbNg').textContent='NG '+cntNg.toLocaleString();
   }
-  var runBtn=document.getElementById('runBtn');
-  runBtn.addEventListener('click',function(){
-    running=!running;
-    runBtn.classList.toggle('btn--running',running);
-    document.body.classList.toggle('is-running',running);
-    document.getElementById('runIcon').innerHTML='<use href="#'+(running?'i-pause':'i-play')+'"/>';
-    document.getElementById('runLabel').textContent=running?'暂停':'运行';
-    document.getElementById('runState').textContent=running?'运行中':'已暂停';
-    document.getElementById('runDot').className='dot '+(running?'dot--brand':'dot--ok');
-    if(running){timer=setInterval(tick,900);toast('已开始连续运行');}
-    else{clearInterval(timer);timer=null;toast('已暂停');}
+  // 运行三态机：状态 → 按钮文案/配色、状态栏文案/色点、流程切换锁定
+  var singleBtn=document.getElementById('singleBtn'),loopBtn=document.getElementById('loopBtn');
+  function setRunState(s,msg){
+    runState=s;
+    running=(s==='looping');
+    var singleLabel=document.getElementById('singleLabel'),singleIcon=document.getElementById('singleIcon');
+    var loopLabel=document.getElementById('loopLabel'),loopIcon=document.getElementById('loopIcon');
+    var loopRing=document.getElementById('loopRing');
+    var stateText={ready:'就绪',single:'单次执行',looping:'循环执行中'};
+    var stateDot={ready:'dot--ok',single:'dot--warning',looping:'dot--accent'};
+    if(s==='ready'){
+      singleBtn.classList.remove('btn--running');singleBtn.classList.add('btn--primary');
+      singleLabel.textContent='单次执行';singleIcon.innerHTML='<use href="#i-play"/>';
+      loopLabel.textContent='循环执行';loopIcon.innerHTML='<use href="#i-loop"/>';loopRing.hidden=true;
+      document.body.classList.remove('is-running');
+    }else if(s==='single'){
+      singleBtn.classList.remove('btn--primary');singleBtn.classList.add('btn--running');
+      singleLabel.textContent='中止本次';singleIcon.innerHTML='<use href="#i-stop"/>';
+      loopLabel.textContent='循环执行';loopIcon.innerHTML='<use href="#i-loop"/>';loopRing.hidden=true;
+      document.body.classList.remove('is-running');
+    }else{
+      singleBtn.classList.remove('btn--running');singleBtn.classList.add('btn--primary');
+      singleLabel.textContent='单次执行';singleIcon.innerHTML='<use href="#i-play"/>';
+      loopLabel.textContent='停止循环';loopIcon.innerHTML='<use href="#i-loop"/>';loopRing.hidden=false;
+      document.body.classList.add('is-running');
+    }
+    document.getElementById('runState').textContent=stateText[s];
+    document.getElementById('runDot').className='dot '+stateDot[s];
+    document.getElementById('flowSwitchBtn').classList.toggle('is-locked',s!=='ready');
+    document.getElementById('flowSwitchBtn').title=s==='ready'?'切换流程':(s==='single'?'单次执行中，不可切换流程':'循环执行中，不可切换流程');
+    if(msg)toast(msg);
+  }
+  function stopAll(){
+    clearInterval(timer);timer=null;
+    clearTimeout(singleTimer);singleTimer=null;
+    setRunState('ready');
+  }
+  // 单次执行：提交一帧，完成后自动回就绪；执行中可中止
+  singleBtn.addEventListener('click',function(){
+    if(runState==='ready'){
+      tick();
+      setRunState('single','已提交单次执行');
+      singleTimer=setTimeout(function(){setRunState('ready','单次执行完成');},1400);
+    }else if(runState==='single'){
+      stopAll();toast('已中止本次执行');
+    }else{
+      toast('循环执行中，请先停止循环');
+    }
   });
-  document.getElementById('stopBtn').addEventListener('click',function(){
-    running=false;clearInterval(timer);timer=null;
-    runBtn.classList.remove('btn--running');
-    document.body.classList.remove('is-running');
-    document.getElementById('runIcon').innerHTML='<use href="#i-play"/>';
-    document.getElementById('runLabel').textContent='运行';
-    document.getElementById('runState').textContent='已停止';
-    document.getElementById('runDot').className='dot dot--ng';
-    toast('已停止');
+  // 循环执行 / 停止循环
+  loopBtn.addEventListener('click',function(){
+    if(runState==='looping'){
+      stopAll();toast('已停止循环');
+    }else{
+      stopAll();
+      timer=setInterval(tick,900);
+      setRunState('looping','已开始循环执行');
+    }
   });
   document.getElementById('saveBtn').addEventListener('click',function(){
     toast('方案已保存');

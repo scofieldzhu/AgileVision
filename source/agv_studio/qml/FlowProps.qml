@@ -2,7 +2,7 @@ import QtQuick
 import AgvUiKit 1.0
 import QtQuick.Controls
 
-// 流程属性：名称/版本/运行模式/描述 + 重试与超时 + 统计（设计稿 .flow-props）。
+// 流程属性：名称/版本/描述 + 重试与超时 + 统计（运行控制归标题栏，不属于流程属性）。
 Flickable {
     id: root
     clip: true
@@ -30,31 +30,15 @@ Flickable {
             }
         }
 
-        Row {
+        Column {
             width: parent.width
-            spacing: 8
-            Column {
-                width: (parent.width - 8) / 2
-                spacing: 4
-                FieldLabel { text: qsTr("Version") }
-                StyledField {
-                    id: versionField
-                    width: parent.width
-                    text: studio.flowMeta.version
-                    onTextEdited: studio.setFlowMetaValue("version", text)
-                }
-            }
-            Column {
-                width: (parent.width - 8) / 2
-                spacing: 4
-                FieldLabel { text: qsTr("Run Mode") }
-                StyledCombo {
-                    id: modeCombo
-                    width: parent.width
-                    options: [qsTr("Continuous Run"), qsTr("Triggered Run"), qsTr("Single Run")]
-                    value: studio.flowMeta.mode
-                    onSelected: function(v) { studio.setFlowMetaValue("mode", v) }
-                }
+            spacing: 4
+            FieldLabel { text: qsTr("Version") }
+            StyledField {
+                id: versionField
+                width: parent.width
+                text: studio.flowMeta.version
+                onTextEdited: studio.setFlowMetaValue("version", text)
             }
         }
 
@@ -173,7 +157,6 @@ Flickable {
                 versionField.text = studio.flowMeta.version
             if(!descField.inputItem.activeFocus)
                 descField.text = studio.flowMeta.desc
-            modeCombo.value = studio.flowMeta.mode
             retrySlider.value = studio.flowMeta.retry
             timeoutSwitch.checked = studio.flowMeta.timeout
         }

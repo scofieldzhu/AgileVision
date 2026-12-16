@@ -102,7 +102,11 @@ Canvas {
             { d: panPathHead + panPathTail, mode: "stroke" }
         ]},
         "grid": { view: 24, paths: [ { d: "M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18", mode: "stroke" } ] },
-        "fit": { view: 24, paths: [ { d: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", mode: "stroke" } ] }
+        "fit": { view: 24, paths: [ { d: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", mode: "stroke" } ] },
+        "lock": { view: 24, paths: [
+            { d: "M7 10V7a5 5 0 0 1 10 0v3", mode: "stroke" },
+            { d: "M5 10h14v11H5z", mode: "stroke" }
+        ]}
     })
 
     implicitWidth: 16

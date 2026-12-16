@@ -21,8 +21,9 @@ Rectangle {
     property string connectHoverNode: ""
     property string connectHoverPin: ""
     readonly property bool schemeView: studio.currentFlow < 0
+    readonly property bool flowLocked: studio.runMode !== "Ready"
     readonly property var flowOptions: {
-        var options = [{ index: -1, name: "", meta: qsTr("Scheme"), current: schemeView }]
+        var options = []
         var list = studio.flows
         for(var i = 0; i < list.length; ++i){
             options.push({
@@ -442,10 +443,12 @@ Rectangle {
             width: panel.schemeView ? 132 : flowRow.implicitWidth + 18
             height: 26
             radius: Theme.rMd
+            opacity: panel.flowLocked ? 0.5 : 1.0
             color: flowMenu.opened ? Theme.bgSelected : Theme.bgPanel
             border.width: panel.schemeView ? 0 : 2
-            border.color: flowMenu.opened || flowMouse.containsMouse ? Theme.brand : Theme.strokeBase
+            border.color: panel.flowLocked ? Theme.strokeBase : (flowMenu.opened || flowMouse.containsMouse ? Theme.brand : Theme.strokeBase)
             Behavior on color { ColorAnimation { duration: Theme.tFast } }
+            Behavior on opacity { NumberAnimation { duration: Theme.tFast } }
 
             Canvas {
                 anchors.fill: parent
@@ -506,19 +509,20 @@ Rectangle {
                     font.letterSpacing: 0.5
                 }
                 AgvIcon {
-                    width: 8
-                    height: 8
+                    width: 10
+                    height: 10
                     y: (flowRow.height - height) / 2
-                    name: "chevron-right"
-                    rotation: 90
-                    color: Theme.fgMuted
+                    name: panel.flowLocked ? "lock" : "chevron-right"
+                    rotation: panel.flowLocked ? 0 : 90
+                    color: panel.flowLocked ? Theme.fgFaint : Theme.fgMuted
                 }
             }
             MouseArea {
                 id: flowMouse
                 anchors.fill: parent
                 hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                enabled: !panel.flowLocked
+                cursorShape: panel.flowLocked ? Qt.ForbiddenCursor : Qt.PointingHandCursor
                 onClicked: flowMenu.opened ? flowMenu.close() : flowMenu.open()
             }
 

@@ -85,7 +85,7 @@ PanelFrame {
         anchors.top: tabsBar.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        anchors.bottom: outputsBar.top
 
         Flickable {
             id: toolBody
@@ -183,6 +183,92 @@ PanelFrame {
         FlowProps {
             anchors.fill: parent
             visible: panel.flowMode
+        }
+    }
+
+    // 运行时输出：只读展示引擎执行后写入引脚的数据（单步/循环执行后刷新）。
+    Rectangle {
+        id: outputsBar
+        readonly property var outputs: studio.selectedOutputs
+        readonly property bool shown: panel.toolMode && !panel.collapsed && outputs.length > 0
+        visible: shown
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: shown ? Math.min(30 + outputs.length * 20, 170) : 0
+        color: Theme.bgSubtle
+        clip: true
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 1
+            color: Theme.strokeBase
+        }
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 8
+            spacing: 0
+
+            Item {
+                width: parent.width
+                height: 22
+                Text {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("RUNTIME OUTPUTS")
+                    color: Theme.fgMuted
+                    font.family: Theme.fontMono
+                    font.pixelSize: 9
+                    font.letterSpacing: 0.6
+                }
+                Text {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: studio.runMode === "Looping" ? qsTr("LIVE") : qsTr("LAST RUN")
+                    color: Theme.brandInk
+                    font.family: Theme.fontMono
+                    font.pixelSize: 9
+                    font.letterSpacing: 0.6
+                }
+            }
+
+            Repeater {
+                model: outputsBar.outputs
+                delegate: Item {
+                    width: parent.width
+                    height: 20
+                    Text {
+                        anchors.left: parent.left
+                        anchors.right: valueText.left
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.name
+                        color: Theme.fgMuted
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fs2xs
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        id: valueText
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(parent.width * 0.55, 190)
+                        text: {
+                            var value = studio.outputValues[studio.selectedTool.id + "|" + modelData.key]
+                            return (value === undefined || value === null || value === "") ? "—" : String(value)
+                        }
+                        color: Theme.fgStrong
+                        font.family: Theme.fontMono
+                        font.pixelSize: Theme.fs2xs
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideMiddle
+                    }
+                }
+            }
         }
     }
 }

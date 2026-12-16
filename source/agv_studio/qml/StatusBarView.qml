@@ -33,11 +33,14 @@ Rectangle {
                 height: 6
                 radius: 3
                 anchors.verticalCenter: parent.verticalCenter
-                color: studio.running ? Theme.brand : (studio.runState === "Stopped" ? Theme.danger : Theme.success)
+                color: studio.runMode === "Looping" ? Theme.accent
+                    : (studio.runMode === "Single" ? Theme.warning : Theme.success)
+                Behavior on color { ColorAnimation { duration: Theme.tFast } }
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: studio.runState
+                text: studio.runMode === "Looping" ? qsTr("Looping")
+                    : (studio.runMode === "Single" ? qsTr("Single Run") : qsTr("Ready"))
                 color: Theme.fgMuted
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.fs2xs

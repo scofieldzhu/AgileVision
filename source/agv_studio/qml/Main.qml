@@ -119,8 +119,8 @@ Item {
             id: appBar
             width: parent.width
             height: 60
-            onRunClicked: studio.toggleRun()
-            onStopClicked: studio.stopRun()
+            onRunOnceClicked: studio.runOnce()
+            onToggleLoopClicked: studio.toggleLoop()
             onSaveRequested: window.saveProjectAction()
             onNewRequested: studio.newProject()
             onOpenRequested: openDialog.open()

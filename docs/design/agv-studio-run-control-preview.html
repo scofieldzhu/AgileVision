@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>AGV Studio · 运行控制接口对接 · 界面调整效果图</title>
+<style>
+:root{
+  --font-ui:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-mono:Consolas,"Courier New",monospace;
+  --bg-body:#060C11;--bg-app:#0B141A;--bg-panel:#101C24;--bg-subtle:#15242E;--bg-canvas:#081219;--bg-input:#14232D;
+  --fg-strong:#F2FBFC;--fg-base:#D5E7EB;--fg-muted:#96B3BC;--fg-faint:#65828C;--fg-on-primary:#042024;
+  --stroke-subtle:#1C2E38;--stroke-base:#29424E;--stroke-strong:#3B5B68;
+  --brand:#2DE2E6;--brand-ink:#8DEFF1;--brand-tint:rgba(45,226,230,.13);
+  --accent:#9B8CFF;--accent-tint:rgba(155,140,255,.14);
+  --success:#3EE6A8;--success-tint:rgba(62,230,168,.13);
+  --danger:#FF5C47;--danger-tint:rgba(255,92,71,.14);
+  --selection:#FFC53D;--selection-tint:rgba(255,197,61,.12);
+  --shadow:0 18px 50px rgba(0,0,0,.42);
+}
+body.light{
+  --bg-body:#E6ECEF;--bg-app:#F2F6F7;--bg-panel:#FFFFFF;--bg-subtle:#EEF4F4;--bg-canvas:#F6FAFA;--bg-input:#FFFFFF;
+  --fg-strong:#0A1E26;--fg-base:#1D3943;--fg-muted:#56727C;--fg-faint:#8AA3AB;--fg-on-primary:#FFFFFF;
+  --stroke-subtle:#E2EAEB;--stroke-base:#CDDADC;--stroke-strong:#A9C0C5;
+  --brand:#0E7C86;--brand-ink:#0A5D66;--brand-tint:rgba(14,124,134,.12);
+  --accent:#6554D9;--accent-tint:#EFEDFF;
+  --success:#127A54;--success-tint:#E6F4EE;
+  --danger:#C9301E;--danger-tint:#FCECE9;
+  --selection:#B87400;--selection-tint:rgba(184,116,0,.10);
+  --shadow:0 18px 44px rgba(15,33,41,.16);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg-body);font-family:var(--font-ui);color:var(--fg-base);padding:26px 34px}
+.sheet{width:1348px;margin:0 auto}
+.header{display:flex;align-items:baseline;gap:18px;margin-bottom:8px}
+.header h1{margin:0;font-size:22px;letter-spacing:2px;color:var(--fg-strong);font-weight:700}
+.header span{font:500 11px var(--font-mono);color:var(--fg-faint);letter-spacing:.8px}
+.subline{font-size:11px;color:var(--fg-muted);margin:0 0 20px;line-height:1.7}
+.subline b{color:var(--brand-ink)}
+.layout{display:grid;grid-template-columns:640px 1fr;gap:24px;align-items:start}
+
+/* ---------- 左：界面改动展示 ---------- */
+.showcase{display:flex;flex-direction:column;gap:14px}
+.panel{background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.panel-head{height:38px;display:flex;align-items:center;padding:0 14px;gap:9px;border-bottom:2px solid var(--stroke-base);background:var(--bg-panel)}
+.panel-head::before{content:"";width:3px;height:16px;border-radius:2px;background:var(--brand)}
+.panel-head strong{font-size:12px;letter-spacing:.6px;color:var(--fg-strong)}
+.panel-head em{margin-left:auto;font:500 9px var(--font-mono);color:var(--fg-faint);font-style:normal;letter-spacing:.6px}
+.panel-body{padding:14px}
+
+/* 标题栏运行区 */
+.appbar{height:60px;border-radius:10px;border:1px solid var(--stroke-base);background:linear-gradient(180deg,var(--bg-subtle),var(--bg-panel));display:flex;align-items:center;padding:0 14px;position:relative;overflow:hidden}
+.appbar::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--brand),var(--accent) 46%,transparent 82%)}
+.brand{display:flex;align-items:center;gap:8px;font:700 15px var(--font-ui);letter-spacing:-.1px;color:var(--fg-strong);white-space:nowrap;flex:none}
+.mark{width:22px;height:22px;border-radius:6px;background:var(--brand-tint);border:2px solid var(--brand);display:grid;place-items:center;color:var(--brand)}
+.mark svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8}
+.menu{display:flex;gap:14px;margin-left:18px;font-size:11px;color:var(--fg-muted);white-space:nowrap;flex:none}
+.actions{margin-left:auto;display:flex;align-items:center;gap:7px}
+.btn{height:32px;padding:0 12px;border-radius:6px;border:2px solid var(--stroke-strong);background:var(--bg-panel);color:var(--fg-strong);font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;position:relative}
+.btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.btn svg.fill{fill:currentColor;stroke:none}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--fg-on-primary)}
+.btn.loop{background:var(--accent);border-color:var(--accent);color:#fff}
+body.light .btn.loop{color:#fff}
+.btn.stop{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--fg-muted);padding:0 8px}
+.sep{width:2px;height:22px;background:var(--stroke-base);margin:0 3px}
+.ring{position:absolute;inset:-4px;border-radius:9px;border:1px solid var(--accent);opacity:.55;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.12;box-shadow:0 0 18px var(--accent-tint)}}
+.tag-mini{font:600 8px var(--font-mono);letter-spacing:.4px;color:var(--fg-faint);border:1px solid var(--stroke-base);border-radius:4px;padding:2px 5px}
+
+/* 三态运行区 */
+.states{display:flex;flex-direction:column;gap:10px}
+.state{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--stroke-subtle);border-radius:9px;background:var(--bg-canvas)}
+.state .sk{font:600 10px var(--font-ui);color:var(--fg-muted)}
+.state .sk small{display:block;font:500 8px var(--font-mono);color:var(--fg-faint);margin-top:3px;letter-spacing:.4px}
+.state .ops{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.state .desc{font:500 9px var(--font-mono);color:var(--fg-faint);margin-left:auto;text-align:right;line-height:1.5}
+.led{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px}
+
+/* 流程切换约束 */
+.flowswitch{display:flex;flex-direction:column;gap:9px}
+.fs-row{border:1px solid var(--stroke-subtle);border-radius:9px;background:var(--bg-canvas);padding:9px 11px}
+.fs-top{display:flex;align-items:center;gap:8px}
+.fs-tag{font:600 9px var(--font-mono);letter-spacing:.4px;padding:2px 7px;border-radius:4px;flex:none;white-space:nowrap}
+.fs-tag.ok{background:var(--success-tint);color:var(--success)}
+.fs-tag.lock{background:var(--danger-tint);color:var(--danger)}
+.fs-name{font:600 11px var(--font-ui);color:var(--fg-muted);white-space:nowrap}
+.fs-name .val{color:var(--brand-ink);margin-left:4px}
+.fs-sel{margin-left:auto;font:500 10px var(--font-mono);color:var(--fg-muted);border:1px solid var(--stroke-base);border-radius:5px;padding:5px 8px;white-space:nowrap}
+.btn.mini{height:26px;padding:0 9px;font-size:10px}
+.btn[disabled]{opacity:.42;cursor:not-allowed;filter:grayscale(.6)}
+.fs-row.disabled .fs-sel{opacity:.45}
+.fs-note{font:500 9px var(--font-mono);color:var(--fg-faint);margin-top:8px;line-height:1.5}
+.reset-rule{display:flex;align-items:center;gap:8px;border:1px dashed var(--stroke-strong);border-radius:8px;padding:8px 11px;font-size:10px;color:var(--fg-muted);background:var(--brand-tint)}
+.reset-rule svg{width:14px;height:14px;stroke:var(--brand);fill:none;stroke-width:1.8;flex:none}
+.reset-rule b{color:var(--brand-ink)}
+
+/* 状态栏 */
+.statusbar{height:34px;border-radius:8px;border:1px solid var(--stroke-base);background:var(--bg-subtle);display:flex;align-items:center;padding:0 12px;gap:14px;font:500 10px var(--font-mono);color:var(--fg-muted)}
+.statusbar .r{margin-left:auto;display:flex;gap:14px;align-items:center}
+.sdiv{width:2px;height:12px;background:var(--stroke-base)}
+
+/* ---------- 右：说明 ---------- */
+.notes{display:flex;flex-direction:column;gap:12px}
+.note{background:var(--bg-panel);border:1px solid var(--stroke-base);border-radius:12px;padding:14px 16px}
+.note h2{margin:0 0 10px;font-size:13px;letter-spacing:.6px;color:var(--fg-strong);font-weight:700}
+.note p{margin:0;font-size:10px;line-height:1.75;color:var(--fg-muted)}
+.legend{display:flex;gap:16px;align-items:center;font-size:10px;color:var(--fg-muted);margin-bottom:2px;flex-wrap:wrap}
+.legend b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font:500 10px var(--font-mono)}
+th{text-align:left;font-weight:600;color:var(--fg-faint);font-size:9px;letter-spacing:.5px;padding:5px 8px;border-bottom:1px solid var(--stroke-base)}
+td{padding:6px 8px;border-bottom:1px solid var(--stroke-subtle);color:var(--fg-muted)}
+tr:last-child td{border-bottom:0}
+td.id{color:var(--brand-ink);font-weight:600}
+td.api{color:var(--accent);font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--stroke-subtle);border-radius:8px;padding:10px 12px;background:var(--bg-subtle)}
+.card .t{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--fg-strong);margin-bottom:6px}
+.card .n{width:18px;height:18px;border-radius:5px;background:var(--brand-tint);color:var(--brand-ink);font:700 9px var(--font-mono);display:grid;place-items:center}
+.card .n.v{background:var(--accent-tint);color:var(--accent)}
+.card p{font-size:10px;line-height:1.7;color:var(--fg-muted);margin:0}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font:600 9px var(--font-mono);letter-spacing:.4px}
+.tag.new{background:var(--accent-tint);color:var(--accent)}
+.tag.del{background:var(--danger-tint);color:var(--danger)}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="header">
+    <h1>AGV Studio · 运行控制接口对接</h1>
+    <span>AGV UIKIT · FRAMEWORK v7 · 界面调整效果图</span>
+  </div>
+  <p class="subline">框架已删除 Solution / Procedure 类（Studio 早已用 <b>Process</b> 建模，无直接引用），并新增 <b>单次执行 commit()</b> 与 <b>循环执行 startLoop() / stopLoop()</b>。执行属性不属于流程属性，已从流程属性剥离、统一归入运行控制区；本效果图给出运行控制区、流程切换约束与状态栏的对应调整。</p>
+
+  <div class="layout">
+    <div class="showcase">
+      <!-- 1 标题栏运行区 -->
+      <div class="panel">
+        <div class="panel-head"><strong>标题栏 · 运行控制区</strong><em>循环执行中 LOOPING</em></div>
+        <div class="panel-body">
+          <div class="appbar">
+            <div class="brand"><span class="mark"><svg viewBox="0 0 24 24"><path d="M3 12l4-6 4 6 4-6 4 6-4 6-4-6-4 6z"/></svg></span>AGV Studio</div>
+            <div class="menu"><span>文件</span><span>编辑</span><span>视图</span></div>
+            <div class="actions">
+              <button class="btn primary"><svg class="fill" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>单次执行</button>
+              <button class="btn loop"><span class="ring"></span><svg viewBox="0 0 24 24"><path d="M4 9V7a3 3 0 0 1 3-3h10l-2-2M20 15v2a3 3 0 0 1-3 3H7l2 2"/><path d="M17 4l2 2-2 2M7 18l-2 2 2 2"/></svg>停止循环</button>
+              <span class="sep"></span>
+              <button class="btn"><svg viewBox="0 0 24 24"><path d="M4 3h13l3 3v15H4zM8 3v6h8V3"/></svg>保存</button>
+              <button class="btn ghost"><svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 1 0 8 4 4 0 1 1 0-8zM12 2v2M12 20v2M2 12h2M20 12h2"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2 三态 -->
+      <div class="panel">
+        <div class="panel-head"><strong>运行控制 · 三态</strong><em>READY / SINGLE / LOOPING</em></div>
+        <div class="panel-body states">
+          <div class="state">
+            <div class="sk">就绪<small>READY</small></div>
+            <div class="ops">
+              <button class="btn primary"><svg class="fill" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>单次执行</button>
+              <button class="btn"><svg viewBox="0 0 24 24"><path d="M4 9V7a3 3 0 0 1 3-3h10l-2-2M20 15v2a3 3 0 0 1-3 3H7l2 2"/></svg>循环执行</button>
+            </div>
+            <div class="desc"><span class="led" style="background:var(--success)"></span>空闲<br>可启动任一执行</div>
+          </div>
+          <div class="state">
+            <div class="sk">单次执行<small>SINGLE SHOT</small></div>
+            <div class="ops">
+              <button class="btn stop"><svg class="fill" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></svg>中止本次</button>
+              <span class="tag-mini">commit() → wait()</span>
+            </div>
+            <div class="desc"><span class="led" style="background:var(--selection)"></span>执行一帧<br>完成后自动回到就绪</div>
+          </div>
+          <div class="state">
+            <div class="sk">循环执行<small>LOOPING</small></div>
+            <div class="ops">
+              <button class="btn loop"><span class="ring"></span><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z" fill="currentColor" stroke="none"/></svg>停止循环</button>
+              <span class="tag-mini">startLoop() / stopLoop()</span>
+            </div>
+            <div class="desc"><span class="led" style="background:var(--accent)"></span>后台循环<br>逐帧结果实时刷新</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 流程切换约束 -->
+      <div class="panel">
+        <div class="panel-head"><strong>流程切换 · 执行态约束</strong><em>仅空闲可切换</em></div>
+        <div class="panel-body flowswitch">
+          <div class="fs-row">
+            <div class="fs-top">
+              <span class="fs-tag ok">READY</span>
+              <span class="fs-name">当前流程 <b class="val">主流程 A</b></span>
+              <span class="fs-sel">流程清单 ▾</span>
+              <button class="btn mini primary"><svg viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3"/></svg>切换流程</button>
+            </div>
+            <div class="fs-note"><span class="led" style="background:var(--success)"></span>空闲态：流程清单可展开，切换流程按钮可用</div>
+          </div>
+          <div class="fs-row disabled">
+            <div class="fs-top">
+              <span class="fs-tag lock">EXECUTING</span>
+              <span class="fs-name">当前流程 <b class="val">主流程 A</b></span>
+              <span class="fs-sel">🔒 流程清单</span>
+              <button class="btn mini" disabled>切换流程</button>
+            </div>
+            <div class="fs-note"><span class="led" style="background:var(--danger)"></span>单次 / 循环执行中：切换控件灰化并锁定，禁止切换流程</div>
+          </div>
+          <div class="reset-rule">
+            <svg viewBox="0 0 24 24"><path d="M4 4v6h6M20 20v-6h-6"/><path d="M5.6 15a7 7 0 0 0 11.8 2.4L20 14M4 10l2.6-3.4A7 7 0 0 1 18.4 9"/></svg>
+            <span>切换新流程 → 运行态复位为 <b>就绪 READY</b>，退出单次 / 循环执行并清零帧计数</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 状态栏 -->
+      <div class="panel">
+        <div class="panel-head"><strong>底部状态栏</strong><em>运行态指示</em></div>
+        <div class="panel-body">
+          <div class="statusbar">
+            <span><span class="led" style="background:var(--accent)"></span>循环执行中</span>
+            <span class="sdiv"></span><span>帧 1284</span><span>42 fps</span>
+            <span class="sdiv"></span><span>计数 1,284</span>
+            <span class="r"><span><span class="led" style="background:var(--success)"></span>OK 1,256</span><span><span class="led" style="background:var(--danger)"></span>NG 28</span><span class="sdiv"></span><span>PLC 已连接</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="note">
+        <h2>改动总览</h2>
+        <div class="legend">
+          <span><b style="background:var(--brand)"></b>单次执行 commit()</span>
+          <span><b style="background:var(--accent)"></b>循环执行 startLoop() / stopLoop()</span>
+        </div>
+        <p style="margin-top:8px">把标题栏原来的「运行 / 暂停 + 停止」（QTimer 伪循环）拆成两个明确入口：<b style="color:var(--brand-ink)">单次执行</b>执行一次即停；<b style="color:var(--accent)">循环执行</b>后台持续运行、再点变「停止循环」。执行属性不再挂到流程属性下；流程切换仅在空闲态可用，切换新流程时运行态复位为就绪。</p>
+      </div>
+
+      <div class="note">
+        <h2>按钮行为映射</h2>
+        <table>
+          <thead><tr><th style="width:96px">界面入口</th><th style="width:118px">框架接口</th><th>行为</th></tr></thead>
+          <tbody>
+            <tr><td class="id">单次执行</td><td class="api">commit()</td><td>提交一次 Process 执行，完成后回到就绪</td></tr>
+            <tr><td class="id">中止本次</td><td class="api">cancel(w, true)</td><td>单次执行进行中可中断</td></tr>
+            <tr><td class="id">循环执行</td><td class="api">startLoop()</td><td>后台线程按间隔循环执行</td></tr>
+            <tr><td class="id">停止循环</td><td class="api">stopLoop()</td><td>停止并回收循环线程</td></tr>
+            <tr><td class="id">状态查询</td><td class="api">isLooping()</td><td>驱动 LED / 按钮文案切换</td></tr>
+            <tr><td class="id">切换流程</td><td class="api">UI 约束</td><td>仅就绪态可用；单次 / 循环执行中灰化锁定</td></tr>
+            <tr><td class="id">切换后复位</td><td class="api">UI 复位</td><td>三态回就绪，退出执行并清零帧计数</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="t"><span class="n">01</span>运行控制区 <span class="tag new">改</span></div>
+          <p>Run/Pause + Stop → 单次执行 + 循环执行/停止循环。循环态加脉冲光环与品牌强调色。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n v">02</span>逐帧刷新 <span class="tag new">保留</span></div>
+          <p>循环期间仍把每帧结果刷新到图像/判定面板，UI 轮询读取，不依赖逐帧回调。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n">03</span>执行属性归属 <span class="tag new">调整</span></div>
+          <p>单次 / 循环属执行属性，不再是流程属性，统一由运行控制区承载；切换流程仅空闲态可用，切换后三态复位为就绪。</p>
+        </div>
+        <div class="card">
+          <div class="t"><span class="n v">04</span>状态栏 <span class="tag new">改</span></div>
+          <p>新增 Ready / Single Shot / Looping 三态文案与对应色点。</p>
+        </div>
+      </div>
+
+      <div class="note">
+        <h2>Solution / Procedure 删除的影响</h2>
+        <p>Studio 源码已无 <b>Solution</b> / <b>Procedure</b> 类引用：方案=根 Process、流程=子 Process，早按新模型实现。仅 <code>sync_procedure</code> 具体工具与翻译条目含 “Procedure” 字样，属工具名不改。故本轮界面无结构性改动，只处理运行控制、执行属性归属与流程切换约束的对齐。</p>
+      </div>
+
+      <div class="note">
+        <h2>共享样式来源</h2>
+        <p>运行按钮沿用 AgvUiKit 的 <b style="color:var(--brand-ink)">AgvButton</b>（2px 描边 / 6px 圆角 / 32px 高，primary / danger 语义态）；色点、字号、间距、圆角全部取自 Theme.qml 令牌。新增的循环脉冲仅用 Canvas 动画，不引入新控件。</p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

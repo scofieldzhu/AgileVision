@@ -94,6 +94,49 @@ namespace agv::studio {
         {
             return QString::fromStdString(from.iid()) + "." + from_pin + "->" + QString::fromStdString(to.iid()) + "." + to_pin;
         }
+
+        /// @brief 把输出引脚的当前数据格式化为 QML 可显示文本；空值返回空串（QML 显示 "—"）。
+        QString FormatPinValue(const SourcePin& pin)
+        {
+            // 在锁内取一份值快照：界面线程读取时不与引擎执行线程争用缓冲。
+            const agv::core::DataBufferSnapshot buffer = pin.dataBuffer().snapshot();
+            switch(buffer.dataSpec().major_type){
+                case agv::core::DataType::kInt: {
+                    const auto value = buffer.getIntValue();
+                    return value.has_value() ? QString::number(*value) : QString();
+                }
+                case agv::core::DataType::kFloat: {
+                    const auto value = buffer.getFloatValue();
+                    return value.has_value() ? QString::number(*value, 'g', 6) : QString();
+                }
+                case agv::core::DataType::kBool: {
+                    const auto value = buffer.getBoolValue();
+                    return value.has_value() ? (*value ? QStringLiteral("true") : QStringLiteral("false")) : QString();
+                }
+                case agv::core::DataType::kString: {
+                    const auto value = buffer.getStringValue();
+                    return value.has_value() ? QString::fromStdString(*value) : QString();
+                }
+                case agv::core::DataType::kImage: {
+                    const auto value = buffer.getImageValue();
+                    if(!value.has_value() || value->width == 0 || value->height == 0){
+                        return QString();
+                    }
+                    return QStringLiteral("%1 × %2").arg(value->width).arg(value->height);
+                }
+                case agv::core::DataType::kBytes: {
+                    const auto value = buffer.getBytesValue();
+                    return value.has_value() ? QStringLiteral("%1 B").arg(value->size()) : QString();
+                }
+                default:
+                    return QString();
+            }
+        }
+
+        QString PinValueKey(const Tool& tool, const QString& key)
+        {
+            return QString::fromStdString(tool.iid()) + "|" + key;
+        }
     }
 
     StudioController::StudioController(QObject* parent)
@@ -102,6 +145,15 @@ namespace agv::studio {
         selected_id_ = QStringLiteral("n2");
         tick_timer_.setInterval(900);
         connect(&tick_timer_, &QTimer::timeout, this, &StudioController::advanceFrame);
+        // 单次执行后延迟回到就绪态，给界面留出展示结果的时间。
+        single_reset_timer_ = new QTimer(this);
+        single_reset_timer_->setSingleShot(true);
+        single_reset_timer_->setInterval(1400);
+        connect(single_reset_timer_, &QTimer::timeout, this, [this](){
+            if(run_mode_ == QStringLiteral("Single")){
+                setRunMode(QStringLiteral("Ready"));
+            }
+        });
         resetRunStats();
         loadToolbox();
     }
@@ -448,6 +500,56 @@ namespace agv::studio {
                     break;
                 }
             }
+            list.append(item);
+        }
+        return list;
+    }
+
+    QVariantMap StudioController::outputValues() const
+    {
+        QVariantMap values;
+        for(const auto* tool : document_.tools()){
+            const auto* const_tool = static_cast<const Tool*>(tool);
+            for(const auto& pin : const_tool->pinMetadata()){
+                if(pin.direction != agv::core::PinDirection::kOut){
+                    continue;
+                }
+                const SourcePin* source = const_tool->getSourcePin(pin.key);
+                if(source == nullptr){
+                    continue;
+                }
+                values.insert(PinValueKey(*const_tool, QString::fromStdString(pin.key)), FormatPinValue(*source));
+            }
+        }
+        return values;
+    }
+
+    QVariantList StudioController::selectedOutputs() const
+    {
+        QVariantList list;
+        const Tool* tool = selectedToolPtr();
+        if(tool == nullptr){
+            return list;
+        }
+        const auto* studio_tool = dynamic_cast<const StudioTool*>(tool);
+        if(studio_tool != nullptr){
+            for(const auto& def : PinsFor(studio_tool->kind()).outputs){
+                QVariantMap item;
+                item["key"] = QString::fromUtf8(def.key);
+                item["name"] = QString::fromUtf8(def.label);
+                item["type"] = def.type == StudioPinType::kImage ? "image" : "data";
+                list.append(item);
+            }
+            return list;
+        }
+        for(const auto& pin : tool->pinMetadata()){
+            if(pin.direction != agv::core::PinDirection::kOut || pin.key == Tool::kStatusPinKey){
+                continue;
+            }
+            QVariantMap item;
+            item["key"] = QString::fromStdString(pin.key);
+            item["name"] = QString::fromStdString(pin.alias.empty() ? pin.key : pin.alias);
+            item["type"] = pin.data_type == agv::core::DataType::kImage ? "image" : "data";
             list.append(item);
         }
         return list;
@@ -853,6 +955,10 @@ namespace agv::studio {
 
     void StudioController::switchFlow(int index)
     {
+        if(!canSwitchFlow()){
+            emit toastRequested(tr("Cannot switch process while running. Stop first"));
+            return;
+        }
         if(index < 0){
             if(scheme_view_){
                 return;
@@ -870,14 +976,10 @@ namespace agv::studio {
         selected_id_.clear();
         selected_edge_.clear();
         param_tab_ = 0;
-        if(scheme_view_ && running_){
-            tick_timer_.stop();
-            running_ = false;
-            run_state_ = tr("Stopped");
-            emit runningChanged();
-            emit runStateChanged();
-            emit statsChanged();
-        }
+        // 切换流程时三态复位为就绪（守卫已确保当前为就绪，这里显式清理残留定时器）。
+        tick_timer_.stop();
+        single_reset_timer_->stop();
+        setRunMode(QStringLiteral("Ready"));
         emitDocumentChanged();
         emit tabChanged();
         if(scheme_view_){
@@ -1151,41 +1253,51 @@ namespace agv::studio {
         emit toastRequested(tr("Parameters applied to %1").arg(name));
     }
 
-    void StudioController::toggleRun()
+    void StudioController::runOnce()
     {
         if(scheme_view_){
             emit toastRequested(tr("Scheme view active. Select a process first"));
             return;
         }
-        if(running_){
-            running_ = false;
-            tick_timer_.stop();
-            run_state_ = tr("Paused");
-            emit runningChanged();
-            emit runStateChanged();
-            emit statsChanged();
-            emit toastRequested(tr("Paused"));
+        // Single 只是上一帧的展示态（advanceFrame 同步完成），允许连续点击逐步前进；仅循环执行时需要先停。
+        if(run_mode_ == QStringLiteral("Looping")){
+            emit toastRequested(tr("Stop the current run before a single shot"));
             return;
         }
-        running_ = true;
-        run_state_ = tr("Running");
+        single_reset_timer_->stop();
+        setRunMode(QStringLiteral("Single"));
+        advanceFrame();
+        if(run_mode_ == QStringLiteral("Single")){
+            single_reset_timer_->start();
+        }
+        emit toastRequested(tr("Single run finished"));
+    }
+
+    void StudioController::toggleLoop()
+    {
+        if(scheme_view_){
+            emit toastRequested(tr("Scheme view active. Select a process first"));
+            return;
+        }
+        if(run_mode_ == QStringLiteral("Looping")){
+            tick_timer_.stop();
+            setRunMode(QStringLiteral("Ready"));
+            emit toastRequested(tr("Loop stopped"));
+            return;
+        }
+        single_reset_timer_->stop();
+        setRunMode(QStringLiteral("Looping"));
         tick_timer_.start();
-        emit runningChanged();
-        emit runStateChanged();
-        emit statsChanged();
-        emit toastRequested(tr("Continuous run started"));
+        emit toastRequested(tr("Loop started"));
     }
 
     void StudioController::stopRun()
     {
-        const bool was_running = running_;
-        running_ = false;
+        const bool was_active = run_mode_ != QStringLiteral("Ready");
         tick_timer_.stop();
-        run_state_ = tr("Stopped");
-        emit runningChanged();
-        emit runStateChanged();
-        emit statsChanged();
-        if(was_running){
+        single_reset_timer_->stop();
+        setRunMode(QStringLiteral("Ready"));
+        if(was_active){
             emit toastRequested(tr("Stopped"));
         }else{
             emit toastRequested(tr("Process stopped"));
@@ -1199,11 +1311,10 @@ namespace agv::studio {
         }
         if(!document_.runFrame()){
             tick_timer_.stop();
-            running_ = false;
-            run_state_ = tr("Stopped");
-            emit runningChanged();
-            emit runStateChanged();
-            emit statsChanged();
+            single_reset_timer_->stop();
+            setRunMode(QStringLiteral("Ready"));
+            // 失败的帧也可能已推进上游工具（如图像源），仍要刷新运行值。
+            emit outputValuesChanged();
             emit toastRequested(tr("Process failed. Check connections"));
             return;
         }
@@ -1223,13 +1334,16 @@ namespace agv::studio {
         }
         emit frameChanged();
         emit statsChanged();
+        emit outputValuesChanged();
     }
 
     void StudioController::newProject()
     {
         tick_timer_.stop();
-        running_ = false;
+        single_reset_timer_->stop();
         scheme_view_ = false;
+        run_mode_ = QStringLiteral("Ready");
+        running_ = false;
         document_.buildBlankProject();
         selected_id_.clear();
         selected_edge_.clear();
@@ -1252,6 +1366,7 @@ namespace agv::studio {
         emit statsChanged();
         emit runningChanged();
         emit runStateChanged();
+        emit runModeChanged();
         emit dirtyChanged();
         emit projectChanged();
         emit toastRequested(tr("New project created: Untitled Scheme"));
@@ -1317,7 +1432,12 @@ namespace agv::studio {
             emit toastRequested(tr("Open failed: not a valid AGV topology file"));
             return false;
         }
+        tick_timer_.stop();
+        single_reset_timer_->stop();
         scheme_view_ = false;
+        run_mode_ = QStringLiteral("Ready");
+        running_ = false;
+        run_state_ = tr("Ready");
         selected_id_.clear();
         selected_edge_.clear();
         param_tab_ = 0;
@@ -1326,6 +1446,9 @@ namespace agv::studio {
         dirty_ = false;
         emitDocumentChanged();
         emit tabChanged();
+        emit runningChanged();
+        emit runStateChanged();
+        emit runModeChanged();
         emit dirtyChanged();
         emit projectChanged();
         emit toastRequested(tr("Project opened: %1").arg(project_name_));
@@ -1360,6 +1483,31 @@ namespace agv::studio {
         last_y_ = 142;
         last_defects_ = 1;
         last_elapsed_ms_ = 23.4;
+    }
+
+    void StudioController::setRunMode(const QString& mode)
+    {
+        if(run_mode_ == mode){
+            return;
+        }
+        run_mode_ = mode;
+        running_ = (mode == QStringLiteral("Looping"));
+        if(mode == QStringLiteral("Looping")){
+            run_state_ = tr("Looping");
+        }else if(mode == QStringLiteral("Single")){
+            run_state_ = tr("Single Run");
+        }else{
+            run_state_ = tr("Ready");
+        }
+        emit runningChanged();
+        emit runStateChanged();
+        emit runModeChanged();
+        emit statsChanged();
+    }
+
+    bool StudioController::canSwitchFlow() const
+    {
+        return run_mode_ == QStringLiteral("Ready");
     }
 
 }

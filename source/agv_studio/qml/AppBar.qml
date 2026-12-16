@@ -12,8 +12,8 @@ Item {
     signal saveAsRequested()
     signal closeRequested()
     signal exitRequested()
-    signal runClicked()
-    signal stopClicked()
+    signal runOnceClicked()
+    signal toggleLoopClicked()
     signal themeToggled()
 
     readonly property var fileItems: [
@@ -232,44 +232,57 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: 18
         anchors.verticalCenter: parent.verticalCenter
+        // 显式高度 = 循环按钮的脉冲光环容器高度，所有子项按同一中线对齐。
+        height: 38
         spacing: 7
 
+        // 单次执行：一次提交一帧，执行态切换为中止入口。
+        AppButton {
+            id: singleButton
+            anchors.verticalCenter: parent.verticalCenter
+            text: studio.runMode === "Single" ? qsTr("Abort Single") : qsTr("Single Run")
+            iconName: studio.runMode === "Single" ? "stop" : "play"
+            variant: studio.runMode === "Single" ? "danger" : "primary"
+            onClicked: {
+                if(studio.runMode === "Single")
+                    studio.stopRun()
+                else
+                    bar.runOnceClicked()
+            }
+        }
+
+        // 循环执行：循环态带脉冲光环，再点变为停止循环。
         Item {
-            width: runButton.width
+            width: loopButton.width
             height: 38
             anchors.verticalCenter: parent.verticalCenter
             Rectangle {
-                anchors.fill: runButton
+                anchors.fill: loopButton
                 anchors.margins: -3
                 radius: 8
                 color: "transparent"
                 border.width: 1
-                border.color: Theme.danger
+                border.color: Theme.accent
                 opacity: 0
                 SequentialAnimation on opacity {
-                    running: studio.running
+                    running: studio.runMode === "Looping"
                     loops: Animation.Infinite
-                    NumberAnimation { from: 0.35; to: 0.05; duration: 800; easing.type: Easing.InOutQuad }
-                    NumberAnimation { from: 0.05; to: 0.35; duration: 800; easing.type: Easing.InOutQuad }
+                    NumberAnimation { from: 0.42; to: 0.06; duration: 850; easing.type: Easing.InOutQuad }
+                    NumberAnimation { from: 0.06; to: 0.42; duration: 850; easing.type: Easing.InOutQuad }
                 }
             }
             AppButton {
-                id: runButton
+                id: loopButton
                 anchors.centerIn: parent
-                text: studio.running ? qsTr("Pause") : qsTr("Run")
-                iconName: studio.running ? "pause" : "play"
-                variant: studio.running ? "running" : "primary"
-                onClicked: bar.runClicked()
+                text: studio.runMode === "Looping" ? qsTr("Stop Loop") : qsTr("Loop Run")
+                iconName: studio.runMode === "Looping" ? "stop" : "loop"
+                variant: "accent"
+                onClicked: bar.toggleLoopClicked()
             }
-        }
-
-        AppButton {
-            text: qsTr("Stop")
-            iconName: "stop"
-            onClicked: bar.stopClicked()
         }
         Rectangle { width: 2; height: 22; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         AppButton {
+            anchors.verticalCenter: parent.verticalCenter
             text: qsTr("Save")
             iconName: "save"
             onClicked: bar.saveRequested()
@@ -283,6 +296,7 @@ Item {
             font.pixelSize: Theme.fs2xs
         }
         AppButton {
+            anchors.verticalCenter: parent.verticalCenter
             iconOnly: true
             iconName: Theme.dark ? "sun" : "moon"
             variant: "ghost"

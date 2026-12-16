@@ -2406,6 +2406,30 @@
         <source>Zoom Out</source>
         <translation>缩小</translation>
     </message>
+    <message>
+        <source>Looping</source>
+        <translation>循环执行中</translation>
+    </message>
+    <message>
+        <source>Cannot switch process while running. Stop first</source>
+        <translation>执行中不可切换流程，请先停止</translation>
+    </message>
+    <message>
+        <source>Stop the current run before a single shot</source>
+        <translation>请先停止当前执行，再进行单次执行</translation>
+    </message>
+    <message>
+        <source>Single run finished</source>
+        <translation>单次执行完成</translation>
+    </message>
+    <message>
+        <source>Loop stopped</source>
+        <translation>循环执行已停止</translation>
+    </message>
+    <message>
+        <source>Loop started</source>
+        <translation>循环执行已启动</translation>
+    </message>
 </context>
 <context>
     <name>AgvIcon</name>
@@ -4622,7 +4646,7 @@
     </message>
     <message>
         <source>Single Run</source>
-        <translation>单次运行</translation>
+        <translation>单次执行</translation>
     </message>
     <message>
         <source>Slave ID</source>
@@ -4811,6 +4835,18 @@
     <message>
         <source>Zoom Out</source>
         <translation>缩小</translation>
+    </message>
+    <message>
+        <source>Abort Single</source>
+        <translation>中止本次</translation>
+    </message>
+    <message>
+        <source>Stop Loop</source>
+        <translation>停止循环</translation>
+    </message>
+    <message>
+        <source>Loop Run</source>
+        <translation>循环执行</translation>
     </message>
 </context>
 <context>
@@ -20455,6 +20491,18 @@
 <context>
     <name>PropertyPanel</name>
     <message>
+        <source>RUNTIME OUTPUTS</source>
+        <translation>运行值</translation>
+    </message>
+    <message>
+        <source>LIVE</source>
+        <translation>实时</translation>
+    </message>
+    <message>
+        <source>LAST RUN</source>
+        <translation>上次执行</translation>
+    </message>
+    <message>
         <source> Connection</source>
         <translation> 连线</translation>
     </message>
@@ -26465,6 +26513,10 @@
     <message>
         <source>Zoom Out</source>
         <translation>缩小</translation>
+    </message>
+    <message>
+        <source>Looping</source>
+        <translation>循环执行中</translation>
     </message>
 </context>
 <context>

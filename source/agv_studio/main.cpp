@@ -397,7 +397,7 @@ int main(int argc, char* argv[])
         }
     }
     if(options.autoplay){
-        QTimer::singleShot(350, &app, [&controller](){ controller.toggleRun(); });
+        QTimer::singleShot(350, &app, [&controller](){ controller.toggleLoop(); });
     }
 
     if(!options.screenshot_path.isEmpty()){

@@ -56,6 +56,10 @@ namespace agv::studio {
         Q_PROPERTY(QVariantList nodes READ nodes NOTIFY nodesChanged)
         Q_PROPERTY(QVariantList edges READ edges NOTIFY edgesChanged)
         Q_PROPERTY(QVariantList paramFields READ paramFields NOTIFY paramsChanged)
+        /// @brief 运行时输出值：键为 "工具iid|引脚key"，值为执行后的引脚数据快照。
+        Q_PROPERTY(QVariantMap outputValues READ outputValues NOTIFY outputValuesChanged)
+        /// @brief 当前选中工具的输出引脚描述（key/name/type），供属性面板展示运行值。
+        Q_PROPERTY(QVariantList selectedOutputs READ selectedOutputs NOTIFY selectedChanged)
         Q_PROPERTY(QVariantMap selectedTool READ selectedTool NOTIFY selectedChanged)
         Q_PROPERTY(QString selectedId READ selectedId NOTIFY selectedChanged)
         Q_PROPERTY(QString selectedEdge READ selectedEdge NOTIFY selectedEdgeChanged)
@@ -68,6 +72,8 @@ namespace agv::studio {
         Q_PROPERTY(QVariantMap stats READ stats NOTIFY statsChanged)
         Q_PROPERTY(bool running READ running NOTIFY runningChanged)
         Q_PROPERTY(QString runState READ runState NOTIFY runStateChanged)
+        /// @brief 执行态机：ready / single / looping，供按钮配色、流程切换守卫与复位使用。
+        Q_PROPERTY(QString runMode READ runMode NOTIFY runModeChanged)
         Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
         Q_PROPERTY(QString projectName READ projectName NOTIFY projectChanged)
         Q_PROPERTY(QString projectPath READ projectPath NOTIFY projectChanged)
@@ -82,6 +88,8 @@ namespace agv::studio {
         QVariantList nodes() const;
         QVariantList edges() const;
         QVariantList paramFields() const;
+        QVariantMap outputValues() const;
+        QVariantList selectedOutputs() const;
         QVariantMap selectedTool() const;
         QString selectedId() const{ return selected_id_; }
         QString selectedEdge() const{ return selected_edge_; }
@@ -94,6 +102,7 @@ namespace agv::studio {
         QVariantMap stats() const;
         bool running() const{ return running_; }
         QString runState() const{ return run_state_; }
+        QString runMode() const{ return run_mode_; }
         bool dirty() const{ return dirty_; }
         QString projectName() const{ return project_name_; }
         QString projectPath() const{ return project_path_; }
@@ -133,7 +142,10 @@ namespace agv::studio {
         Q_INVOKABLE void setParamValue(const QString& key, const QVariant& value);
         Q_INVOKABLE void resetParams();
         Q_INVOKABLE void applyParams();
-        Q_INVOKABLE void toggleRun();
+        /// @brief 单次执行：提交一帧，完成后自动回到就绪态。
+        Q_INVOKABLE void runOnce();
+        /// @brief 循环执行：在循环态与就绪态之间切换，底层用 Engine 的循环接口。
+        Q_INVOKABLE void toggleLoop();
         Q_INVOKABLE void stopRun();
         Q_INVOKABLE void newProject();
         Q_INVOKABLE bool saveProject(const QString& path);
@@ -147,6 +159,7 @@ namespace agv::studio {
         void selectedChanged();
         void selectedEdgeChanged();
         void paramsChanged();
+        void outputValuesChanged();
         void toolboxChanged();
         void tabChanged();
         void frameChanged();
@@ -156,6 +169,7 @@ namespace agv::studio {
         void statsChanged();
         void runningChanged();
         void runStateChanged();
+        void runModeChanged();
         void dirtyChanged();
         void projectChanged();
         void toastRequested(const QString& text);
@@ -171,6 +185,8 @@ namespace agv::studio {
         void markDirty();
         void emitDocumentChanged();
         void resetRunStats();
+        void setRunMode(const QString& mode);
+        bool canSwitchFlow() const;
 
         StudioDocument document_;
         bool scheme_view_ = false;
@@ -180,6 +196,7 @@ namespace agv::studio {
         bool running_ = false;
         bool dirty_ = true;
         QString run_state_ = QStringLiteral("Ready");
+        QString run_mode_ = QStringLiteral("Ready");
         QString project_name_ = QStringLiteral("Connector Inspection");
         QString project_path_;
         int frame_no_ = 1284;
@@ -193,6 +210,7 @@ namespace agv::studio {
         double last_elapsed_ms_ = 23.4;
         bool frame_valid_ = true;
         QTimer tick_timer_;
+        QTimer* single_reset_timer_ = nullptr;
     };
 
 }
