@@ -32,10 +32,12 @@
 namespace {
 
     constexpr int32_t kInDirection = static_cast<int32_t>(agv::core::PinDirection::kIn);
+    constexpr int32_t kOutDirection = static_cast<int32_t>(agv::core::PinDirection::kOut);
     constexpr int32_t kIntType = static_cast<int32_t>(agv::core::DataType::kInt);
     constexpr int32_t kStringType = static_cast<int32_t>(agv::core::DataType::kString);
 
     const agv::core::PinMetaC kPluginPins[] = {
+        {.key = "Status", .pin_type = kOutDirection, .data_type = kIntType, .array_size = 1, .alias = "Status"},
         {.key = "Condition", .pin_type = kInDirection, .data_type = kIntType, .array_size = 1, .alias = "Condition"}
     };
 
@@ -52,7 +54,7 @@ namespace {
         .abi_version = agv::core::kToolAbiCurrent,
         .clsid = agv::toolbox::condition_process::kClsId,
         .name = agv::toolbox::condition_process::kDisplayName,
-        .pin_count = 1,
+        .pin_count = 2,
         .pins = kPluginPins,
         .property_count = 2,
         .properties = kPluginProperties,

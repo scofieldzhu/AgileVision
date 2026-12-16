@@ -14,8 +14,8 @@ classDiagram
     namespace agv_core {
         %% 工程 = 根 Process（无独立容器类型）；Engine 是独立实例
         class Process {
-            -ProcessList child_processes_
-            -Process* parent_process_
+            -ProcessList children_
+            -Process* parent_
             -string iid_
             -String alias_
             -ToolList tools_
@@ -156,8 +156,8 @@ classDiagram
     }
 
     Process "1" *-- "0..*" Tool : tools_
-    Process "1" o-- "0..*" Process : child_processes_
-    Process "0..1" --> "1" Process : parent_process_
+    Process "1" o-- "0..*" Process : children_
+    Process "0..1" --> "1" Process : parent_
     Tool "1" *-- "0..*" SinkPin : sink_pins_
     Tool "1" *-- "0..*" SourcePin : source_pins_
     Tool "1" *-- "0..*" ToolProperty : properties_
@@ -192,7 +192,7 @@ classDiagram
 要点：
 
 - `Process` 与 `Tool` 是**组合**：工具由 `Process` 独占负责，随过程销毁（`tools_`，Process 是唯一长期持有者）。
-- `Process` 与子过程是**聚合**：`child_processes_` 是共享引用（`shared_ptr`），子过程可被多处按 iid 引用、可独立于引用存在；`parent_process_` 回指父过程（非拥有）。
+- `Process` 与子过程是**聚合**：`children_` 以 `shared_ptr` 持有子过程（延长生命周期），但树是严格的——每个子过程只能有一个父过程（`appendChild` 拒绝成环与多父）；`parent_` 回指父过程（非拥有）。
 - `SinkPin` 用 `SourcePin*` + `PinKey` 引用上游（非拥有）；`SourcePin::sinks_` 是反向索引（非拥有），二者由 `SinkPin::bind/unbind` 成对维护。
 - 引脚与属性的值都存放在 `DataBuffer`，但**只有属性值参与持久化**；引脚数据是运行期瞬时值。
 - `Tool::host_process_` 是工具到所属 Process 的非拥有反向指针，控制流工具据此按 iid 解析所在进程的子图。
@@ -309,7 +309,7 @@ classDiagram
 要点：
 
 - `Work` 是 `Engine` 的私有嵌套结构，图中单独列出只为展示字段；`ExecutionScope` 以**值**成员放在 `Work` 内。
-- `ExecutionScope` 由 `Engine::commit` 创建，沿 `Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 显式下传，不依赖 thread-local；`Process::execute` 要求 `scope.engine` 非空（执行必须经 Engine）。
+- `ExecutionScope` 由 `Engine::commit` 创建，沿 `Process::execute(scope, mode)` → `Tool::run(scope)` → `requestOutputData(scope)` 显式下传，不依赖 thread-local；`Process::execute` 要求 `scope.engine` 非空（执行必须经 Engine），且同一过程同一时刻只能由一个 Engine 执行（`active_engine_` 冲突即拒绝）。
 - 控制流工具需要跑完子过程再继续时用 `process_run_control::RunChildInline`（当前线程内联执行、复用父 scope）；异步执行用 `commit(child, cb, &scope)` 继承父令牌与截止时间。
 - 持久化统一走 `TopologyCodec`，领域对象的 `serializeToBytes/loadBytes` 只是兼容门面。
 
@@ -319,8 +319,8 @@ classDiagram
 | --- | --- | --- |
 | `Engine ..> LoopOptions` | 循环执行参数（轮次、间隔、失败策略） | `engine.h` |
 | `Process *-- Tool` | 过程拥有工具（`unique_ptr` + `ToolDeleter`） | `process.h` |
-| `Process o-- Process` | 过程聚合子过程（共享引用，方案 B） | `process.h` |
-| `Process --> Process` | 子过程回指父过程（非拥有） | `parent_process_` |
+| `Process o-- Process` | 过程聚合子过程（共享持有、严格单父，方案 B） | `process.h` |
+| `Process --> Process` | 子过程回指父过程（非拥有） | `parent_` |
 | `Tool *-- SinkPin/SourcePin` | 工具拥有引脚 | `tool.h` |
 | `SinkPin --> SourcePin` | 下游引脚引用上游（非拥有） | `SinkPin::source_` |
 | `SourcePin --> SinkPin` | 上游维护的反向索引（非拥有） | `SourcePin::sinks_` |

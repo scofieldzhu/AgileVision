@@ -59,7 +59,10 @@ namespace agv::core {
     Tool::Tool(const std::string &iid)
         : iid_(iid)
     {
-        addSourcePin(kStatusPinKey, std::make_shared<SourcePin>(DataSpec::SingleInt()));
+        // Status 引脚是框架内置输出；别名与插件静态元数据保持一致。
+        auto status_pin = std::make_shared<SourcePin>(DataSpec::SingleInt());
+        status_pin->mutableDesc().alias = "Status";
+        addSourcePin(kStatusPinKey, std::move(status_pin));
     }
 
     Tool::~Tool()
@@ -71,8 +74,21 @@ namespace agv::core {
         host_process_ = p;
     }
 
+    bool Tool::canModifyConfiguration()const
+    {
+        const auto* process = host_process_;
+        if(process != nullptr && process->isExecuting()){
+            AGV_LOG_WARN("Tool:{} is in a running process, configuration change rejected", name_);
+            return false;
+        }
+        return true;
+    }
+
     void Tool::setName(const String& str)
     {
+        if(!canModifyConfiguration()){
+            return;
+        }
         name_ = str;
     }
 
@@ -126,6 +142,16 @@ namespace agv::core {
 
     bool Tool::connect(const PinKey &sink_key, SourcePin* source)
     {
+        auto* process = hostProcess();
+        if(process != nullptr && process->isExecuting()){
+            AGV_LOG_ERROR("Process:{} is running, pin connect rejected", process->iid());
+            return false;
+        }
+        // 与进程结构编辑/整树序列化互斥：连接变更在宿主结构锁内完成（递归锁）。
+        std::unique_lock<std::recursive_mutex> structure_lock;
+        if(process != nullptr){
+            structure_lock = std::unique_lock<std::recursive_mutex>(process->structure_mutex_);
+        }
         sealPinLayout();
         auto* sink_pin = getSinkPin(sink_key);
         if(sink_pin == nullptr){
@@ -134,7 +160,7 @@ namespace agv::core {
         }
         if(source == nullptr){ // disconnect pin relationship.
             sink_pin->unbind();
-            if(auto* process = hostProcess(); process != nullptr){
+            if(process != nullptr){
                 process->invalidateExecutionPlan();
             }
             return true;
@@ -153,7 +179,7 @@ namespace agv::core {
         }
         // 绑定与反向登记由 SinkPin 自己维护，避免两处状态不一致。
         sink_pin->bind(source, source_key);
-        if(auto* process = hostProcess(); process != nullptr){
+        if(process != nullptr){
             process->invalidateExecutionPlan();
         }
         return true;
@@ -451,11 +477,17 @@ namespace agv::core {
 
     void Tool::setPropertyValidator(PropertyValidator validator)
     {
+        if(!canModifyConfiguration()){
+            return;
+        }
         property_validator_ = std::move(validator);
     }
 
     void Tool::setPropertyChangedHandler(PropertyChangedHandler handler)
     {
+        if(!canModifyConfiguration()){
+            return;
+        }
         property_changed_handler_ = std::move(handler);
     }
 
@@ -558,6 +590,9 @@ namespace agv::core {
 
     bool Tool::setPropertyInt(const PinKey &key, int v, size_t idx)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr || property->desc().spec.major_type != DataType::kInt){
             AGV_LOG_WARN("Property:{} is not declared as int, tool:{}", key, name_);
@@ -578,6 +613,9 @@ namespace agv::core {
 
     bool Tool::setPropertyFloat(const PinKey &key, float v, size_t idx)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr || property->desc().spec.major_type != DataType::kFloat){
             AGV_LOG_WARN("Property:{} is not declared as float, tool:{}", key, name_);
@@ -598,6 +636,9 @@ namespace agv::core {
 
     bool Tool::setPropertyBool(const PinKey &key, bool v, size_t idx)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr || property->desc().spec.major_type != DataType::kBool){
             AGV_LOG_WARN("Property:{} is not declared as bool, tool:{}", key, name_);
@@ -618,6 +659,9 @@ namespace agv::core {
 
     bool Tool::setPropertyString(const PinKey &key, const String &v, size_t idx)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr || property->desc().spec.major_type != DataType::kString){
             AGV_LOG_WARN("Property:{} is not declared as string, tool:{}", key, name_);
@@ -638,6 +682,9 @@ namespace agv::core {
 
     bool Tool::setPropertyStrings(const PinKey &key, const MultiStrings &values)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr || property->desc().spec.major_type != DataType::kString){
             AGV_LOG_WARN("Property:{} is not declared as string array, tool:{}", key, name_);
@@ -664,6 +711,9 @@ namespace agv::core {
 
     bool Tool::resizeProperty(const PinKey &key, size_t size)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr){
             AGV_LOG_WARN("Property:{} is not declared, tool:{}", key, name_);
@@ -687,6 +737,9 @@ namespace agv::core {
 
     bool Tool::setPropertyBytes(const PinKey &key, const ByteBuffer &value, size_t idx)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr || property->desc().spec.major_type != DataType::kBytes){
             AGV_LOG_WARN("Property:{} is not declared as bytes, tool:{}", key, name_);
@@ -707,6 +760,9 @@ namespace agv::core {
 
     bool Tool::resetProperty(const PinKey &key)
     {
+        if(!canModifyConfiguration()){
+            return false;
+        }
         auto* property = findProperty(key);
         if(property == nullptr){
             AGV_LOG_WARN("Property:{} is not declared, tool:{}", key, name_);

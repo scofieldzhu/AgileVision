@@ -752,7 +752,8 @@ namespace agv::core {
         }
         MultiStrings strs;
         std::for_each(bytes_table_.begin(), bytes_table_.end(), [&strs](const auto& it){
-            strs.push_back((const char*)it.data());
+            // 未写入的槽位缓冲为空，直接构造 std::string 会读取空指针。
+            strs.push_back(it.empty() ? std::string() : std::string((const char*)it.data()));
         });
         return strs;
     }
@@ -874,6 +875,10 @@ namespace agv::core {
             return std::nullopt;
         }
         const auto& bytes = bytes_table_[idx];
+        if(bytes.empty()){
+            // 未写入的值没有可复制的字节，返回空值而不是构造空指针字符串。
+            return std::nullopt;
+        }
         const auto terminator = FindTerminator(bytes);
         return std::string(reinterpret_cast<const char*>(bytes.data()), static_cast<size_t>(terminator - bytes.begin()));
     }

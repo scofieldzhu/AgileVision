@@ -33,16 +33,16 @@ namespace agv {
 
     namespace
     {
-        // 每个线程自己标记是否属于某个线程池；析构/退出时复位。
-        thread_local bool stIsPoolWorker = false;
+        // 记录当前线程所属的线程池；析构/退出时复位。按池身份比较，避免跨池误判。
+        thread_local const ThreadPool* stCurrentPool = nullptr;
     }
 
     ThreadPool::ThreadPool(size_t number)
     {
-        for(auto i = 0; i < number; ++i){
+        for(size_t i = 0; i < number; ++i){
             workers_.emplace_back([this]
             {
-                stIsPoolWorker = true;
+                stCurrentPool = this;
                 while(!this->stop_.load(std::memory_order_acquire)){
                     task_func active_task;
                     {
@@ -65,7 +65,7 @@ namespace agv {
                         AGV_LOG_ERROR("ThreadPool task threw unknown exception!");
                     }
                 }
-                stIsPoolWorker = false;
+                stCurrentPool = nullptr;
             });
         }
     }
@@ -106,7 +106,7 @@ namespace agv {
 
     bool ThreadPool::isWorkerThread() const
     {
-        return stIsPoolWorker;
+        return stCurrentPool == this;
     }
 
 }

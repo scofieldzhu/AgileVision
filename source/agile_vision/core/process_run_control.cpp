@@ -40,9 +40,9 @@ namespace agv::core::process_run_control {
         {
             return child->execute(scope, ProcessRunMode::kTopological);
         }
-        static WkId lastWorkId(const Process* child)
+        static WkId lastWorkId(const Process* child, const Engine* engine)
         {
-            return child->lastWorkId();
+            return child->lastWorkIdFor(engine);
         }
     };
 
@@ -75,7 +75,7 @@ namespace agv::core::process_run_control {
         auto work_id = scope.engine->get(child);
         if(work_id == kNullId){
             // 运行表可能已清理；用过程记录的最后工作号查询完成结果，从未提交则返回 kNotFound。
-            work_id = Access::lastWorkId(child);
+            work_id = Access::lastWorkId(child, scope.engine);
             if(work_id == kNullId){
                 return Engine::WaitResult::kNotFound;
             }

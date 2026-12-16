@@ -41,14 +41,6 @@ namespace agv::core {
     struct ExecutionScope;
     struct RunThreadTask;
 
-    /// @brief 过程执行策略；由 Engine::commit 指定，执行始终是异步的。
-    enum class ProcessRunMode
-    {
-        kTopological,      // 默认：稳定拓扑序
-        kConfiguredOrder,  // 逃生口：按配置顺序，不判环
-        kParallelLayers    // 同层并行、层间屏障
-    };
-
     namespace process_run_control
     {
         struct Access;
@@ -69,22 +61,27 @@ namespace agv::core {
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
         size_t loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory);
         /// @brief 本类不提供同步执行入口：执行统一由 Engine::commit 异步驱动。
-        void appendTool(ToolUPtr t);
+        /// @brief 追加工具；执行期间或工具重复时拒绝并返回 false。
+        bool appendTool(ToolUPtr t);
         /// @brief 接受派生类的默认 unique_ptr：释放后包成带删除器的 ToolUPtr（组合所有权转移）。
         template <typename T>
-        void appendTool(std::unique_ptr<T> t)
+        bool appendTool(std::unique_ptr<T> t)
         {
             Tool* raw = t.release();
-            appendTool(ToolUPtr(raw, ToolDeleter{}));
+            return appendTool(ToolUPtr(raw, ToolDeleter{}));
         }
-        void insertTool(const_iterator pos, ToolUPtr t);
+        /// @brief 在指定位置插入工具；执行期间拒绝并返回 false。
+        bool insertTool(const_iterator pos, ToolUPtr t);
         ToolPtr findTool(const String& name, bool recursive)const;
         const_iterator findTool(ToolPtr t)const;
         bool existsTool(ToolPtr t)const;
-        void removeTool(ToolPtr t);
-        void removeTool(const_iterator pos);
-        void removeTool(iterator pos);
+        /// @brief 移除工具；执行期间或工具不存在时返回 false。
+        bool removeTool(ToolPtr t);
+        bool removeTool(const_iterator pos);
+        bool removeTool(iterator pos);
         auto sizeOfTools()const{ return tools_.size(); }
+        /// @brief 是否正在执行（含并发提交的工作）；为 true 时结构编辑一律被拒绝。
+        bool isExecuting()const{ return active_runs_.load() > 0; }
         void setAlias(const String& s);
         const String& alias()const{ return alias_; }
         const std::string& iid()const{ return iid_; }
@@ -93,9 +90,12 @@ namespace agv::core {
         using ProcessList = std::vector<ProcessSPtr>;
         size_t sizeOfChildren()const{ return children_.size(); }
         ProcessList child()const{ return children_; }
-        void appendChild(ProcessSPtr p);
-        void removeChild(const std::string& iid);
-        void clearChildren();
+        /// @brief 追加子过程；执行期间拒绝并返回 false。
+        bool appendChild(ProcessSPtr p);
+        /// @brief 移除子过程；执行期间或 iid 不存在时返回 false。
+        bool removeChild(const std::string& iid);
+        /// @brief 清空子过程；执行期间拒绝并返回 false。
+        bool clearChildren();
         ConstProcessPtr findChild(const std::string& iid, bool recursive)const;
         /// @brief 非 const 重载：语义与 const 版本相同，返回可变指针（与 parent()/getRoot() 保持一致）。
         ProcessPtr findChild(const std::string& iid, bool recursive);
@@ -124,15 +124,21 @@ namespace agv::core {
         bool ensureExecutionPlan();
         /// @brief 递归校验本过程及全部子过程的执行计划；有环时返回 false（Engine 循环入口使用）。
         bool validateExecutionPlanRecursive();
-        /// @brief 按 Pin 连接构建依赖图并判环；诊断用。
-        bool checkDataflowCycle()const;
         /// @brief 使执行计划失效；工具/连接变更时由 Tool、TopologyCodec 或 Process 自身调用。
         void invalidateExecutionPlan();
-        /// @brief 最近一次异步提交的工作号；供 process_run_control 等待/取消该过程。
-        WkId lastWorkId()const{ return last_work_id_.load(); }
-        void setLastWorkId(WkId w){ last_work_id_.store(w); }
+        /// @brief 获取结构编辑权（structure_mutex_，递归锁）；有执行中的工作时返回 false，锁保持到 lock 析构。
+        bool acquireStructureEdit(std::unique_lock<std::recursive_mutex>& lock);
+        /// @brief 进程树级互斥量：保护 children_/parent_ 与整树结构操作（递归，可嵌套加锁）。
+        static std::recursive_mutex& treeMutex();
+        /// @brief 指定引擎提交的最近工作号；最近一次提交属于其他引擎时返回 kNullId。
+        WkId lastWorkIdFor(const Engine* engine)const{
+            return last_engine_.load() == engine ? last_work_id_.load() : kNullId;
+        }
+        void setLastWorkId(WkId w, Engine* engine){
+            last_engine_.store(engine);
+            last_work_id_.store(w);
+        }
         void setParentProcess(Process* p){ parent_ = p; }
-        bool runTools(const std::vector<ToolPtr>& ordered_tools);
         /// @brief 调用方须持有 run_mutex_。
         bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope);
         /// @brief 调用方须持有 run_mutex_；按稳定 Kahn 分层生成计划。
@@ -143,8 +149,16 @@ namespace agv::core {
         String alias_{"null"};
         ToolList tools_;
         std::atomic<WkId> last_work_id_{kNullId};
+        // 最近一次提交/执行所属的引擎；active_engine_ 仅在 active_runs_ > 0 时非空。
+        std::atomic<Engine*> last_engine_{nullptr};
+        std::atomic<Engine*> active_engine_{nullptr};
         agv::Timestamp timestamp_ = {0};
         std::mutex run_mutex_;
+        // 结构编辑串行化：tools_/children_ 的修改都在此锁内完成（const 快照读取也用它）；
+        // 递归锁允许整树序列化/重载在树级锁内逐层加锁。
+        mutable std::recursive_mutex structure_mutex_;
+        // 活动执行计数：>0 时拒绝结构编辑（并发提交可同时存在，由 run_mutex_ 串行执行）。
+        std::atomic<int> active_runs_{0};
         // 执行计划：拓扑变更时置 dirty，下次执行前重建。
         std::atomic_bool plan_dirty_{true};
         std::vector<std::vector<ToolPtr>> plan_levels_;

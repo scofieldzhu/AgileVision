@@ -948,6 +948,177 @@ namespace {
         std::shared_ptr<std::atomic<int>> counter_;
     };
 
+    // 在执行线程内尝试修改宿主结构，验证执行期间被拒绝。
+    class StructureEditProbeTool : public agv::core::Tool
+    {
+    public:
+        explicit StructureEditProbeTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+            declareProperty("ProbeValue", agv::core::DataSpec::SingleInt(), "Probe value", 7);
+        }
+        std::string getClsGuid()const override{ return "structure-edit-probe-tool"; }
+        bool executing_seen = false;
+        bool tool_edit_rejected = false;
+        bool child_edit_rejected = false;
+        bool clear_rejected = false;
+        bool load_rejected = false;
+        bool property_edit_rejected = false;
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope&) override
+        {
+            auto* process = hostProcess();
+            if(process == nullptr){
+                return false;
+            }
+            executing_seen = process->isExecuting();
+            tool_edit_rejected = !process->appendTool(std::make_unique<TestTool>("late-tool", true));
+            child_edit_rejected = !process->appendChild(std::make_shared<agv::core::Process>("late-child"));
+            clear_rejected = !process->clearChildren();
+            const agv::ByteBuffer frame = process->serializeToBytes();
+            load_rejected = process->loadBytes(frame.data(), frame.size(), nullptr) == 0;
+            property_edit_rejected = !setPropertyInt("ProbeValue", 99);
+            return true;
+        }
+    };
+
+    void TestStructureEditBlockedWhileExecuting()
+    {
+        agv::core::Engine engine(1);
+        auto process = std::make_shared<agv::core::Process>("edit-guard");
+        auto tool = std::make_unique<StructureEditProbeTool>("edit-guard-tool");
+        auto* probe = tool.get();
+        Check(process->appendTool(std::move(tool)), "Probe tool appended before run");
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        Check(RunProcessSync(engine, process.get(), scope), "Guarded process runs");
+        Check(probe->executing_seen, "isExecuting() is true during execution");
+        Check(probe->tool_edit_rejected, "appendTool rejected while executing");
+        Check(probe->child_edit_rejected, "appendChild rejected while executing");
+        Check(probe->clear_rejected, "clearChildren rejected while executing");
+        Check(probe->load_rejected, "loadBytes rejected while executing");
+        Check(probe->property_edit_rejected, "Tool property edit rejected while executing");
+        Check(probe->propertyInt("ProbeValue").value_or(-1) == 7, "Tool property keeps its value after rejected edit");
+        Check(process->sizeOfTools() == 1, "Tool count unchanged after rejected edits");
+        Check(process->sizeOfChildren() == 0, "Child count unchanged after rejected edits");
+        Check(!process->isExecuting(), "Execution state cleared after completion");
+        Check(process->appendTool(std::make_unique<TestTool>("after-run", true)), "Structure edit allowed after run");
+        Check(probe->setPropertyInt("ProbeValue", 99), "Tool property edit allowed after run");
+        Check(probe->propertyInt("ProbeValue").value_or(-1) == 99, "Tool property updated after run");
+    }
+
+    void TestConcurrentStructureEdits()
+    {
+        agv::core::Process process("concurrent-edits");
+        constexpr int kThreadCount = 4;
+        constexpr int kToolsPerThread = 25;
+        std::vector<std::thread> workers;
+        workers.reserve(kThreadCount);
+        for(int t = 0; t < kThreadCount; ++t){
+            workers.emplace_back([&process, t](){
+                for(int i = 0; i < kToolsPerThread; ++i){
+                    process.appendTool(std::make_unique<TestTool>("ct-" + std::to_string(t) + "-" + std::to_string(i), true));
+                }
+            });
+        }
+        for(auto& worker : workers){
+            worker.join();
+        }
+        Check(static_cast<int>(process.sizeOfTools()) == kThreadCount * kToolsPerThread, "Concurrent appendTool calls are serialized");
+    }
+
+    void TestWorkHandleOutlivesResultTable()
+    {
+        agv::core::Engine engine(1, 2);
+        auto process = std::make_shared<agv::core::Process>("handle-proc");
+        process->appendTool(std::make_unique<TestTool>("handle-tool", true));
+        agv::core::WorkHandle first_handle;
+        agv::core::WkId first_id = agv::core::kNullId;
+        for(int i = 0; i < 3; ++i){
+            auto handle = engine.commitWithResult(process.get());
+            Check(handle.isValid(), "Work handle is valid");
+            Check(handle.result.wait_for(std::chrono::seconds(2)) == std::future_status::ready, "Work handle result becomes ready");
+            Check(handle.result.get().success, "Work handle reports success");
+            Check(engine.wait(handle.work_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Work completes");
+            if(i == 0){
+                first_handle = handle;
+                first_id = handle.work_id;
+            }
+        }
+        agv::core::WorkResult result;
+        Check(!engine.getResult(first_id, &result), "Evicted result is no longer in the result table");
+        Check(engine.wait(first_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kNotFound, "Evicted work waits as not found");
+        Check(first_handle.result.get().success, "Work handle retains result after table eviction");
+    }
+
+    void TestProcessTreeInvariants()
+    {
+        auto root = std::make_shared<agv::core::Process>("tree-root");
+        auto child = std::make_shared<agv::core::Process>("tree-child");
+        auto grandchild = std::make_shared<agv::core::Process>("tree-grandchild");
+        auto other_root = std::make_shared<agv::core::Process>("tree-other-root");
+        Check(!root->appendChild(root), "Process rejects appending itself as child");
+        Check(root->appendChild(child), "Process accepts a child without parent");
+        Check(!root->appendChild(child), "Process rejects duplicate child");
+        Check(!other_root->appendChild(child), "Process rejects a child that already has a parent");
+        Check(child->parent() == root.get(), "Child keeps its original parent");
+        Check(child->appendChild(grandchild), "Process accepts a grandchild");
+        Check(!grandchild->appendChild(root), "Process rejects an ancestor as child (cycle)");
+        Check(!root->appendChild(grandchild), "Process rejects a grandchild that already has a parent");
+        Check(root->removeChild("tree-child"), "Process removes its child");
+        Check(child->parent() == nullptr, "Removed child loses its parent");
+        Check(other_root->appendChild(child), "Removed child can be attached to another root");
+        Check(other_root->clearChildren(), "Process clears its children");
+        Check(child->parent() == nullptr, "Cleared child loses its parent");
+    }
+
+    void TestRunningChildCannotBeRemoved()
+    {
+        agv::core::Engine engine(1);
+        auto root = std::make_shared<agv::core::Process>("running-root");
+        auto child = std::make_shared<agv::core::Process>("running-child");
+        auto slow = std::make_unique<SlowProbeTool>("running-child-slow");
+        auto* slow_p = slow.get();
+        Check(child->appendTool(std::move(slow)), "Running child probe tool appended");
+        Check(root->appendChild(child), "Running child attached to root");
+        const auto work_id = engine.commit(child.get(), agv::core::Engine::ResultCallback());
+        Check(work_id != agv::core::kNullId, "Running child committed");
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while(!slow_p->started.load() && std::chrono::steady_clock::now() < deadline){
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        Check(slow_p->started.load(), "Child is executing");
+        Check(!root->removeChild("running-child"), "removeChild rejects a running child");
+        Check(!root->clearChildren(), "clearChildren rejects while a child is running");
+        Check(child->parent() == root.get(), "Running child keeps its parent");
+        Check(engine.wait(work_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Running child completes");
+        Check(root->removeChild("running-child"), "Child can be removed after it stops");
+    }
+
+    void TestProcessRejectsConcurrentEngines()
+    {
+        agv::core::Engine first(1);
+        agv::core::Engine second(1);
+        auto process = std::make_shared<agv::core::Process>("cross-engine");
+        auto slow = std::make_unique<SlowProbeTool>("cross-engine-slow");
+        auto* slow_p = slow.get();
+        Check(process->appendTool(std::move(slow)), "Cross-engine probe tool appended");
+        const auto first_id = first.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(first_id != agv::core::kNullId, "First engine commits the process");
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while(!slow_p->started.load() && std::chrono::steady_clock::now() < deadline){
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+        Check(slow_p->started.load(), "Process is executing in the first engine");
+        const auto blocked_id = second.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(blocked_id == agv::core::kNullId, "Second engine rejects a process running in another engine");
+        Check(first.wait(first_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "First engine completes the process");
+        const auto second_id = second.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(second_id != agv::core::kNullId, "Second engine commits after the first finishes");
+        Check(second.wait(second_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Second engine completes the process");
+    }
+
     agv::core::PropertyValue IntDefault(int v)
     {
         agv::core::PropertyValue value;
@@ -2179,7 +2350,7 @@ namespace {
         agv::core::ToolMetadata meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox plugin metadata discoverable");
         Check(meta.name == "Condition Process Tool", "Toolbox plugin exposes display name");
-        Check(meta.pins.size() == 1 && meta.pins[0].key == "Condition", "Toolbox plugin exposes pin metadata");
+        Check(meta.pins.size() == 2 && meta.pins[0].key == "Status" && meta.pins[1].key == "Condition", "Toolbox plugin exposes pin metadata");
         Check(meta.properties.size() == 2, "Toolbox plugin exposes property metadata");
 
         auto tool = factory.createTool(clsid, "toolbox-condition");
@@ -2356,6 +2527,58 @@ namespace {
         Check(!tool_p->run(scope), "Toolbox out-of-range branch selector fails");
     }
 
+    void TestToolFactoryClsidConflicts()
+    {
+        const std::string clsid = "3f5c9a41-6d2b-4e87-9a10-7c8d5e2f4b63";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(AGV_SAMPLE_TOOL_FILE), "Sample plugin loads for clsid conflict test");
+        Check(
+            !factory.registerCreator(clsid, [](const std::string& iid){
+                return agv::core::MakeTool<TestTool>(iid, true);
+            }),
+            "registerCreator rejects a clsid already loaded from plugin"
+        );
+
+        agv::core::ToolFactory factory2;
+        Check(
+            factory2.registerCreator(clsid, [](const std::string& iid){
+                return agv::core::MakeTool<TestTool>(iid, true);
+            }),
+            "Creator registered before plugin load"
+        );
+        Check(!factory2.loadToolFile(AGV_SAMPLE_TOOL_FILE), "Plugin load rejects a clsid already registered in-process");
+    }
+
+    void TestToolFactoryConcurrentCreate()
+    {
+        agv::core::ToolFactory factory;
+        Check(
+            factory.registerCreator("concurrent-factory-tool", [](const std::string& iid){
+                return agv::core::MakeTool<TestTool>(iid, true);
+            }),
+            "Concurrent factory creator registered"
+        );
+        constexpr int kThreadCount = 4;
+        constexpr int kPerThread = 50;
+        std::atomic<int> created{0};
+        std::vector<std::thread> workers;
+        workers.reserve(kThreadCount);
+        for(int t = 0; t < kThreadCount; ++t){
+            workers.emplace_back([&factory, &created, t](){
+                for(int i = 0; i < kPerThread; ++i){
+                    auto tool = factory.createTool("concurrent-factory-tool", "cf-" + std::to_string(t) + "-" + std::to_string(i));
+                    if(tool != nullptr){
+                        created.fetch_add(1);
+                    }
+                }
+            });
+        }
+        for(auto& worker : workers){
+            worker.join();
+        }
+        Check(created.load() == kThreadCount * kPerThread, "Concurrent createTool calls are serialized");
+    }
+
     void TestToolboxAsyncProcessEndToEnd()
     {
         const std::string plugin_path = AGV_TOOLBOX_ASYNC_PROCESS_FILE;
@@ -2411,6 +2634,12 @@ int main()
     TestTopologicalOrder();
     TestTopologicalSortRejectsCycle();
     TestProcessRunControlInlineAndFind();
+    TestStructureEditBlockedWhileExecuting();
+    TestConcurrentStructureEdits();
+    TestWorkHandleOutlivesResultTable();
+    TestProcessTreeInvariants();
+    TestRunningChildCannotBeRemoved();
+    TestProcessRejectsConcurrentEngines();
     TestSyncRunProcessPropagatesFailure();
     TestWorkResultCallbackAndQuery();
     TestEngineAggregatesWork();
@@ -2481,6 +2710,8 @@ int main()
     TestToolboxAsyncProcessEndToEnd();
     TestToolboxLoopBreakEndToEnd();
     TestToolboxNestedLoopsBreakEndToEnd();
+    TestToolFactoryClsidConflicts();
+    TestToolFactoryConcurrentCreate();
     if(stFailures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", stFailures);
         return 1;

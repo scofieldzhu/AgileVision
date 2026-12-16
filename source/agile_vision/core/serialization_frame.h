@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <string>
 #include "agile_vision/basic/basic_typedef.h"
+#include "agile_vision/basic/portable_stream.h"
 
 namespace agv::core::detail {
 
@@ -64,53 +65,16 @@ namespace agv::core::detail {
     constexpr size_t kMaxFrameBytes = 256u * 1024u * 1024u;
     constexpr size_t kMaxFieldBytes = 64u * 1024u * 1024u;
 
-    // 以下编码统一使用小端，避免宿主端序影响方案文件。
-    inline void WriteU32(ByteBuffer& out, uint32_t v)
-    {
-        out.push_back(static_cast<Byte>(v & 0xFFu));
-        out.push_back(static_cast<Byte>((v >> 8) & 0xFFu));
-        out.push_back(static_cast<Byte>((v >> 16) & 0xFFu));
-        out.push_back(static_cast<Byte>((v >> 24) & 0xFFu));
-    }
-
-    inline bool ReadU32(ConsBytePtr& cur, size_t& left, uint32_t& v)
-    {
-        if(left < 4){
-            return false;
-        }
-        const auto* p = reinterpret_cast<const unsigned char*>(cur);
-        v = static_cast<uint32_t>(p[0]) |
-            (static_cast<uint32_t>(p[1]) << 8) |
-            (static_cast<uint32_t>(p[2]) << 16) |
-            (static_cast<uint32_t>(p[3]) << 24);
-        cur += 4;
-        left -= 4;
-        return true;
-    }
-
-    inline void WriteU8(ByteBuffer& out, uint8_t v)
-    {
-        out.push_back(static_cast<Byte>(v));
-    }
-
-    inline bool ReadU8(ConsBytePtr& cur, size_t& left, uint8_t& v)
-    {
-        if(left < 1){
-            return false;
-        }
-        v = static_cast<uint8_t>(*cur);
-        ++cur;
-        --left;
-        return true;
-    }
+    // 基础端序读写统一复用 basic/portable_stream.h 的实现，避免两套边界检查漂移。
+    using agv::detail::ReadU32;
+    using agv::detail::ReadU8;
+    using agv::detail::WriteU32;
+    using agv::detail::WriteU8;
 
     inline void WriteBytes(ByteBuffer& out, const void* data, size_t size)
     {
         WriteU32(out, static_cast<uint32_t>(size));
-        const auto* p = static_cast<const unsigned char*>(data);
-        for(size_t i = 0; i < size; ++i){
-            out.push_back(static_cast<Byte>(p[i]));
-        }
+        agv::detail::AppendBytes(out, data, size);
     }
 
     inline bool ReadBytes(ConsBytePtr& cur, size_t& left, ConsBytePtr& data, size_t& size)
@@ -145,25 +109,12 @@ namespace agv::core::detail {
 
     inline void WriteFrameHeader(ByteBuffer& out, uint32_t magic, uint32_t payload_size)
     {
-        WriteU32(out, magic);
-        WriteU32(out, kTopologyVersion);
-        WriteU32(out, payload_size);
+        agv::detail::WriteFrameHeader(out, magic, kTopologyVersion, payload_size);
     }
 
     inline bool ReadFrameHeader(ConsBytePtr& cur, size_t& left, uint32_t expected_magic, uint32_t& payload_size, uint32_t* out_version = nullptr)
     {
-        uint32_t magic = 0;
-        uint32_t version = 0;
-        if(!ReadU32(cur, left, magic) || !ReadU32(cur, left, version) || !ReadU32(cur, left, payload_size)){
-            return false;
-        }
-        if(magic != expected_magic || version < kTopologyMinVersion || version > kTopologyVersion){
-            return false;
-        }
-        if(out_version != nullptr){
-            *out_version = version;
-        }
-        return payload_size <= left && payload_size <= kMaxFrameBytes;
+        return agv::detail::ReadFrameHeader(cur, left, expected_magic, kTopologyMinVersion, kTopologyVersion, payload_size, out_version, kMaxFrameBytes);
     }
 
 }

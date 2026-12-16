@@ -6,9 +6,9 @@
 
 | 项 | 位置 | 状态 |
 | --- | --- | --- |
-| `bytes_writer` / `compressor` / `package` | `package/` 下三对 .h/.cpp | 仅 MIT 许可证头，无类定义 |
+| `package` | `package/` 下 `package.h/.cpp` | 仅 MIT 许可证头，无类定义（原 `bytes_writer`/`compressor` 空壳已删除） |
 | `SyncProcedureTool` | `agv_toolbox/tools/sync_procedure/logic/` | 占位（无实现），clsid 待确认 |
-| `protobuf_generate()` | `package/CMakeLists.txt` | 未接入，7 个 .proto 仅作契约 |
+| `protobuf_generate()` | `package/CMakeLists.txt` | 未接入，5 个 .proto 仅作契约 |
 
 ## 11.2 序列化缺口
 
@@ -115,6 +115,18 @@
 - 第 43 组（删除 Solution，Engine 独立）：删除 `solution.h/.cpp` 与 `TopologyCodec` 的方案帧（`kSolutionFrameMagic`、`Write/Read(Solution)`）；工程直接是一棵根 `Process` 树，`Process::serializeToBytes/loadBytes` 编码整棵树。`Engine` 改为独立实例，新增 `LoopOptions` 与 `startLoop/stopLoop/isLooping/waitLoop` 承接原 `Solution` 的循环执行。Studio 改为持有根 `Process` + `Engine`（流程=子过程，文件=`Process` 帧），demo/测试改用 `Engine::commit + wait`；删除 `solution.proto`。旧方案帧文件不再可读（产品未发布）。Release/Debug 构建与测试通过。
 
 - 第 44 组（Process 执行必须经 Engine）：`Process::execute` 入口校验 `scope.engine`，为空直接记录错误并返回 false；`ProcessRunMode::kParallelLayers` 删除 `std::async` 回退，统一走 `Engine::runBatch` 并检查返回值（入队失败该层记为失败）；`process_run_control::RunChildInline` 同样要求 `scope.engine` 非空。纯 `Tool::run` 预览仍可无引擎。toolbox 控制流用例补建 Engine，冒烟新增"空引擎内联执行被拒绝"断言。Release/Debug 构建与测试通过。
+
+- 第 45 组（Process 结构编辑安全）：新增 `structure_mutex_` 与 `active_runs_`，工具增删（`appendTool/insertTool/removeTool`）、子过程增删（`appendChild/removeChild/clearChildren`）与 `loadBytes` 统一持锁串行，执行期间一律拒绝并返回 false；`Tool::connect` 同样拒绝；`serializeToBytes` 持结构锁做快照；新增 `isExecuting()`。顺带修复 `Engine` 结果登记与 promise 的顺序竞态（先 record+erase 再 set_value，避免 `wait()` 返回后 `getResult()` 查不到）。新增用例：执行中改结构被拒绝、4 线程并发 appendTool 串行化。Release/Debug 构建与测试通过。
+
+- 第 46 组（Process 树与单引擎不变量）：`appendChild` 收紧为严格单父树——拒绝自引用、祖先环与已有父过程的子过程；`removeChild`/`clearChildren` 拒绝移除执行中的子过程；新增进程树级递归锁 `treeMutex()`，`children_`/`parent_` 修改、整树序列化/重载、`getRoot`/`findChild` 统一加锁，反序列化重载前解除旧子过程父指针。Engine 侧新增单引擎约束：Process 记录 `active_engine_`，`commit` 发现目标过程在其他引擎执行中返回 `kNullId`，`execute` 入口兜底拒绝；`lastWorkId` 改为按引擎区分（`lastWorkIdFor`）。新增用例：树约束、运行中子过程不可移除、跨引擎并发拒绝。Release/Debug 构建与测试通过。
+
+- 第 47 组（配置写入门禁、线程池身份、结果句柄）：新增 `Tool::canModifyConfiguration()`，宿主过程执行期间拒绝 `connect`、属性/名称写入、校验与变更回调；`ThreadPool::isWorkerThread` 改为按池身份（`thread_local const ThreadPool*`）比较，修复跨池误判；`Engine::runBatch` 明确返回值语义（false 仅表示池停止后任务就地执行），Process 并行层不再因返回值把整层标记失败且就地执行补异常隔离；`Engine::completed_results_` 容量可配置（默认 4096），淘汰时记录告警；新增 `WorkHandle` 与 `commitWithResult`，用 `std::shared_future` 让调用方长期持有结果，不受结果表淘汰影响。新增用例：执行期属性写入被拒、结果表淘汰后句柄仍可取结果；`Engine(线程数, 结果表容量)` 支持测试注入。Release/Debug 构建与测试通过。
+
+- 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
+
+- 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 50 组（序列化辅助统一）：`basic/portable_stream.h` 新增通用 `WriteFrameHeader/ReadFrameHeader`（版本区间、载荷上限参数化），`WriteFramedBytes/ReadFramedBytes` 与 `ByteWriter::beginFrame` 改为复用；`core/serialization_frame.h` 删除自带的 U8/U32 读写实现，改用 `using agv::detail::WriteU8/ReadU8/WriteU32/ReadU32`，`WriteBytes` 使用 `agv::detail::AppendBytes`，`WriteFrameHeader/ReadFrameHeader` 委托通用实现（保留拓扑帧版本范围与 kMaxFrameBytes 上限）。拓扑/Proxy 线格式不变，全部往返用例通过。Release/Debug 构建与测试通过。
 
 ## 11.6 演进优先级建议
 

@@ -27,7 +27,8 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 | --- | --- |
 | `WkId commit(p, cb, parent = nullptr, mode = kTopological)` | 异步提交：分配工作 ID、创建 **ExecutionScope**、按 `ProcessRunMode` 投递线程池任务并记录 `p->lastWorkId()`；`parent` 非空时继承父令牌与截止时间（父取消/超时→子级联） |
 | `WkId commit(p, FinishCallback cb, parent, mode)` | 旧签名兼容重载，内部适配为结果回调后仅回传 wkid |
-| `bool runBatch(const TaskBatch& tasks)` | 提交一批任务并阻塞至全部完成；在池线程内调用会退化为顺序执行，避免同池等待造成线程饥饿 |
+| `WorkHandle commitWithResult(p, parent, mode)` | 提交并返回结果句柄（`work_id` + `std::shared_future<WorkResult>`）；结果随句柄生命周期保留，不受结果表淘汰影响 |
+| `bool runBatch(const TaskBatch& tasks)` | 提交一批任务并阻塞至全部完成；在池线程内调用会退化为顺序执行（预期路径）；返回 false 仅表示线程池正在停止、任务改为调用线程就地执行 |
 | `wkid_t get(ProcessPtr p) const` | 查询某过程当前的工作 ID，未找到返回 `kNullId` |
 | `bool exist(wkid_t w) const` | 判断工作是否仍在运行表中 |
 | `void cancel(WkId w, bool wait_infinite)` | 协作式取消：取消 Work 的共享 `AbortToken` 并标记 `cancelled`；若在目标工作自己的工作线程内调用，会跳过阻塞等待（自等必然死锁） |
@@ -36,26 +37,26 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 | `using FinishCallback = std::function<void(wkid_t)>` | 旧完成回调签名，保留兼容 |
 | `using ResultCallback = std::function<void(const WorkResult&)>` | 结果回调签名，承载成功/失败与耗时 |
 
-关键成员：`ThreadPool thread_pool_`、`map<wkid_t, WorkSPtr> running_work_table_`、`map<wkid_t, WorkResult> completed_results_`（上限 4096 条，超出淘汰最早记录）+ 同一把互斥量、`IdSeed<wkid_t> work_id_seed_{0}`。`friend struct RunThreadTask` 允许任务访问私有表。
+关键成员：`ThreadPool thread_pool_`、`map<wkid_t, WorkSPtr> running_work_table_`、`map<wkid_t, WorkResult> completed_results_`（容量由构造参数控制，默认 4096 条，超出淘汰最早记录并记录告警）+ 同一把互斥量、`IdSeed<wkid_t> work_id_seed_{0}`。`friend struct RunThreadTask` 允许任务访问私有表。需要长期保留结果时使用 `commitWithResult` 的句柄，不依赖结果表。
 
 ### 4.2.1 WorkResult 结果契约
 
 `WorkResult{work_id, success, cancelled, error, elapsed}` 由 `promise<WorkResult>`、`ResultCallback` 与 `getResult()` 三条路径共同承载：
 
-- `success` 取自 `Process::run()` 的返回值；派发异常时为 false；协作取消导致的提前跳出仍按 Process 自身返回值判定（当前为 true）。
+- `success` 取自 `Process::execute()` 的返回值；派发异常时为 false；协作取消导致的提前跳出仍按 Process 自身返回值判定（当前为 true）。
 - `cancelled` 由 `Engine::cancel()` 写入 Work 的原子标志，任务结束时读取。
 - `error` 记录异常文本，无异常时为空。
 - `elapsed` 基于 `steady_clock` 统计执行耗时（毫秒）。
 
-`WaitResult::kNotFound` 专门用于区分“从未提交”与“已完成但工作表已清理”：后者可从 `completed_results_` 查到并仍返回 `kOk`。`FinishCallback` 重载保留兼容，没有结果回调时才触发。回调异常会被捕获记录，不影响结果登记与工作表清理。
+`WaitResult::kNotFound` 用于“从未提交”或“结果已被结果表淘汰”（可结合 `commitWithResult` 句柄避免后者）；已完成且仍在结果表中的工作返回 `kOk`。`FinishCallback` 重载保留兼容，没有结果回调时才触发。回调异常会被捕获记录，不影响结果登记与工作表清理。
 
 ## 4.3 工作 ID 与生命周期
 
 - `wkid_t = uint32_t`，空值 `kNullId = 0`，由 `IdSeed<wkid_t>`（basic 模块的 header-only 无符号整型 ID 生成器）顺序分配，达到最大值时回绕到初始值。
-- `Work` 内持 `std::promise<WorkResult>` 与 `std::future<WorkResult>`，供 `wait()` 阻塞等待完成信号。
+- `Work` 内持 `std::promise<WorkResult>` 与 `std::shared_future<WorkResult>`（提交后可复制给 `WorkHandle`），供 `wait()` 阻塞等待完成信号。
 - `exist()` 通过查询 `running_work_table_` 判断工作是否仍在运行。
 - `commit()` 记录 `process->lastWorkId()`（供 `process_run_control::Wait` 与工具取消自身工作）；`RunThreadTask` 只记录执行线程 id（`Work::runner_id`），供 `cancel()` 识别自等。
-- 工作完成后 `RunThreadTask` 先置 promise 值、再触发回调（避免回调内 `wait()` 等自身），最后持锁登记结果并从运行表移除。
+- 工作完成后 `RunThreadTask` 先在锁内登记结果并从运行表移除，再置 promise 值、最后触发回调；`wait()` 返回后 `getResult()` 必定可查，回调内再 `wait()` 自身也不会死锁（结果表可查到已完成工作）。
 - `commit()` 在入队失败（池已停止）时会回滚工作表并返回 `kNullId`，避免调用方永远等不到结果。
 
 ## 4.4 协作式取消
@@ -72,7 +73,7 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 
 ## 4.5 执行模式：统一异步
 
-core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`；循环由 `Engine::startLoop` 编排。**任何 Process 执行（含内联子过程）都要求 `scope.engine` 非空**，缺引擎直接失败；只有纯 `Tool::run` 预览/测试可以不带引擎。
+core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`；循环由 `Engine::startLoop` 编排。**任何 Process 执行（含内联子过程）都要求 `scope.engine` 非空**，缺引擎直接失败；同一过程同一时刻只能由一个 Engine 执行（跨引擎提交被拒绝）；只有纯 `Tool::run` 预览/测试可以不带引擎。
 
 | 层次 | 异步入口 | 说明 |
 | --- | --- | --- |
@@ -103,7 +104,7 @@ core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投
 
 代价：`kTopological` 首次执行会建一次图（O(V+E)），之后复用缓存；运行期不允许改拓扑（改动只会置 dirty，当前帧仍按已取出的计划执行）。
 
-并行策略的执行后端：统一经 `Engine::runBatch` 在线程池上执行（受 `Engine` 的并发上限约束），不再有 `std::async` 回退。若调用本身发生在池线程内，`runBatch` 改为顺序执行，避免同池等待造成饥饿；入队失败（引擎停止/池拒绝）时该层工具记为失败。
+并行策略的执行后端：统一经 `Engine::runBatch` 在线程池上执行（受 `Engine` 的并发上限约束），不再有 `std::async` 回退。若调用本身发生在池线程内，`runBatch` 改为顺序执行，避免同池等待造成饥饿；引擎停止导致任务就地执行时 `runBatch` 返回 false 并记录告警，该层工具的执行结果仍按每个任务自身的成功/失败聚合。
 
 运行期状态不再存在共享的 `RunContext` 里：引擎、工作号、取消令牌、截止时间与循环控制都只在当次 `ExecutionScope` 中。
 
@@ -138,7 +139,7 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 - 构造 `explicit ThreadPool(size_t number)` 启动 number 个 worker。
 - `tryEnqueue(task_func&&)` 把 `std::function<void()>` 入队并 `cv_.notify_one()`；池正在停止时返回 false，供调用方回滚。
 - `enqueue()` 是忽略返回值的兼容封装。
-- `isWorkerThread()` 用 `thread_local` 标记判断当前线程是否属于本池，供 `Engine::runBatch` 规避同池等待。
+- `isWorkerThread()` 用 `thread_local` 记录当前线程所属的池身份并比较，供 `Engine::runBatch` 规避同池等待（避免跨池误判）。
 - worker 循环 `cv_.wait`，条件为“停止 或 有任务”，取队首执行。
 - 析构置 `stop_ = true`、`notify_all()` 并 `join()` 全部线程。
 
@@ -169,8 +170,11 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 
 ## 4.8 并发要点
 
-- `Process::run_mutex_` 保证同一 Process 不会被并发执行。
-- `Engine::running_work_table_mutex_` 保护工作表的增删查。
+- `Process::run_mutex_` 保证同一 Process 不会被并发执行；`Process::structure_mutex_` 串行化工具/子过程的结构编辑。
+- 同一 Process 同一时刻只能由一个 Engine 执行：`Engine::commit` 在目标过程正被其他引擎执行时返回 `kNullId`，`Process::execute` 入口再次校验并拒绝；`lastWorkId` 按引擎区分。
+- 进程树结构由 `Process::treeMutex()`（递归锁）保护：`children_`/`parent_` 修改、整树序列化/重载、`getRoot`/`findChild` 统一加锁；严格单父，`appendChild` 拒绝自引用/祖先环/已有父过程；`removeChild`/`clearChildren` 拒绝执行中的子过程。
+- 执行期间（`active_runs_ > 0`）拒绝 `appendTool/insertTool/removeTool`、`appendChild/removeChild/clearChildren`、`loadBytes`、`Tool::connect` 以及 Tool 的配置写入（`setProperty*`/`resizeProperty`/`resetProperty`/`setName`/校验与变更回调），返回 false 并记录警告；执行结束后恢复可编辑。
+- `Engine::running_work_table_mutex_` 保护工作表的增删查；工作结果先登记再满足 promise，`wait()` 返回后 `getResult()` 必定可查。
 - `IdSeed` 非线程安全，仅在 Engine 内部顺序分配 ID。
 - `Timestamp`（basic）基于 `std::atomic_uint64_t`，用于跨线程时间戳/序号。
 - 跨线程 ID/工作号统一使用 `WkId` 与原子计数，符合编码规范 §13。
@@ -202,6 +206,6 @@ struct ExecutionScope
 - 控制流工具需要"跑完子过程再继续"时用 `process_run_control::RunChildInline(child, scope)`：在当前线程内联执行，直接复用父 scope，不占用额外 worker。
 - 异步提交的子过程是**独立工作**，拥有自己的 scope 与令牌；调用 `commit(..., &parent_scope)` 时令牌与截止时间从父 scope 继承：父级取消/超时会级联到它，子级取消不影响父级。
 - `Process` / `Solution` 没有无参或同步执行入口；`Tool::run()` 仍保留为工具单次执行（插件预览/测试），不属于过程级执行入口。
-- 判环已并入计划：`Process::execute`（以及 Engine 循环入口的 `validateExecutionPlanRecursive`）递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；`Process::checkDataflowCycle()` 降为私有诊断接口（内部仍用临时图）。
+- 判环已并入计划：`Process::execute`（以及 Engine 循环入口的 `validateExecutionPlanRecursive`）递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；无调用的诊断接口已删除。
 
 **与 RunContext 的关系**：`RunContext` 已删除，core 只保留异步执行（`Engine::commit` / `startLoop`）；需要同步语义的调用方自行 `commit + wait`。工作号由 `Engine` 返回并按 `WkId` 管理，过程侧用私有的 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。

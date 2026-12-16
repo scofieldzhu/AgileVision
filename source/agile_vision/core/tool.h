@@ -165,6 +165,8 @@ namespace agv::core {
         using ToolPropertyUPtr = std::unique_ptr<ToolProperty>;
         using PropertyDict = std::map<PinKey, ToolPropertyUPtr>;
         void setHostProcess(ProcessPtr p);
+        /// @brief 执行期配置写入门禁：宿主过程正在执行时拒绝修改属性/名称/回调。
+        bool canModifyConfiguration()const;
         ToolProperty* findProperty(const PinKey& key);
         const ToolProperty* findProperty(const PinKey& key)const;
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);

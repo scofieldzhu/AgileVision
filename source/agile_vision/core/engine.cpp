@@ -35,8 +35,9 @@
 
 namespace agv::core {
 
-    Engine::Engine(size_t max_thread_number)
-        :thread_pool_(max_thread_number)
+    Engine::Engine(size_t max_thread_number, size_t max_completed_results)
+        :max_completed_results_(max_completed_results == 0 ? kDefaultMaxCompletedResults : max_completed_results),
+         thread_pool_(max_thread_number)
     {
         assert(max_thread_number); // 1 at least!
     }
@@ -101,12 +102,18 @@ namespace agv::core {
             }
             result.cancelled = work->cancelled.load() || work->scope.isCancelled();
             result.elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started);
-            // 先满足 promise 再执行回调，避免回调内调用 wait() 时等待自身而死锁
+            // 先登记结果并移出工作表，再满足 promise：否则 wait() 先返回时 getResult() 可能还查不到结果。
+            // （wait 在结果表里已能查到已完成工作，回调内再 wait 自身也不会死锁。）
+            {
+                std::lock_guard lk(current_engine->running_work_table_mutex_);
+                current_engine->recordResult(current_work_id, result);
+                current_engine->running_work_table_.erase(current_work_id);
+            }
             try{
                 work->prm.set_value(result);
             }catch(const std::future_error&){
             }
-            // 回调异常同样不得中断结果登记与工作表清理
+            // 回调异常不得中断 promise 满足与结果登记（二者已在前面完成）
             try{
                 if(work->result_callback){
                     work->result_callback(result);
@@ -118,9 +125,6 @@ namespace agv::core {
             }catch(...){
                 AGV_LOG_ERROR("Async work callback failed with unknown exception, work id:{}", current_work_id);
             }
-            std::lock_guard lk(current_engine->running_work_table_mutex_);
-            current_engine->recordResult(current_work_id, result);
-            current_engine->running_work_table_.erase(current_work_id);
         }
         Engine* current_engine = nullptr;
         WkId current_work_id = kNullId;
@@ -145,21 +149,26 @@ namespace agv::core {
 
     WkId Engine::commit(ProcessPtr p, FinishCallback cb, const ExecutionScope* parent, ProcessRunMode mode)
     {
-        // 旧签名适配为结果回调，保持既有调用方无需改动。
-        if(!cb){
-            return commit(p, ResultCallback(), parent, mode);
-        }
-        return commit(
-            p,
-            [cb](const WorkResult& result){
-                cb(result.work_id);
-            },
-            parent,
-            mode
-        );
+        return submit(p, std::move(cb), ResultCallback(), parent, mode, nullptr);
     }
 
     WkId Engine::commit(ProcessPtr p, ResultCallback cb, const ExecutionScope* parent, ProcessRunMode mode)
+    {
+        return submit(p, FinishCallback(), std::move(cb), parent, mode, nullptr);
+    }
+
+    WorkHandle Engine::commitWithResult(ProcessPtr p, const ExecutionScope* parent, ProcessRunMode mode)
+    {
+        WorkHandle handle;
+        handle.work_id = submit(p, FinishCallback(), ResultCallback(), parent, mode, &handle.result);
+        if(handle.work_id == kNullId){
+            handle.result = std::shared_future<WorkResult>();
+        }
+        return handle;
+    }
+
+    WkId Engine::submit(ProcessPtr p, FinishCallback finish_cb, ResultCallback result_cb, const ExecutionScope* parent,
+        ProcessRunMode mode, std::shared_future<WorkResult>* out_future)
     {
         if(p == nullptr){
             AGV_LOG_ERROR("Null process pointer!");
@@ -168,8 +177,12 @@ namespace agv::core {
         auto work = std::make_shared<Work>();
         work->process = p;
         work->mode = mode;
-        work->result_callback = cb;
-        work->fut = work->prm.get_future();
+        work->finish_callback = std::move(finish_cb);
+        work->result_callback = std::move(result_cb);
+        work->fut = work->prm.get_future().share();
+        if(out_future != nullptr){
+            *out_future = work->fut;
+        }
         std::lock_guard lk(running_work_table_mutex_);
         // 检查与插入在同一临界区内完成，避免重复提交与 id 生成竞态
         const bool already_running = std::any_of(
@@ -181,6 +194,12 @@ namespace agv::core {
         );
         if(already_running){
             AGV_LOG_ERROR("Process already running!");
+            return kNullId;
+        }
+        // 同一过程同一时刻只能由一个引擎执行：其他引擎正在跑时直接拒绝提交。
+        const auto* active_engine = p->active_engine_.load();
+        if(active_engine != nullptr && active_engine != this){
+            AGV_LOG_ERROR("Process:{} is already running in another engine!", p->iid());
             return kNullId;
         }
         const auto new_wid = work_id_seed_.next();
@@ -197,7 +216,7 @@ namespace agv::core {
             work->scope.deadline = parent->deadline;
         }
         running_work_table_.insert({new_wid, work});
-        p->setLastWorkId(new_wid);
+        p->setLastWorkId(new_wid, this);
         //push to thread pool!
         agv::ThreadPool::task_func task_func = RunThreadTask{this, new_wid};
         // 池正在停止时入队会被丢弃：回滚工作表，避免调用方永远等不到结果。
@@ -276,8 +295,10 @@ namespace agv::core {
     void Engine::recordResult(WkId w, const WorkResult& result)
     {
         completed_results_[w] = result;
-        while(completed_results_.size() > kMaxCompletedResults){
-            completed_results_.erase(completed_results_.begin());
+        while(completed_results_.size() > max_completed_results_){
+            const auto oldest = completed_results_.begin();
+            AGV_LOG_WARN("Completed result table full, evicting work:{} (use commitWithResult for long-lived results)", oldest->first);
+            completed_results_.erase(oldest);
         }
     }
 
@@ -424,6 +445,7 @@ namespace agv::core {
             return true;
         }
         auto done = std::make_shared<std::latch>(static_cast<std::ptrdiff_t>(tasks.size()));
+        bool all_dispatched = true;
         for(const auto& task : tasks){
             const bool accepted = thread_pool_.tryEnqueue(
                 [task, done](){
@@ -438,13 +460,20 @@ namespace agv::core {
                 }
             );
             if(!accepted){
-                // 池已停止：就地执行，保证调用方不会永久阻塞。
-                task();
+                // 池已停止：就地执行，保证调用方不会永久阻塞；返回值提示调用方发生了降级。
+                all_dispatched = false;
+                try{
+                    task();
+                }catch(const std::exception& e){
+                    AGV_LOG_ERROR("Batch task failed: {}", e.what());
+                }catch(...){
+                    AGV_LOG_ERROR("Batch task failed with unknown exception");
+                }
                 done->count_down();
             }
         }
         done->wait();
-        return true;
+        return all_dispatched;
     }
 
 }

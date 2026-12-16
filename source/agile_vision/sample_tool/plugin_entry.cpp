@@ -40,7 +40,7 @@ namespace {
 
     const agv::core::PinMetaC kPluginPins[] = {
         {.key = "Status", .pin_type = kOutputDirection, .data_type = kIntType, .array_size = 1, .alias = "Status"},
-        {.key = "Out", .pin_type = kOutputDirection, .data_type = kIntType, .array_size = 1, .alias = "Constant output"}
+        {.key = "Out", .pin_type = kOutputDirection, .data_type = kIntType, .array_size = 1, .alias = "Value"}
     };
 
     const agv::core::PropertyMetaC kPluginProperties[] = {

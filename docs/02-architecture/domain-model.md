@@ -15,7 +15,7 @@
 | 数据规格 | `DataSpec` | `agv::core` | 描述 Pin 的主类型、子类型、数组形态 |
 | 数据缓冲 | `DataBuffer` | `agv::core` | 按 DataSpec 存储实际数据，Pin 间共享的数据载体 |
 | 引擎 | `Engine` | `agv::core` | 基于线程池的同步/异步调度器 |
-| 子图 | `Process`（`child_processes_`） | `agv::core` | Process 聚合引用的子 Process 列表（`shared_ptr` 共享持有），工具按 iid 引用，实现树形嵌套 |
+| 子图 | `Process`（`children_`） | `agv::core` | Process 聚合引用的子 Process 列表（`shared_ptr` 持有，严格单父树），工具按 iid 引用，实现树形嵌套 |
 | 连接描述 | `ToolLinkage` | `agv::core` | 高层连接三元组：source → sink + 各自 pin key |
 | 依赖图 | `RelationshipNetwork` | `agv::core` | 基于有向图的工具依赖关系，支持环检测 |
 | 执行作用域 | `ExecutionScope` | `agv::core` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
@@ -30,7 +30,7 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
                                     │                         ├──map<PinKey, shared_ptr>──> SinkPin*
                                     │                         ├──map<PinKey, shared_ptr>──> SourcePin*
                                     │                         └──map<PinKey, unique_ptr>──> ToolProperty*
-                                    ├──vector<shared_ptr>──> Process*（聚合：共享引用，递归）
+                                    ├──vector<shared_ptr>──> Process*（聚合：共享持有、严格单父，递归）
                                     └──Process*（非拥有，指回父 Process）
 ```
 
@@ -38,8 +38,8 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 
 - 工程由使用方持有一个根 `Process`（独占）；子过程为 `shared_ptr` 聚合引用，根 `Process` 的 `iid` 即工程 iid。`Engine` 独立于领域对象，由使用方按需创建。
 - `Process` 与 `Tool` 是组合：工具由 `Process` 独占负责、随过程销毁（`tools_` 为 `unique_ptr`）。
-- `Process` 与子 `Process` 是聚合：`child_processes_` 是共享引用（`shared_ptr`），子过程可被多处引用、也可独立于引用存在。`Tool` 以 `shared_ptr` 持有各 Pin，不再持有子图容器。
-- `Process` 的 `parent_process_` 与 Tool 的 `host_process_` 均为**非拥有反向指针**（前者指父 Process，后者指所属 Process）。
+- `Process` 与子 `Process` 是聚合：`children_` 以 `shared_ptr` 持有子过程（延长生命周期），但**树是严格的**——每个子过程只能有一个父过程，`appendChild` 拒绝自引用/祖先环/已有父过程的子过程；`removeChild`/`clearChildren` 拒绝移除执行中的子过程。`parent_` 回指父过程（非拥有）。树结构操作由进程树级递归锁串行化。`Tool` 以 `shared_ptr` 持有各 Pin，不再持有子图容器。
+- `Process` 的 `parent_` 与 Tool 的 `host_process_` 均为**非拥有反向指针**（前者指父 Process，后者指所属 Process）。
 
 ## 3.3 工程 = 根 Process 树
 
@@ -60,10 +60,13 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 
 | 项 | 内容 |
 | --- | --- |
-| 关键成员 | `vector<ToolUPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`Timestamp timestamp_`、`mutex run_mutex_`、`ProcessList child_processes_`（`vector<shared_ptr<Process>>`）、`Process* parent_process_` |
-| 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `host_process_` |
+| 关键成员 | `vector<ToolUPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`atomic<Engine*> active_engine_/last_engine_`、`Timestamp timestamp_`、`mutex run_mutex_`、`mutex structure_mutex_`、`atomic<int> active_runs_`、`ProcessList children_`（`vector<shared_ptr<Process>>`）、`Process* parent_` |
+| 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `host_process_`，成功返回 true |
+| 结构编辑安全 | 工具/子过程增删、`clearChildren`、`loadBytes` 在 `structure_mutex_` 内串行；执行期间（`active_runs_ > 0`）一律拒绝并返回 false；`Tool::connect` 同样拒绝；`serializeToBytes` 持结构锁做快照 |
+| 树约束 | 严格单父树：`appendChild` 拒绝自引用/祖先环/已有父过程；`removeChild`/`clearChildren` 拒绝执行中的子过程；`children_`/`parent_` 与整树序列化/重载由树级递归锁 `treeMutex()` 保护 |
+| 引擎归属 | 同一过程同一时刻只能由一个 Engine 执行：`active_engine_` 记录当前执行引擎，跨引擎并发时 `commit` 返回 `kNullId`、执行入口兜底拒绝；`lastWorkId` 按引擎区分 |
 | 执行 | 无公共执行入口；私有 `execute(scope, mode)` 由 `Engine` 工作线程调用，在 `run_mutex_` 内编译执行计划、按 `ProcessRunMode` 调用 `Tool::run(scope)`，失败不短路；每轮检查 scope 的取消/超时状态 |
-| 层级寻址 | `findChild`（递归，沿 `child_processes_` 下钻）、`getRoot` 沿 `parent_process_` 回溯根 |
+| 层级寻址 | `findChild`（递归，沿 `children_` 下钻）、`getRoot` 沿 `parent_` 回溯根 |
 | 持久化 | 组合 iid、alias 与各 Tool 字节流 |
 
 ## 3.6 Tool（工具）
@@ -77,6 +80,7 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 | 布局封闭 | 端口在构造期声明，`sealPinLayout()` 后不可增删；拓扑帧只能校验/更新已声明端口的元数据，出现未声明端口即拒绝加载 |
 | 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
 | 公共接口 | `run()`、`connect(sink_key, SourcePin*)`、`getSourcePin/getSinkPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`hostProcess`（所属 Process） |
+| 配置写入门禁 | 宿主过程执行期间拒绝 `connect`、`setProperty*`/`resizeProperty`/`resetProperty`、`setName` 与属性校验/变更回调；执行结束后恢复（属性值本身由 DataBuffer 内锁保护，但运行期不允许语义变更） |
 | 保护接口 | `declareSinkPins/declareSourcePins`（构造期一次性声明）、`declareProperty`、`checkPinDataCompatible`；`addSinkPin/addSourcePin` 仅作为声明实现 |
 | 关键成员 | `string iid_`、`String name_`、`SinkPinDict sink_pins_`、`SourcePinDict source_pins_`、`PropertyDict properties_`、`ProcessPtr host_process_` |
 
@@ -127,9 +131,9 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 
 `ToolFactory`（`core/tool_factory.h/.cpp`）通过 `DynamicLibraryLoader` 加载工具 DLL：
 
-1. `loadToolFile(path)`：`load()` 后解析 `GetToolClsID`、`CreateToolInstance`、`DestroyToolInstance` 三个基础符号；随后做**类布局校验**——`GetToolLayoutVersion` 必须导出且等于 `kToolLayoutVersion`，否则拒绝加载（C++ 布局无法跨版本兼容）。最后做元数据协商：可选 `GetToolABIVersion` 缺失时按 v1 兼容，超出宿主支持范围拒绝；v2 起要求 `GetToolMeta` 并校验 clsid/版本一致性、Pin 与属性数量上限，元数据立即拷贝为值语义结构。
+1. `loadToolFile(path)`：拒绝与其他插件文件或进程内 `registerCreator` 重复的 clsid；`load()` 后解析 `GetToolClsID`、`CreateToolInstance`、`DestroyToolInstance` 三个基础符号；随后做**类布局校验**——`GetToolLayoutVersion` 必须导出且等于 `kToolLayoutVersion`，否则拒绝加载（C++ 布局无法跨版本兼容）。最后做元数据协商：可选 `GetToolABIVersion` 缺失时按 v1 兼容，超出宿主支持范围拒绝；v2 起要求 `GetToolMeta` 并校验 clsid/版本一致性、Pin 与属性数量上限，元数据立即拷贝为值语义结构。随后构造探针实例，把静态元数据与实例实际声明（Pin/属性清单与 clsid）逐项比对，不一致拒绝加载。
 2. `createTool(clsid, iid)`：按 clsid 找到 DllInfo，调用创建函数生成 `Tool*`，用 `ToolUPtr(instance, ToolDeleter{destroy, loader})` 包装——**将 DLL 的销毁函数作为删除器**，并持有 loader，保证跨模块正确释放。
-3. `getToolMeta(clsid, out)`：查询优先级为显式注册（`registerMetadata`）> DLL v2 元数据 > 创建临时实例反射（`Tool::pinMetadata()`）；`getAllToolMetas()` 按 clsid 去重枚举，供 UI 自动生成配置界面。
+3. `getToolMeta(clsid, out)`：查询优先级为显式注册（`registerMetadata`）> DLL v2 元数据 > 创建临时实例反射（`Tool::pinMetadata()`）；`getAllToolMetas()` 按 clsid 去重枚举，供 UI 自动生成配置界面。`ToolFactory` 的公开接口由内部递归锁串行化（`getToolMeta` → `createTool` 可同线程重入），支持多线程创建/查询。
 4. `unloadAll()`（析构时自动调用）：卸载所有 DLL 并清空字典。
 
 ## 3.11 持久化的边界

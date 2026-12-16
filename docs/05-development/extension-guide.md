@@ -25,7 +25,9 @@
    - `GetToolABIVersion()` — 返回 `agv::core::kToolAbiCurrent`（当前 4）
    - `GetToolMeta()` — 返回静态 `ToolMetaC`：`pins`/`PinMetaC` 描述输入输出端口，`properties`/`PropertyMetaC`（v3 新增）描述属性，`property_defaults`（v4 新增）是与 `properties` 等长的默认值文本数组（可为空指针）。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 与 `property_count` 上限各 256。默认值用并列数组而非扩展 `PropertyMetaC`，是为了不改变该数组步长、保住 v3 布局；宿主按 `abi_version` 决定是否读取追加字段。
 
-   进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。
+    宿主 `loadToolFile` 会构造一个探针实例，把静态元数据与实例实际声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项比对，不一致直接拒绝加载。因此 `plugin_entry.cpp` 的 pins/properties 必须与构造函数中的 `declare*Pins`/`declareProperty` 完全一致（含 alias、optional/deprecated、属性 spec）；内置 `Status` 输出也必须按 key/alias = `"Status"` 列出。
+
+   进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。同一 clsid 只能有一个来源：已由插件加载的 clsid 再 `registerCreator` 会被拒绝，反之已注册 creator 的 clsid 加载插件文件也会被拒绝；`ToolFactory` 的公开接口内部加锁，可在多线程中查询/创建。
 6. **接入构建**：`logic/CMakeLists.txt` 一行调用 `agv_toolbox_add_logic_plugin(<target> <EXPORT>)`（产物 `<target>[_d].agvt`，由 `ToolFactory::loadToolFile` 加载）；`gui/CMakeLists.txt` 一行调用 `agv_toolbox_add_gui_plugin(<target>)`（Qt 插件）；顶层 `agv_toolbox/CMakeLists.txt` 已按 `tools/<tool>/{logic,gui}` 目录 `add_subdirectory`。
 
 要点：Tool 基类构造时自动添加 `Status` SourcePin，`run(scope)` 会先做作用域检查与 Pin 兼容校验再调 `requestOutputData(scope)`，无需在派生类重复这些逻辑。

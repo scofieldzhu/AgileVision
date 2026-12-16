@@ -32,6 +32,7 @@
 #include <functional>
 #include <map>
 #include <filesystem>
+#include <mutex>
 #include "agile_vision/core/core_typedef.h"
 #include "agile_vision/core/tool_metadata.h"
 #include "agile_vision/system/dynamic_library_loader.h"
@@ -42,17 +43,18 @@ namespace agv::core {
     {
     public:
         using CreatorFunc = std::function<ToolUPtr(const std::string&)>;
-        /// @brief 注册进程内工具类型，供反序列化重建；同名注册覆盖旧实现。
+        /// @brief 注册进程内工具类型，供反序列化重建；同名注册覆盖旧实现，但已由插件加载的 clsid 拒绝注册。
         bool registerCreator(const std::string& clsid, CreatorFunc creator);
         /// @brief 注册工具元数据（UI 配置界面数据源）；meta.clsid 为空时自动用 clsid 填充。
         bool registerMetadata(const std::string& clsid, ToolMetadata meta);
-        /// @brief 查询工具元数据：显式注册 > DLL v2 元数据 > 临时实例反射。
+        /// @brief 查询工具元数据：显式注册 > DLL v2 元数据 > 临时实例反射。公开接口线程安全。
         bool getToolMeta(const std::string& clsid, ToolMetadata* out)const;
         std::vector<ToolMetadata> getAllToolMetas()const;
         /// @brief 查询工具 ABI 版本（元数据格式）；0 表示未注册或未加载。
         int getToolAbiVersion(const std::string& clsid)const;
         /// @brief 查询插件声明类布局版本；0 表示未注册或未加载。
         int getToolLayoutVersion(const std::string& clsid)const;
+        /// @brief 加载工具插件：拒绝其他文件或进程内注册已占用的 clsid；加载后构造探针实例校验静态元数据与声明一致。
         bool loadToolFile(const std::filesystem::path& filepath);
         ToolUPtr createTool(const std::string& clsid, const std::string& iid)const;
         void unloadToolFile(const std::filesystem::path& filepath);
@@ -83,6 +85,8 @@ namespace agv::core {
         std::map<std::filesystem::path, DllInfo> loader_dict_;
         std::map<std::string, CreatorFunc> registered_creators_;
         std::map<std::string, ToolMetadata> registered_metadata_;
+        // 配置/加载/查询串行化；递归锁允许 getToolMeta → createTool 等同线程重入。
+        mutable std::recursive_mutex mutex_;
     };
 
 }

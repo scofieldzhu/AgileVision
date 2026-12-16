@@ -91,6 +91,14 @@ namespace agv::core {
         kOut
     };
 
+    /// @brief 过程执行策略；由 Engine::commit 指定，执行始终是异步的。
+    enum class ProcessRunMode
+    {
+        kTopological,      // 默认：稳定拓扑序
+        kConfiguredOrder,  // 逃生口：按配置顺序，不判环
+        kParallelLayers    // 同层并行、层间屏障
+    };
+
     /// @brief 引脚/属性的键。字典键由 std::map 自己的节点持有，调用方不再需要额外保管字符串。
     using PinKey = std::string;
 

@@ -27,7 +27,6 @@
  */
 #include "process.h"
 #include "engine.h"
-#include "relationship_network.h"
 #include "serialization_frame.h"
 #include "topology_codec.h"
 #include "tool.h"
@@ -51,33 +50,82 @@ namespace agv::core {
     {
     }
 
-    void Process::appendChild(ProcessSPtr p)
+    std::recursive_mutex& Process::treeMutex()
     {
-        if(p && std::find(children_.begin(), children_.end(), p) == children_.end()){
-            children_.push_back(p);
-            p->setParentProcess(this);
-        }
+        static std::recursive_mutex mutex;
+        return mutex;
     }
 
-    void Process::removeChild(const std::string& iid)
+    bool Process::appendChild(ProcessSPtr p)
     {
+        // 树级锁先于结构锁：所有 children_/parent_ 修改都在树锁内完成。
+        std::lock_guard tree_lock(treeMutex());
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
+        }
+        if(p == nullptr || p.get() == this || std::find(children_.begin(), children_.end(), p) != children_.end()){
+            return false;
+        }
+        // 严格树：子过程只能有一个父过程（共享持有只用于延长生命周期，不代表可多挂）。
+        if(p->parent_ != nullptr){
+            AGV_LOG_WARN("Process:{} already has parent:{}, cannot append to:{}", p->iid(), p->parent_->iid(), iid_);
+            return false;
+        }
+        // 拒绝把祖先挂成自己的子过程（否则成环）。
+        for(const Process* ancestor = this->parent_; ancestor != nullptr; ancestor = ancestor->parent_){
+            if(ancestor == p.get()){
+                AGV_LOG_WARN("Process:{} is an ancestor of:{}, append rejected", p->iid(), iid_);
+                return false;
+            }
+        }
+        children_.push_back(p);
+        p->setParentProcess(this);
+        return true;
+    }
+
+    bool Process::removeChild(const std::string& iid)
+    {
+        std::lock_guard tree_lock(treeMutex());
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
+        }
         auto it = std::find_if(children_.begin(), children_.end(), [&iid](const auto& p){
             return p != nullptr && p->iid() == iid;
         });
-        if(it != children_.end()){
-            (*it)->setParentProcess(nullptr);
-            children_.erase(it);
+        if(it == children_.end()){
+            return false;
         }
+        if((*it)->isExecuting()){
+            AGV_LOG_WARN("Process:{} is running, removeChild rejected", (*it)->iid());
+            return false;
+        }
+        (*it)->setParentProcess(nullptr);
+        children_.erase(it);
+        return true;
     }
 
-    void Process::clearChildren()
+    bool Process::clearChildren()
     {
+        std::lock_guard tree_lock(treeMutex());
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
+        }
+        for(const auto& p : children_){
+            if(p != nullptr && p->isExecuting()){
+                AGV_LOG_WARN("Process:{} is running, clearChildren rejected", p->iid());
+                return false;
+            }
+        }
         for(const auto& p : children_){
             if(p != nullptr){
                 p->setParentProcess(nullptr);
             }
         }
         children_.clear();
+        return true;
     }
 
     void Process::setAlias(const String& s)
@@ -87,23 +135,24 @@ namespace agv::core {
 
     ByteBuffer Process::serializeToBytes() const
     {
+        std::lock_guard tree_lock(treeMutex());
+        std::lock_guard lk(structure_mutex_);
         return TopologyCodec::Write(*this);
     }
 
     size_t Process::loadBytes(ConsBytePtr buffer, size_t size)
     {
-        return TopologyCodec::Read(buffer, size, *this, nullptr);
+        return loadBytes(buffer, size, nullptr);
     }
 
     size_t Process::loadBytes(ConsBytePtr buffer, size_t size, ToolFactory* factory)
     {
+        std::lock_guard tree_lock(treeMutex());
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return 0;
+        }
         return TopologyCodec::Read(buffer, size, *this, factory);
-    }
-
-    bool Process::runTools(const std::vector<ToolPtr>& ordered_tools)
-    {
-        std::lock_guard __auto_lock(run_mutex_);
-        return runToolsLocked(ordered_tools, nullptr);
     }
 
     bool Process::runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope)
@@ -136,6 +185,32 @@ namespace agv::core {
             AGV_LOG_ERROR("Process:{} execution requires an engine", iid_);
             return false;
         }
+        // 登记活动执行：同一过程同一时刻只能由一个 Engine 执行；执行期间拒绝一切结构编辑。
+        {
+            std::lock_guard lk(structure_mutex_);
+            if(active_runs_.load() > 0 && active_engine_.load() != scope.engine){
+                AGV_LOG_ERROR("Process:{} is already running in another engine, execution rejected", iid_);
+                return false;
+            }
+            if(active_runs_.load() == 0){
+                active_engine_.store(scope.engine);
+            }
+            ++active_runs_;
+        }
+        struct ActiveRunGuard
+        {
+            std::atomic<int>& count;
+            std::atomic<Engine*>& engine;
+            std::recursive_mutex& structure_mutex;
+            ~ActiveRunGuard()
+            {
+                std::lock_guard lk(structure_mutex);
+                if(count.fetch_sub(1) == 1){
+                    engine.store(nullptr);
+                }
+            }
+        };
+        const ActiveRunGuard run_guard{active_runs_, active_engine_, structure_mutex_};
         switch(mode){
             case ProcessRunMode::kConfiguredOrder:
                 return executeConfigured(scope);
@@ -182,7 +257,8 @@ namespace agv::core {
 
     bool Process::ensureExecutionPlan()
     {
-        std::lock_guard lk(run_mutex_);
+        std::lock_guard rk(run_mutex_);
+        std::lock_guard sk(structure_mutex_);
         return compileExecutionPlanLocked();
     }
 
@@ -191,29 +267,19 @@ namespace agv::core {
         if(!ensureExecutionPlan()){
             return false;
         }
-        std::vector<ProcessPtr> children;
+        ProcessList children;
         {
-            std::lock_guard lk(run_mutex_);
-            for(const auto& child : children_){
-                if(child != nullptr){
-                    children.push_back(child.get());
-                }
-            }
+            std::lock_guard tree_lock(treeMutex());
+            std::lock_guard lk(structure_mutex_);
+            children = children_;
         }
         // 子计划在释放本过程锁之后再校验，避免跨层加锁顺序问题。
-        for(auto* child : children){
+        for(const auto& child : children){
             if(child != nullptr && !child->validateExecutionPlanRecursive()){
                 return false;
             }
         }
         return true;
-    }
-
-    bool Process::checkDataflowCycle() const
-    {
-        RelationshipNetwork network;
-        network.buildFrom(this);
-        return network.checkCycle();
     }
 
     void Process::invalidateExecutionPlan()
@@ -332,10 +398,7 @@ namespace agv::core {
             }
             // 统一经引擎线程池（受并发上限约束）；调用本身在池线程内时 runBatch 退化为顺序执行。
             if(!engine->runBatch(tasks)){
-                AGV_LOG_ERROR("Process:{} failed to submit parallel layer tasks", iid_);
-                for(const size_t slot : slots){
-                    results[slot] = 0;
-                }
+                AGV_LOG_WARN("Process:{} engine is stopping, parallel layer executed inline", iid_);
             }
             // 屏障：本层全部完成后才进入下一层，建立跨阶段的 happens-before。
             for(const int result : results){
@@ -347,24 +410,36 @@ namespace agv::core {
         return all_succeeded;
     }
 
-    void Process::appendTool(ToolUPtr t)
+    bool Process::appendTool(ToolUPtr t)
     {
-        if(t && !existsTool(t.get())){
-            Tool* raw = t.get();
-            tools_.push_back(std::move(t));
-            raw->setHostProcess(this);
-            invalidateExecutionPlan();
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
         }
+        if(t == nullptr || existsTool(t.get())){
+            return false;
+        }
+        Tool* raw = t.get();
+        tools_.push_back(std::move(t));
+        raw->setHostProcess(this);
+        invalidateExecutionPlan();
+        return true;
     }
 
-    void Process::insertTool(const_iterator pos, ToolUPtr t)
+    bool Process::insertTool(const_iterator pos, ToolUPtr t)
     {
-        if(t && !existsTool(t.get())){
-            Tool* raw = t.get();
-            tools_.insert(pos, std::move(t));
-            raw->setHostProcess(this);
-            invalidateExecutionPlan();
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
         }
+        if(t == nullptr || existsTool(t.get())){
+            return false;
+        }
+        Tool* raw = t.get();
+        tools_.insert(pos, std::move(t));
+        raw->setHostProcess(this);
+        invalidateExecutionPlan();
+        return true;
     }
 
     ToolPtr Process::findTool(const String& name, bool recursive) const
@@ -391,33 +466,63 @@ namespace agv::core {
         return t && !tools_.empty() && std::find_if(tools_.begin(), tools_.end(), [t](const auto& item){ return item.get() == t; }) != tools_.end();
     }
 
-    void Process::removeTool(ToolPtr t)
+    bool Process::removeTool(ToolPtr t)
     {
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
+        }
         auto it = findTool(t);
-        if(it != end()){
-            t->setHostProcess(nullptr);
-            tools_.erase(it);
-            invalidateExecutionPlan();
-        }        
+        if(it == tools_.end()){
+            return false;
+        }
+        Tool* raw = it->get();
+        raw->setHostProcess(nullptr);
+        tools_.erase(it);
+        invalidateExecutionPlan();
+        return true;
     }
 
-    void Process::removeTool(const_iterator pos)
+    bool Process::removeTool(const_iterator pos)
     {
-        if(pos != end()){
-            Tool* t = pos->get();
-            t->setHostProcess(nullptr);
-            tools_.erase(pos);
-            invalidateExecutionPlan();
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
         }
+        if(pos == tools_.end()){
+            return false;
+        }
+        Tool* raw = pos->get();
+        raw->setHostProcess(nullptr);
+        tools_.erase(pos);
+        invalidateExecutionPlan();
+        return true;
     }
 
-    void Process::removeTool(iterator pos)
+    bool Process::removeTool(iterator pos)
     {
-        if(pos != end()){
-            Tool* t = pos->get();
-            t->setHostProcess(nullptr);
-            tools_.erase(pos);
+        std::unique_lock<std::recursive_mutex> lock;
+        if(!acquireStructureEdit(lock)){
+            return false;
         }
+        if(pos == tools_.end()){
+            return false;
+        }
+        Tool* raw = pos->get();
+        raw->setHostProcess(nullptr);
+        tools_.erase(pos);
+        invalidateExecutionPlan();
+        return true;
+    }
+
+    bool Process::acquireStructureEdit(std::unique_lock<std::recursive_mutex>& lock)
+    {
+        lock = std::unique_lock<std::recursive_mutex>(structure_mutex_);
+        if(active_runs_.load() > 0){
+            AGV_LOG_WARN("Process:{} is running, structure edit rejected", alias_);
+            return false;
+        }
+        return true;
     }
 
     ProcessPtr Process::findChild(const std::string& iid, bool recursive)
@@ -427,6 +532,7 @@ namespace agv::core {
 
     ConstProcessPtr Process::findChild(const std::string &iid, bool recursive) const
     {
+        std::lock_guard tree_lock(treeMutex());
         for(const auto& child : children_){
             if(child != nullptr && child->iid() == iid){
                 return child.get();
@@ -452,6 +558,7 @@ namespace agv::core {
 
     const Process* Process::getRoot() const
     {
+        std::lock_guard tree_lock(treeMutex());
         const Process* current = this;
         while(current->parent_ != nullptr){
             current = current->parent_;

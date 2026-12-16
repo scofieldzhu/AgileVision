@@ -246,11 +246,40 @@ namespace agv::detail {
     }
 
     // 统一帧头：[magic:u32][version:u32][payload_size:u32]，字段均为小端。
-    inline void WriteFramedBytes(ByteBuffer& out, uint32_t magic, const ByteBuffer& payload)
+    // 通用帧头读写：调用方给出允许的版本区间与载荷上限；portable 自身与 core 拓扑帧共用这一份实现。
+    inline void WriteFrameHeader(ByteBuffer& out, uint32_t magic, uint32_t version, uint32_t payload_size)
     {
         WriteU32(out, magic);
-        WriteU32(out, kPortableStreamVersion);
-        WriteU32(out, static_cast<uint32_t>(payload.size()));
+        WriteU32(out, version);
+        WriteU32(out, payload_size);
+    }
+
+    inline bool ReadFrameHeader(ConsBytePtr& cur, size_t& left, uint32_t expected_magic, uint32_t min_version, uint32_t max_version,
+        uint32_t& payload_size, uint32_t* out_version = nullptr, size_t max_payload_bytes = 0)
+    {
+        if(cur == nullptr || left < kPortableHeaderSize){
+            return false;
+        }
+        uint32_t magic = 0;
+        uint32_t version = 0;
+        if(!ReadU32(cur, left, magic) || !ReadU32(cur, left, version) || !ReadU32(cur, left, payload_size)){
+            return false;
+        }
+        if(magic != expected_magic || version < min_version || version > max_version){
+            return false;
+        }
+        if(payload_size > left || (max_payload_bytes != 0 && payload_size > max_payload_bytes)){
+            return false;
+        }
+        if(out_version != nullptr){
+            *out_version = version;
+        }
+        return true;
+    }
+
+    inline void WriteFramedBytes(ByteBuffer& out, uint32_t magic, const ByteBuffer& payload)
+    {
+        WriteFrameHeader(out, magic, kPortableStreamVersion, static_cast<uint32_t>(payload.size()));
         AppendBytes(out, payload);
     }
 
@@ -261,13 +290,8 @@ namespace agv::detail {
         }
         ConsBytePtr cur = buffer;
         size_t left = size;
-        uint32_t frame_magic = 0;
-        uint32_t version = 0;
         uint32_t length = 0;
-        if(!ReadU32(cur, left, frame_magic) || !ReadU32(cur, left, version) || !ReadU32(cur, left, length)){
-            return false;
-        }
-        if(frame_magic != magic || version != kPortableStreamVersion || length > left){
+        if(!ReadFrameHeader(cur, left, magic, kPortableStreamVersion, kPortableStreamVersion, length)){
             return false;
         }
         payload = cur;
@@ -289,9 +313,7 @@ namespace agv::detail {
         size_t beginFrame(uint32_t magic)
         {
             const size_t start = out_.size();
-            WriteU32(out_, magic);
-            WriteU32(out_, kPortableStreamVersion);
-            WriteU32(out_, 0);
+            WriteFrameHeader(out_, magic, kPortableStreamVersion, 0);
             return start;
         }
 

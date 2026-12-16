@@ -128,6 +128,8 @@ namespace agv::core {
 
     ByteBuffer TopologyCodec::Write(const Process &process)
     {
+        // 整树快照：树级锁保证遍历过程中父子关系不被修改。
+        std::lock_guard tree_lock(Process::treeMutex());
         detail::TopologyContext ctx;
         return WriteProcess(process, ctx);
     }
@@ -144,6 +146,8 @@ namespace agv::core {
             AGV_LOG_ERROR("Process tree depth/node limit exceeded at iid:{}", process.iid_);
             return ByteBuffer();
         }
+        // 逐层锁住本过程结构：整树快照期间工具表与子过程列表保持一致（递归锁，允许父→子嵌套）。
+        std::lock_guard lk(process.structure_mutex_);
         ++ctx.node_count;
         ByteBuffer payload;
         detail::WriteString(payload, process.iid_);
@@ -232,6 +236,8 @@ namespace agv::core {
 
     size_t TopologyCodec::Read(ConsBytePtr buffer, size_t size, Process &out, ToolFactory *factory)
     {
+        // 整树重建：与结构编辑/序列化互斥，避免重挂过程中被并发修改。
+        std::lock_guard tree_lock(Process::treeMutex());
         detail::TopologyContext ctx;
         return ReadProcess(buffer, size, out, factory, ctx);
     }
@@ -250,6 +256,8 @@ namespace agv::core {
         if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
             return 0;
         }
+        // 重建期间锁住本过程结构；与整树序列化共用递归锁，允许重载入口已持有父/根结构锁。
+        std::lock_guard lk(out.structure_mutex_);
         ++ctx.node_count;
         auto cur = buffer;
         size_t left = size;
@@ -383,6 +391,12 @@ namespace agv::core {
                 if(!new_tools[i]->connect(binding.sink_key, const_cast<SourcePin*>(output))){
                     return 0;
                 }
+            }
+        }
+        // 旧子过程先解除父指针，避免重载后仍指向本过程（严格树：一个子过程只能有一个父过程）。
+        for(const auto& old_child : out.children_){
+            if(old_child != nullptr){
+                old_child->setParentProcess(nullptr);
             }
         }
         out.iid_ = loaded_iid;

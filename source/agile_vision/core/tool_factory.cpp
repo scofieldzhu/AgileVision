@@ -36,6 +36,123 @@ using std::filesystem::path;
 
 namespace agv::core {
 
+    namespace
+    {
+        bool PinMetadataMatches(const PinMetadata& declared, const PinMetadata& actual, std::string* reason)
+        {
+            auto fail = [&declared, reason](const char* field){
+                if(reason != nullptr){
+                    *reason = "pin:" + declared.key + " field:" + field + " does not match";
+                }
+                return false;
+            };
+            if(declared.direction != actual.direction){
+                return fail("direction");
+            }
+            if(declared.data_type != actual.data_type){
+                return fail("data_type");
+            }
+            if(declared.subtype != actual.subtype){
+                return fail("subtype");
+            }
+            if(declared.array_size != actual.array_size){
+                return fail("array_size");
+            }
+            if(declared.alias != actual.alias){
+                return fail("alias");
+            }
+            if(declared.deprecated != actual.deprecated){
+                return fail("deprecated");
+            }
+            if(declared.optional != actual.optional){
+                return fail("optional");
+            }
+            return true;
+        }
+
+        bool PropertyMetadataMatches(const PropertyMetadata& declared, const PropertyMetadata& actual, std::string* reason)
+        {
+            auto fail = [&declared, reason](const char* field){
+                if(reason != nullptr){
+                    *reason = "property:" + declared.key + " field:" + field + " does not match";
+                }
+                return false;
+            };
+            if(declared.data_type != actual.data_type){
+                return fail("data_type");
+            }
+            if(declared.subtype != actual.subtype){
+                return fail("subtype");
+            }
+            if(declared.array_size != actual.array_size){
+                return fail("array_size");
+            }
+            if(declared.alias != actual.alias){
+                return fail("alias");
+            }
+            // 默认值展示文本由插件自行书写，格式允许与 toText() 不同，不参与一致性校验。
+            return true;
+        }
+
+        /// @brief 校验插件静态元数据与探针实例实际声明一致（Pin 清单、属性清单、clsid）。
+        bool ToolMetadataMatches(const ToolMetadata& declared, const Tool& tool, std::string* reason)
+        {
+            if(tool.getClsGuid() != declared.clsid){
+                if(reason != nullptr){
+                    *reason = "instance clsid:" + tool.getClsGuid() + " mismatches declared:" + declared.clsid;
+                }
+                return false;
+            }
+            const auto actual_pins = tool.pinMetadata();
+            if(actual_pins.size() != declared.pins.size()){
+                if(reason != nullptr){
+                    *reason = "pin count declared:" + std::to_string(declared.pins.size()) + " actual:" + std::to_string(actual_pins.size());
+                }
+                return false;
+            }
+            std::map<std::string, const PinMetadata*> actual_pin_by_key;
+            for(const auto& pin : actual_pins){
+                actual_pin_by_key[pin.key] = &pin;
+            }
+            for(const auto& declared_pin : declared.pins){
+                const auto it = actual_pin_by_key.find(declared_pin.key);
+                if(it == actual_pin_by_key.end()){
+                    if(reason != nullptr){
+                        *reason = "declared pin:" + declared_pin.key + " is not declared by tool instance";
+                    }
+                    return false;
+                }
+                if(!PinMetadataMatches(declared_pin, *it->second, reason)){
+                    return false;
+                }
+            }
+            const auto actual_properties = tool.propertyMetadata();
+            if(actual_properties.size() != declared.properties.size()){
+                if(reason != nullptr){
+                    *reason = "property count declared:" + std::to_string(declared.properties.size()) + " actual:" + std::to_string(actual_properties.size());
+                }
+                return false;
+            }
+            std::map<std::string, const PropertyMetadata*> actual_property_by_key;
+            for(const auto& property : actual_properties){
+                actual_property_by_key[property.key] = &property;
+            }
+            for(const auto& declared_property : declared.properties){
+                const auto it = actual_property_by_key.find(declared_property.key);
+                if(it == actual_property_by_key.end()){
+                    if(reason != nullptr){
+                        *reason = "declared property:" + declared_property.key + " is not declared by tool instance";
+                    }
+                    return false;
+                }
+                if(!PropertyMetadataMatches(declared_property, *it->second, reason)){
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
     ToolFactory::ToolFactory()
     {
     }
@@ -51,12 +168,20 @@ namespace agv::core {
             AGV_LOG_ERROR("Invalid tool creator for clsid:{}", clsid);
             return false;
         }
+        std::lock_guard lk(mutex_);
+        for(const auto& kv : loader_dict_){
+            if(kv.second.cls_iid == clsid){
+                AGV_LOG_ERROR("Tool clsid:{} is already loaded from plugin file:{}", clsid, kv.first.string());
+                return false;
+            }
+        }
         registered_creators_[clsid] = std::move(creator);
         return true;
     }
 
     bool ToolFactory::registerMetadata(const std::string& clsid, ToolMetadata meta)
     {
+        std::lock_guard lk(mutex_);
         if(clsid.empty()){
             AGV_LOG_ERROR("Empty clsid for tool metadata");
             return false;
@@ -76,6 +201,7 @@ namespace agv::core {
 
     bool ToolFactory::getToolMeta(const std::string& clsid, ToolMetadata* out) const
     {
+        std::lock_guard lk(mutex_);
         if(out == nullptr){
             return false;
         }
@@ -107,6 +233,7 @@ namespace agv::core {
 
     std::vector<ToolMetadata> ToolFactory::getAllToolMetas() const
     {
+        std::lock_guard lk(mutex_);
         std::vector<std::string> clsids;
         for(const auto& kv : registered_creators_){
             clsids.push_back(kv.first);
@@ -134,6 +261,7 @@ namespace agv::core {
 
     int ToolFactory::getToolAbiVersion(const std::string& clsid) const
     {
+        std::lock_guard lk(mutex_);
         if(registered_creators_.contains(clsid) || registered_metadata_.contains(clsid)){
             return kToolAbiCurrent;
         }
@@ -147,6 +275,7 @@ namespace agv::core {
 
     int ToolFactory::getToolLayoutVersion(const std::string &clsid) const
     {
+        std::lock_guard lk(mutex_);
         for(const auto& kv : loader_dict_){
             if(kv.second.cls_iid == clsid){
                 return kv.second.layout_version;
@@ -157,6 +286,7 @@ namespace agv::core {
 
     bool ToolFactory::loadToolFile(const path& filepath)
     {
+        std::lock_guard lk(mutex_);
         if(loader_dict_.contains(filepath)){
             AGV_LOG_WARN("The tool file:{} already loaded!", filepath.string());
             return true;
@@ -179,6 +309,17 @@ namespace agv::core {
             return false;
         }
         di.cls_iid = (di.get_tool_clsid_func)();
+        // 同一 clsid 只能有一个来源：拒绝与已加载插件或进程内注册冲突的文件。
+        for(const auto& kv : loader_dict_){
+            if(kv.second.cls_iid == di.cls_iid){
+                AGV_LOG_ERROR("Tool clsid:{} is already loaded from file:{}", di.cls_iid, kv.first.string());
+                return false;
+            }
+        }
+        if(registered_creators_.contains(di.cls_iid)){
+            AGV_LOG_ERROR("Tool clsid:{} is already registered in-process, plugin file:{} rejected", di.cls_iid, filepath.string());
+            return false;
+        }
         // 类布局无法跨版本兼容：要求插件显式声明并与宿主精确匹配。
         // 缺少该符号说明插件按旧 SDK 编译，直接拒绝，而不是等第一次虚函数调用时崩溃。
         if(get_layout_version == nullptr){
@@ -208,6 +349,19 @@ namespace agv::core {
                 AGV_LOG_ERROR("Tool metadata ABI:{} mismatches declared ABI:{}", di.metadata.abi_version, di.abi_version);
                 return false;
             }
+            // 静态元数据必须与实例实际声明一致，防止插件入口与工具构造期各写一份造成漂移。
+            ToolPtr probe_raw = (di.create_tool_func)("");
+            if(probe_raw == nullptr){
+                AGV_LOG_ERROR("Failed to create probe instance for tool:{} in file:{}", di.cls_iid, filepath.string());
+                return false;
+            }
+            ToolUPtr probe(probe_raw, ToolDeleter{di.destroy_tool_func, di.loader});
+            probe->sealPinLayout();
+            std::string mismatch;
+            if(!ToolMetadataMatches(di.metadata, *probe, &mismatch)){
+                AGV_LOG_ERROR("Tool metadata mismatch for file:{}: {}", filepath.string(), mismatch);
+                return false;
+            }
         }
         loader_dict_[filepath] = std::move(di);
         return true;
@@ -215,6 +369,7 @@ namespace agv::core {
 
     ToolUPtr ToolFactory::createTool(const std::string& clsid, const std::string& iid) const
     {
+        std::lock_guard lk(mutex_);
         const auto registered = registered_creators_.find(clsid);
         if(registered != registered_creators_.end()){
             auto tool = (registered->second)(iid);
@@ -250,6 +405,7 @@ namespace agv::core {
 
     void ToolFactory::unloadToolFile(const path& filepath)
     {
+        std::lock_guard lk(mutex_);
         for(auto& kv : loader_dict_){
             if(kv.first == filepath){
                 auto& di = kv.second;
@@ -262,6 +418,7 @@ namespace agv::core {
 
     void ToolFactory::unloadAll()
     {
+        std::lock_guard lk(mutex_);
         for(auto& kv : loader_dict_){
             auto& di = kv.second;
             di.loader = nullptr;

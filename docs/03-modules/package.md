@@ -4,7 +4,7 @@
 
 ## 实现状态
 
-> `bytes_writer.h/.cpp`、`compressor.h/.cpp`、`package.h/.cpp` 六个文件**均只有 MIT 许可证头，无任何类定义**，属于设计占位。按命名推断预期职责分别为字节写入器、压缩器、打包器，但不可视为可用接口。
+> `package.h/.cpp` 仅有 MIT 许可证头，无任何类定义，属于设计占位（原空壳 `bytes_writer`/`compressor` 已删除）；按命名推断预期职责为打包器，但不可视为可用接口。
 
 唯一有效的基础设施是 `package_export.h`（定义 `AGV_PACKAGE_API`）。
 
@@ -43,6 +43,6 @@ endif()
 1. CMake 接入 `protobuf_generate()` 并链接 protobuf 运行时。
 2. 实现领域对象 ↔ pb 消息的双向转换层（注意 `Tool` 实例仍需由 `ToolFactory` 按 clsid 创建）。
 3. 处理 Pin 连接关系（`pbProduceInfo`/`pbInputPin`/`pbOutputPin` 已预留字段，当前二进制协议未持久化连接）。
-4. 补全 bytes_writer/compressor/package 三个占位类的实现（如需）。
+4. 补全 package 占位类的实现（如需）。
 
 详见 [序列化体系](../02-architecture/serialization.md) 与 [扩展指南](../05-development/extension-guide.md)。

@@ -6,15 +6,16 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `ProcessRunMode` | `core/process.h` | `kTopological`（默认）、`kConfiguredOrder`、`kParallelLayers`；由 `Engine::commit` 指定 |
-| `Process` | `core/process.h` | `appendTool/insertTool/removeTool/findTool`、`findChild`、`getRoot`、`serializeToBytes/loadBytes`（无公共执行入口，执行由 `Engine::commit` 驱动；计划编译/失效、判环、`lastWorkId` 均为内部接口） |
+| `ProcessRunMode` | `core/core_typedef.h` | `kTopological`（默认）、`kConfiguredOrder`、`kParallelLayers`；由 `Engine::commit` 指定 |
+| `Process` | `core/process.h` | `appendTool/insertTool/removeTool`（返回 bool，执行期间拒绝）、`appendChild/removeChild/clearChildren`（严格单父树：拒绝自引用/祖先环/已有父过程/运行中子过程）、`findTool/findChild/getRoot`、`serializeToBytes/loadBytes`、`isExecuting()`（无公共执行入口；同一过程同一时刻只能由一个 Engine 执行） |
 | `Process` 子图 | `core/process.h` | `appendChild`、`removeChild`、`clearChildren`、`findChild(iid, recursive)`（const/非 const 重载）、`parent`、`getRoot` |
 
 ## 执行引擎
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Engine` | `core/engine.h` | `commit(p, cb, parent, mode)`、`startLoop(p, LoopOptions)`、`stopLoop(p)`、`isLooping(p)`、`waitLoop(p, timeout)`、`runBatch(tasks)`、`cancel/wait/getResult` |
+| `Engine` | `core/engine.h` | `commit(p, cb, parent, mode)`（目标过程在其他引擎执行中返回 `kNullId`）、`commitWithResult(p, parent, mode)`（`WorkHandle` 持有结果，不受结果表淘汰影响）、`startLoop(p, LoopOptions)`、`stopLoop(p)`、`isLooping(p)`、`waitLoop(p, timeout)`、`runBatch(tasks)`、`cancel/wait/getResult` |
+| `WorkHandle` | `core/engine.h` | `work_id`、`std::shared_future<WorkResult> result`、`isValid()` |
 | `LoopOptions` | `core/engine.h` | `max_cycles`（0=无限）、`interval`、`stop_on_failure` |
 | `ExecutionScope` / `AbortToken` / `LoopControl` | `core/execution_scope.h` | `engine`、`root_work_id`、`abort`、`loop`、`deadline`、`isExpired/isCancelled`；不再提供 thread-local 访问器 |
 | `ThreadPool` | `basic/thread_pool.h` | `ThreadPool(n)`、`tryEnqueue(task)`、`enqueue(task)`、`isWorkerThread()` |
@@ -23,8 +24,8 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`connect(sink_key, SourcePin*)`、`getSinkPin/getSourcePin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareSinkPins/declareSourcePins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
-| `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`、`createTool(clsid, iid)`、`getToolAbiVersion`、`getToolLayoutVersion`、`unloadToolFile`、`unloadAll` |
+| `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`connect(sink_key, SourcePin*)`（执行期间拒绝）、`getSinkPin/getSourcePin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`（执行期间拒绝）、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareSinkPins/declareSourcePins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
+| `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`（拒绝重复 clsid；探针校验静态元数据与声明一致）、`createTool(clsid, iid)`、`getToolMeta/getAllToolMetas`、`registerCreator/registerMetadata`、`unloadToolFile`、`unloadAll`；公开接口线程安全 |
 | `StringProcessTool` | `agv_toolbox/tools/string_process/logic/string_process_tool.h` | 继承 Tool，字符串触发器 |
 | `WaitProcessTool` | `agv_toolbox/tools/wait_process/logic/wait_process_tool.h` | 继承 Tool，等待异步过程 |
 
