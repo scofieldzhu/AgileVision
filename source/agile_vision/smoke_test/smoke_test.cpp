@@ -207,7 +207,7 @@ namespace {
         Check(!RunProcessSync(&proc, agv::core::ProcessRunMode::kParallelLayers), "Process refuses parallel run on cycle");
     }
 
-    void TestProcessRunControlInlineAndFind()
+    void TestProcessRunControlInline()
     {
         agv::core::Engine engine(2);
         agv::core::Process host("runner_host");
@@ -224,7 +224,6 @@ namespace {
         agv::core::ExecutionScope empty_scope;
         Check(!agv::core::process_run_control::RunChildInline(&child, empty_scope), "process_run_control inline run rejects a scope without engine");
         Check(tool_p->runCount() == 1, "Rejected inline run executes no tool");
-        Check(agv::core::process_run_control::RunAsync(&child, empty_scope) == agv::core::kNullId, "process_run_control rejects a scope without engine");
     }
 
     void TestSyncRunProcessPropagatesFailure()
@@ -1863,7 +1862,7 @@ int main()
     TestDataflowCycleDetection();
     TestTopologicalOrder();
     TestTopologicalSortRejectsCycle();
-    TestProcessRunControlInlineAndFind();
+    TestProcessRunControlInline();
     TestStructureEditBlockedWhileExecuting();
     TestConcurrentStructureEdits();
     TestWorkHandleOutlivesResultTable();

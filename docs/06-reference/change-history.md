@@ -94,6 +94,8 @@
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
 
+- 第 54 组（process_run_control 精简）：删除 `RunAsync` 与 `FindChild` 两个纯薄封装，只保留依赖私有访问/等待语义的 `RunChildInline` 与 `Wait`；`AsyncProcessTool`/`StringProcessTool` 直接调用 `Engine::commit(child, ResultCallback, &scope)`，`WaitProcessTool` 直接调用 `host->getRoot()->findChild(iid, true)`；测试移除已删除接口的断言。Release/Debug 构建与测试通过。
+
 - 第 53 组（测试三目标收尾）：从 `smoke_test.cpp` 再拆出 13 个插件端到端用例到 `toolbox_test.cpp`，形成 `agv_toolbox_test` 目标（原 `agv_smoke_test` 的插件编译定义/依赖迁到该目标），`agv_smoke_test` 只保留引擎/引脚/序列化集成用例；各目标共享 `test_common.h`（Check、MakeTestScope、RunProcessSync、TestTool、CountingTool、AtomicCountingTool）；CTest 三个用例均通过。Release/Debug 构建零警告。
 
 - 第 52 组（测试拆分与 ASan）：把 graphics/DataSpec/DataBuffer/GlobalVariable 等基础与序列化用例从 `smoke_test.cpp` 拆到 `basic_test.cpp`，形成独立目标 `agv_basic_test`（CTest 独立注册；`smoke_test` 保留引擎/插件端到端用例）；新增 CMake 选项 `AGV_ENABLE_ASAN`（MSVC `/fsanitize=address` + `/Zi` + `/DEBUG`），`run_ci.ps1` 增加 `-EnableAsan`/`-Targets`/`-TestFilter`，GitHub Actions 增加 `windows-asan` 任务；本地以 `build/asan` 构建并运行 `agv_basic_test` 通过。断言数保持 419。

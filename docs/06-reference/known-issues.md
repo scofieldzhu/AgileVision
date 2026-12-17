@@ -40,5 +40,5 @@
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。
-2. **中**：补齐 agv_toolbox 占位工具（`SyncProcedureTool`）；`process_run_control` 收敛（当前已决定暂缓）；按需进一步细分单个测试文件内的用例组织（`agv_basic_test` / `agv_smoke_test` / `agv_toolbox_test` 三个目标已独立）。
+2. **中**：补齐 agv_toolbox 占位工具（`SyncProcedureTool`）；按需进一步细分单个测试文件内的用例组织（`agv_basic_test` / `agv_smoke_test` / `agv_toolbox_test` 三个目标已独立）。
 3. **低**：收敛 `_AUTO_FUNC_TRACK_` 调试宏；`DirectedGraph::existArc` 对 key 类型 `empty()` 的依赖改为模板约束；为绘制图元与并发路径补充更多单元测试；对外分发前确认内嵌源码授权条款。

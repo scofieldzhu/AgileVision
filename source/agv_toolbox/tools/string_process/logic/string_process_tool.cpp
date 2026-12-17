@@ -87,8 +87,8 @@ namespace agv::toolbox::string_process {
                         return false;
                     }
                 }else{ // async mode
-                    // work_id 由 process_run_control 写回子过程自身的上下文，不再写入副本。
-                    if(process_run_control::RunAsync(process, scope) == kNullId){
+                    // 异步提交直接走 Engine::commit，工作号写回子过程自身。
+                    if(scope.engine == nullptr || scope.engine->commit(process, Engine::ResultCallback(), &scope) == kNullId){
                         AGV_LOG_ERROR("Commit process:{} work failed!", process->alias());
                         return false;
                     }

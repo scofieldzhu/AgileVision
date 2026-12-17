@@ -66,7 +66,7 @@ namespace agv::toolbox::wait_process {
         const float timeout = propertyFloat(kMaxWaitTimeSeconds).value_or(2.0f);
         const auto timeout_ms = std::chrono::milliseconds(static_cast<int>(timeout * 1000));
         for(const auto& iid_str : iid_str_list){
-            auto cur_process = process_run_control::FindChild(host, iid_str);
+            auto cur_process = host->getRoot()->findChild(iid_str, true);
             if(cur_process == nullptr){
                 AGV_LOG_ERROR("Invalid process iid:{}", iid_str);
                 return false;

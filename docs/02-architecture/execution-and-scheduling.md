@@ -145,14 +145,12 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 
 ## 4.6.1 子过程运行控制 process_run_control
 
-`core/process_run_control.h/.cpp` 以命名空间模块提供子过程运行控制，避免各编排工具重复拼接 engine 调用：
+`core/process_run_control.h/.cpp` 只保留两个无法由公共接口直接表达的辅助能力（异步提交直接用 `Engine::commit`、按 iid 查找直接用 `Process::findChild`，不再包一层）：
 
 | 接口 | 说明 |
 | --- | --- |
 | `process_run_control::RunChildInline(child, scope)` | 框架内部用：在当前线程内联执行子过程（要求 `scope.engine` 非空；继承取消令牌/截止时间，不占 worker） |
-| `process_run_control::RunAsync(child, scope)` | 异步提交子过程，令牌挂到父令牌上，返回 work_id |
 | `process_run_control::Wait(child, scope, timeout)` | 按 `engine->get(child)` 或过程记录的最近工作号等待；从未提交返回 kNotFound |
-| `process_run_control::FindChild(host, iid)` | 沿宿主根进程递归按 iid 查找子过程 |
 
 引擎与取消令牌全部来自调用方传入的 `ExecutionScope`，不再从过程上下文猜测。
 

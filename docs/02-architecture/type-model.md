@@ -268,9 +268,7 @@ classDiagram
         class process_run_control {
             <<namespace>>
             +RunChildInline(child, scope)$ bool
-            +RunAsync(child, scope)$ WkId
             +Wait(child, scope, timeout)$ WaitResult
-            +FindChild(host, iid)$ Process*
         }
         class ToolFactory {
             -CreatorFunc creator
@@ -297,7 +295,7 @@ classDiagram
     Work ..> WorkResult : 完成后写入
     ExecutionScope --> "1" AbortToken : abort
     ExecutionScope --> "0..1" LoopControl : loop
-    process_run_control ..> Engine : commit / wait
+    process_run_control ..> Engine : wait
     Engine ..> Process : 运行
     Process "1" ..> RelationshipNetwork : 派生依赖与分层
     RelationshipNetwork ..> ToolLinkage : 弧数据

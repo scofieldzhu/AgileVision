@@ -57,15 +57,6 @@ namespace agv::core::process_run_control {
         return Access::runInline(child, scope);
     }
 
-    WkId RunAsync(ProcessPtr child, ExecutionScope& scope)
-    {
-        if(scope.engine == nullptr || child == nullptr){
-            AGV_LOG_ERROR("Invalid engine or child process for async run!");
-            return kNullId;
-        }
-        return scope.engine->commit(child, Engine::ResultCallback(), &scope);
-    }
-
     Engine::WaitResult Wait(ProcessPtr child, ExecutionScope& scope, std::chrono::milliseconds timeout)
     {
         if(scope.engine == nullptr || child == nullptr){
@@ -83,12 +74,5 @@ namespace agv::core::process_run_control {
         return scope.engine->wait(work_id, timeout);
     }
 
-    ProcessPtr FindChild(ProcessPtr host, const std::string& iid)
-    {
-        if(host == nullptr){
-            return nullptr;
-        }
-        return host->getRoot()->findChild(iid, true);
-    }
 
 }
