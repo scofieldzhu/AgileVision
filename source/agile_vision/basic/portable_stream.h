@@ -181,35 +181,37 @@ namespace agv::detail {
             ++cur;
             --left;
             return true;
-        }else if constexpr(std::is_integral_v<T>){
-            using U = std::make_unsigned_t<T>;
-            U raw = 0;
-            for(size_t i = 0; i < sizeof(T); ++i){
-                const auto byte = static_cast<U>(static_cast<unsigned char>(cur[i]));
-                raw |= static_cast<U>(byte << (8 * i));
-            }
-            v = static_cast<T>(raw);
         }else{
-            static_assert(sizeof(T) == 4 || sizeof(T) == 8, "Unsupported floating point size");
-            if constexpr(sizeof(T) == 4){
-                uint32_t raw = 0;
-                for(size_t i = 0; i < 4; ++i){
-                    const auto byte = static_cast<uint32_t>(static_cast<unsigned char>(cur[i]));
-                    raw |= byte << (8 * i);
+            if constexpr(std::is_integral_v<T>){
+                using U = std::make_unsigned_t<T>;
+                U raw = 0;
+                for(size_t i = 0; i < sizeof(T); ++i){
+                    const auto byte = static_cast<U>(static_cast<unsigned char>(cur[i]));
+                    raw |= static_cast<U>(byte << (8 * i));
                 }
-                v = std::bit_cast<T>(raw);
+                v = static_cast<T>(raw);
             }else{
-                uint64_t raw = 0;
-                for(size_t i = 0; i < 8; ++i){
-                    const auto byte = static_cast<uint64_t>(static_cast<unsigned char>(cur[i]));
-                    raw |= byte << (8 * i);
+                static_assert(sizeof(T) == 4 || sizeof(T) == 8, "Unsupported floating point size");
+                if constexpr(sizeof(T) == 4){
+                    uint32_t raw = 0;
+                    for(size_t i = 0; i < 4; ++i){
+                        const auto byte = static_cast<uint32_t>(static_cast<unsigned char>(cur[i]));
+                        raw |= byte << (8 * i);
+                    }
+                    v = std::bit_cast<T>(raw);
+                }else{
+                    uint64_t raw = 0;
+                    for(size_t i = 0; i < 8; ++i){
+                        const auto byte = static_cast<uint64_t>(static_cast<unsigned char>(cur[i]));
+                        raw |= byte << (8 * i);
+                    }
+                    v = std::bit_cast<T>(raw);
                 }
-                v = std::bit_cast<T>(raw);
             }
+            cur += sizeof(T);
+            left -= sizeof(T);
+            return true;
         }
-        cur += sizeof(T);
-        left -= sizeof(T);
-        return true;
     }
 
     // std::byte 不属算术类型，作为单字节标量单独支持。

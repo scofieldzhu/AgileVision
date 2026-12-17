@@ -12,6 +12,7 @@ option(AGV_BUILD_TESTS "Build the test executable" ON)
 option(AGV_BUILD_STUDIO "Build the AGV Studio QML workbench" ON)
 option(AGV_BUILD_TOOLBOX "Build the per-tool plugin toolbox (logic + GUI plugins)" ON)
 option(AGV_REQUIRE_PROTOBUF "Fail configuration when Protobuf is not found" OFF)
+option(AGV_ENABLE_ASAN "Enable MSVC AddressSanitizer for project targets" OFF)
 # 序列化后端固定为内嵌几何代理（proxy），无外部依赖；Protobuf 契约仍在 package/ 中，尚未接入。
 
 # ---------------------------------------------------------------------------
@@ -59,6 +60,14 @@ target_compile_definitions(agv_build_config INTERFACE
 )
 if(MSVC)
     target_compile_options(agv_build_config INTERFACE /wd4996 /wd4275 /wd4251)
+    # 项目自身源码统一 /W4 + 警告即错误；第三方头（Qt/vcpkg）按外部头处理，避免其模板告警污染构建。
+    # 仅在本项目目录作用域生效，不随导出的 agv_build_config 传给外部消费者。
+    add_compile_options(/W4 /external:anglebrackets /external:W0 /WX)
+    if(AGV_ENABLE_ASAN)
+        # ASan 需要调试信息才能给出带行号的报告（否则 /W4 下 C5072 会触发 /WX）。
+        add_compile_options(/fsanitize=address /Zi)
+        add_link_options(/fsanitize=address /DEBUG)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

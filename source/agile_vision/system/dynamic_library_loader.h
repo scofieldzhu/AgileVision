@@ -52,8 +52,9 @@ namespace agv {
                 return reinterpret_cast<ExportFunc>(::GetProcAddress(handle_, func_name.c_str()));
             #elif PLATFORM_LINUX
                 return reinterpret_cast<ExportFunc>(dlsym(handle_, func_name.c_str()));
+            #else
+                #error "Unsupported platform"
             #endif
-            return nullptr;
         }
         bool isLoaded()const;
         bool unload(std::string* err_detail = nullptr);

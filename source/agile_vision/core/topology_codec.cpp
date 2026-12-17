@@ -419,8 +419,8 @@ namespace agv::core {
         ConsBytePtr buffer,
         size_t size,
         Tool &out,
-        ToolFactory *factory,
-        detail::TopologyContext &ctx,
+        ToolFactory*,
+        detail::TopologyContext&,
         std::vector<PinBinding> *bindings)
     {
         if(buffer == nullptr || size < 12){

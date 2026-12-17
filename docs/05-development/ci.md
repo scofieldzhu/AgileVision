@@ -37,12 +37,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/ci/run_ci.ps1 -Configs
 | `-SkipStyle` | 关 | 跳过规范门禁 |
 | `-SkipInstall` | 关 | 跳过安装步骤 |
 | `-Clean` | 关 | 先删除构建目录 |
+| `-EnableAsan` | 关 | 配置时加 `-DAGV_ENABLE_ASAN=ON`（MSVC ASan） |
+| `-Targets` | 空 | 只构建指定目标（如 `agv_basic_test`） |
+| `-TestFilter` | 空 | 只运行匹配的 CTest 用例（`ctest -R`） |
 
 ## 3. GitHub Actions
 
-`.github/workflows/ci.yml` 有两个任务：
+`.github/workflows/ci.yml` 有三个任务：
 
 - **build**（矩阵 `Release` / `Debug`）：checkout → 缓存/安装 vcpkg `spdlog:x64-windows` → 调用 `run_ci.ps1 -Configs <config> -VcpkgRoot C:/vcpkg -SkipInstall`。
+- **asan**：把 MSVC 的 `clang_rt.asan_dynamic-x86_64.dll` 所在目录加入 `PATH`，调用 `run_ci.ps1 -Configs Release -BuildDir build/asan -EnableAsan -Targets agv_basic_test -TestFilter agv_basic_test -SkipInstall`，用 AddressSanitizer 跑基础/序列化用例。
 - **style**：`actions/setup-python` + `tools/style_check.py`，失败即红。
 
 触发条件：`push` 到 `main`、所有 `pull_request`、手动 `workflow_dispatch`。
@@ -56,6 +60,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/ci/run_ci.ps1 -Configs
 | `MSB6001` / 代理相关报错 | 环境里 `HTTPS_PROXY` 与 `https_proxy` 重复；执行前清掉一类 |
 | 配置阶段找不到 spdlog | 未提供 `-VcpkgRoot` 且机器上没有 spdlog；安装 `vcpkg install spdlog:x64-windows` |
 | 测试超时 | 用例内置 120s 上限；优先查死锁/线程池饥饿，不要盲目调大 |
+| ASan 测试报找不到 DLL | 把 MSVC 的 `clang_rt.asan_dynamic-x86_64.dll` 所在目录加入 `PATH`（CI 的 asan 任务已自动处理） |
 
 ## 5. 后续可扩展
 

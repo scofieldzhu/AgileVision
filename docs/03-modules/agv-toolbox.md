@@ -49,7 +49,7 @@ source/agv_toolbox/
 
 ## 与旧 stdtool 的关系
 
-原 `agile_vision.stdtool` 模块已删除，8 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `smoke_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 仍为占位（无实现，clsid 待确认）。
+原 `agile_vision.stdtool` 模块已删除，8 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `toolbox_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 仍为占位（无实现，clsid 待确认）。
 
 ## tool.json 与插件管理器
 

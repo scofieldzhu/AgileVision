@@ -81,7 +81,6 @@ namespace agv::toolbox::string_process {
                     AGV_LOG_ERROR("No process object exists with iid:{}", process_iid);
                     return false;
                 }
-                auto host = hostProcess();
                 if(trigger_mode){ // sync mode
                     if(!process_run_control::RunChildInline(process, scope)){
                         AGV_LOG_ERROR("Sync run process:{} failed!", process->alias());

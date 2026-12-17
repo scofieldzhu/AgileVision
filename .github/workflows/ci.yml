@@ -38,6 +38,41 @@ jobs:
         shell: pwsh
         run: ./tools/ci/run_ci.ps1 -Configs ${{ matrix.config }} -VcpkgRoot C:/vcpkg -BuildDir build/ci -SkipInstall
 
+  asan:
+    name: windows-asan
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache vcpkg
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\vcpkg\installed
+            C:\vcpkg\packages
+          key: vcpkg-spdlog-${{ runner.os }}-x64-v1
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          if(-not (Test-Path 'C:\vcpkg\vcpkg.exe')){
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git C:\vcpkg
+            C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+          }
+          C:\vcpkg\vcpkg.exe install spdlog:x64-windows
+
+      - name: Add MSVC ASan runtime to PATH
+        shell: pwsh
+        run: |
+          $dll = Get-ChildItem 'C:\Program Files\Microsoft Visual Studio' -Recurse -Filter 'clang_rt.asan_dynamic-x86_64.dll' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if($dll){
+            $dll.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
+
+      - name: Run ASan CI
+        shell: pwsh
+        run: ./tools/ci/run_ci.ps1 -Configs Release -VcpkgRoot C:/vcpkg -BuildDir build/asan -EnableAsan -Targets agv_basic_test -TestFilter agv_basic_test -SkipInstall
+
   style:
     name: style
     runs-on: windows-latest

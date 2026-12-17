@@ -32,7 +32,10 @@ param(
     [string]$Python = '',
     [switch]$SkipStyle,
     [switch]$SkipInstall,
-    [switch]$Clean
+    [switch]$Clean,
+    [switch]$EnableAsan,
+    [string[]]$Targets = @(),
+    [string]$TestFilter = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,6 +73,9 @@ $baseConfigureArgs = @(
     '-B', $BuildDir,
     '-DAGV_BUILD_TESTS=ON'
 )
+if($EnableAsan){
+    $baseConfigureArgs += '-DAGV_ENABLE_ASAN=ON'
+}
 if($VcpkgRoot){
     $baseConfigureArgs += "-DCMAKE_TOOLCHAIN_FILE=$VcpkgRoot/scripts/buildsystems/vcpkg.cmake"
     $baseConfigureArgs += '-DVCPKG_TARGET_TRIPLET=x64-windows'
@@ -106,8 +112,17 @@ if(-not $configured){
 }
 
 foreach($config in $Configs){
-    Invoke-Step "Build $config" { cmake --build $BuildDir --config $config --parallel }
-    Invoke-Step "Test $config" { ctest --test-dir $BuildDir -C $config --output-on-failure }
+    if($Targets.Count -gt 0){
+        $buildArgs = @('--build', $BuildDir, '--config', $config, '--parallel', '--target') + $Targets
+        Invoke-Step "Build $config ($($Targets -join ', '))" { cmake @buildArgs }
+    }else{
+        Invoke-Step "Build $config" { cmake --build $BuildDir --config $config --parallel }
+    }
+    $testArgs = @('--test-dir', $BuildDir, '-C', $config, '--output-on-failure')
+    if($TestFilter){
+        $testArgs += @('-R', $TestFilter)
+    }
+    Invoke-Step "Test $config" { ctest @testArgs }
 }
 
 if(-not $SkipStyle){

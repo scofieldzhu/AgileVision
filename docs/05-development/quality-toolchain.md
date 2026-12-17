@@ -67,6 +67,12 @@ python tools/style_fix_braces.py [源码根目录，默认 source/agile_vision]
 3. 改写器只处理机械项，语义类条目（命名、所有权、日志内容、序列化约定）需人工审查。
 4. 检查器与改写器共用判定逻辑，若发现门禁通过但形态异常，应优先排查判定函数是否失配。
 
+## 编译警告门禁
+
+- 项目自身源码在 MSVC 下统一 `/W4` 且警告即错误（`/WX`），见根 `CMakeLists.txt` 的 `add_compile_options`；这些选项只在项目目录作用域生效，不随导出的 `agv_build_config` 传给外部消费者。
+- 第三方头（Qt/vcpkg）按外部头处理（`/external:anglebrackets /external:W0`）；Qt 6.8 头在 `/W4` 下的 C4702 只在 `agv_studio` 目标内抑制（`/wd4702`），不扩散到框架模块。
+- 提交前须保证 Release 与 Debug 构建零警告（`/WX` 会在出现新警告时直接失败）。
+
 ## 整改历史
 
 项目曾对 `source/` 下 98 个 `.h/.hpp/.cpp` 执行全量整改：66 文件 68 个 namespace 块统一缩进、10 文件 41 处控制流补大括号、13 文件 67 处日志调用改为 `LOG_*`、头文件 `using namespace` 清理、`#pragma once` 改 guard 等。整改后检查器零违规，且 configure/build/install 全通过。整改前源码备份在 `C:/Users/cheng/WorkBuddy/spaces/2026_11_21_16-38-59/style_backup_20261121`。

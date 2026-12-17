@@ -444,10 +444,21 @@ namespace agv::core {
 
     ToolPtr Process::findTool(const String& name, bool recursive) const
     {
+        std::lock_guard tree_lock(treeMutex());
+        std::lock_guard lk(structure_mutex_);
         if(!tools_.empty()){
             auto it = std::find_if(tools_.begin(), tools_.end(), [name](const auto& item){ return item->name() == name; });
             if(it != tools_.end()){
                 return (*it).get();
+            }
+        }
+        if(recursive){
+            for(const auto& child : children_){
+                if(child != nullptr){
+                    if(auto found = child->findTool(name, true)){
+                        return found;
+                    }
+                }
             }
         }
         return nullptr;

@@ -82,6 +82,10 @@ set_target_properties(agv_studio PROPERTIES
 
 target_compile_features(agv_studio PRIVATE cxx_std_20)
 target_compile_options(agv_studio PRIVATE /utf-8)
+if(MSVC)
+    # Qt 6.8 头文件在 /W4 下存在 C4702（不可达代码）模板告警，只对本目标抑制该项。
+    target_compile_options(agv_studio PRIVATE /wd4702)
+endif()
 target_include_directories(agv_studio PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/source/agv_toolbox/interfaces"

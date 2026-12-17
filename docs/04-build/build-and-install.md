@@ -64,14 +64,16 @@ Agent shell 注意事项：若环境同时存在 `HTTPS_PROXY/https_proxy` 大�
 | 安装前缀 | 未显式指定时回退 `${CMAKE_SOURCE_DIR}/install`；preset 的 `installDir` 优先 |
 | 头文件安装 | `<prefix>/include/agile_vision/<module>`，与源码 include 路径一致 |
 | 包导出 | `install(EXPORT AgileVisionTargets)` + `AgileVisionConfig.cmake(.in)`，消费者 `find_package(AgileVision CONFIG)` 后链接 `AgileVision::*` |
-| CTest | `enable_testing()` + `agv_smoke_test`，`ctest -C Debug/Release` 运行 |
+| CTest | `enable_testing()` + `agv_basic_test` / `agv_smoke_test` / `agv_toolbox_test`，`ctest -C Debug/Release` 运行 |
+| 警告门禁 | 项目源码统一 MSVC `/W4 /WX`，第三方头 `/external:anglebrackets /external:W0`；Qt 头 C4702 仅在 Studio 目标抑制 |
 
 选项：
 
 | 选项 | 默认值 | 用途 |
 | --- | --- | --- |
-| `AGV_BUILD_TESTS` | ON | 是否构建 `agv_demo` 演示程序与 `agv_smoke_test` |
+| `AGV_BUILD_TESTS` | ON | 是否构建 `agv_demo` 演示程序与 `agv_basic_test` / `agv_smoke_test` |
 | `AGV_REQUIRE_PROTOBUF` | OFF | Protobuf 缺失时是否使配置失败 |
+| `AGV_ENABLE_ASAN` | OFF | MSVC 下启用 AddressSanitizer（`/fsanitize=address` + 调试信息）；CI 提供独立 `windows-asan` 任务 |
 
 **消费安装后的库**：
 
