@@ -1827,7 +1827,7 @@ namespace {
     {
         agv::core::ToolFactory factory;
         Check(
-            factory.registerCreator("concurrent-factory-tool", [](const std::string& iid){
+            factory.registerCreator("test-tool", [](const std::string& iid){
                 return agv::core::MakeTool<TestTool>(iid, true);
             }),
             "Concurrent factory creator registered"
@@ -1840,7 +1840,7 @@ namespace {
         for(int t = 0; t < kThreadCount; ++t){
             workers.emplace_back([&factory, &created, t](){
                 for(int i = 0; i < kPerThread; ++i){
-                    auto tool = factory.createTool("concurrent-factory-tool", "cf-" + std::to_string(t) + "-" + std::to_string(i));
+                    auto tool = factory.createTool("test-tool", "cf-" + std::to_string(t) + "-" + std::to_string(i));
                     if(tool != nullptr){
                         created.fetch_add(1);
                     }
@@ -2103,6 +2103,53 @@ namespace {
         Check(!sink_p->connect("in", source_p->sourcePin("extra")), "Cross-process pin connection is rejected");
     }
 
+
+    void TestEngineZeroThreadClamped()
+    {
+        agv::core::Engine engine(0);
+        auto process = std::make_shared<agv::core::Process>("zero-thread-proc");
+        process->appendTool(std::make_unique<TestTool>("zero-thread-tool", true));
+        const auto wid = engine.commit(process.get(), agv::core::Engine::ResultCallback());
+        Check(wid != agv::core::kNullId, "Engine(0) still accepts work");
+        Check(engine.wait(wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Engine(0) clamps to one worker and completes");
+        agv::core::WorkResult result;
+        Check(engine.getResult(wid, &result) && result.success, "Engine(0) work succeeds");
+    }
+
+    void TestCompletedWaitSurvivesResultEviction()
+    {
+        agv::core::Engine engine(1, 1);
+        auto child = std::make_shared<agv::core::Process>("wait-evict-child");
+        child->appendTool(std::make_unique<TestTool>("wait-evict-child-tool", true));
+        auto child_scope = MakeTestScope();
+        child_scope.engine = &engine;
+        const auto child_wid = engine.commit(child.get(), agv::core::Engine::ResultCallback(), &child_scope);
+        Check(child_wid != agv::core::kNullId, "Evict target child commits");
+        Check(engine.wait(child_wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Evict target child completes");
+        auto other = std::make_shared<agv::core::Process>("wait-evict-other");
+        other->appendTool(std::make_unique<TestTool>("wait-evict-other-tool", true));
+        auto other_scope = MakeTestScope();
+        other_scope.engine = &engine;
+        const auto other_wid = engine.commit(other.get(), agv::core::Engine::ResultCallback(), &other_scope);
+        Check(other_wid != agv::core::kNullId, "Evicting work commits");
+        Check(engine.wait(other_wid, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Evicting work completes");
+        agv::core::WorkResult evicted;
+        Check(!engine.getResult(child_wid, &evicted), "Child result is evicted from result table");
+        Check(
+            agv::core::process_run_control::Wait(child.get(), child_scope, std::chrono::milliseconds(100)) == agv::core::Engine::WaitResult::kOk,
+            "Wait reports completed child even after result eviction"
+        );
+    }
+
+    void TestToolFactoryCreatorClsidMismatch()
+    {
+        agv::core::ToolFactory factory;
+        Check(factory.registerCreator("expected-clsid", [](const std::string& iid){
+            return agv::core::MakeTool<TestTool>(iid, true);
+        }), "Mismatched creator registered");
+        Check(factory.createTool("expected-clsid", "mismatch-tool") == nullptr, "Creator returning a different clsid is rejected");
+    }
+
 }
 
 int main()
@@ -2185,6 +2232,9 @@ int main()
     TestTopologyLoadIsTransactional();
     TestTopologyNoFactoryReusesTools();
     TestCrossProcessConnectionRejected();
+    TestEngineZeroThreadClamped();
+    TestCompletedWaitSurvivesResultEviction();
+    TestToolFactoryCreatorClsidMismatch();
     if(gFailures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", gFailures);
         return 1;

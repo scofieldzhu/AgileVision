@@ -44,6 +44,10 @@ namespace agv::core::process_run_control {
         {
             return child->lastWorkIdFor(engine);
         }
+        static bool isCompleted(const Process* child, const Engine* engine, WkId work_id)
+        {
+            return child->isWorkCompleted(engine, work_id);
+        }
     };
 
     bool RunChildInline(ProcessPtr child, ExecutionScope& scope)
@@ -69,6 +73,9 @@ namespace agv::core::process_run_control {
             work_id = Access::lastWorkId(child, scope.engine);
             if(work_id == kNullId){
                 return Engine::WaitResult::kNotFound;
+            }
+            if(Access::isCompleted(child, scope.engine, work_id)){
+                return Engine::WaitResult::kOk;
             }
         }
         return scope.engine->wait(work_id, timeout);

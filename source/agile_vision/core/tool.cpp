@@ -622,9 +622,7 @@ namespace agv::core {
         property->mutableDataBuffer().setIntValue(v, idx);
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -652,9 +650,7 @@ namespace agv::core {
         property->mutableDataBuffer().setFloatValue(v, idx);
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -682,9 +678,7 @@ namespace agv::core {
         property->mutableDataBuffer().setBoolValue(v, idx);
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -712,9 +706,7 @@ namespace agv::core {
         property->mutableDataBuffer().setStringValue(v.c_str(), idx);
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -748,9 +740,7 @@ namespace agv::core {
         buffer.setStringValue(values);
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -772,9 +762,7 @@ namespace agv::core {
         }
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -811,9 +799,7 @@ namespace agv::core {
         property->mutableDataBuffer().setBytesValue(value.data(), value.size(), idx);
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -837,9 +823,7 @@ namespace agv::core {
             }
 
             if(config_lock.owns_lock()){
-
                 config_lock.unlock();
-
             }
             notifyPropertyChanged(key);
             return true;
@@ -864,9 +848,7 @@ namespace agv::core {
         }
 
         if(config_lock.owns_lock()){
-
             config_lock.unlock();
-
         }
         notifyPropertyChanged(key);
         return true;
@@ -884,7 +866,14 @@ namespace agv::core {
             return;
         }
         if(destroy != nullptr){
-            destroy(tool);
+            // 删除函数由插件提供：不能允许异常越过 unique_ptr 析构与 DLL 边界。
+            try{
+                destroy(tool);
+            }catch(const std::exception& e){
+                AGV_LOG_ERROR("Tool destroy callback failed: {}", e.what());
+            }catch(...){
+                AGV_LOG_ERROR("Tool destroy callback failed with unknown exception");
+            }
             return;
         }
         delete tool;

@@ -37,9 +37,11 @@ namespace agv::core {
 
     Engine::Engine(size_t max_thread_number, size_t max_completed_results)
         :max_completed_results_(max_completed_results == 0 ? kDefaultMaxCompletedResults : max_completed_results),
-         thread_pool_(max_thread_number)
+         thread_pool_(max_thread_number == 0 ? 1 : max_thread_number)
     {
-        assert(max_thread_number); // 1 at least!
+        if(max_thread_number == 0){
+            AGV_LOG_ERROR("Engine requires at least one worker thread, using 1");
+        }
     }
 
     Engine::~Engine()
@@ -110,6 +112,7 @@ namespace agv::core {
                 current_engine->recordResult(current_work_id, result);
                 current_engine->running_work_table_.erase(current_work_id);
             }
+            work->process->setLastCompletedWork(current_work_id, current_engine);
             try{
                 work->prm.set_value(result);
             }catch(const std::future_error&){
@@ -216,13 +219,18 @@ namespace agv::core {
             work->scope.has_deadline = parent->has_deadline;
             work->scope.deadline = parent->deadline;
         }
+        const auto prev_work_id = p->last_work_id_.load();
+        auto* prev_engine = p->last_engine_.load();
         running_work_table_.insert({new_wid, work});
         p->setLastWorkId(new_wid, this);
         //push to thread pool!
         agv::ThreadPool::task_func task_func = RunThreadTask{this, new_wid};
-        // 池正在停止时入队会被丢弃：回滚工作表，避免调用方永远等不到结果。
+        // 池正在停止时入队会被丢弃：回滚工作表与该过程最近工作号，避免调用方永远等不到结果。
         if(!thread_pool_.tryEnqueue(std::move(task_func))){
             running_work_table_.erase(new_wid);
+            if(p->last_work_id_.load() == new_wid && p->last_engine_.load() == this){
+                p->setLastWorkId(prev_work_id, prev_engine);
+            }
             AGV_LOG_ERROR("Submit work:{} failed, thread pool is stopping", new_wid);
             return kNullId;
         }

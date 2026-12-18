@@ -39,6 +39,10 @@ namespace agv {
 
     ThreadPool::ThreadPool(size_t number)
     {
+        if(number == 0){
+            AGV_LOG_ERROR("ThreadPool requires at least one worker thread, using 1");
+            number = 1;
+        }
         for(size_t i = 0; i < number; ++i){
             workers_.emplace_back([this]
             {

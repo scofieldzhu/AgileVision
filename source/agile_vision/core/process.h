@@ -145,6 +145,13 @@ namespace agv::core {
             last_engine_.store(engine);
             last_work_id_.store(w);
         }
+        void setLastCompletedWork(WkId w, Engine* engine){
+            last_completed_engine_.store(engine);
+            last_completed_work_id_.store(w);
+        }
+        bool isWorkCompleted(const Engine* engine, WkId w)const{
+            return last_completed_engine_.load() == engine && last_completed_work_id_.load() == w;
+        }
         void setParentProcess(Process* p){ parent_ = p; }
         /// @brief 调用方须持有 run_mutex_。
         bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope);
@@ -159,6 +166,9 @@ namespace agv::core {
         // 最近一次提交/执行所属的引擎；active_engine_ 仅在 active_runs_ > 0 时非空。
         std::atomic<Engine*> last_engine_{nullptr};
         std::atomic<Engine*> active_engine_{nullptr};
+        // 最近一次完成的工作（不随结果表淘汰消失），供按过程等待区分“已完成”与“从未提交”。
+        std::atomic<WkId> last_completed_work_id_{kNullId};
+        std::atomic<Engine*> last_completed_engine_{nullptr};
         agv::Timestamp timestamp_ = {0};
         std::mutex run_mutex_;
         // 结构编辑串行化：tools_/children_ 的修改都在此锁内完成（const 快照读取也用它）；

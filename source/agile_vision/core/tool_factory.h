@@ -63,6 +63,8 @@ namespace agv::core {
         ~ToolFactory();
 
     private:
+        bool loadToolFileImpl(const std::filesystem::path& filepath);
+        ToolUPtr createToolImpl(const std::string& clsid, const std::string& iid)const;
         using GetToolClsIdFunc = const char*(*)();
         using GetToolLayoutVersionFunc = int32_t(*)();
         using CreateToolInstanceFunc = ToolPtr(*)(const char*);

@@ -30,7 +30,7 @@
 | 参考 | [API 速查](06-reference/api-quick-reference.md) | 核心类型与接口的扁平索引 |
 | 参考 | [术语表](06-reference/glossary.md) | 缩写、概念、命名约定 |
 | 参考 | [已知问题与技术债](06-reference/known-issues.md) | 占位实现、疑似缺陷、演进方向 |
-| 参考 | [变更与重构历史](06-reference/change-history.md) | 历次修复与第 14–57 组结构改造记录 |
+| 参考 | [变更与重构历史](06-reference/change-history.md) | 历次修复与第 14–59 组结构改造记录 |
 | 参考 | [架构与实现复审（2026-12-18）](06-reference/architecture-review-2026-12-18.md) | 第 54 组后的架构评估与改进项 |
 
 ## 阅读路径建议

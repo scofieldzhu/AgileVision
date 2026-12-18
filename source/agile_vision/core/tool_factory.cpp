@@ -30,6 +30,7 @@
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/core/tool.h"
 #include <algorithm>
+#include <exception>
 
 using namespace agv;
 using std::filesystem::path;
@@ -201,19 +202,21 @@ namespace agv::core {
 
     bool ToolFactory::getToolMeta(const std::string& clsid, ToolMetadata* out) const
     {
-        std::lock_guard lk(mutex_);
         if(out == nullptr){
             return false;
         }
-        const auto explicit_meta = registered_metadata_.find(clsid);
-        if(explicit_meta != registered_metadata_.end()){
-            *out = explicit_meta->second;
-            return true;
-        }
-        for(const auto& kv : loader_dict_){
-            if(kv.second.cls_iid == clsid && kv.second.abi_version >= kToolAbiV2){
-                *out = kv.second.metadata;
+        {
+            std::lock_guard lk(mutex_);
+            const auto explicit_meta = registered_metadata_.find(clsid);
+            if(explicit_meta != registered_metadata_.end()){
+                *out = explicit_meta->second;
                 return true;
+            }
+            for(const auto& kv : loader_dict_){
+                if(kv.second.cls_iid == clsid && kv.second.abi_version >= kToolAbiV2){
+                    *out = kv.second.metadata;
+                    return true;
+                }
             }
         }
         // 无显式元数据时创建临时实例反射 Pin 清单；探针 iid 不参与运行。
@@ -233,19 +236,21 @@ namespace agv::core {
 
     std::vector<ToolMetadata> ToolFactory::getAllToolMetas() const
     {
-        std::lock_guard lk(mutex_);
         std::vector<std::string> clsids;
-        for(const auto& kv : registered_creators_){
-            clsids.push_back(kv.first);
-        }
-        for(const auto& kv : registered_metadata_){
-            if(std::find(clsids.begin(), clsids.end(), kv.first) == clsids.end()){
+        {
+            std::lock_guard lk(mutex_);
+            for(const auto& kv : registered_creators_){
                 clsids.push_back(kv.first);
             }
-        }
-        for(const auto& kv : loader_dict_){
-            if(std::find(clsids.begin(), clsids.end(), kv.second.cls_iid) == clsids.end()){
-                clsids.push_back(kv.second.cls_iid);
+            for(const auto& kv : registered_metadata_){
+                if(std::find(clsids.begin(), clsids.end(), kv.first) == clsids.end()){
+                    clsids.push_back(kv.first);
+                }
+            }
+            for(const auto& kv : loader_dict_){
+                if(std::find(clsids.begin(), clsids.end(), kv.second.cls_iid) == clsids.end()){
+                    clsids.push_back(kv.second.cls_iid);
+                }
             }
         }
         std::vector<ToolMetadata> result;
@@ -286,17 +291,32 @@ namespace agv::core {
 
     bool ToolFactory::loadToolFile(const path& filepath)
     {
-        std::lock_guard lk(mutex_);
-        if(loader_dict_.contains(filepath)){
-            AGV_LOG_WARN("The tool file:{} already loaded!", filepath.string());
-            return true;
+        try{
+            return loadToolFileImpl(filepath);
+        }catch(const std::exception& e){
+            AGV_LOG_ERROR("Loading tool file:{} failed with exception: {}", filepath.string(), e.what());
+            return false;
+        }catch(...){
+            AGV_LOG_ERROR("Loading tool file:{} failed with unknown exception", filepath.string());
+            return false;
+        }
+    }
+
+    bool ToolFactory::loadToolFileImpl(const path& filepath)
+    {
+        {
+            std::lock_guard lk(mutex_);
+            if(loader_dict_.contains(filepath)){
+                AGV_LOG_WARN("The tool file:{} already loaded!", filepath.string());
+                return true;
+            }
         }
         auto loader = std::make_unique<DynamicLibraryLoader>();
         if(!loader->load(filepath.string())){
             AGV_LOG_ERROR("Load tool file:{} failed!", filepath.string());
             return false;
         }
-        DllInfo di;    
+        DllInfo di;
         di.get_tool_clsid_func = loader->getFunction<GetToolClsIdFunc>("GetToolClsID");
         di.create_tool_func  = loader->getFunction<CreateToolInstanceFunc>("CreateToolInstance");
         di.destroy_tool_func = loader->getFunction<DestroyToolInstanceFunc>("DestroyToolInstance");
@@ -308,18 +328,12 @@ namespace agv::core {
             AGV_LOG_ERROR("Invalid tool file:{} failed!", filepath.string());
             return false;
         }
-        di.cls_iid = (di.get_tool_clsid_func)();
-        // 同一 clsid 只能有一个来源：拒绝与已加载插件或进程内注册冲突的文件。
-        for(const auto& kv : loader_dict_){
-            if(kv.second.cls_iid == di.cls_iid){
-                AGV_LOG_ERROR("Tool clsid:{} is already loaded from file:{}", di.cls_iid, kv.first.string());
-                return false;
-            }
-        }
-        if(registered_creators_.contains(di.cls_iid)){
-            AGV_LOG_ERROR("Tool clsid:{} is already registered in-process, plugin file:{} rejected", di.cls_iid, filepath.string());
+        const char* cls_iid = (di.get_tool_clsid_func)();
+        if(cls_iid == nullptr || cls_iid[0] == '\0'){
+            AGV_LOG_ERROR("Tool file:{} exports empty cls id", filepath.string());
             return false;
         }
+        di.cls_iid = cls_iid;
         // 类布局无法跨版本兼容：要求插件显式声明并与宿主精确匹配。
         // 缺少该符号说明插件按旧 SDK 编译，直接拒绝，而不是等第一次虚函数调用时崩溃。
         if(get_layout_version == nullptr){
@@ -363,44 +377,92 @@ namespace agv::core {
                 return false;
             }
         }
+        // 加载/探针构造都在锁外完成；插入前重新做 clsid/文件冲突检查。
+        std::lock_guard lk(mutex_);
+        if(loader_dict_.contains(filepath)){
+            AGV_LOG_WARN("The tool file:{} was loaded concurrently", filepath.string());
+            return true;
+        }
+        for(const auto& kv : loader_dict_){
+            if(kv.second.cls_iid == di.cls_iid){
+                AGV_LOG_ERROR("Tool clsid:{} is already loaded from file:{}", di.cls_iid, kv.first.string());
+                return false;
+            }
+        }
+        if(registered_creators_.contains(di.cls_iid)){
+            AGV_LOG_ERROR("Tool clsid:{} is already registered in-process, plugin file:{} rejected", di.cls_iid, filepath.string());
+            return false;
+        }
         loader_dict_[filepath] = std::move(di);
         return true;
     }
 
     ToolUPtr ToolFactory::createTool(const std::string& clsid, const std::string& iid) const
     {
-        std::lock_guard lk(mutex_);
-        const auto registered = registered_creators_.find(clsid);
-        if(registered != registered_creators_.end()){
-            auto tool = (registered->second)(iid);
+        try{
+            return createToolImpl(clsid, iid);
+        }catch(const std::exception& e){
+            AGV_LOG_ERROR("Creating tool:{} failed with exception: {}", clsid, e.what());
+            return nullptr;
+        }catch(...){
+            AGV_LOG_ERROR("Creating tool:{} failed with unknown exception", clsid);
+            return nullptr;
+        }
+    }
+
+    ToolUPtr ToolFactory::createToolImpl(const std::string& clsid, const std::string& iid) const
+    {
+        CreatorFunc creator;
+        CreateToolInstanceFunc create_func = nullptr;
+        DestroyToolInstanceFunc destroy_func = nullptr;
+        DllLoaderPtr loader;
+        bool registered = false;
+        {
+            std::lock_guard lk(mutex_);
+            const auto it = registered_creators_.find(clsid);
+            if(it != registered_creators_.end()){
+                creator = it->second;
+                registered = true;
+            }else{
+                for(const auto& kv : loader_dict_){
+                    if(kv.second.cls_iid == clsid){
+                        create_func = kv.second.create_tool_func;
+                        destroy_func = kv.second.destroy_tool_func;
+                        loader = kv.second.loader;
+                        break;
+                    }
+                }
+            }
+        }
+        if(registered){
+            auto tool = creator ? creator(iid) : nullptr;
             if(tool == nullptr){
                 AGV_LOG_ERROR("Registered creator of clsid:{} returned null!", clsid);
-            }else{
-                // 构造期声明结束：之后不允许再改 Pin 布局。
-                tool->sealPinLayout();
+                return nullptr;
+            }
+            // 构造期声明结束：之后不允许再改 Pin 布局。
+            tool->sealPinLayout();
+            if(tool->getClsGuid() != clsid){
+                AGV_LOG_ERROR("Creator clsid:{} returned tool with mismatched clsid:{}", clsid, tool->getClsGuid());
+                return nullptr;
             }
             return tool;
         }
-        for(const auto& kv : loader_dict_){
-            if(kv.second.cls_iid == clsid){
-                const auto& di = kv.second;
-                ToolPtr new_instance = (di.create_tool_func)(iid.c_str());
-                if(new_instance == nullptr){
-                    AGV_LOG_ERROR("Create tool instance of clsid:{} failed!", clsid);
-                    return nullptr;
-                }
-                // 构造期声明结束：之后不允许再改 Pin 布局。
-                new_instance->sealPinLayout();
-                // 删除器捕获 loader 的 shared_ptr，使 DLL 生命周期不短于由其创建的 Tool：
-                // 即使工厂先 unload 或析构，DLL 也会保留到最后一个 Tool 销毁后才真正卸载，
-                // 避免调用已卸载代码页中的 destroy 函数。
-                auto loader = di.loader;
-                auto destroy = di.destroy_tool_func;
-                ToolUPtr new_tool(new_instance, ToolDeleter{destroy, loader});
-                return new_tool;
-            }
+        if(create_func == nullptr){
+            return nullptr;
         }
-        return nullptr;
+        ToolPtr new_instance = create_func(iid.c_str());
+        if(new_instance == nullptr){
+            AGV_LOG_ERROR("Create tool instance of clsid:{} failed!", clsid);
+            return nullptr;
+        }
+        ToolUPtr new_tool(new_instance, ToolDeleter{destroy_func, loader});
+        new_tool->sealPinLayout();
+        if(new_tool->getClsGuid() != clsid){
+            AGV_LOG_ERROR("Plugin clsid:{} returned tool with mismatched clsid:{}", clsid, new_tool->getClsGuid());
+            return nullptr;
+        }
+        return new_tool;
     }
 
     void ToolFactory::unloadToolFile(const path& filepath)

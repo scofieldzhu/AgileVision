@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–57 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–59 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,10 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 59 组（Engine 边界语义收敛）：`Engine(0)`/`ThreadPool(0)` 钳制为至少 1 个工作线程并记录错误；`Engine::submit` 入队失败时回滚运行表与该过程的 `lastWorkId`；RunThreadTask 在工作完成时记录过程最近完成工作号/引擎，`process_run_control::Wait` 在结果表已淘汰时仍能识别已完成并返回 kOk；新增 0 线程引擎与结果淘汰后的 Wait 回归测试。跨引擎提交窗口、循环默认零间隔失败继续等已记录在 known-issues。
+
+- 第 58 组（插件边界加固）：`loadToolFile`/`createTool` 在宿主侧捕获插件调用与 creator 的异常，`GetToolClsID` 空/空串被拒绝，creator 返回工具必须与请求 clsid 一致，`ToolDeleter` 捕获插件销毁函数异常；插件加载、探针构造与 `createTool` 的插件构造移出 ToolFactory 锁外，锁仅保护元数据查找与结果登记；`getToolMeta/getAllToolMetas` 不再持锁调用 `createTool`；新增 creator clsid 不匹配回归测试。
 
 - 第 57 组（拓扑事务式加载与计数上限）：`ReadProcess`/`ReadTool` 为工具数（4096）、Pin 数（256）、连接数（4096）加硬上限并与剩余字节最小记录长度比较，解析公共入口捕获异常返回 0；改为两遍式读取——先完整解析/校验 clsid、iid、Pin/属性规格与载荷、连接类型，再应用 iid/name/Pin/属性并重建连接；工厂非空时严格新建工具、不回退旧实例，工厂为空时按 iid 复用已有工具并在成功后重排/删除多余工具、清掉帧外旧连接；拒绝重复工具 iid；校验失败保留调用前对象。新增超大计数、事务失败、无工厂复用回归测试。
 

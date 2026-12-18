@@ -57,7 +57,9 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 - `exist()` 通过查询 `running_work_table_` 判断工作是否仍在运行。
 - `commit()` 记录 `process->lastWorkId()`（供 `process_run_control::Wait` 与工具取消自身工作）；`RunThreadTask` 只记录执行线程 id（`Work::runner_id`），供 `cancel()` 识别自等。
 - 工作完成后 `RunThreadTask` 先在锁内登记结果并从运行表移除，再置 promise 值、最后触发回调；`wait()` 返回后 `getResult()` 必定可查，回调内再 `wait()` 自身也不会死锁（结果表可查到已完成工作）。
-- `commit()` 在入队失败（池已停止）时会回滚工作表并返回 `kNullId`，避免调用方永远等不到结果。
+- `commit()` 在入队失败（池已停止）时会回滚工作表与该过程的 `lastWorkId` 并返回 `kNullId`，避免调用方永远等不到结果或误用失败的工作号。
+- 构造参数：`max_thread_number == 0` 按 1 个工作线程处理（Engine 与 ThreadPool 均记录错误并钳制）；`max_completed_results == 0` 回落到默认 4096。
+- 工作完成后除登记结果外，Engine 还会在 Process 上记录最近完成的工作号/引擎；即使结果表淘汰了该工作，`process_run_control::Wait` 也能区分“已完成”并返回 `kOk`。通用 `Engine::wait` 对已淘汰结果仍按文档返回 `kNotFound`，需要长期结果请用 `commitWithResult`。
 
 ## 4.4 协作式取消
 
