@@ -26,7 +26,6 @@
 | Proxy | graphics 模块的序列化代理（Vec/Dict/Combine/Element/ArrayX） |
 | `Ref` 参数 | Proxy 模板的 bool 参数：false=拥有数据，true=引用宿主成员 |
 | `loadBytes` | 反序列化接口，返回已消费字节数，失败返回 0 |
-| `SerializePolicy` | 编译期序列化后端选择头（RATEL/PB） |
 | pb 前缀 | Protobuf 消息命名前缀，如 `pbProcess`、`pbDataSpec` |
 
 ## 命名与缩写

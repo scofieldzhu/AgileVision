@@ -27,8 +27,11 @@
  */  
 
 #include "topology_codec.h"
+#include <algorithm>
+#include <exception>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include "sink_pin.h"
 #include "source_pin.h"
 #include "process.h"
@@ -124,6 +127,24 @@ namespace agv::core {
         }
         it->second->mutableDesc().alias = alias;
         return it->second.get();
+    }
+
+    bool TopologyCodec::ValidatePropertyPayload(const Tool& tool, const PinKey& key, const DataSpec& spec, ConsBytePtr data, size_t size)
+    {
+        const auto it = tool.properties_.find(key);
+        if(it != tool.properties_.end() && !it->second->desc().spec.compatibleWith(spec)){
+            AGV_LOG_ERROR("Property:{} spec mismatches declared spec, tool:{}", key, tool.name_);
+            return false;
+        }
+        if(size > 0){
+            // 用同规格临时属性验证载荷字节，避免触碰目标工具已有值。
+            ToolProperty probe(spec);
+            if(probe.loadBytes(data, size) == 0){
+                AGV_LOG_ERROR("Property:{} payload is malformed, tool:{}", key, tool.name_);
+                return false;
+            }
+        }
+        return true;
     }
 
     ByteBuffer TopologyCodec::Write(const Process &process)
@@ -236,16 +257,48 @@ namespace agv::core {
 
     size_t TopologyCodec::Read(ConsBytePtr buffer, size_t size, Process &out, ToolFactory *factory)
     {
-        // 整树重建：与结构编辑/序列化互斥，避免重挂过程中被并发修改。
         std::lock_guard tree_lock(Process::treeMutex());
-        detail::TopologyContext ctx;
-        return ReadProcess(buffer, size, out, factory, ctx);
+        try{
+            if(out.isExecutingInSubtree()){
+                AGV_LOG_WARN("Process:{} subtree is running, topology load rejected", out.aliasCopy());
+                return 0;
+            }
+            detail::TopologyContext ctx;
+            return ReadProcess(buffer, size, out, factory, ctx);
+        }catch(const std::exception& e){
+            AGV_LOG_ERROR("Topology decode failed: {}", e.what());
+            return 0;
+        }catch(...){
+            AGV_LOG_ERROR("Topology decode failed with unknown exception");
+            return 0;
+        }
     }
 
     size_t TopologyCodec::Read(ConsBytePtr buffer, size_t size, Tool &out, ToolFactory *factory)
     {
-        detail::TopologyContext ctx;
-        return ReadTool(buffer, size, out, factory, ctx, nullptr);
+        try{
+            std::unique_lock<std::recursive_mutex> lock;
+            auto* host = out.hostProcess();
+            if(host != nullptr){
+                lock = std::unique_lock<std::recursive_mutex>(host->structure_mutex_);
+                if(host->isExecuting()){
+                    AGV_LOG_WARN("Tool:{} is in a running process, topology load rejected", out.name());
+                    return 0;
+                }
+            }
+            detail::TopologyContext ctx;
+            if(ReadTool(buffer, size, out, factory, ctx, nullptr, false) == 0){
+                return 0;
+            }
+            detail::TopologyContext apply_ctx;
+            return ReadTool(buffer, size, out, factory, apply_ctx, nullptr, true);
+        }catch(const std::exception& e){
+            AGV_LOG_ERROR("Tool topology decode failed: {}", e.what());
+            return 0;
+        }catch(...){
+            AGV_LOG_ERROR("Tool topology decode failed with unknown exception");
+            return 0;
+        }
     }
 
     size_t TopologyCodec::ReadProcess(ConsBytePtr buffer, size_t size, Process &out, ToolFactory *factory, detail::TopologyContext &ctx)
@@ -254,11 +307,11 @@ namespace agv::core {
             return 0;
         }
         if(ctx.depth >= detail::kMaxTreeDepth || ctx.node_count >= detail::kMaxTreeNodes){
+            AGV_LOG_ERROR("Process tree depth/node limit exceeded");
             return 0;
         }
-        // 重建期间锁住本过程结构；与整树序列化共用递归锁，允许重载入口已持有父/根结构锁。
-        std::lock_guard lk(out.structure_mutex_);
         ++ctx.node_count;
+        std::lock_guard lk(out.structure_mutex_);
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
@@ -273,6 +326,10 @@ namespace agv::core {
         }
         uint32_t tool_count = 0;
         if(!detail::ReadU32(cur, left, tool_count)){
+            return 0;
+        }
+        if(tool_count > detail::kMaxToolsPerProcess || tool_count > left / 4){
+            AGV_LOG_ERROR("Process frame tool count:{} is out of range", tool_count);
             return 0;
         }
         std::vector<ByteBuffer> tool_frames;
@@ -318,10 +375,12 @@ namespace agv::core {
                     ConsBytePtr data = nullptr;
                     size_t data_size = 0;
                     if(!detail::ReadBytes(cur, left, data, data_size)){
+                        ctx.depth = ctx.depth - 1;
                         return 0;
                     }
                     auto child = std::make_shared<Process>("");
                     if(ReadProcess(data, data_size, *child, factory, ctx) == 0){
+                        ctx.depth = ctx.depth - 1;
                         return 0;
                     }
                     restored_children.push_back(std::move(child));
@@ -329,15 +388,15 @@ namespace agv::core {
                 ctx.depth = ctx.depth - 1;
             }
         }
-        std::vector<ToolUPtr> new_tools;
-        std::vector<std::vector<PinBinding>> all_bindings;
-        new_tools.reserve(tool_frames.size());
-        all_bindings.reserve(tool_frames.size());
+        // 构建目标工具：有工厂时全部新建；无工厂时严格按 iid 复用已有工具，失败不移动旧工具。
+        std::vector<ToolUPtr> created_tools;
+        std::vector<ToolPtr> target_tools;
+        target_tools.reserve(tool_frames.size());
+        std::unordered_set<std::string> seen_iids;
         for(const auto& frame : tool_frames){
             if(frame.size() < 12 + 4){
                 return 0;
             }
-            // 工具帧的 payload 前两个字段是 clsid 与 iid，先解析出来用于工厂重建。
             auto meta_cur = frame.data() + 12;
             size_t meta_left = frame.size() - 12;
             std::string clsid;
@@ -345,55 +404,111 @@ namespace agv::core {
             if(!detail::ReadString(meta_cur, meta_left, clsid) || !detail::ReadString(meta_cur, meta_left, tool_iid)){
                 return 0;
             }
-            ToolUPtr tool = nullptr;
-            if(factory != nullptr){
-                tool = factory->createTool(clsid, tool_iid);
+            if(!seen_iids.insert(tool_iid).second){
+                AGV_LOG_ERROR("Duplicate tool iid:{} in process frame", tool_iid);
+                return 0;
             }
-            if(tool == nullptr){
-                for(auto& existing : out.tools_){
-                    if(existing != nullptr && existing->iid() == tool_iid){
-                        tool = std::move(existing);
+            if(factory != nullptr){
+                ToolUPtr tool = factory->createTool(clsid, tool_iid);
+                if(tool == nullptr){
+                    AGV_LOG_ERROR("Rebuild tool:{} of clsid:{} failed!", tool_iid, clsid);
+                    return 0;
+                }
+                Tool* raw = tool.get();
+                created_tools.push_back(std::move(tool));
+                target_tools.push_back(raw);
+            }else{
+                Tool* existing = nullptr;
+                for(auto& candidate : out.tools_){
+                    if(candidate != nullptr && candidate->iid() == tool_iid){
+                        existing = candidate.get();
                         break;
                     }
                 }
+                if(existing == nullptr){
+                    AGV_LOG_ERROR("Tool iid:{} not found for no-factory load", tool_iid);
+                    return 0;
+                }
+                target_tools.push_back(existing);
             }
-            if(tool == nullptr){
-                AGV_LOG_ERROR("Rebuild tool:{} of clsid:{} failed!", tool_iid, clsid);
-                return 0;
-            }
+        }
+        // 预检：解析每一帧并校验 Pin/属性规格与载荷，不修改任何工具。
+        std::vector<std::vector<PinBinding>> all_bindings;
+        all_bindings.reserve(target_tools.size());
+        for(size_t i = 0; i < tool_frames.size(); ++i){
             std::vector<PinBinding> bindings;
-            if(ReadTool(frame.data(), frame.size(), *tool, factory, ctx, &bindings) == 0){
+            if(ReadTool(tool_frames[i].data(), tool_frames[i].size(), *target_tools[i], factory, ctx, &bindings, false) == 0){
                 return 0;
             }
-            new_tools.push_back(std::move(tool));
             all_bindings.push_back(std::move(bindings));
         }
-        const auto find_tool = [&new_tools](const std::string& tool_iid) -> ToolPtr{
-            for(const auto& tool : new_tools){
-                if(tool->iid() == tool_iid){
-                    return tool.get();
+        const auto find_target = [&target_tools](const std::string& iid) -> ToolPtr{
+            for(auto* tool : target_tools){
+                if(tool->iid() == iid){
+                    return tool;
                 }
             }
             return nullptr;
         };
-        for(size_t i = 0; i < new_tools.size(); ++i){
+        for(size_t i = 0; i < target_tools.size(); ++i){
             for(const auto& binding : all_bindings[i]){
-                auto* source = find_tool(binding.source_iid);
+                auto* source = find_target(binding.source_iid);
                 if(source == nullptr){
                     AGV_LOG_ERROR("Producer:{} of pin:{} not found!", binding.source_iid, binding.sink_key);
                     return 0;
                 }
                 const auto* output = source->getSourcePin(binding.source_key);
-                if(output == nullptr){
-                    AGV_LOG_ERROR("Produce pin:{} of tool:{} not found!", binding.source_key, binding.source_iid);
+                const auto* input = target_tools[i]->getSinkPin(binding.sink_key);
+                if(output == nullptr || input == nullptr){
+                    AGV_LOG_ERROR("Pin binding not found for tool:{}", target_tools[i]->iid());
                     return 0;
                 }
-                if(!new_tools[i]->connect(binding.sink_key, const_cast<SourcePin*>(output))){
+                if(!input->desc().spec.compatibleWith(output->desc().spec)){
+                    AGV_LOG_ERROR("Pin binding type mismatch for tool:{}", target_tools[i]->iid());
                     return 0;
                 }
             }
         }
-        // 旧子过程先解除父指针，避免重载后仍指向本过程（严格树：一个子过程只能有一个父过程）。
+        // 应用：所有结构校验均已通过，才允许写入 iid/name/Pin/属性。
+        for(size_t i = 0; i < tool_frames.size(); ++i){
+            if(ReadTool(tool_frames[i].data(), tool_frames[i].size(), *target_tools[i], factory, ctx, nullptr, true) == 0){
+                return 0;
+            }
+        }
+        // 断开目标工具上的旧连接，再按帧内连接表重建（无工厂复用路径必须清掉旧边）。
+        for(auto* target : target_tools){
+            for(auto& kv : target->sink_pins_){
+                if(kv.second != nullptr){
+                    kv.second->unbind();
+                }
+            }
+        }
+        for(size_t i = 0; i < target_tools.size(); ++i){
+            for(const auto& binding : all_bindings[i]){
+                auto* source = find_target(binding.source_iid);
+                const auto* output = source != nullptr ? source->getSourcePin(binding.source_key) : nullptr;
+                if(output == nullptr || !target_tools[i]->connect(binding.sink_key, const_cast<SourcePin*>(output))){
+                    return 0;
+                }
+            }
+        }
+        // 提交：工具/子过程/身份在全部成功后才替换。
+        if(factory != nullptr){
+            out.tools_ = std::move(created_tools);
+        }else{
+            std::vector<ToolUPtr> reordered;
+            reordered.reserve(target_tools.size());
+            for(auto* target : target_tools){
+                auto it = std::find_if(out.tools_.begin(), out.tools_.end(), [target](const ToolUPtr& item){
+                    return item.get() == target;
+                });
+                if(it == out.tools_.end()){
+                    return 0;
+                }
+                reordered.push_back(std::move(*it));
+            }
+            out.tools_ = std::move(reordered);
+        }
         for(const auto& old_child : out.children_){
             if(old_child != nullptr){
                 old_child->setParentProcess(nullptr);
@@ -401,7 +516,6 @@ namespace agv::core {
         }
         out.iid_ = loaded_iid;
         out.alias_ = loaded_alias;
-        out.tools_ = std::move(new_tools);
         out.children_ = std::move(restored_children);
         for(const auto& child : out.children_){
             if(child != nullptr){
@@ -421,7 +535,8 @@ namespace agv::core {
         Tool &out,
         ToolFactory*,
         detail::TopologyContext&,
-        std::vector<PinBinding> *bindings)
+        std::vector<PinBinding> *bindings,
+        bool apply)
     {
         if(buffer == nullptr || size < 12){
             return 0;
@@ -451,10 +566,16 @@ namespace agv::core {
             AGV_LOG_ERROR("Tool clsid mismatch, expected:{} got:{}", out.getClsGuid(), clsid);
             return 0;
         }
-        out.iid_ = loaded_iid;
-        out.name_ = loaded_name;
+        if(apply){
+            out.iid_ = loaded_iid;
+            out.name_ = loaded_name;
+        }
         uint32_t pin_count = 0;
         if(!detail::ReadU32(cur, left, pin_count)){
+            return 0;
+        }
+        if(pin_count > detail::kMaxPinsPerTool){
+            AGV_LOG_ERROR("Tool pin count:{} is out of range", pin_count);
             return 0;
         }
         for(uint32_t i = 0; i < pin_count; ++i){
@@ -501,9 +622,11 @@ namespace agv::core {
                     if(!EnsurePin(out, key, PinDirection::kIn, spec, &input, &output) || input == nullptr){
                         return 0;
                     }
-                    input->mutableDesc().alias = alias;
-                    input->mutableDesc().deprecated = deprecated != 0;
-                    input->setOptional(optional != 0);
+                    if(apply){
+                        input->mutableDesc().alias = alias;
+                        input->mutableDesc().deprecated = deprecated != 0;
+                        input->setOptional(optional != 0);
+                    }
                     break;
                 }
                 case detail::kPinRecordOutput:
@@ -513,8 +636,10 @@ namespace agv::core {
                     if(!EnsurePin(out, key, PinDirection::kOut, spec, &input, &output) || output == nullptr){
                         return 0;
                     }
-                    output->mutableDesc().alias = alias;
-                    output->mutableDesc().deprecated = deprecated != 0;
+                    if(apply){
+                        output->mutableDesc().alias = alias;
+                        output->mutableDesc().deprecated = deprecated != 0;
+                    }
                     break;
                 }
                 case detail::kPinRecordLegacyProperty:
@@ -523,11 +648,15 @@ namespace agv::core {
                     if(!has_pin_payload){
                         return 0;
                     }
-                    auto* property = EnsureProperty(out, key, spec, alias);
-                    if(property == nullptr){
-                        return 0;
-                    }
-                    if(prop_size > 0 && property->loadBytes(prop_data, prop_size) == 0){
+                    if(apply){
+                        auto* property = EnsureProperty(out, key, spec, alias);
+                        if(property == nullptr){
+                            return 0;
+                        }
+                        if(prop_size > 0 && property->loadBytes(prop_data, prop_size) == 0){
+                            return 0;
+                        }
+                    }else if(!ValidatePropertyPayload(out, key, spec, prop_data, prop_size)){
                         return 0;
                     }
                     break;
@@ -538,6 +667,10 @@ namespace agv::core {
         }
         uint32_t link_count = 0;
         if(!detail::ReadU32(cur, left, link_count)){
+            return 0;
+        }
+        if(link_count > detail::kMaxLinksPerTool || link_count > left / 12){
+            AGV_LOG_ERROR("Tool link count:{} is out of range", link_count);
             return 0;
         }
         if(bindings != nullptr){
@@ -600,11 +733,15 @@ namespace agv::core {
                     if(spec_size == 0 || prop_spec.loadBytes(spec_data, spec_size) == 0){
                         return 0;
                     }
-                    auto* property = EnsureProperty(out, prop_key, prop_spec, prop_alias);
-                    if(property == nullptr){
-                        return 0;
-                    }
-                    if(value_size > 0 && property->loadBytes(value_data, value_size) == 0){
+                    if(apply){
+                        auto* property = EnsureProperty(out, prop_key, prop_spec, prop_alias);
+                        if(property == nullptr){
+                            return 0;
+                        }
+                        if(value_size > 0 && property->loadBytes(value_data, value_size) == 0){
+                            return 0;
+                        }
+                    }else if(!ValidatePropertyPayload(out, prop_key, prop_spec, value_data, value_size)){
                         return 0;
                     }
                 }

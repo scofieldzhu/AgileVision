@@ -64,6 +64,10 @@ namespace agv::core::detail {
     };
     constexpr size_t kMaxFrameBytes = 256u * 1024u * 1024u;
     constexpr size_t kMaxFieldBytes = 64u * 1024u * 1024u;
+    // 帧内计数字段的硬上限：先校验计数再分配，避免畸形帧触发超大 reserve/循环。
+    constexpr uint32_t kMaxToolsPerProcess = 4096;
+    constexpr uint32_t kMaxPinsPerTool = 256;
+    constexpr uint32_t kMaxLinksPerTool = 4096;
 
     // 基础端序读写统一复用 basic/portable_stream.h 的实现，避免两套边界检查漂移。
     using agv::detail::ReadU32;

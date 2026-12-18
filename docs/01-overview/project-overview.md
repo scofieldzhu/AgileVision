@@ -42,7 +42,7 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | --- | --- | --- | --- | --- |
 | `agile_vision.basic` | SHARED | `agv` | `AGV_BASIC_API` / `AGV_GRAPHICS_API` / `AGV_SYSTEM_API` | 同时编译 system 的 cpp |
 | `agile_vision.core` | SHARED | `agv::core` | `AGV_CORE_API` | 依赖 basic |
-| `agv_toolbox_<tool>` | SHARED（`.agvt`） | `agv::toolbox::<tool>` | `AGV_<TOOL>_TOOL_API` | 每工具逻辑插件（8 个），依赖 core |
+| `agv_toolbox_<tool>` | SHARED（`.agvt`） | `agv::toolbox::<tool>` | `AGV_<TOOL>_TOOL_API` | 每工具逻辑插件（10 个），依赖 core |
 | `agile_vision.package` | SHARED | `agv` | `AGV_PACKAGE_API` | 依赖 basic + core；实现占位 |
 | `agv_demo` | EXECUTABLE | 全局（using `agv`、`agv::core`） | — | 由 `AGV_BUILD_TESTS` 控制 |
 | `agv_basic_test` | EXECUTABLE | 全局 | — | 基础/序列化用例，CTest 注册 |

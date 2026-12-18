@@ -54,7 +54,7 @@
 
 拓扑帧的读写在 `core/topology_codec.h/.cpp` 的 `TopologyCodec` 里，领域对象（`Process/Tool`）只保存数据与执行逻辑：
 
-- `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 可以是四种类型之一。
+- `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 为 `Process` 或 `Tool`。
 - 领域对象上的 `serializeToBytes()/loadBytes()` 保留为**兼容门面**，内部只有一行转发；新代码应直接用编解码器。
 - 编解码器是 `Tool/Process` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
 - 这样替换后端（例如 protobuf）只需新增一个编解码器实现，不必改领域对象。
@@ -71,6 +71,8 @@
 - 尾部段按 magic 循环解析：遇到 PRPS 读属性、遇到 PCGM 读子过程，未知 magic 判为畸形，因此段顺序无关且便于后续追加新段。
 - 递归防护：`TopologyContext` 限制子过程树深度 16 层、节点总数 256；超限在序列化与反序列化两端均拒绝，避免畸形帧导致栈溢出或超大分配。
 - 帧总大小上限 256 MiB；版本/魔数不匹配返回 0。
+- 计数字段在分配前校验：进程内工具数 ≤ 4096、单工具 Pin 数 ≤ 256、连接数 ≤ 4096，且必须不超过剩余字节可容纳的最小记录数；解析入口捕获异常并返回 0，不向调用方抛出内存异常。
+- 读取采用两遍式：第一遍完整解析并校验（Pin/属性规格与载荷、连接类型、clsid/iid 唯一性），第二遍才写回 Tool 的 iid/name/Pin/属性并重建连接；校验失败时保留调用前 Process/Tool 内容。工厂非空时严格为每个工具创建新实例（不再回退旧实例）；工厂为空时按 iid 复用已有工具，成功后按帧顺序重排并移除多余工具、清掉帧外旧连接。跨宿主 Process 的 Pin 连接在 `Tool::connect` 阶段即被拒绝，因此不需要在帧内编码跨过程边。
 
 反序列化入口为 `loadBytes(buffer, size, ToolFactory*)`，旧双参数重载保留（factory 为空时只能复用已存在的同 iid 工具）。`ToolFactory::registerCreator()` 支持注册进程内工具类型，DLL 加载方式不变。
 
@@ -82,7 +84,7 @@
 
 - 拓扑帧与底层 Proxy 帧均不支持旧版无魔数字节流的自动迁移，格式切换需重新保存方案。
 - 底层 Proxy 帧与拓扑帧各自带魔数/版本；嵌套时由外层不透明携带，解析按各自帧头独立完成。
-- `ImageData` 的 `data` 指针是进程内地址，序列化只保留 type/channel/bits/width/height/size，加载后指针置空。
+- `ImageData` 的像素指针是进程内借用地址，序列化只保留 `pixel_format/width/height/flags/plane_count/stride/size` 元数据，加载后指针置空；像素需通过 `serializeImagePixels/loadImagePixels` 显式往返。
 - `ToolFactory` 已支持 v2 元数据协商与 Pin 清单反射（见 [扩展指南](../05-development/extension-guide.md)）。
 
 ## 6.6 Protobuf 规划（package 模块）

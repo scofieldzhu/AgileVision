@@ -1854,6 +1854,255 @@ namespace {
     }
 
 
+
+    // 在 requestOutputData 内阻塞的探针：用于稳定构造“执行正在进行”的窗口。
+    class BlockingProbeTool : public agv::core::Tool
+    {
+    public:
+        explicit BlockingProbeTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+            declareSinkPins({{"in", agv::core::DataSpec::SingleInt(), "in", true}});
+            declareProperty("GateValue", agv::core::DataSpec::SingleInt(), "Gate value", 1);
+        }
+        std::string getClsGuid()const override{ return "blocking-probe-tool"; }
+        std::atomic_bool started{false};
+        std::atomic_bool release{false};
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope&) override
+        {
+            started.store(true);
+            while(!release.load()){
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            return true;
+        }
+    };
+
+    // 在自身工作线程里请求停止所在循环：验证 Engine 不会因 join 循环线程而自锁。
+    class StopLoopProbeTool : public agv::core::Tool
+    {
+    public:
+        explicit StopLoopProbeTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+        }
+        std::string getClsGuid()const override{ return "stop-loop-probe-tool"; }
+        std::atomic_bool stop_called{false};
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope& scope) override
+        {
+            auto* process = hostProcess();
+            if(scope.engine != nullptr && process != nullptr){
+                scope.engine->stopLoop(process->getRoot());
+                stop_called.store(true);
+            }
+            return true;
+        }
+    };
+
+    void TestConfigWriteGateUnderExecution()
+    {
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("gate-process");
+        auto tool = std::make_unique<BlockingProbeTool>("gate-tool");
+        auto* tool_p = tool.get();
+        Check(process->appendTool(std::move(tool)), "Gate tool appended");
+        auto source = std::make_unique<TestTool>("gate-source", true);
+        auto* source_p = source.get();
+        source_p->addTestSourcePin("extra", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleInt()));
+        auto* source_pin = source_p->sourcePin("extra");
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        const auto wid = engine.commit(process.get(), agv::core::Engine::ResultCallback(), &scope);
+        Check(wid != agv::core::kNullId, "Gate work commits");
+        Check(WaitUntil(tool_p->started, std::chrono::seconds(2)), "Blocking tool starts");
+        Check(!tool_p->setPropertyInt("GateValue", 9), "Property write rejected while executing");
+        tool_p->setName("blocked-name");
+        Check(tool_p->name() == "unnamed", "Name change rejected while executing");
+        Check(!tool_p->connect("in", source_pin), "Pin connection rejected while executing");
+        tool_p->release.store(true);
+        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Gate work completes");
+        Check(!process->isExecuting(), "Process execution flag clears after work");
+        Check(tool_p->setPropertyInt("GateValue", 9), "Property write accepted after execution");
+    }
+
+    void TestLoopStopFromWorkerThread()
+    {
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("loop-worker-stop");
+        auto tool = std::make_unique<StopLoopProbeTool>("loop-worker-stop-tool");
+        auto* tool_p = tool.get();
+        Check(process->appendTool(std::move(tool)), "Loop worker-stop tool appended");
+        agv::core::LoopOptions options;
+        Check(engine.startLoop(process.get(), options), "Loop starts for worker-stop test");
+        Check(engine.waitLoop(process.get(), std::chrono::seconds(5)), "Loop stops when a tool requests stopLoop");
+        Check(tool_p->stop_called.load(), "Tool invoked stopLoop from its worker thread");
+        engine.stopLoop(process.get());
+    }
+
+    void TestChildOutlivesParent()
+    {
+        auto parent = std::make_shared<agv::core::Process>("parent-lifetime");
+        auto child = std::make_shared<agv::core::Process>("child-lifetime");
+        Check(parent->appendChild(child), "Child attached for lifetime test");
+        parent.reset();
+        Check(child->parent() == nullptr, "Parent destruction clears child parent pointer");
+        Check(child->getRoot() == child.get(), "Detached child becomes its own root");
+    }
+
+    void TestExecutingDescendantBlocksTreeEdits()
+    {
+        agv::core::Engine engine(2);
+        auto parent = std::make_shared<agv::core::Process>("tree-edit-parent");
+        auto child = std::make_shared<agv::core::Process>("tree-edit-child");
+        auto grandchild = std::make_shared<agv::core::Process>("tree-edit-grandchild");
+        auto tool = std::make_unique<BlockingProbeTool>("tree-edit-tool");
+        auto* tool_p = tool.get();
+        Check(grandchild->appendTool(std::move(tool)), "Grandchild tool appended");
+        Check(child->appendChild(grandchild), "Grandchild attached");
+        Check(parent->appendChild(child), "Child attached");
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        const auto wid = engine.commit(grandchild.get(), agv::core::Engine::ResultCallback(), &scope);
+        Check(wid != agv::core::kNullId, "Grandchild work commits");
+        Check(WaitUntil(tool_p->started, std::chrono::seconds(2)), "Grandchild tool starts");
+        Check(!parent->removeChild("tree-edit-child"), "Removing subtree with executing descendant rejected");
+        Check(!parent->clearChildren(), "Clearing children with executing descendant rejected");
+        Check(parent->sizeOfChildren() == 1, "Executing subtree remains attached");
+        auto running = std::make_shared<agv::core::Process>("tree-edit-running");
+        auto running_tool = std::make_unique<BlockingProbeTool>("tree-edit-running-tool");
+        auto* running_tool_p = running_tool.get();
+        Check(running->appendTool(std::move(running_tool)), "Running child tool appended");
+        auto running_scope = MakeTestScope();
+        running_scope.engine = &engine;
+        const auto running_wid = engine.commit(running.get(), agv::core::Engine::ResultCallback(), &running_scope);
+        Check(running_wid != agv::core::kNullId, "Running child work commits");
+        Check(WaitUntil(running_tool_p->started, std::chrono::seconds(2)), "Running child tool starts");
+        Check(!parent->appendChild(running), "Appending an executing process rejected");
+        running_tool_p->release.store(true);
+        tool_p->release.store(true);
+        Check(engine.wait(running_wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Running child work completes");
+        Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Grandchild work completes");
+    }
+
+    agv::ByteBuffer MakeMalformedToolFrame(const std::string& iid)
+    {
+        agv::ByteBuffer payload;
+        agv::core::detail::WriteString(payload, "test-tool");
+        agv::core::detail::WriteString(payload, iid);
+        agv::core::detail::WriteString(payload, iid);
+        agv::core::detail::WriteU32(payload, 0);
+        agv::core::detail::WriteU32(payload, 0xFFFFFFFFu);
+        agv::ByteBuffer frame;
+        agv::core::detail::WriteFrameHeader(frame, agv::core::detail::kToolFrameMagic, static_cast<uint32_t>(payload.size()));
+        frame.insert(frame.end(), payload.begin(), payload.end());
+        return frame;
+    }
+
+    void TestTopologyRejectsHugeCounts()
+    {
+        agv::core::Process root("huge-count-root");
+        auto tool = std::make_unique<TestTool>("keep-tool", true);
+        auto* tool_p = tool.get();
+        Check(root.appendTool(std::move(tool)), "Root tool appended before malformed load");
+        agv::ByteBuffer payload;
+        agv::core::detail::WriteString(payload, "bad-root");
+        agv::core::detail::WriteString(payload, "bad");
+        agv::core::detail::WriteU32(payload, 0xFFFFFFFFu);
+        agv::ByteBuffer frame;
+        agv::core::detail::WriteFrameHeader(frame, agv::core::detail::kProcessFrameMagic, static_cast<uint32_t>(payload.size()));
+        frame.insert(frame.end(), payload.begin(), payload.end());
+        bool threw = false;
+        size_t used = 1;
+        try{
+            used = root.loadBytes(frame.data(), frame.size(), nullptr);
+        }catch(...){
+            threw = true;
+        }
+        Check(!threw && used == 0, "Huge tool count is rejected without throwing");
+        auto snapshot = root.toolSnapshot();
+        Check(snapshot.size() == 1 && snapshot.front() == tool_p, "Malformed process frame keeps existing tools");
+        auto bad_tool = std::make_unique<TestTool>("link-giant", true);
+        auto* bad_tool_p = bad_tool.get();
+        const auto bad_frame = MakeMalformedToolFrame("link-giant");
+        threw = false;
+        used = 1;
+        try{
+            used = bad_tool_p->loadBytes(bad_frame.data(), bad_frame.size());
+        }catch(...){
+            threw = true;
+        }
+        Check(!threw && used == 0, "Huge link count is rejected without throwing");
+    }
+
+    void TestTopologyLoadIsTransactional()
+    {
+        agv::ByteBuffer first_frame;
+        {
+            auto t = std::make_unique<TestTool>("fault-tool", true);
+            first_frame = t->serializeToBytes();
+        }
+        agv::ByteBuffer payload;
+        agv::core::detail::WriteString(payload, "fault-root");
+        agv::core::detail::WriteString(payload, "fault");
+        agv::core::detail::WriteU32(payload, 2);
+        agv::core::detail::WriteBytes(payload, first_frame.data(), first_frame.size());
+        const auto bad_frame = MakeMalformedToolFrame("fault-second");
+        agv::core::detail::WriteBytes(payload, bad_frame.data(), bad_frame.size());
+        agv::ByteBuffer frame;
+        agv::core::detail::WriteFrameHeader(frame, agv::core::detail::kProcessFrameMagic, static_cast<uint32_t>(payload.size()));
+        frame.insert(frame.end(), payload.begin(), payload.end());
+        agv::core::Process target("target");
+        auto existing_a = std::make_unique<TestTool>("fault-tool", true);
+        auto existing_b = std::make_unique<TestTool>("fault-second", true);
+        auto* existing_a_p = existing_a.get();
+        auto* existing_b_p = existing_b.get();
+        Check(target.appendTool(std::move(existing_a)), "Existing tool a prepared for transactional load");
+        Check(target.appendTool(std::move(existing_b)), "Existing tool b prepared for transactional load");
+        Check(target.loadBytes(frame.data(), frame.size(), nullptr) == 0, "Failure mid-frame rejects load");
+        auto snapshot = target.toolSnapshot();
+        Check(snapshot.size() == 2 && snapshot[0] == existing_a_p && snapshot[1] == existing_b_p, "Failed load leaves existing tools intact");
+        Check(target.alias() == "null", "Failed load leaves process alias intact");
+    }
+
+    void TestTopologyNoFactoryReusesTools()
+    {
+        auto source = std::make_shared<agv::core::Process>("source-reuse");
+        source->appendTool(std::make_unique<TestTool>("reuse-a", true));
+        source->appendTool(std::make_unique<TestTool>("reuse-b", true));
+        const auto bytes = source->serializeToBytes();
+        agv::core::Process target("target-reuse");
+        auto target_b = std::make_unique<TestTool>("reuse-b", true);
+        auto target_a = std::make_unique<TestTool>("reuse-a", true);
+        auto extra = std::make_unique<TestTool>("reuse-extra", true);
+        auto* target_a_p = target_a.get();
+        auto* target_b_p = target_b.get();
+        Check(target.appendTool(std::move(target_b)), "Target tool b appended");
+        Check(target.appendTool(std::move(target_a)), "Target tool a appended");
+        Check(target.appendTool(std::move(extra)), "Target extra tool appended");
+        const size_t used = target.loadBytes(bytes.data(), bytes.size(), nullptr);
+        Check(used == bytes.size(), "No-factory process load succeeds");
+        auto snapshot = target.toolSnapshot();
+        Check(snapshot.size() == 2 && snapshot[0] == target_a_p && snapshot[1] == target_b_p, "No-factory load reuses and reorders tools");
+    }
+
+    void TestCrossProcessConnectionRejected()
+    {
+        agv::core::Process sink_proc("sink-proc");
+        agv::core::Process source_proc("source-proc");
+        auto sink_tool = std::make_unique<TestTool>("sink-tool", true);
+        auto source_tool = std::make_unique<TestTool>("source-tool", true);
+        auto* sink_p = sink_tool.get();
+        auto* source_p = source_tool.get();
+        source_p->addTestSourcePin("extra", std::make_shared<agv::core::SourcePin>(agv::core::DataSpec::SingleInt()));
+        Check(sink_proc.appendTool(std::move(sink_tool)), "Sink tool appended to its process");
+        Check(source_proc.appendTool(std::move(source_tool)), "Source tool appended to its process");
+        Check(!sink_p->connect("in", source_p->sourcePin("extra")), "Cross-process pin connection is rejected");
+    }
+
 }
 
 int main()
@@ -1928,6 +2177,14 @@ int main()
     TestPropertyValidationAndNotification();
     TestPropertyOpaqueState();
     TestToolFactoryConcurrentCreate();
+    TestConfigWriteGateUnderExecution();
+    TestLoopStopFromWorkerThread();
+    TestChildOutlivesParent();
+    TestExecutingDescendantBlocksTreeEdits();
+    TestTopologyRejectsHugeCounts();
+    TestTopologyLoadIsTransactional();
+    TestTopologyNoFactoryReusesTools();
+    TestCrossProcessConnectionRejected();
     if(gFailures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", gFailures);
         return 1;

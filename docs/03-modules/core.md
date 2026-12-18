@@ -49,10 +49,8 @@
 2. **插件化**：Tool 抽象 + ToolFactory 动态加载，DLL 销毁函数作 `ToolDeleter` 删除器。
 3. **弱引用数据流**：Pin 间通过裸指针互连，共享 DataBuffer，低拷贝。
 4. **协作式取消**：`Engine::cancel` 取消 Work 的共享 `AbortToken`，由 `Process::run` 按 `ExecutionScope` 检查。
-5. **编译期可切换序列化**：`SerializePolicy` 当前走二进制协议，PB 后端预留。
+5. **序列化后端固定**：当前为内嵌 proxy/拓扑帧二进制协议；`SerializePolicy` 已删除，Protobuf 仅保留契约，接入规划见 `package` 模块。
 
 ## 已发现的问题
 
-- `relationship_network.cpp` 中 `if(sink_links)` 分支曾误写 `source_links->push_back`，已修正。
-- `Process::setParentProcess` 维护子过程回指父 Process 的反向指针，增删子过程时需成对维护。
-- 全局变量的序列化为空实现；Pin 连接关系未持久化。详见 [序列化体系](../02-architecture/serialization.md) 与 [已知问题](../06-reference/known-issues.md)。
+历史修复（含 `relationship_network.cpp` 的 `sink_links` 分支、Pin 连接持久化、GlobalVariable 序列化、active child 清理等）见 [变更与重构历史](../06-reference/change-history.md)。当前剩余项的完整评估（DataBuffer/ImageData 借用指针、跨过程/iid 约束、插件边界、RelationshipNetwork 与 Process 计划重复等）见 [架构与实现复审（2026-12-18）](../06-reference/architecture-review-2026-12-18.md) 与 [已知问题](../06-reference/known-issues.md)。

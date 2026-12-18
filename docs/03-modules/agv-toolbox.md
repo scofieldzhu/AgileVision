@@ -24,7 +24,7 @@ source/agv_toolbox/
     └── gui/     # <tool>_panel.h/.cpp / gui_plugin.cpp
 ```
 
-## 已迁移工具（8 个）
+## 已迁移工具（10 个）
 
 | 工具 | clsid | 命名空间 `agv::toolbox::<tool>` |
 | --- | --- | --- |
@@ -36,6 +36,8 @@ source/agv_toolbox/
 | ConditionProcessTool | `condition-process-tool` | `condition_process` |
 | BranchProcessTool | `branch-process-tool` | `branch_process` |
 | AsyncProcessTool | `async-process-tool` | `async_process` |
+| StringOperatorTool | `F0F4A7C7-1F01-4B1E-A2BC-5E5A61114C46` | `string_operator` |
+| ImageSourceTool | `image-source-tool` | `image_source`（依赖 Qt6::Gui） |
 
 ## 关键约定
 
@@ -49,7 +51,7 @@ source/agv_toolbox/
 
 ## 与旧 stdtool 的关系
 
-原 `agile_vision.stdtool` 模块已删除，8 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `toolbox_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 仍为占位（无实现，clsid 待确认）。
+原 `agile_vision.stdtool` 模块已删除，10 个工具（含占位与图像源）全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `toolbox_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 仍为占位（无实现，clsid 待确认）。
 
 ## tool.json 与插件管理器
 

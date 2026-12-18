@@ -48,6 +48,14 @@ namespace agv::core {
 
     Process::~Process()
     {
+        // 子过程可能被外部 shared_ptr 继续持有：销毁父过程前解除其父指针，避免悬垂 parent_。
+        std::lock_guard tree_lock(treeMutex());
+        for(auto& child : children_){
+            if(child != nullptr){
+                child->setParentProcess(nullptr);
+            }
+        }
+        children_.clear();
     }
 
     std::recursive_mutex& Process::treeMutex()
@@ -65,6 +73,11 @@ namespace agv::core {
             return false;
         }
         if(p == nullptr || p.get() == this || std::find(children_.begin(), children_.end(), p) != children_.end()){
+            return false;
+        }
+        // 执行中的子树不允许被重新挂载：否则执行期可见的根/祖先关系会变化。
+        if(p->isExecutingInSubtree()){
+            AGV_LOG_WARN("Process:{} or its subtree is running, append rejected", p->iid());
             return false;
         }
         // 严格树：子过程只能有一个父过程（共享持有只用于延长生命周期，不代表可多挂）。
@@ -97,8 +110,8 @@ namespace agv::core {
         if(it == children_.end()){
             return false;
         }
-        if((*it)->isExecuting()){
-            AGV_LOG_WARN("Process:{} is running, removeChild rejected", (*it)->iid());
+        if((*it)->isExecutingInSubtree()){
+            AGV_LOG_WARN("Process:{} subtree is running, removeChild rejected", (*it)->iid());
             return false;
         }
         (*it)->setParentProcess(nullptr);
@@ -114,8 +127,8 @@ namespace agv::core {
             return false;
         }
         for(const auto& p : children_){
-            if(p != nullptr && p->isExecuting()){
-                AGV_LOG_WARN("Process:{} is running, clearChildren rejected", p->iid());
+            if(p != nullptr && p->isExecutingInSubtree()){
+                AGV_LOG_WARN("Process:{} subtree is running, clearChildren rejected", p->iid());
                 return false;
             }
         }
@@ -130,6 +143,7 @@ namespace agv::core {
 
     void Process::setAlias(const String& s)
     {
+        std::lock_guard lk(structure_mutex_);
         alias_ = s;
     }
 
@@ -150,6 +164,10 @@ namespace agv::core {
         std::lock_guard tree_lock(treeMutex());
         std::unique_lock<std::recursive_mutex> lock;
         if(!acquireStructureEdit(lock)){
+            return 0;
+        }
+        if(isExecutingInSubtree()){
+            AGV_LOG_WARN("Process:{} subtree is running, load rejected", alias_);
             return 0;
         }
         return TopologyCodec::Read(buffer, size, *this, factory);
@@ -185,8 +203,10 @@ namespace agv::core {
             AGV_LOG_ERROR("Process:{} execution requires an engine", iid_);
             return false;
         }
-        // 登记活动执行：同一过程同一时刻只能由一个 Engine 执行；执行期间拒绝一切结构编辑。
+        // 登记活动执行：与树/结构编辑共用 treeMutex → structure_mutex 锁序，
+        // 使“检查子树是否在运行”和“开始运行”之间不存在竞态窗口。
         {
+            std::lock_guard tree_lock(treeMutex());
             std::lock_guard lk(structure_mutex_);
             if(active_runs_.load() > 0 && active_engine_.load() != scope.engine){
                 AGV_LOG_ERROR("Process:{} is already running in another engine, execution rejected", iid_);
@@ -466,6 +486,7 @@ namespace agv::core {
 
     Process::const_iterator Process::findTool(Tool *t) const
     {
+        std::lock_guard lk(structure_mutex_);
         if(t && !tools_.empty()){
             return std::find_if(tools_.begin(), tools_.end(), [t](const auto& item){ return item.get() == t; });
         }
@@ -474,6 +495,7 @@ namespace agv::core {
 
     bool Process::existsTool(Tool *t) const
     {
+        std::lock_guard lk(structure_mutex_);
         return t && !tools_.empty() && std::find_if(tools_.begin(), tools_.end(), [t](const auto& item){ return item.get() == t; }) != tools_.end();
     }
 
@@ -560,6 +582,67 @@ namespace agv::core {
             }
         }
         return nullptr;
+    }
+
+    size_t Process::sizeOfTools()const
+    {
+        std::lock_guard lk(structure_mutex_);
+        return tools_.size();
+    }
+
+    bool Process::isExecutingInSubtree()const
+    {
+        std::lock_guard tree_lock(treeMutex());
+        if(active_runs_.load() > 0){
+            return true;
+        }
+        for(const auto& child : children_){
+            if(child != nullptr && child->isExecutingInSubtree()){
+                return true;
+            }
+        }
+        return false;
+    }
+
+    size_t Process::sizeOfChildren()const
+    {
+        std::lock_guard tree_lock(treeMutex());
+        return children_.size();
+    }
+
+    Process::ProcessList Process::child()const
+    {
+        std::lock_guard tree_lock(treeMutex());
+        return children_;
+    }
+
+    ProcessPtr Process::parent()
+    {
+        std::lock_guard tree_lock(treeMutex());
+        return parent_;
+    }
+
+    ConstProcessPtr Process::parent()const
+    {
+        std::lock_guard tree_lock(treeMutex());
+        return parent_;
+    }
+
+    String Process::aliasCopy()const
+    {
+        std::lock_guard lk(structure_mutex_);
+        return alias_;
+    }
+
+    std::vector<ToolPtr> Process::toolSnapshot()const
+    {
+        std::lock_guard lk(structure_mutex_);
+        std::vector<ToolPtr> tools;
+        tools.reserve(tools_.size());
+        for(const auto& tool : tools_){
+            tools.push_back(tool.get());
+        }
+        return tools;
     }
 
     Process *Process::getRoot()

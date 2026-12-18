@@ -61,7 +61,7 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 
 ## 4.4 协作式取消
 
-`Engine::cancel(w, wait_infinite)` 不强制终止线程，而是取消目标 `Work` 所属 `ExecutionScope` 的共享 `AbortToken`，同时把 `cancelled` 原子标志置位，使完成回调可区分“正常结束”与“被取消”。`Process::run()` 在每个 Tool 执行间隙、并行入口在每层开始前检查 scope 的取消/超时状态，命中则跳出循环。这是一种安全的协作式取消，避免跨线程强杀带来的资源不一致。
+`Engine::cancel(w, wait_infinite)` 不强制终止线程，而是取消目标 `Work` 所属 `ExecutionScope` 的共享 `AbortToken`，同时把 `cancelled` 原子标志置位，使完成回调可区分“正常结束”与“被取消”。`Process::execute()` 在每个 Tool 执行间隙、并行入口在每层开始前检查 scope 的取消/超时状态，命中则跳出循环。这是一种安全的协作式取消，避免跨线程强杀带来的资源不一致。
 
 早期实现另有 `Process::interrupt_`（`std::atomic_bool`）与 `setInterrupt()` 逐过程中断标志；由于第 24/28 组把取消统一收敛到 `ExecutionScope`，该标志只与 scope 检查重复，已删除。取消状态只有一个真相源：Work 的 `AbortToken`。
 
@@ -108,7 +108,7 @@ core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投
 
 运行期状态不再存在共享的 `RunContext` 里：引擎、工作号、取消令牌、截止时间与循环控制都只在当次 `ExecutionScope` 中。
 
-Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取消的调用方自行收集 `WkId` 后逐个处理（core 不再提供容器级聚合接口）。`commit` 的异步回调按值捕获过程别名，避免过程先于回调析构时的悬垂引用。
+Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取消的调用方自行收集 `WkId` 后逐个处理（core 不再提供容器级聚合接口）。工作/循环只保存裸 `Process*`，Engine 不拥有 Process；调用方必须在工作或循环结束前保持 Process 存活（含其子树），否则异步任务会访问悬垂指针。
 
 ### 4.5.2 Engine 循环执行（startLoop）
 
@@ -117,7 +117,7 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 | 接口 | 说明 |
 | --- | --- |
 | `startLoop(p, LoopOptions)` | 后台循环线程：每轮先 `validateExecutionPlanRecursive()`，再 `commit` 并等待本轮完成；立即返回 |
-| `stopLoop(p)` | 取消循环令牌并 join 循环线程；当前轮通过父令牌级联取消 |
+| `stopLoop(p)` | 取消循环令牌并唤醒间隔等待；当前轮通过父令牌级联取消。从循环线程自身调用时 detach；从本 Engine 工作线程/结果回调调用时只取消并延迟 join（避免与“等待本轮完成”互等），由后续 stopLoop/startLoop/析构回收 |
 | `isLooping(p)` | 是否仍有循环在跑（达到 `max_cycles` 后自然变 false） |
 | `waitLoop(p, timeout)` | 等待循环结束，超时返回 false |
 
@@ -129,8 +129,9 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 | `interval` | 每轮结束后的间隔 |
 | `stop_on_failure` | 单轮失败是否停止；默认 false，记录警告后继续下一轮 |
 
-- 循环线程不是线程池 worker，因此可以安全地"提交一轮 + 阻塞等待"，不占用池线程。
+- 循环线程不是线程池 worker，因此可以安全地"提交一轮 + 阻塞等待"，不占用池线程。间隔等待使用 condition_variable，可被 stopLoop/析构立即唤醒，不因长 interval 阻塞停止。
 - 循环期间不要增删子过程或改拓扑；结构变更应在运行前完成。
+- 在自身工作线程/结果回调中调用 stopLoop 会延迟回收循环线程；不要在工具内销毁 Engine 或依赖 stopLoop 已完成 join。
 
 ## 4.6 线程池
 
@@ -169,9 +170,10 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 ## 4.8 并发要点
 
 - `Process::run_mutex_` 保证同一 Process 不会被并发执行；`Process::structure_mutex_` 串行化工具/子过程的结构编辑。
-- 同一 Process 同一时刻只能由一个 Engine 执行：`Engine::commit` 在目标过程正被其他引擎执行时返回 `kNullId`，`Process::execute` 入口再次校验并拒绝；`lastWorkId` 按引擎区分。
-- 进程树结构由 `Process::treeMutex()`（递归锁）保护：`children_`/`parent_` 修改、整树序列化/重载、`getRoot`/`findChild` 统一加锁；严格单父，`appendChild` 拒绝自引用/祖先环/已有父过程；`removeChild`/`clearChildren` 拒绝执行中的子过程。
-- 执行期间（`active_runs_ > 0`）拒绝 `appendTool/insertTool/removeTool`、`appendChild/removeChild/clearChildren`、`loadBytes`、`Tool::connect` 以及 Tool 的配置写入（`setProperty*`/`resizeProperty`/`resetProperty`/`setName`/校验与变更回调），返回 false 并记录警告；执行结束后恢复可编辑。
+- 同一 Process 同一时刻只能由一个 Engine 执行：`Engine::commit` 检查目标过程是否正在其他引擎执行，`Process::execute` 入口再次校验并拒绝；`lastWorkId` 按引擎区分。Engine 提交阶段与 Process 执行入口之间的检查并非完全原子，跨引擎提交存在极小窗口的“提交成功但执行阶段失败”语义。
+- 进程树结构由 `Process::treeMutex()`（递归锁）保护：`children_`/`parent_` 修改、整树序列化/重载、`getRoot`/`findChild` 统一加锁；严格单父，`appendChild` 拒绝自引用/祖先环/已有父过程以及正在执行的子树；`removeChild`/`clearChildren` 拒绝含执行中后代（`isExecutingInSubtree`）的子树；Process 析构时解除子过程父指针。
+- 执行期间（`active_runs_ > 0`）拒绝 `appendTool/insertTool/removeTool`、`appendChild/removeChild/clearChildren`、`loadBytes` 以及 Tool 的配置写入（`setProperty*`/`resizeProperty`/`resetProperty`/`setName`/连接/校验与变更回调）；配置写入在宿主结构锁内重新检查执行状态，变更回调在释放锁后调用。执行结束后恢复可编辑。跨宿主 Process 的 Pin 连接直接拒绝。
+- 公开迭代器 `begin()/end()`、裸指针返回值（`findTool/findChild/parent`）与返回引用的 `alias()/Tool::name()` 不提供跨线程生命周期保证；跨线程读取请用 `toolSnapshot()`、`child()`、`aliasCopy()` 等拷贝 API，并在结构编辑完成后使用。
 - `Engine::running_work_table_mutex_` 保护工作表的增删查；工作结果先登记再满足 promise，`wait()` 返回后 `getResult()` 必定可查。
 - `IdSeed` 非线程安全，仅在 Engine 内部顺序分配 ID。
 - `Timestamp`（basic）基于 `std::atomic_uint64_t`，用于跨线程时间戳/序号。
@@ -207,3 +209,11 @@ struct ExecutionScope
 - 判环已并入计划：`Process::execute`（以及 Engine 循环入口的 `validateExecutionPlanRecursive`）递归编译各过程计划并缓存，不再临时构造 `RelationshipNetwork`；无调用的诊断接口已删除。
 
 **与 RunContext 的关系**：`RunContext` 已删除，core 只保留异步执行（`Engine::commit` / `startLoop`）；需要同步语义的调用方自行 `commit + wait`。工作号由 `Engine` 返回并按 `WkId` 管理，过程侧用私有的 `lastWorkId()` 保留最近一次异步提交；`is_running` 由 `run_mutex_` 与 scope 生命周期取代。
+
+## 4.10 线程模型与对象生命周期
+
+- **锁顺序**：全局 `Process::treeMutex()` → 单个 Process 的 `structure_mutex_` → `run_mutex_`（执行路径）；已有代码只按该偏序加锁，不能反向持锁调用结构编辑。
+- **结构锁范围**：工具增删、子过程增删、`loadBytes`、整树序列化、`Tool::connect`、Tool 配置写入均在结构锁内完成；执行登记（`active_runs_`）也在树锁/结构锁内，避免“检查未执行→执行启动”的竞态。`Process::execute` 内调用工具时不持结构锁（避免与工具回调互等），靠 `active_runs_` 阻止结构编辑。
+- **Engine/Process 生命周期**：`Engine` 不持有 Process 的 `shared_ptr`；`Work` 与循环线程只保存裸指针。调用方必须在提交的工作完成、循环停止并回收之前保持根 Process 及全部子过程存活；不要在子树执行期间销毁其父过程或从树上移除（当前结构操作会检查 `isExecutingInSubtree` 并拒绝）。
+- **Engine 线程**：工作线程、结果回调、循环线程都是 Engine 内部线程；结果回调在 `promise` 满足后于工作线程执行，回调异常会被捕获。`Engine` 析构应先停止/回收循环并等待线程池任务结束，不要在 Engine 自己的工作线程或循环线程中销毁 Engine。
+- **枚举与快照**：`Process::toolSnapshot()` 在结构锁内复制 Tool 指针，`Process::child()` 在树锁内复制子过程 `shared_ptr`，`aliasCopy()` 在结构锁内复制别名。裸指针/引用 API 仅适用于结构树静止时的单线程读取。

@@ -52,10 +52,13 @@ namespace agv::core {
         using ToolList = std::vector<ToolUPtr>;
         using iterator = ToolList::iterator;
         using const_iterator = ToolList::const_iterator;
+        /// @brief 非线程安全迭代器（兼容既有调用方）；跨线程访问请用 toolSnapshot()。
         iterator begin(){ return tools_.begin(); }
         const_iterator begin()const{ return tools_.begin(); }
         iterator end(){ return tools_.end(); }
         const_iterator end()const{ return tools_.end(); }
+        /// @brief 在结构锁内复制工具指针列表，供 UI/遍历使用；指针生命周期仍以工具未被移除为准。
+        std::vector<ToolPtr> toolSnapshot()const;
         ByteBuffer serializeToBytes()const;
         size_t loadBytes(ConsBytePtr buffer, size_t size);
         /// @brief 从完整拓扑帧重建工具并重连 Pin；factory 为空时只能复用已存在的同 iid 工具。
@@ -79,17 +82,21 @@ namespace agv::core {
         bool removeTool(ToolPtr t);
         bool removeTool(const_iterator pos);
         bool removeTool(iterator pos);
-        auto sizeOfTools()const{ return tools_.size(); }
+        size_t sizeOfTools()const;
         /// @brief 是否正在执行（含并发提交的工作）；为 true 时结构编辑一律被拒绝。
         bool isExecuting()const{ return active_runs_.load() > 0; }
+        /// @brief 本过程或任意后代过程是否有活动执行（执行中的子树不允许被重挂/移除/重载）。
+        bool isExecutingInSubtree()const;
         void setAlias(const String& s);
         const String& alias()const{ return alias_; }
+        /// @brief 线程安全地复制别名；返回引用版本仅为兼容既有调用方。
+        String aliasCopy()const;
         const std::string& iid()const{ return iid_; }
         // ---- 子过程：Process 共享持有子图（shared_ptr），工具按 iid 引用（方案 B） ----
         using ProcessSPtr = std::shared_ptr<Process>;
         using ProcessList = std::vector<ProcessSPtr>;
-        size_t sizeOfChildren()const{ return children_.size(); }
-        ProcessList child()const{ return children_; }
+        size_t sizeOfChildren()const;
+        ProcessList child()const;
         /// @brief 追加子过程；执行期间拒绝并返回 false。
         bool appendChild(ProcessSPtr p);
         /// @brief 移除子过程；执行期间或 iid 不存在时返回 false。
@@ -99,8 +106,8 @@ namespace agv::core {
         ConstProcessPtr findChild(const std::string& iid, bool recursive)const;
         /// @brief 非 const 重载：语义与 const 版本相同，返回可变指针（与 parent()/getRoot() 保持一致）。
         ProcessPtr findChild(const std::string& iid, bool recursive);
-        ConstProcessPtr parent()const{ return parent_; }
-        ProcessPtr parent(){ return parent_; }
+        ConstProcessPtr parent()const;
+        ProcessPtr parent();
         Process* getRoot();
         const Process* getRoot()const;
         explicit Process(const std::string& iid);

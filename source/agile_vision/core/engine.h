@@ -31,6 +31,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <functional>
 #include <future>
 #include <map>
@@ -143,6 +144,9 @@ namespace agv::core {
             std::thread worker;
             std::shared_ptr<AbortToken> token;
             std::atomic_bool active{true};
+            // 间隔等待可被 stopLoop/析构立即唤醒，避免长 interval 拖住停止与回收。
+            std::mutex wait_mutex;
+            std::condition_variable wait_cv;
         };
         using LoopTableType = std::map<ProcessPtr, std::shared_ptr<LoopSession>>;
         mutable std::mutex loop_mutex_;

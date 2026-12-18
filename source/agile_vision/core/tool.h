@@ -32,6 +32,7 @@
 #include <initializer_list>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -166,7 +167,8 @@ namespace agv::core {
         using PropertyDict = std::map<PinKey, ToolPropertyUPtr>;
         void setHostProcess(ProcessPtr p);
         /// @brief 执行期配置写入门禁：宿主过程正在执行时拒绝修改属性/名称/回调。
-        bool canModifyConfiguration()const;
+        /// @brief 配置写入串行化：锁住宿主过程结构并重新检查执行状态，返回 false 表示当前不可写。
+        bool acquireConfigurationLock(std::unique_lock<std::recursive_mutex>& lock)const;
         ToolProperty* findProperty(const PinKey& key);
         const ToolProperty* findProperty(const PinKey& key)const;
         bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);

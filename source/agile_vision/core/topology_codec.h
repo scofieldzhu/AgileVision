@@ -70,7 +70,10 @@ namespace agv::core {
             Tool& out,
             ToolFactory* factory,
             detail::TopologyContext& ctx,
-            std::vector<PinBinding>* bindings);
+            std::vector<PinBinding>* bindings,
+            bool apply);
+        /// @brief 先校验属性规格与载荷字节，不修改工具；用于事务式加载的预检阶段。
+        static bool ValidatePropertyPayload(const Tool& tool, const PinKey& key, const DataSpec& spec, ConsBytePtr data, size_t size);
         /// @brief 按方向创建/复用引脚；同一 key 已存在于另一方向时返回 false。
         static bool EnsurePin(
             Tool& tool,

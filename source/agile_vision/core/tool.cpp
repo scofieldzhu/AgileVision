@@ -74,10 +74,15 @@ namespace agv::core {
         host_process_ = p;
     }
 
-    bool Tool::canModifyConfiguration()const
+    bool Tool::acquireConfigurationLock(std::unique_lock<std::recursive_mutex>& lock)const
     {
         const auto* process = host_process_;
-        if(process != nullptr && process->isExecuting()){
+        if(process == nullptr){
+            return true;
+        }
+        // 与 Process::execute 在同一把结构锁下检查执行状态，避免“检查通过→执行启动→写入”的竞态。
+        lock = std::unique_lock<std::recursive_mutex>(process->structure_mutex_);
+        if(process->isExecuting()){
             AGV_LOG_WARN("Tool:{} is in a running process, configuration change rejected", name_);
             return false;
         }
@@ -86,7 +91,8 @@ namespace agv::core {
 
     void Tool::setName(const String& str)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return;
         }
         name_ = str;
@@ -142,16 +148,12 @@ namespace agv::core {
 
     bool Tool::connect(const PinKey &sink_key, SourcePin* source)
     {
-        auto* process = hostProcess();
-        if(process != nullptr && process->isExecuting()){
-            AGV_LOG_ERROR("Process:{} is running, pin connect rejected", process->iid());
+        // 与进程结构编辑/整树序列化互斥：连接变更在宿主结构锁内完成，并在锁内复查执行状态。
+        std::unique_lock<std::recursive_mutex> structure_lock;
+        if(!acquireConfigurationLock(structure_lock)){
             return false;
         }
-        // 与进程结构编辑/整树序列化互斥：连接变更在宿主结构锁内完成（递归锁）。
-        std::unique_lock<std::recursive_mutex> structure_lock;
-        if(process != nullptr){
-            structure_lock = std::unique_lock<std::recursive_mutex>(process->structure_mutex_);
-        }
+        auto* process = hostProcess();
         sealPinLayout();
         auto* sink_pin = getSinkPin(sink_key);
         if(sink_pin == nullptr){
@@ -167,6 +169,10 @@ namespace agv::core {
         }
         // 源引脚必须归属于某个工具，key 才能被唯一确定（Pin 布局封闭后映射稳定）。
         Tool* owner = source->desc().owner;
+        if(owner != nullptr && process != nullptr && owner->hostProcess() != nullptr && owner->hostProcess() != process){
+            AGV_LOG_ERROR("Cross-process pin connection is not supported: sink tool:{} source tool:{}", name_, owner->name());
+            return false;
+        }
         PinKey source_key = owner ? owner->getSourcePinKey(source) : "";
         if(source_key.empty()){
             AGV_LOG_ERROR("Source pin is not registered by any tool, sink:{}", sink_key);
@@ -443,6 +449,10 @@ namespace agv::core {
 
     bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const PropertyValue &default_value)
     {
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
+            return false;
+        }
         if(key.empty() || properties_.find(key) != properties_.end()){
             AGV_LOG_WARN("Property:{} is empty or already declared, tool:{}", key, name_);
             return false;
@@ -477,7 +487,8 @@ namespace agv::core {
 
     void Tool::setPropertyValidator(PropertyValidator validator)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return;
         }
         property_validator_ = std::move(validator);
@@ -485,7 +496,8 @@ namespace agv::core {
 
     void Tool::setPropertyChangedHandler(PropertyChangedHandler handler)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return;
         }
         property_changed_handler_ = std::move(handler);
@@ -590,7 +602,8 @@ namespace agv::core {
 
     bool Tool::setPropertyInt(const PinKey &key, int v, size_t idx)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -607,13 +620,20 @@ namespace agv::core {
             return false;
         }
         property->mutableDataBuffer().setIntValue(v, idx);
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
+        }
         notifyPropertyChanged(key);
         return true;
     }
 
     bool Tool::setPropertyFloat(const PinKey &key, float v, size_t idx)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -630,13 +650,20 @@ namespace agv::core {
             return false;
         }
         property->mutableDataBuffer().setFloatValue(v, idx);
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
+        }
         notifyPropertyChanged(key);
         return true;
     }
 
     bool Tool::setPropertyBool(const PinKey &key, bool v, size_t idx)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -653,13 +680,20 @@ namespace agv::core {
             return false;
         }
         property->mutableDataBuffer().setBoolValue(v, idx);
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
+        }
         notifyPropertyChanged(key);
         return true;
     }
 
     bool Tool::setPropertyString(const PinKey &key, const String &v, size_t idx)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -676,13 +710,20 @@ namespace agv::core {
             return false;
         }
         property->mutableDataBuffer().setStringValue(v.c_str(), idx);
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
+        }
         notifyPropertyChanged(key);
         return true;
     }
 
     bool Tool::setPropertyStrings(const PinKey &key, const MultiStrings &values)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -705,13 +746,20 @@ namespace agv::core {
             return false;
         }
         buffer.setStringValue(values);
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
+        }
         notifyPropertyChanged(key);
         return true;
     }
 
     bool Tool::resizeProperty(const PinKey &key, size_t size)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -721,6 +769,12 @@ namespace agv::core {
         }
         if(!property->mutableDataBuffer().resize(size)){
             return false;
+        }
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
         }
         notifyPropertyChanged(key);
         return true;
@@ -737,7 +791,8 @@ namespace agv::core {
 
     bool Tool::setPropertyBytes(const PinKey &key, const ByteBuffer &value, size_t idx)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -754,13 +809,20 @@ namespace agv::core {
             return false;
         }
         property->mutableDataBuffer().setBytesValue(value.data(), value.size(), idx);
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
+        }
         notifyPropertyChanged(key);
         return true;
     }
 
     bool Tool::resetProperty(const PinKey &key)
     {
-        if(!canModifyConfiguration()){
+        std::unique_lock<std::recursive_mutex> config_lock;
+        if(!acquireConfigurationLock(config_lock)){
             return false;
         }
         auto* property = findProperty(key);
@@ -772,6 +834,12 @@ namespace agv::core {
         if(buffer.isDynamicSize()){
             if(!buffer.resize(0)){
                 return false;
+            }
+
+            if(config_lock.owns_lock()){
+
+                config_lock.unlock();
+
             }
             notifyPropertyChanged(key);
             return true;
@@ -793,6 +861,12 @@ namespace agv::core {
         }else{
             AGV_LOG_WARN("Property:{} default value mismatches declared type, tool:{}", key, name_);
             return false;
+        }
+
+        if(config_lock.owns_lock()){
+
+            config_lock.unlock();
+
         }
         notifyPropertyChanged(key);
         return true;

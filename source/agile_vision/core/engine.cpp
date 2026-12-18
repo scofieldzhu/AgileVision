@@ -55,6 +55,7 @@ namespace agv::core {
         for(auto& session : sessions){
             if(session != nullptr && session->token != nullptr){
                 session->token->cancel();
+                session->wait_cv.notify_all();
             }
         }
         for(auto& session : sessions){
@@ -370,7 +371,8 @@ namespace agv::core {
                     AGV_LOG_WARN("Process:{} failed at loop cycle:{}, continue loop", p->iid(), cycles);
                 }
                 if(options.interval.count() > 0 && !token->cancelled()){
-                    std::this_thread::sleep_for(options.interval);
+                    std::unique_lock lk(session->wait_mutex);
+                    session->wait_cv.wait_for(lk, options.interval, [&token](){ return token->cancelled(); });
                 }
             }
             session->active.store(false);
@@ -381,6 +383,7 @@ namespace agv::core {
     void Engine::stopLoop(ProcessPtr p)
     {
         std::shared_ptr<LoopSession> session;
+        bool deferred = false;
         {
             std::lock_guard lk(loop_mutex_);
             auto it = loop_table_.find(p);
@@ -388,21 +391,32 @@ namespace agv::core {
                 return;
             }
             session = it->second;
-            loop_table_.erase(it);
+            if(session == nullptr){
+                return;
+            }
+            if(session->token != nullptr){
+                session->token->cancel();
+            }
+            session->wait_cv.notify_all();
+            if(session->worker.joinable() && session->worker.get_id() == std::this_thread::get_id()){
+                // 由循环线程自身触发：不能 join 自己，detach 后交给自然退出。
+                session->worker.detach();
+                session->active.store(false);
+                loop_table_.erase(it);
+            }else if(thread_pool_.isWorkerThread()){
+                // 由本 Engine 的工作线程/结果回调触发：循环线程可能正在等待本轮工作（甚至当前线程），
+                // 此时 join 会互等。只取消并唤醒，由循环线程退出后由后续 stopLoop/startLoop/析构回收。
+                deferred = true;
+                AGV_LOG_WARN("stopLoop called from an engine worker thread, deferring join, process:{}", p->iid());
+            }else{
+                loop_table_.erase(it);
+            }
         }
-        if(session == nullptr){
+        if(session == nullptr || deferred){
             return;
         }
-        if(session->token != nullptr){
-            session->token->cancel();
-        }
         if(session->worker.joinable()){
-            if(session->worker.get_id() == std::this_thread::get_id()){
-                // 由循环线程自身触发：不能 join 自己，交给其自然退出。
-                session->worker.detach();
-            }else{
-                session->worker.join();
-            }
+            session->worker.join();
         }
         session->active.store(false);
     }

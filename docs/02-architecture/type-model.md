@@ -43,7 +43,7 @@ classDiagram
             +connect(sink_key, source) bool
             +getSinkPin(key) ConstSinkPinPtr
             +getSourcePin(key) ConstSourcePinPtr
-            +collectLinks() ToolLinkageList
+            +collectSinkLinkages() ToolLinkageList
             +run(scope) bool
             +sealPinLayout() void
             +getClsGuid() string
