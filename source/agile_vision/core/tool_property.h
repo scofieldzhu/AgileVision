@@ -37,7 +37,7 @@ namespace agv::core {
     /// 一次只承载一个标量值；数组属性逐元素传递，复杂状态用 bytes 承载。
     struct PropertyValue
     {
-        DataType type = kInvalidDataType;
+        DataType type = DataType::kUnk;
         int int_value = 0;
         float float_value = 0.0f;
         bool bool_value = false;
@@ -48,7 +48,7 @@ namespace agv::core {
         static PropertyValue Bool(bool v);
         static PropertyValue Str(const String& s);
         static PropertyValue Bytes(const ByteBuffer& b);
-        bool isNull()const{ return !IsValidDataType(type); }
+        bool isNull()const{ return type == DataType::kUnk; }
         /// @brief 供 UI/日志展示的单行文本；bytes 只显示长度。
         String toText()const;
     };

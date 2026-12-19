@@ -54,7 +54,7 @@ namespace agv::core {
         bool isStaticArray()const{ return arry_size > 0; }
         bool isDynamicArray()const{ return arry_size == 0; }    
         bool compatibleWith(const DataSpec& ds)const;
-        DataType major_type = kInvalidDataType;
+        DataType major_type = DataType::kUnk;
         unsigned int subtype = 0;
         unsigned int arry_size = 1; // 0 means: size dynamic, other value means fix size
     };
