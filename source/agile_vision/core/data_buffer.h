@@ -59,7 +59,10 @@ namespace agv::core {
         std::optional<int> getIntValue(size_t idx = 0)const;
         std::optional<float> getFloatValue(size_t idx = 0)const;
         std::optional<bool> getBoolValue(size_t idx = 0)const;
+        /// @brief 借用视图（不保活像素）；跨阶段请使用 getImageHandle()。
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
+        /// @brief 自持有像素所有权的图像句柄；owner 与 ImageData 在同一读锁内取出。
+        std::optional<ImageHandle> getImageHandle(size_t idx = 0)const;
         std::optional<std::string> getStringValue(size_t idx = 0)const;
         std::optional<ByteBuffer> getBytesValue(size_t idx = 0)const;
         explicit DataBufferSnapshot(const DataBuffer& src);
@@ -104,7 +107,12 @@ namespace agv::core {
         void setImageValue(const ImageData& v, size_t idx = 0);
         /// @brief 带所有者的设置：owner 让像素在本 Buffer 及快照存活期间保持有效（用于跨阶段共享）。
         void setImageValue(const ImageData& v, std::shared_ptr<void> owner, size_t idx = 0);
+        /// @brief 设置自持有所有权的图像句柄（等价于传入 image() 与 owner()）。
+        void setImageValue(const ImageHandle& v, size_t idx = 0);
+        /// @brief 借用视图（不保活像素）；跨阶段请使用 getImageHandle()。
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
+        /// @brief 自持有像素所有权的图像句柄；owner 与 ImageData 在同一读锁内取出。
+        std::optional<ImageHandle> getImageHandle(size_t idx = 0)const;
         ImageData* getImagePointer();
         const ImageData* getImagePointer()const;
         void setStringValue(const char* s, size_t idx = 0);

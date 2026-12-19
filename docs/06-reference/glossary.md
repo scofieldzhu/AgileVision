@@ -22,6 +22,7 @@
 | --- | --- |
 | `DataSpec` | 引脚数据规格：主类型 + 子类型 + 数组长度（0=动态） |
 | `DataBuffer` | 按 DataSpec 存储实际数据的缓冲，Pin 间共享 |
+| `ImageHandle` | 组合 ImageData 与像素 owner 的自持有图像句柄；复制/移动共享所有权 |
 | `ToolLinkage` | 高层连接三元组：source → sink + 各自 pin key |
 | Proxy | graphics 模块的序列化代理（Vec/Dict/Combine/Element/ArrayX） |
 | `Ref` 参数 | Proxy 模板的 bool 参数：false=拥有数据，true=引用宿主成员 |

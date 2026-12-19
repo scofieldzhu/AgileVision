@@ -31,6 +31,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <utility>
 #include "agile_vision/basic/basic_typedef.h"
 #include "agile_vision/basic/cross_platform.h"
 
@@ -135,6 +137,28 @@ namespace agv {
             }
             return true;
         }
+    };
+
+    /// @brief 自持有像素所有权的图像视图：image() 中的像素指针由 owner() 保持有效。
+    /// 构造时传入调用方持有的 owner（如 shared_ptr<QImage> 或像素缓冲的 shared_ptr），
+    /// 句柄复制/移动时共享所有权；跨阶段请通过 DataBuffer/DataBufferSnapshot 的 getImageHandle() 获取。
+    class ImageHandle
+    {
+    public:
+        ImageHandle() = default;
+        ImageHandle(const ImageData& image, std::shared_ptr<void> owner)
+            : image_(image),
+              owner_(std::move(owner))
+        {
+        }
+        const ImageData& image()const{ return image_; }
+        ImageData& mutableImage(){ return image_; }
+        const std::shared_ptr<void>& owner()const{ return owner_; }
+        /// @brief 是否真正持有像素所有者；仅元数据或借用视图的 owner 为空。
+        bool hasOwner()const{ return owner_ != nullptr; }
+    private:
+        ImageData image_{};
+        std::shared_ptr<void> owner_;
     };
 
 }

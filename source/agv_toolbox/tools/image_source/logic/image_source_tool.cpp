@@ -160,7 +160,7 @@ namespace agv::toolbox::image_source {
             return false;
         }
         const std::string file_name = QFileInfo(QString::fromStdString(file)).fileName().toStdString();
-        image_pin->mutableDataBuffer().setImageValue(image, frame_image);
+        image_pin->mutableDataBuffer().setImageValue(agv::ImageHandle(image, frame_image));
         total_pin->mutableDataBuffer().setIntValue(static_cast<int>(image_files_.size()));
         name_pin->mutableDataBuffer().setStringValue(file_name.c_str());
         index_pin->mutableDataBuffer().setIntValue(static_cast<int>(index));

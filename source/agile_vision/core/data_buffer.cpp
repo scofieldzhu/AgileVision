@@ -630,6 +630,11 @@ namespace agv::core {
         version_.fetch_add(1, std::memory_order_relaxed);
     }
 
+    void DataBuffer::setImageValue(const ImageHandle& v, size_t idx)
+    {
+        setImageValue(v.image(), v.owner(), idx);
+    }
+
     void DataBuffer::setImageValue(const ImageData& v, std::shared_ptr<void> owner, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
@@ -647,6 +652,22 @@ namespace agv::core {
         ImageData* pvalue = reinterpret_cast<ImageData*>(fundamental_bytes_.data());
         *(pvalue + idx) = v;
         version_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    std::optional<ImageHandle> DataBuffer::getImageHandle(size_t idx) const
+    {
+        std::shared_lock lk(io_mutex_);
+        if(ds_.major_type != DataType::kImage){
+            AGV_LOG_ERROR("Data buffer is not image type!");
+            return std::nullopt;
+        }
+        if(idx >= value_size_){
+            AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
+            return std::nullopt;
+        }
+        const ImageData* pvalue = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
+        std::shared_ptr<void> owner = idx < image_owners_.size() ? image_owners_[idx] : nullptr;
+        return ImageHandle(*(pvalue + idx), std::move(owner));
     }
 
     std::optional<ImageData> DataBuffer::getImageValue(size_t idx) const
@@ -856,6 +877,18 @@ namespace agv::core {
         }
         const auto* pvalue = reinterpret_cast<const bool*>(fundamental_bytes_.data());
         return std::optional<bool>(*(pvalue + idx));
+    }
+
+    std::optional<ImageHandle> DataBufferSnapshot::getImageHandle(size_t idx) const
+    {
+        const size_t element_size = sizeof(ImageData);
+        const size_t required_bytes = (idx + 1) * element_size;
+        if(ds_.major_type != DataType::kImage || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
+            return std::nullopt;
+        }
+        const auto* pvalue = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
+        std::shared_ptr<void> owner = idx < image_owners_.size() ? image_owners_[idx] : nullptr;
+        return ImageHandle(*(pvalue + idx), std::move(owner));
     }
 
     std::optional<ImageData> DataBufferSnapshot::getImageValue(size_t idx) const

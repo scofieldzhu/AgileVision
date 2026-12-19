@@ -2150,6 +2150,57 @@ namespace {
         Check(factory.createTool("expected-clsid", "mismatch-tool") == nullptr, "Creator returning a different clsid is rejected");
     }
 
+
+    void TestImageHandleOwnership()
+    {
+        struct ImageOwner
+        {
+            std::vector<uint8_t> pixels;
+            bool* destroyed = nullptr;
+            ~ImageOwner()
+            {
+                if(destroyed != nullptr){
+                    *destroyed = true;
+                }
+            }
+        };
+        bool destroyed = false;
+        auto owner = std::make_shared<ImageOwner>();
+        owner->pixels.assign(16, 0);
+        owner->pixels[0] = 42;
+        owner->pixels[15] = 99;
+        owner->destroyed = &destroyed;
+        agv::ImageData view{};
+        view.width = 4;
+        view.height = 4;
+        view.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kGray8);
+        view.plane_count = 1;
+        view.planes[0] = agv::ImagePlane{owner->pixels.data(), 4, 16};
+        agv::ImageHandle original(view, owner);
+        std::optional<agv::ImageHandle> buffer_handle;
+        std::optional<agv::ImageHandle> snapshot_handle;
+        {
+            agv::core::DataBuffer buffer(agv::core::DataSpec::SingleImage());
+            buffer.setImageValue(original);
+            buffer_handle = buffer.getImageHandle();
+            Check(buffer_handle.has_value() && buffer_handle->hasOwner(), "DataBuffer exposes owning image handle");
+            agv::core::DataBufferSnapshot snapshot = buffer.snapshot();
+            snapshot_handle = snapshot.getImageHandle();
+            Check(snapshot_handle.has_value() && snapshot_handle->hasOwner(), "Snapshot exposes owning image handle");
+        }
+        owner.reset();
+        Check(!destroyed, "Buffer/snapshot handles keep the image owner alive");
+        const auto* data = buffer_handle.has_value() ? static_cast<const uint8_t*>(buffer_handle->image().planes[0].data) : nullptr;
+        Check(data != nullptr && data[0] == 42 && data[15] == 99, "Owning image handle preserves pixel bytes");
+        agv::ImageHandle copy = *buffer_handle;
+        buffer_handle.reset();
+        snapshot_handle.reset();
+        Check(!destroyed, "Copied ImageHandle keeps the image owner alive");
+        original = agv::ImageHandle();
+        copy = agv::ImageHandle();
+        Check(destroyed, "Image owner is released after the last handle drops");
+    }
+
 }
 
 int main()
@@ -2235,6 +2286,7 @@ int main()
     TestEngineZeroThreadClamped();
     TestCompletedWaitSurvivesResultEviction();
     TestToolFactoryCreatorClsidMismatch();
+    TestImageHandleOwnership();
     if(gFailures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", gFailures);
         return 1;

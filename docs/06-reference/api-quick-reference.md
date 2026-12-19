@@ -38,7 +38,7 @@
 | `SourcePin` | `core/source_pin.h` | `mutableDataBuffer/dataBuffer`、`attach/detach/sinks`、`desc` |
 | `PropertyDesc` / `ToolProperty` | `core/tool_property.h` | 属性描述（spec/alias）与值容器；由 Tool 声明，不参与数据流连接 |
 | `DataSpec` | `core/data_spec.h` | `Single*/StaticArray/DynamicArray`、`compatibleWith`、`isStaticArray/isDynamicArray` |
-| `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`resize`、`valueSize`、`lastModifyTime` |
+| `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`setImageValue`/`getImageHandle`（自持有 owner）、`resize`、`valueSize`、`lastModifyTime`、`snapshot` |
 | `ToolLinkage` | `core/tool_linkage.h` | `source`、`source_key`、`sink`、`sink_key`、`isValid` |
 
 ## 持久化
@@ -56,7 +56,7 @@
 | `PinKey` | 同上 | `std::string` |
 | `WkId` / `kNullId` | 同上 | 工作 ID 类型与空值 |
 | `ByteBuffer` / `String` | `basic/basic_typedef.h` | 字节向量 / 字符串 |
-| `ImageData` | `basic/image_data.h` | 图像描述（packed） |
+| `ImageData` / `ImageHandle` | `basic/image_data.h` | 借用图像描述（packed）/ 自持有像素所有权的图像句柄 |
 | `ToString` / `ToInt32` / `ToWide` / `NewUid` | `basic/str_util.h` | 数值解析、编码转换、ASCII 大小写、UID |
 | `Timestamp` / `TimeTracker` | `basic/time_util.h` | 原子计数 / 计时器 |
 | `IdSeed<T>` | `basic/id_seed.hpp` | ID 生成器（非线程安全） |

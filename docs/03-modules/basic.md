@@ -7,7 +7,7 @@
 | 文件 | 核心类型 | 职责 |
 | --- | --- | --- |
 | `basic_typedef.h` | `Byte`、`ByteBuffer`、`MultiByteBuffers`、`String` 等 | 字节/字符串类型底座 |
-| `image_data.h` | `ImageData`（`AGV_PACKED`） | 通用图像描述结构 |
+| `image_data.h` | `ImageData`（`AGV_PACKED`）、`ImageHandle` | 通用图像描述结构；自持有像素所有权的图像句柄 |
 | `cross_platform.h` | 平台宏、打包宏 | 平台检测与字节对齐统一收口 |
 | `export_macro.h` | `AGV_WIN_DLL_*`、`AGV_EXTERN_C_*` | 基础导出/C 接口宏 |
 | `basic_export.h` | `AGV_BASIC_API` | 基础模块 API 宏（含内嵌基础工具） |
@@ -27,7 +27,7 @@
 - 尺寸常量：`kIntSize`、`kUIntSize`、`kFloatSize`。
 - 业务别名：`Time = uint64_t`、`MultiByteBuffers = std::vector<ByteBuffer>`、`String = std::string`、`MultiString`。
 
-`ImageData`（`image_data.h`）：`DataType` 枚举（`DT_UNK/UCHAR/USHORT/INT/FLOAT`），成员 `type/channel/bits`（uint8）、`width/height/size`（uint32）、`data`（void*），结构体用 `AGV_PACKED` 修饰。
+`ImageData`（`image_data.h`，`AGV_PACKED`）：`width/height`（uint32）、`pixel_format`（uint16，`PixelFormat`）、`flags`（bit0 planar / bit1 padded / bit2 big-endian）、`plane_count`、`planes[3]`（每平面 `data/stride/size`）；像素为借用指针，由调用方或 DataBuffer 的 owner 表保活。`ImageHandle` 组合 `ImageData` 与 `std::shared_ptr<void> owner`，复制/移动共享像素所有权，供跨阶段安全传递图像。
 
 ## 平台与打包宏
 
