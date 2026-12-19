@@ -41,7 +41,7 @@ namespace agv {
 
 namespace agv::core {
 
-    /// @brief 引脚/属性数据的主类型。数值 0 表示非法/未赋值，不设具名成员（见 kInvalidDataType）。
+    /// @brief 引脚/属性数据的主类型。kUnk=0 为未赋值/非法哨兵，其余成员按声明顺序对应 1..6。
     enum class DataType
     {
         kUnk,

@@ -1745,7 +1745,7 @@ namespace {
         c_pins[0].pin_type = 2;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects non-direction pin type");
         c_pins[0].pin_type = static_cast<int32_t>(agv::core::PinDirection::kIn);
-        // 非法/未赋值的数据类型必须被拒绝（0 为 kInvalidDataType）。
+        // 非法/未赋值的数据类型必须被拒绝（0 为 kUnk）。
         c_pins[0].data_type = 0;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects invalid data type");
         c_pins[0].data_type = static_cast<int32_t>(agv::core::DataType::kFloat);

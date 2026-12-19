@@ -51,7 +51,7 @@
 
 | 类型 | 头文件 | 说明 |
 | --- | --- | --- |
-| `DataType` | `core/core_typedef.h` | `kInt/kFloat/kString/kBytes/kImage/kBool`（0 为非法位） |
+| `DataType` | `core/core_typedef.h` | `kUnk/kInt/kFloat/kString/kBytes/kImage/kBool`（`kUnk=0` 非法/未赋值） |
 | `PinDirection` | 同上 | `kIn/kOut`；属性不是引脚，不在此枚举内 |
 | `PinKey` | 同上 | `std::string` |
 | `WkId` / `kNullId` | 同上 | 工作 ID 类型与空值 |

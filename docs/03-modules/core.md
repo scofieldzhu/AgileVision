@@ -37,10 +37,10 @@
 
 `core_typedef.h`（`namespace agv::core`）定义：
 
-- `enum class DataType`：`kInt/kFloat/kString/kBytes/kImage/kBool`（显式数值 1..6，0 为非法位 `kInvalidDataType`）。
+- `enum class DataType`：`kUnk/kInt/kFloat/kString/kBytes/kImage/kBool`（按声明顺序 0..6；`kUnk=0` 为非法/未赋值哨兵）。
 - `enum class PinDirection`：`kIn/kOut`；属性不是引脚，不在此枚举内（帧内记录类型见 `serialization_frame.h` 的 `kPinRecord*`）。
 - `using PinKey = std::string`、`WkId = uint32_t`、`WkIdList`、`kNullId = 0`。
-- `IsValidDataType(DataType)`、`IsFundamentalType(DataType)`、`GetFundamentalTypeSize(DataType)`、`kInvalidDataType`。
+- 类型有效性/基础类型分派由实现内部按 `DataType` 判断；`compatibleWith` 与 Pin 声明拒绝 `kUnk`（不再提供公开的 `IsValidDataType` 等辅助）。
 - core 各类的前向声明与指针别名（`ToolUPtr/ToolPtr/ProcessPtr` 等）放在 `agv::core`；`ToolUPtr = unique_ptr<Tool, ToolDeleter>`。
 
 ## 值得关注的实现细节
