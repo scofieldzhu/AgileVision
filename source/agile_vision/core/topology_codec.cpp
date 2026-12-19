@@ -388,6 +388,28 @@ namespace agv::core {
                 ctx.depth = ctx.depth - 1;
             }
         }
+        // 过程 iid 唯一性：本节点及其后代不得出现重复 iid。
+        {
+            std::unordered_set<std::string> process_iids;
+            process_iids.insert(loaded_iid);
+            const auto collect_iids = [&process_iids](const auto& self, const Process& proc) -> bool{
+                if(!process_iids.insert(proc.iid()).second){
+                    return false;
+                }
+                for(const auto& child : proc.child()){
+                    if(child != nullptr && !self(self, *child)){
+                        return false;
+                    }
+                }
+                return true;
+            };
+            for(const auto& child : restored_children){
+                if(child != nullptr && !collect_iids(collect_iids, *child)){
+                    AGV_LOG_ERROR("Duplicate process iid in frame subtree");
+                    return 0;
+                }
+            }
+        }
         // 构建目标工具：有工厂时全部新建；无工厂时严格按 iid 复用已有工具，失败不移动旧工具。
         std::vector<ToolUPtr> created_tools;
         std::vector<ToolPtr> target_tools;

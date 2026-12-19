@@ -61,9 +61,9 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 | 项 | 内容 |
 | --- | --- |
 | 关键成员 | `vector<ToolUPtr> tools_`、`string iid_`、`String alias_`、`atomic<WkId> last_work_id_`、`atomic<Engine*> active_engine_/last_engine_`、`Timestamp timestamp_`、`mutex run_mutex_`、`mutex structure_mutex_`、`atomic<int> active_runs_`、`ProcessList children_`（`vector<shared_ptr<Process>>`）、`Process* parent_` |
-| 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `host_process_`，成功返回 true |
+| 工具管理 | `appendTool` / `insertTool` / `removeTool` / `findTool` / `existsTool`；增删时同步 Tool 的 `host_process_`，成功返回 true；同一 Process 内工具 iid 必须唯一，`appendTool`/`insertTool` 拒绝重复 iid |
 | 结构编辑安全 | 工具/子过程增删、`clearChildren`、`loadBytes` 在 `structure_mutex_` 内串行；执行期间（`active_runs_ > 0`）一律拒绝并返回 false；`Tool::connect` 同样拒绝；`serializeToBytes` 持结构锁做快照 |
-| 树约束 | 严格单父树：`appendChild` 拒绝自引用/祖先环/已有父过程；`removeChild`/`clearChildren` 拒绝执行中的子过程；`children_`/`parent_` 与整树序列化/重载由树级递归锁 `treeMutex()` 保护 |
+| 树约束 | 严格单父树：`appendChild` 拒绝自引用/祖先环/已有父过程，并拒绝合并后出现重复过程 iid（子树内部及与现有树均须唯一）；`appendChild`/`removeChild`/`clearChildren` 拒绝执行中或含执行中后代的子树；`children_`/`parent_` 与整树序列化/重载由树级递归锁 `treeMutex()` 保护 |
 | 引擎归属 | 同一过程同一时刻只能由一个 Engine 执行：`active_engine_` 记录当前执行引擎，跨引擎并发时 `commit` 返回 `kNullId`、执行入口兜底拒绝；`lastWorkId` 按引擎区分 |
 | 执行 | 无公共执行入口；私有 `execute(scope, mode)` 由 `Engine` 工作线程调用，在 `run_mutex_` 内编译执行计划、按 `ProcessRunMode` 调用 `Tool::run(scope)`，失败不短路；每轮检查 scope 的取消/超时状态 |
 | 层级寻址 | `findChild`（递归，沿 `children_` 下钻）、`getRoot` 沿 `parent_` 回溯根 |

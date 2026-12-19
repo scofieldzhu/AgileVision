@@ -37,6 +37,7 @@
 #include <algorithm>
 #include <ranges>
 #include <unordered_map>
+#include <unordered_set>
 using namespace agv;
 
 namespace agv::core {
@@ -79,6 +80,41 @@ namespace agv::core {
         if(p->isExecutingInSubtree()){
             AGV_LOG_WARN("Process:{} or its subtree is running, append rejected", p->iid());
             return false;
+        }
+        // 过程 iid 是查找/等待/调度的键：合并两棵树前要求各自内部无重复且彼此无交集。
+        const auto collect_subtree = [](const auto& self, const Process* node, std::unordered_set<std::string>& out) -> bool{
+            if(node == nullptr){
+                return true;
+            }
+            if(!out.insert(node->iid()).second){
+                return false;
+            }
+            for(const auto& child : node->child()){
+                if(child != nullptr && !self(self, child.get(), out)){
+                    return false;
+                }
+            }
+            return true;
+        };
+        std::unordered_set<std::string> existing_iids;
+        const Process* root = this;
+        while(root->parent_ != nullptr){
+            root = root->parent_;
+        }
+        if(!collect_subtree(collect_subtree, root, existing_iids)){
+            AGV_LOG_WARN("Existing process tree already has duplicate iids, append rejected");
+            return false;
+        }
+        std::unordered_set<std::string> new_iids;
+        if(!collect_subtree(collect_subtree, p.get(), new_iids)){
+            AGV_LOG_WARN("Process:{} subtree has duplicate iids, append rejected", p->iid());
+            return false;
+        }
+        for(const auto& iid : new_iids){
+            if(existing_iids.contains(iid)){
+                AGV_LOG_WARN("Process iid:{} already exists in tree, append rejected", iid);
+                return false;
+            }
         }
         // 严格树：子过程只能有一个父过程（共享持有只用于延长生命周期，不代表可多挂）。
         if(p->parent_ != nullptr){
@@ -439,6 +475,14 @@ namespace agv::core {
         if(t == nullptr || existsTool(t.get())){
             return false;
         }
+        const std::string& new_iid = t->iid();
+        const bool duplicate_iid = std::any_of(tools_.begin(), tools_.end(), [&new_iid](const auto& item){
+            return item != nullptr && item->iid() == new_iid;
+        });
+        if(duplicate_iid){
+            AGV_LOG_WARN("Tool iid:{} already exists in process:{}, append rejected", new_iid, iid_);
+            return false;
+        }
         Tool* raw = t.get();
         tools_.push_back(std::move(t));
         raw->setHostProcess(this);
@@ -453,6 +497,14 @@ namespace agv::core {
             return false;
         }
         if(t == nullptr || existsTool(t.get())){
+            return false;
+        }
+        const std::string& new_iid = t->iid();
+        const bool duplicate_iid = std::any_of(tools_.begin(), tools_.end(), [&new_iid](const auto& item){
+            return item != nullptr && item->iid() == new_iid;
+        });
+        if(duplicate_iid){
+            AGV_LOG_WARN("Tool iid:{} already exists in process:{}, insert rejected", new_iid, iid_);
             return false;
         }
         Tool* raw = t.get();

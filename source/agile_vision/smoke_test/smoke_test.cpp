@@ -2201,6 +2201,28 @@ namespace {
         Check(destroyed, "Image owner is released after the last handle drops");
     }
 
+
+    void TestRuntimeIidUniqueness()
+    {
+        agv::core::Process process("iid-proc");
+        Check(process.appendTool(std::make_unique<TestTool>("same-tool", true)), "First tool iid accepted");
+        Check(!process.appendTool(std::make_unique<TestTool>("same-tool", true)), "Duplicate tool iid rejected");
+        Check(process.sizeOfTools() == 1, "Duplicate tool not appended");
+        Check(!process.insertTool(process.end(), agv::core::MakeTool<TestTool>("same-tool", true)), "Duplicate tool iid insert rejected");
+        auto child = std::make_shared<agv::core::Process>("same-child");
+        Check(process.appendChild(child), "First child iid accepted");
+        auto duplicate_child = std::make_shared<agv::core::Process>("same-child");
+        Check(!process.appendChild(duplicate_child), "Duplicate child iid rejected");
+        auto root_with_collision = std::make_shared<agv::core::Process>("root-with-collision");
+        auto leaf = std::make_shared<agv::core::Process>("same-child");
+        Check(root_with_collision->appendChild(leaf), "Subtree with colliding descendant prepared");
+        Check(!process.appendChild(root_with_collision), "Tree merge with colliding descendant iid rejected");
+        auto root_with_unique = std::make_shared<agv::core::Process>("root-with-unique");
+        auto unique_leaf = std::make_shared<agv::core::Process>("unique-child");
+        Check(root_with_unique->appendChild(unique_leaf), "Subtree with unique iid prepared");
+        Check(process.appendChild(root_with_unique), "Tree merge with unique iids accepted");
+    }
+
 }
 
 int main()
@@ -2287,6 +2309,7 @@ int main()
     TestCompletedWaitSurvivesResultEviction();
     TestToolFactoryCreatorClsidMismatch();
     TestImageHandleOwnership();
+    TestRuntimeIidUniqueness();
     if(gFailures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", gFailures);
         return 1;
