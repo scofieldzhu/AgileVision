@@ -196,6 +196,50 @@ namespace {
         factory.unloadAll();
     }
 
+
+    void TestPluginBoundaryFixtures()
+    {
+        const std::string clsid = "3f5c9a41-6d2b-4e87-9a10-7c8d5e2f4b63";
+        agv::core::ToolFactory empty_factory;
+        Check(!empty_factory.loadToolFile(AGV_SAMPLE_TOOL_EMPTY_CLSID_FILE), "Plugin with empty cls id is rejected");
+        Check(empty_factory.getAllToolMetas().empty(), "Empty-clsid plugin leaves no metadata");
+        agv::core::ToolFactory throwing_clsid_factory;
+        Check(!throwing_clsid_factory.loadToolFile(AGV_SAMPLE_TOOL_THROWING_CLSID_FILE), "Throwing GetToolClsID plugin load is rejected");
+        agv::core::ToolFactory throwing_create_factory;
+        Check(!throwing_create_factory.loadToolFile(AGV_SAMPLE_TOOL_THROWING_CREATE_FILE), "Throwing creator during probe is rejected");
+        agv::core::ToolFactory null_create_factory;
+        Check(!null_create_factory.loadToolFile(AGV_SAMPLE_TOOL_NULL_CREATE_FILE), "Creator returning null during probe is rejected");
+        agv::core::ToolFactory throwing_destroy_factory;
+        Check(throwing_destroy_factory.loadToolFile(AGV_SAMPLE_TOOL_THROWING_DESTROY_FILE),
+            "Throwing destroy callback does not crash plugin load");
+        auto tool = throwing_destroy_factory.createTool(clsid, "throwing-destroy-tool");
+        Check(tool != nullptr, "Destroy-throwing plugin creates a tool instance");
+        tool.reset();
+        Check(throwing_destroy_factory.createTool("missing-clsid", "no-tool") == nullptr, "Unknown clsid is rejected after fixture load");
+        throwing_destroy_factory.unloadAll();
+    }
+
+
+    void TestPluginNoStaticMetadataReflection()
+    {
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(AGV_SAMPLE_TOOL_NO_STATIC_META_FILE),
+            "Plugin without GetToolMeta loads through probe reflection");
+        const std::string clsid = "3f5c9a41-6d2b-4e87-9a10-7c8d5e2f4b63";
+        agv::core::ToolMetadata meta;
+        Check(factory.getToolMeta(clsid, &meta), "Probe-reflected metadata is discoverable");
+        Check(meta.name == "Constant Int Tool", "Probe-reflected metadata keeps the display name");
+        Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Probe-reflected metadata carries pins and properties");
+        Check(!meta.properties.empty() && meta.properties[0].key == "Value" && meta.properties[0].default_text == "7",
+            "Probe-reflected metadata carries the property default");
+        auto tool = factory.createTool(clsid, "no-static-meta-tool");
+        Check(tool != nullptr, "Plugin without GetToolMeta creates tool instances");
+        Check(tool != nullptr && tool->propertyInt("Value").value_or(-1) == 7,
+            "Probe-reflected plugin keeps constructor defaults");
+        tool.reset();
+        factory.unloadAll();
+    }
+
     void TestToolFactoryMetadataDiscovery()
     {
         auto tool = std::make_unique<TestTool>("meta-probe", true);
@@ -335,12 +379,28 @@ namespace {
         Check(factory.loadToolFile(plugin_path), "Toolbox sync-procedure plugin loads");
         agv::core::ToolMetadata meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox sync-procedure metadata discoverable");
-        Check(meta.pins.size() == 1 && meta.properties.empty(), "Toolbox sync-procedure metadata shape");
+        Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox sync-procedure metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-sync");
         Check(tool != nullptr, "Toolbox sync-procedure creates tool");
-        if(tool != nullptr){
-            Check(tool->run(), "Toolbox sync-procedure stub runs");
+        if(tool == nullptr){
+            return;
         }
+        Check(tool->propertyString("ProcessIID").value_or("") == "", "Toolbox sync-procedure ProcessIID defaults empty");
+        Check(!tool->run(), "Toolbox sync-procedure rejects run without host process");
+        auto counter = std::make_shared<int>(0);
+        auto child = std::make_shared<agv::core::Process>("toolbox-sync-child");
+        child->appendTool(std::make_unique<CountingTool>("toolbox-sync-count", counter));
+        agv::core::Process host("toolbox-sync-host");
+        host.appendChild(child);
+        auto* tool_p = tool.get();
+        host.appendTool(std::move(tool));
+        tool_p->setPropertyString("ProcessIID", child->iid());
+        agv::core::Engine engine(1);
+        auto scope = MakeTestScope();
+        scope.engine = &engine;
+        Check(tool_p->run(scope), "Toolbox sync-procedure runs child inline");
+        Check(*counter == 1, "Toolbox sync-procedure runs direct child once");
+        Check(!tool_p->run(), "Toolbox sync-procedure rejects a run without an engine");
     }
 
     void TestToolboxLoopProcessEndToEnd()
@@ -494,6 +554,8 @@ int main()
     TestToolboxLoopBreakEndToEnd();
     TestToolboxNestedLoopsBreakEndToEnd();
     TestPluginLoadEndToEnd();
+    TestPluginBoundaryFixtures();
+    TestPluginNoStaticMetadataReflection();
     TestToolFactoryMetadataDiscovery();
     TestToolboxPluginEndToEnd();
     TestToolboxStringProcessEndToEnd();

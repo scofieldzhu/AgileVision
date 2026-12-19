@@ -1024,6 +1024,52 @@ namespace {
         Check(tool_a_p->runCount() == 0 && tool_b_p->runCount() == 0, "No tool runs when the plan fails to compile");
     }
 
+
+    // 失败时间戳探针：验证默认 interval=0 的失败循环有退避且仍继续运行。
+    class FailingTimestampProbeTool : public agv::core::Tool
+    {
+    public:
+        explicit FailingTimestampProbeTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+        }
+        std::string getClsGuid()const override{ return "failing-timestamp-probe-tool"; }
+        std::atomic<int> calls{0};
+        std::atomic<int64_t> first_ns{0};
+        std::atomic<int64_t> last_ns{0};
+
+    protected:
+        bool requestOutputData(agv::core::ExecutionScope&) override
+        {
+            const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+            if(calls.fetch_add(1) == 0){
+                first_ns.store(now);
+            }
+            last_ns.store(now);
+            return false;
+        }
+    };
+
+    void TestEngineLoopFailureBackoff()
+    {
+        agv::core::Engine engine(2);
+        auto process = std::make_shared<agv::core::Process>("loop-fail-backoff-proc");
+        auto tool = std::make_unique<FailingTimestampProbeTool>("loop-fail-backoff-tool");
+        auto* tool_p = tool.get();
+        Check(process->appendTool(std::move(tool)), "Failure backoff probe tool appended");
+        agv::core::LoopOptions options;
+        options.max_cycles = 3;
+        Check(engine.startLoop(process.get(), options), "Failing loop starts");
+        Check(engine.waitLoop(process.get(), std::chrono::seconds(3)), "Failing loop ends after max cycles");
+        Check(tool_p->calls.load() == 3, "Failing loop continues to max cycles by default");
+        const auto first = tool_p->first_ns.load();
+        const auto last = tool_p->last_ns.load();
+        const auto threshold = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::milliseconds(15)).count();
+        Check(last - first >= threshold, "Zero-interval failing loop backs off between cycles");
+        engine.stopLoop(process.get());
+    }
+
     void TestEngineLoopRunsMaxCycles()
     {
         auto counter = std::make_shared<int>(0);
@@ -1880,6 +1926,102 @@ namespace {
         }
     };
 
+
+    void TestCrossEngineReservationWindow()
+    {
+        agv::core::Engine engine_a(1);
+        agv::core::Engine engine_b(1);
+        auto blocker_a = std::make_shared<agv::core::Process>("reservation-blocker-a");
+        auto blocker_tool_a = std::make_unique<BlockingProbeTool>("reservation-blocker-tool-a");
+        auto* blocker_tool_a_p = blocker_tool_a.get();
+        Check(blocker_a->appendTool(std::move(blocker_tool_a)), "Reservation blocker A tool appended");
+        auto blocker_b = std::make_shared<agv::core::Process>("reservation-blocker-b");
+        auto blocker_tool_b = std::make_unique<BlockingProbeTool>("reservation-blocker-tool-b");
+        auto* blocker_tool_b_p = blocker_tool_b.get();
+        Check(blocker_b->appendTool(std::move(blocker_tool_b)), "Reservation blocker B tool appended");
+        const auto blocker_a_id = engine_a.commit(blocker_a.get(), agv::core::Engine::ResultCallback());
+        const auto blocker_b_id = engine_b.commit(blocker_b.get(), agv::core::Engine::ResultCallback());
+        Check(blocker_a_id != agv::core::kNullId && blocker_b_id != agv::core::kNullId, "Both blocker works committed");
+        Check(WaitUntil(blocker_tool_a_p->started, std::chrono::seconds(2))
+                  && WaitUntil(blocker_tool_b_p->started, std::chrono::seconds(2)),
+            "Both engines are occupied before target submission");
+        auto target = std::make_shared<agv::core::Process>("reservation-target");
+        Check(target->appendTool(std::make_unique<TestTool>("reservation-target-tool", true)), "Reservation target tool appended");
+        const auto reserved_id = engine_a.commit(target.get(), agv::core::Engine::ResultCallback());
+        Check(reserved_id != agv::core::kNullId, "First engine reserves the queued target");
+        const auto rejected_id = engine_b.commit(target.get(), agv::core::Engine::ResultCallback());
+        Check(rejected_id == agv::core::kNullId, "Second engine rejects the target before execution starts");
+        blocker_tool_a_p->release.store(true);
+        blocker_tool_b_p->release.store(true);
+        Check(engine_a.wait(blocker_a_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Reservation blocker A completes");
+        Check(engine_b.wait(blocker_b_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Reservation blocker B completes");
+        Check(engine_a.wait(reserved_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Reserved target completes after blocker");
+        const auto retry_id = engine_b.commit(target.get(), agv::core::Engine::ResultCallback());
+        Check(retry_id != agv::core::kNullId, "Second engine can commit after the reservation completes");
+        Check(engine_b.wait(retry_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Second engine completes the retried target");
+    }
+
+    void TestEngineDestructionReleasesQueuedReservation()
+    {
+        auto target = std::make_shared<agv::core::Process>("destroy-target");
+        Check(target->appendTool(std::make_unique<TestTool>("destroy-target-tool", true)), "Destructor target tool appended");
+        auto blocker = std::make_shared<agv::core::Process>("destroy-blocker");
+        auto blocker_tool = std::make_unique<BlockingProbeTool>("destroy-blocker-tool");
+        auto* blocker_tool_p = blocker_tool.get();
+        Check(blocker->appendTool(std::move(blocker_tool)), "Destructor blocker tool appended");
+        agv::core::WorkHandle queued_handle;
+        std::thread releaser;
+        {
+            agv::core::Engine engine(1);
+            const auto blocker_id = engine.commit(blocker.get(), agv::core::Engine::ResultCallback());
+            Check(blocker_id != agv::core::kNullId, "Destructor blocker committed");
+            Check(WaitUntil(blocker_tool_p->started, std::chrono::seconds(2)), "Destructor blocker is executing");
+            queued_handle = engine.commitWithResult(target.get());
+            Check(queued_handle.isValid(), "Queued target work handle is valid before destruction");
+            releaser = std::thread([blocker_tool_p]{
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                blocker_tool_p->release.store(true);
+            });
+        }
+        if(releaser.joinable()){
+            releaser.join();
+        }
+        Check(queued_handle.result.wait_for(std::chrono::seconds(2)) == std::future_status::ready,
+            "Engine destruction fulfills a queued work handle");
+        const auto queued_result = queued_handle.result.get();
+        Check(!queued_result.success && queued_result.cancelled, "Dropped queued work is reported cancelled");
+        agv::core::Engine next(1);
+        const auto retry_id = next.commit(target.get(), agv::core::Engine::ResultCallback());
+        Check(retry_id != agv::core::kNullId, "Process reservation is released after engine destruction");
+        Check(next.wait(retry_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Target completes in the next engine");
+    }
+
+
+    void TestEngineIdentityDoesNotAliasAfterDestruction()
+    {
+        auto process = std::make_shared<agv::core::Process>("engine-id-target");
+        Check(process->appendTool(std::make_unique<TestTool>("engine-id-tool", true)), "Engine identity target tool appended");
+        uint64_t first_id = 0;
+        {
+            agv::core::Engine first(1);
+            first_id = first.id();
+            Check(first_id != 0, "Engine exposes a nonzero unique id");
+            const auto handle = first.commitWithResult(process.get());
+            Check(handle.isValid(), "Engine identity target commits");
+            Check(first.wait(handle.work_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk, "Engine identity target completes");
+        }
+        agv::core::Engine second(1);
+        Check(second.id() != first_id, "New engine has a different identity");
+        agv::core::ExecutionScope scope = MakeTestScope();
+        scope.engine = &second;
+        Check(agv::core::process_run_control::Wait(process.get(), scope, std::chrono::milliseconds(50))
+                  == agv::core::Engine::WaitResult::kNotFound,
+            "New engine does not inherit the destroyed engine's last work");
+        const auto retry = second.commitWithResult(process.get());
+        Check(retry.isValid() && second.wait(retry.work_id, std::chrono::seconds(2)) == agv::core::Engine::WaitResult::kOk,
+            "New engine runs the process independently");
+    }
+
     // 在自身工作线程里请求停止所在循环：验证 Engine 不会因 join 循环线程而自锁。
     class StopLoopProbeTool : public agv::core::Tool
     {
@@ -2141,6 +2283,31 @@ namespace {
         );
     }
 
+
+    void TestEvictedWaitSemanticsAndWorkHandle()
+    {
+        agv::core::Engine engine(1, 1);
+        auto first = std::make_shared<agv::core::Process>("evict-wait-first");
+        first->appendTool(std::make_unique<TestTool>("evict-wait-first-tool", true));
+        auto second = std::make_shared<agv::core::Process>("evict-wait-second");
+        second->appendTool(std::make_unique<TestTool>("evict-wait-second-tool", true));
+        const auto first_handle = engine.commitWithResult(first.get());
+        Check(first_handle.isValid(), "Eviction semantics: first work commits with handle");
+        Check(first_handle.result.wait_for(std::chrono::seconds(2)) == std::future_status::ready
+                  && first_handle.result.get().success,
+            "Eviction semantics: first work succeeds through its handle");
+        const auto second_handle = engine.commitWithResult(second.get());
+        Check(second_handle.isValid(), "Eviction semantics: second work commits with handle");
+        Check(second_handle.result.wait_for(std::chrono::seconds(2)) == std::future_status::ready
+                  && second_handle.result.get().success,
+            "Eviction semantics: second work succeeds and evicts the first result");
+        agv::core::WorkResult evicted_result;
+        Check(!engine.getResult(first_handle.work_id, &evicted_result), "Eviction semantics: getResult no longer has the evicted result");
+        Check(engine.wait(first_handle.work_id, std::chrono::milliseconds(0)) == agv::core::Engine::WaitResult::kNotFound,
+            "Eviction semantics: generic wait reports an evicted result as kNotFound by design");
+        Check(first_handle.result.get().success, "Eviction semantics: WorkHandle keeps the evicted result alive");
+    }
+
     void TestToolFactoryCreatorClsidMismatch()
     {
         agv::core::ToolFactory factory;
@@ -2221,6 +2388,28 @@ namespace {
         auto unique_leaf = std::make_shared<agv::core::Process>("unique-child");
         Check(root_with_unique->appendChild(unique_leaf), "Subtree with unique iid prepared");
         Check(process.appendChild(root_with_unique), "Tree merge with unique iids accepted");
+    }
+
+
+    void TestDataBufferCopyAccessors()
+    {
+        agv::core::DataBuffer strings(agv::core::DataSpec::StaticArray(agv::core::DataType::kString, 2));
+        Check(!strings.getStringValueCopy(0).has_value(), "Unset string slot yields no copy");
+        strings.setStringValue("alpha", 0);
+        Check(strings.getStringValueCopy(0) == std::optional<std::string>("alpha"), "String copy accessor returns value");
+        strings.setStringValue("beta", 0);
+        const auto copied = strings.getStringValueCopy(0);
+        strings.setStringValue("gamma", 0);
+        Check(copied.has_value() && *copied == "beta", "String copy accessor is detached from later writes");
+        Check(!strings.getStringValueCopy(5).has_value(), "String copy accessor rejects out-of-range index");
+        agv::core::DataBuffer bytes(agv::core::DataSpec::StaticArray(agv::core::DataType::kBytes, 2));
+        agv::ByteBuffer payload{std::byte{1}, std::byte{2}};
+        bytes.setBytesValue(payload.data(), payload.size(), 0);
+        auto all = bytes.getAllBytesValuesCopy();
+        Check(all.size() == 2 && all[0] == payload, "Bytes copy accessor returns detached table");
+        agv::ByteBuffer other{std::byte{3}};
+        bytes.setBytesValue(other.data(), other.size(), 0);
+        Check(all[0] == payload, "Bytes copy accessor ignores later writes");
     }
 
 }
@@ -2310,6 +2499,12 @@ int main()
     TestToolFactoryCreatorClsidMismatch();
     TestImageHandleOwnership();
     TestRuntimeIidUniqueness();
+    TestDataBufferCopyAccessors();
+    TestCrossEngineReservationWindow();
+    TestEngineDestructionReleasesQueuedReservation();
+    TestEngineIdentityDoesNotAliasAfterDestruction();
+    TestEngineLoopFailureBackoff();
+    TestEvictedWaitSemanticsAndWorkHandle();
     if(gFailures != 0){
         std::printf("SMOKE TEST FAILED: %d case(s)\n", gFailures);
         return 1;

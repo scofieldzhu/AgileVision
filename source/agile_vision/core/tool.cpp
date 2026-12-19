@@ -355,7 +355,7 @@ namespace agv::core {
                 AGV_LOG_ERROR("Input pin:{} conflicts with an output pin, tool:{}", decl.key, name_);
                 return false;
             }
-            if(!IsValidDataType(decl.spec.major_type)){
+            if(decl.spec.major_type == DataType::kUnk){
                 AGV_LOG_ERROR("Input pin:{} has invalid data type, tool:{}", decl.key, name_);
                 return false;
             }
@@ -393,7 +393,7 @@ namespace agv::core {
                 AGV_LOG_ERROR("Output pin:{} conflicts with an input pin, tool:{}", decl.key, name_);
                 return false;
             }
-            if(!IsValidDataType(decl.spec.major_type)){
+            if(decl.spec.major_type == DataType::kUnk){
                 AGV_LOG_ERROR("Output pin:{} has invalid data type, tool:{}", decl.key, name_);
                 return false;
             }
@@ -587,11 +587,7 @@ namespace agv::core {
         if(property == nullptr){
             return std::nullopt;
         }
-        const char* value = property->dataBuffer().getStringValue(idx);
-        if(value == nullptr){
-            return std::nullopt;
-        }
-        return String(value);
+        return property->dataBuffer().getStringValueCopy(idx);
     }
 
     MultiStrings Tool::propertyStrings(const PinKey &key) const

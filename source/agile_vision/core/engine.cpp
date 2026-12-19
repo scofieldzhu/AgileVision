@@ -28,6 +28,7 @@
 
 #include "engine.h"
 #include <algorithm>
+#include <exception>
 #include <latch>
 #include "process.h"
 #include "agile_vision/basic/log_service.h"
@@ -35,9 +36,17 @@
 
 namespace agv::core {
 
+    namespace
+    {
+        std::atomic<uint64_t> stNextEngineId{1};
+        // interval=0 的成功循环维持原语义；失败后默认退避，避免 stop_on_failure=false 时空转重试。
+        constexpr std::chrono::milliseconds kLoopFailureBackoff{10};
+    }
+
     Engine::Engine(size_t max_thread_number, size_t max_completed_results)
         :max_completed_results_(max_completed_results == 0 ? kDefaultMaxCompletedResults : max_completed_results),
-         thread_pool_(max_thread_number == 0 ? 1 : max_thread_number)
+         thread_pool_(max_thread_number == 0 ? 1 : max_thread_number),
+         id_(stNextEngineId.fetch_add(1, std::memory_order_relaxed))
     {
         if(max_thread_number == 0){
             AGV_LOG_ERROR("Engine requires at least one worker thread, using 1");
@@ -46,6 +55,23 @@ namespace agv::core {
 
     Engine::~Engine()
     {
+        // 在自身工作线程/循环线程销毁 Engine 会销毁仍在执行的 this；此前为未定义行为。
+        // 明确 fail-fast，避免释放后继续使用 worker/循环状态。
+        bool from_own_thread = thread_pool_.isWorkerThread();
+        if(!from_own_thread){
+            std::lock_guard lk(loop_mutex_);
+            for(const auto& kv : loop_table_){
+                const auto& session = kv.second;
+                if(session != nullptr && session->worker.joinable() && session->worker.get_id() == std::this_thread::get_id()){
+                    from_own_thread = true;
+                    break;
+                }
+            }
+        }
+        if(from_own_thread){
+            AGV_LOG_CRITICAL("Engine destroyed from its own worker or loop thread; aborting");
+            std::terminate();
+        }
         std::vector<std::shared_ptr<LoopSession>> sessions;
         {
             std::lock_guard lk(loop_mutex_);
@@ -69,6 +95,40 @@ namespace agv::core {
                 continue;
             }
             session->worker.join();
+        }
+        // 先停止线程池：在途任务完成，尚未开始的排队任务被丢弃。
+        thread_pool_.shutdown();
+        // 丢弃的排队工作不会进入 RunThreadTask；在这里释放过程预占并满足结果句柄，
+        // 避免过程永久保留无效引擎预占、调用方等待永远不返回。
+        std::vector<std::pair<WkId, WorkSPtr>> pending_works;
+        {
+            std::lock_guard lk(running_work_table_mutex_);
+            pending_works.reserve(running_work_table_.size());
+            for(auto& kv : running_work_table_){
+                pending_works.emplace_back(kv.first, kv.second);
+            }
+            running_work_table_.clear();
+        }
+        for(auto& item : pending_works){
+            auto& work_id = item.first;
+            auto& work = item.second;
+            if(work != nullptr && work->process != nullptr){
+                work->process->releaseReservedWork(this, work_id);
+            }
+            if(work != nullptr){
+                work->cancelled.store(true);
+                if(work->scope.abort != nullptr){
+                    work->scope.abort->cancel();
+                }
+                WorkResult result;
+                result.work_id = work_id;
+                result.cancelled = true;
+                result.error = "Engine destroyed before work started";
+                try{
+                    work->prm.set_value(result);
+                }catch(const std::future_error&){
+                }
+            }
         }
     }
 
@@ -187,26 +247,27 @@ namespace agv::core {
         if(out_future != nullptr){
             *out_future = work->fut;
         }
-        std::lock_guard lk(running_work_table_mutex_);
-        // 检查与插入在同一临界区内完成，避免重复提交与 id 生成竞态
-        const bool already_running = std::any_of(
-            running_work_table_.begin(), 
-            running_work_table_.end(),
-            [p](const auto& pair){ 
-                return pair.second->process == p;
+        WkId new_wid = kNullId;
+        {
+            std::lock_guard lk(running_work_table_mutex_);
+            const bool already_running = std::any_of(
+                running_work_table_.begin(),
+                running_work_table_.end(),
+                [p](const auto& pair){
+                    return pair.second->process == p;
+                }
+            );
+            if(already_running){
+                AGV_LOG_ERROR("Process already running!");
+                return kNullId;
             }
-        );
-        if(already_running){
-            AGV_LOG_ERROR("Process already running!");
+            new_wid = work_id_seed_.next();
+        }
+        // 先在过程级预占，覆盖“已提交但尚未开始执行”的窗口；预占不加引擎锁，避免与过程树锁形成反序。
+        if(!p->reserveWork(this, new_wid)){
+            AGV_LOG_ERROR("Process:{} is already running or reserved by another engine!", p->iid());
             return kNullId;
         }
-        // 同一过程同一时刻只能由一个引擎执行：其他引擎正在跑时直接拒绝提交。
-        const auto* active_engine = p->active_engine_.load();
-        if(active_engine != nullptr && active_engine != this){
-            AGV_LOG_ERROR("Process:{} is already running in another engine!", p->iid());
-            return kNullId;
-        }
-        const auto new_wid = work_id_seed_.next();
         work->scope.engine = this;
         work->scope.root_work_id = new_wid;
         work->scope.abort = std::make_shared<AbortToken>();
@@ -219,19 +280,43 @@ namespace agv::core {
             work->scope.has_deadline = parent->has_deadline;
             work->scope.deadline = parent->deadline;
         }
-        const auto prev_work_id = p->last_work_id_.load();
-        auto* prev_engine = p->last_engine_.load();
-        running_work_table_.insert({new_wid, work});
-        p->setLastWorkId(new_wid, this);
-        //push to thread pool!
-        agv::ThreadPool::task_func task_func = RunThreadTask{this, new_wid};
-        // 池正在停止时入队会被丢弃：回滚工作表与该过程最近工作号，避免调用方永远等不到结果。
-        if(!thread_pool_.tryEnqueue(std::move(task_func))){
-            running_work_table_.erase(new_wid);
-            if(p->last_work_id_.load() == new_wid && p->last_engine_.load() == this){
-                p->setLastWorkId(prev_work_id, prev_engine);
+        bool enqueued = false;
+        bool duplicate_after_reserve = false;
+        {
+            std::lock_guard lk(running_work_table_mutex_);
+            const bool already_running = std::any_of(
+                running_work_table_.begin(),
+                running_work_table_.end(),
+                [p](const auto& pair){
+                    return pair.second->process == p;
+                }
+            );
+            if(already_running){
+                duplicate_after_reserve = true;
+            }else{
+                const auto prev_work_id = p->last_work_id_.load();
+                const auto prev_engine_id = p->last_engine_id_.load();
+                running_work_table_.insert({new_wid, work});
+                p->setLastWorkId(new_wid, this);
+                agv::ThreadPool::task_func task_func = RunThreadTask{this, new_wid};
+                // 池正在停止时入队会被丢弃：回滚工作表与该过程最近工作号，避免调用方永远等不到结果。
+                enqueued = thread_pool_.tryEnqueue(std::move(task_func));
+                if(!enqueued){
+                    running_work_table_.erase(new_wid);
+                    if(p->last_work_id_.load() == new_wid && p->last_engine_id_.load() == id_){
+                        p->last_work_id_.store(prev_work_id);
+                        p->last_engine_id_.store(prev_engine_id);
+                    }
+                }
             }
-            AGV_LOG_ERROR("Submit work:{} failed, thread pool is stopping", new_wid);
+        }
+        if(!enqueued){
+            p->releaseReservedWork(this, new_wid);
+            if(duplicate_after_reserve){
+                AGV_LOG_ERROR("Process already running!");
+            }else{
+                AGV_LOG_ERROR("Submit work:{} failed, thread pool is stopping", new_wid);
+            }
             return kNullId;
         }
         return new_wid;
@@ -378,9 +463,13 @@ namespace agv::core {
                     }
                     AGV_LOG_WARN("Process:{} failed at loop cycle:{}, continue loop", p->iid(), cycles);
                 }
-                if(options.interval.count() > 0 && !token->cancelled()){
+                auto wait_interval = options.interval;
+                if(!ok && wait_interval.count() <= 0){
+                    wait_interval = kLoopFailureBackoff;
+                }
+                if(wait_interval.count() > 0 && !token->cancelled()){
                     std::unique_lock lk(session->wait_mutex);
-                    session->wait_cv.wait_for(lk, options.interval, [&token](){ return token->cancelled(); });
+                    session->wait_cv.wait_for(lk, wait_interval, [&token](){ return token->cancelled(); });
                 }
             }
             session->active.store(false);

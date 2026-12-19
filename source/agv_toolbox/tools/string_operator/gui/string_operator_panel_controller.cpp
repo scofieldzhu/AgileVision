@@ -204,8 +204,7 @@ namespace agv::toolbox::string_operator {
         if(input_pin == nullptr || input_pin->source() == nullptr){
             return QString();
         }
-        const char* value = input_pin->dataBuffer().getStringValue();
-        return value != nullptr ? QString::fromUtf8(value) : QString();
+        return QString::fromStdString(input_pin->dataBuffer().getStringValueCopy().value_or(agv::String()));
     }
 
     QString StringOperatorPanelController::upstreamSource() const
@@ -361,14 +360,14 @@ namespace agv::toolbox::string_operator {
     {
         // 结果一律从工具的输出引脚读回：面板不复制算法，也不缓存另一份真相。
         const agv::core::SourcePin* result_pin = constToolView()->getSourcePin(kResult);
-        const char* result_text = result_pin != nullptr ? result_pin->dataBuffer().getStringValue() : nullptr;
-        result_ = result_text != nullptr ? QString::fromUtf8(result_text) : QString();
+        const agv::String result_text = result_pin != nullptr ? result_pin->dataBuffer().getStringValueCopy().value_or(agv::String()) : agv::String();
+        result_ = QString::fromStdString(result_text);
         const agv::core::SourcePin* success_pin = constToolView()->getSourcePin(kSuccess);
         const std::optional<bool> success_value = success_pin != nullptr ? success_pin->dataBuffer().getBoolValue() : std::nullopt;
         success_ = success_value.value_or(false);
         const agv::core::SourcePin* error_pin = constToolView()->getSourcePin(kErrorMessage);
-        const char* error_text = error_pin != nullptr ? error_pin->dataBuffer().getStringValue() : nullptr;
-        error_message_ = error_text != nullptr ? QString::fromUtf8(error_text) : QString();
+        const agv::String error_text = error_pin != nullptr ? error_pin->dataBuffer().getStringValueCopy().value_or(agv::String()) : agv::String();
+        error_message_ = QString::fromStdString(error_text);
         has_run_ = true;
     }
 

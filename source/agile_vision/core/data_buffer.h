@@ -93,17 +93,20 @@ namespace agv::core {
         void setIntValue(int v, size_t idx = 0);
         void setIntValue(const int* vp, size_t size);
         std::optional<int> getIntValue(size_t idx = 0)const;
-        int* getIntPointer();
-        const int* getIntPointer()const;
+        /// @brief 借用内部存储指针（不持锁、不保证生命周期）；优先 getIntValue()/snapshot()。
+        [[deprecated("Borrowed int pointer; use getIntValue() or snapshot()")]] int* getIntPointer();
+        [[deprecated("Borrowed int pointer; use getIntValue() or snapshot()")]] const int* getIntPointer()const;
         void setFloatValue(float v, size_t idx = 0);
         void setFloatValue(const float* v, size_t size);
         std::optional<float> getFloatValue(size_t idx = 0)const;
-        float* getFloatPointer();
-        const float* getFloatPointer()const;
+        /// @brief 借用内部存储指针（不持锁、不保证生命周期）；优先 getFloatValue()/snapshot()。
+        [[deprecated("Borrowed float pointer; use getFloatValue() or snapshot()")]] float* getFloatPointer();
+        [[deprecated("Borrowed float pointer; use getFloatValue() or snapshot()")]] const float* getFloatPointer()const;
         void setBoolValue(bool v, size_t idx = 0);
         std::optional<bool> getBoolValue(size_t idx = 0)const;
-        bool* getBoolPointer();
-        const bool* getBoolPointer()const;
+        /// @brief 借用内部存储指针（不持锁、不保证生命周期）；优先 getBoolValue()/snapshot()。
+        [[deprecated("Borrowed bool pointer; use getBoolValue() or snapshot()")]] bool* getBoolPointer();
+        [[deprecated("Borrowed bool pointer; use getBoolValue() or snapshot()")]] const bool* getBoolPointer()const;
         void setImageValue(const ImageData& v, size_t idx = 0);
         /// @brief 带所有者的设置：owner 让像素在本 Buffer 及快照存活期间保持有效（用于跨阶段共享）。
         void setImageValue(const ImageData& v, std::shared_ptr<void> owner, size_t idx = 0);
@@ -113,15 +116,22 @@ namespace agv::core {
         std::optional<ImageData> getImageValue(size_t idx = 0)const;
         /// @brief 自持有像素所有权的图像句柄；owner 与 ImageData 在同一读锁内取出。
         std::optional<ImageHandle> getImageHandle(size_t idx = 0)const;
-        ImageData* getImagePointer();
-        const ImageData* getImagePointer()const;
+        /// @brief 借用内部 ImageData 视图（不持锁）；像素所有权请用 getImageHandle()。
+        [[deprecated("Borrowed ImageData view; use getImageHandle()")]] ImageData* getImagePointer();
+        [[deprecated("Borrowed ImageData view; use getImageHandle()")]] const ImageData* getImagePointer()const;
         void setStringValue(const char* s, size_t idx = 0);
         void setStringValue(const MultiStrings& strs);
-        const char* getStringValue(size_t idx = 0)const;
+        /// @brief 借用内部 NUL 结尾字符串（不持锁）；跨线程/跨阶段请用 getStringValueCopy()。
+        [[deprecated("Borrowed C-string; use getStringValueCopy() or snapshot()")]] const char* getStringValue(size_t idx = 0)const;
+        /// @brief 复制字符串值；未写入的槽位返回 nullopt。
+        std::optional<std::string> getStringValueCopy(size_t idx = 0)const;
         MultiStrings getAllStringValues()const;
         void setBytesValue(const Byte* bytes, size_t byte_size, size_t idx = 0);
         std::optional<ByteBuffer> getBytesValue(size_t idx = 0)const;
-        const MultiByteBuffers& getAllBytesValues()const;
+        /// @brief 返回内部字节表引用（不持锁）；优先 getBytesValue()/getAllBytesValuesCopy()。
+        [[deprecated("Borrowed bytes table reference; use getBytesValue() or getAllBytesValuesCopy()")]] const MultiByteBuffers& getAllBytesValues()const;
+        /// @brief 在共享锁内复制全部字节表元素。
+        MultiByteBuffers getAllBytesValuesCopy()const;
         void updateModifyTime(Time t);
         Time lastModifyTime()const;
         /// @brief 当前数据版本；每次成功写入递增，可用于判断上游是否已更新。

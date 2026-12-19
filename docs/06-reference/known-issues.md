@@ -7,7 +7,6 @@
 | 项 | 位置 | 状态 |
 | --- | --- | --- |
 | `package` | `package/` 下 `package.h/.cpp` | 仅 MIT 许可证头，无类定义（原 `bytes_writer`/`compressor` 空壳已删除） |
-| `SyncProcedureTool` | `agv_toolbox/tools/sync_procedure/logic/` | 占位（无实现），clsid 待确认 |
 | `protobuf_generate()` | `package/CMakeLists.txt` | 未接入，5 个 .proto 仅作契约 |
 
 ## 11.2 序列化缺口
@@ -32,17 +31,16 @@
 | 授权头 Ratel 字样 | 部分文件头的 MIT 授权注释仍含 Ratel 字样（历史文本，与外部依赖无关） |
 | `Tool::clone()` 基类实现 | 默认返回 `nullptr`，由需要的派生类重写；基类无法通用复制派生行为与引脚连接 |
 | 全角文档路径 | 内嵌源码授权条款需对外分发前确认（Ratel 源码副本） |
+| DataBuffer 原始指针/引用访问器（兼容保留） | `getXxxPointer/getStringValue/getAllBytesValues` 已标记 `[[deprecated]]`，内部调用已迁移到值拷贝/句柄接口；保留兼容窗口，计划下个主版本删除 |
 | 线程模型与生命周期 | 配置写入/结构编辑/stopLoop 已补原子门禁与契约，但公开 `begin/end`、返回裸指针/引用的 API 仍要求调用方自行保证结构静止与对象存活；详见 execution-and-scheduling §4.10 |
-| 插件边界（已加固，剩余维护成本） | 已补 `GetToolClsID` 空检查、插件调用/creator/销毁函数异常隔离、creator 返回 clsid 校验，并把插件加载/探针/构造移出工厂锁；插件静态元数据仍需与构造期声明双写（加载时探针校验），缺少异常插件的测试夹具 |
-| Engine 边界语义（部分收敛） | 0 线程已钳制、`lastWorkId` 入队失败已回滚、按过程 `Wait` 对结果已淘汰的已完成工作返回 kOk；剩余：跨引擎提交与执行阶段检查窗口、`last_engine_` 裸指针地址复用 ABA、通用 `Engine::wait` 对淘汰结果返回 kNotFound（文档允许 WorkHandle）、循环默认零间隔失败继续、在 Engine 自身线程内析构未定义 |
-| 文档/CI 覆盖 | 部分文档仍与实现有偏差；CI 仅 Windows、ASan 只覆盖 agv_basic_test、跳过 install/消费者验证、无 Linux/TSan/fuzz |
+| 文档/CI 覆盖 | 部分文档仍与实现有偏差；Windows build 已加入 install 消费者验证，ASan 已扩到 agv_basic_test + agv_smoke_test；已加入 Linux 与 GCC TSan 工作流任务（首次远端结果待验证）；已有固定种子的反序列化变异测试，尚无 libFuzzer 级持续 fuzz |
 
 ## 11.5 已修复的问题（记录备查）
 
-历次修复与重构的完整记录已拆分到 [变更与重构历史](change-history.md)（含第 14–62 组结构改造与 P0/P1/P2 收尾记录）。
+历次修复与重构的完整记录已拆分到 [变更与重构历史](change-history.md)（含第 14–74 组结构改造与 P0/P1/P2 收尾记录）。
 
 ## 11.6 演进优先级建议
 
 1. **高**：接入 Protobuf 后端并补全 package 模块。
-2. **中**：DataBuffer 剩余裸指针/引用 API（`getXxxPointer/getStringValue/getAllBytesValues`）的收紧；插件边界测试夹具与静态元数据双写收敛；Engine 剩余边界语义（跨引擎窗口、结果表通用 wait、循环默认、自身线程内析构）；补齐 Linux/TSan/install-consumer CI、ASan 扩展到引擎用例、反序列化 fuzz；文档全量对齐；补齐 agv_toolbox 占位工具（`SyncProcedureTool`）。
+2. **中**：确认 Linux/TSan 工作流首次远端结果并修复平台问题；文档全量对齐。
 3. **低**：收敛 `_AUTO_FUNC_TRACK_` 调试宏；`DirectedGraph::existArc` 对 key 类型 `empty()` 的依赖改为模板约束；为绘制图元与并发路径补充更多单元测试；对外声明线程契约并继续收紧裸指针/迭代器 API；对外分发前确认内嵌源码授权条款。

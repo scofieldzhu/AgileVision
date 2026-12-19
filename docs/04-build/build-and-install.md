@@ -84,6 +84,14 @@ target_link_libraries(your_target PRIVATE AgileVision::agile_vision.core)
 
 导出目标：`AgileVision::agile_vision.{basic,core}`（package 为占位模块不导出；agv_toolbox 插件运行时加载，不参与包导出）。运行时需保证 `install/bin` 在动态库搜索路径中。
 
+安装后可运行独立消费者验证（`find_package(AgileVision CONFIG REQUIRED)` → `AgileVision::agile_vision.core` → 创建 `Engine`/`Process` 执行一轮并校验结果）：
+
+```powershell
+pwsh tools/ci/test_install_consumer.ps1 -Prefix <install-prefix> -BuildDir build/install-consumer -Config Release -VcpkgRoot <vcpkg-root>
+```
+
+CI 的 Windows build 任务现在不带 `-SkipInstall` 运行并调用该脚本，验证安装目录、导出目标与运行时 DLL 可被独立消费者使用。
+
 ## 8.5 模块构建差异
 
 | 模块 | 差异 |

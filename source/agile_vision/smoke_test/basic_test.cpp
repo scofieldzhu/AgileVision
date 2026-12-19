@@ -59,6 +59,7 @@
 #include <future>
 #include <thread>
 #include <mutex>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -250,6 +251,93 @@ namespace {
         Check(used == 0, "VecProxy rejects malformed oversized count");
     }
 
+
+    bool ExerciseMalformedMutations(agv::ByteBuffer seed, auto&& load, unsigned int rounds, std::mt19937& rng)
+    {
+        for(unsigned int round = 0; round < rounds; ++round){
+            agv::ByteBuffer mutated = seed;
+            const auto operation = rng() % 4;
+            if(operation <= 1 && !mutated.empty()){
+                const auto index = rng() % mutated.size();
+                mutated[index] ^= static_cast<agv::Byte>(1u << (rng() % 8));
+            }else if(operation == 2){
+                mutated.resize(seed.empty() ? 0 : rng() % (mutated.size() + 1));
+            }else{
+                mutated.push_back(static_cast<agv::Byte>(rng() & 0xFF));
+            }
+            if(load(mutated) > mutated.size()){
+                return false;
+            }
+            if((round % 37) == 0){
+                agv::ByteBuffer random_bytes(rng() % 32);
+                for(auto& byte : random_bytes){
+                    byte = static_cast<agv::Byte>(rng() & 0xFF);
+                }
+                if(load(random_bytes) > random_bytes.size()){
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    void TestMalformedInputMutationFuzz()
+    {
+        std::mt19937 rng(20261219u);
+        const auto spec_seed = agv::core::DataSpec::StaticArray(agv::core::DataType::kFloat, 3).serializeToBytes();
+        agv::core::DataSpec spec_target;
+        Check(ExerciseMalformedMutations(spec_seed, [&spec_target](const agv::ByteBuffer& b){
+            return spec_target.loadBytes(b.data(), b.size());
+        }, 200, rng), "DataSpec malformed mutation fuzz stays bounded");
+
+        agv::core::DataBuffer int_seed_buffer(agv::core::DataSpec::StaticArray(agv::core::DataType::kInt, 2));
+        int_seed_buffer.setIntValue(17, 0);
+        int_seed_buffer.setIntValue(-3, 1);
+        const auto int_seed = int_seed_buffer.serializeToBytes();
+        agv::core::DataBuffer int_target(agv::core::DataSpec::StaticArray(agv::core::DataType::kInt, 2));
+        Check(ExerciseMalformedMutations(int_seed, [&int_target](const agv::ByteBuffer& b){
+            return int_target.loadBytes(b.data(), b.size());
+        }, 250, rng), "DataBuffer int malformed mutation fuzz stays bounded");
+
+        agv::core::DataBuffer str_seed_buffer(agv::core::DataSpec::StaticArray(agv::core::DataType::kString, 2));
+        str_seed_buffer.setStringValue("alpha", 0);
+        str_seed_buffer.setStringValue("beta", 1);
+        const auto str_seed = str_seed_buffer.serializeToBytes();
+        agv::core::DataBuffer str_target(agv::core::DataSpec::StaticArray(agv::core::DataType::kString, 2));
+        Check(ExerciseMalformedMutations(str_seed, [&str_target](const agv::ByteBuffer& b){
+            return str_target.loadBytes(b.data(), b.size());
+        }, 250, rng), "DataBuffer string malformed mutation fuzz stays bounded");
+
+        agv::ImageData image{};
+        image.width = 2;
+        image.height = 2;
+        image.pixel_format = static_cast<uint16_t>(agv::PixelFormat::kRGB888);
+        image.plane_count = 1;
+        image.planes[0] = agv::ImagePlane{nullptr, 6, 12};
+        agv::core::DataBuffer image_seed_buffer(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
+        image_seed_buffer.setImageValue(image);
+        const auto image_seed = image_seed_buffer.serializeToBytes();
+        agv::core::DataBuffer image_target(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
+        Check(ExerciseMalformedMutations(image_seed, [&image_target](const agv::ByteBuffer& b){
+            return image_target.loadBytes(b.data(), b.size());
+        }, 200, rng), "DataBuffer image malformed mutation fuzz stays bounded");
+
+        agv::core::GlobalVariable var_seed_source(agv::core::GlobalVariable::DT_STRING);
+        var_seed_source.setString("mutation-fuzz");
+        const auto var_seed = var_seed_source.serializeToBytes();
+        agv::core::GlobalVariable var_target(agv::core::GlobalVariable::DT_INT);
+        Check(ExerciseMalformedMutations(var_seed, [&var_target](const agv::ByteBuffer& b){
+            return var_target.loadBytes(b.data(), b.size());
+        }, 200, rng), "GlobalVariable malformed mutation fuzz stays bounded");
+
+        agv::core::Process process_seed("mutation-fuzz-seed");
+        const auto process_seed_bytes = process_seed.serializeToBytes();
+        agv::core::Process process_target("mutation-fuzz-target");
+        Check(ExerciseMalformedMutations(process_seed_bytes, [&process_target](const agv::ByteBuffer& b){
+            return process_target.loadBytes(b.data(), b.size());
+        }, 200, rng), "Process malformed mutation fuzz stays bounded");
+    }
+
     void TestGlobalVariableRoundTrip()
     {
         agv::core::GlobalVariable int_var(agv::core::GlobalVariable::DT_INT);
@@ -308,6 +396,7 @@ int main()
     TestDataSpecRoundTrip();
     TestDataBufferStringBound();
     TestMalformedVecInput();
+    TestMalformedInputMutationFuzz();
     TestGlobalVariableRoundTrip();
     TestGlobalVariableMalformed();
     if(stFailures != 0){

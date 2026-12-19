@@ -402,8 +402,7 @@ namespace agv::toolbox::string_operator {
             *error = "Upstream input is not connected";
             return false;
         }
-        const char* value = input_pin->dataBuffer().getStringValue();
-        *input = value != nullptr ? String(value) : String();
+        *input = input_pin->dataBuffer().getStringValueCopy().value_or(String());
         return true;
     }
 

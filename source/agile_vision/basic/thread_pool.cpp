@@ -76,12 +76,22 @@ namespace agv {
 
     ThreadPool::~ThreadPool()
     {
+        shutdown();
+    }
+
+    void ThreadPool::shutdown()
+    {
         stop_.store(true, std::memory_order_release);
         cv_.notify_all();
         for(std::thread& w : workers_){
             if(w.joinable()){
                 w.join();
             }
+        }
+        workers_.clear();
+        {
+            std::lock_guard<std::mutex> lk(mutex_);
+            pending_tasks_ = {};
         }
     }
 

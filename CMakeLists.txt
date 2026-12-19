@@ -45,6 +45,7 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${AGV_OUTPUT_DIR}")
 # 公共构建配置（INTERFACE 目标，取代目录级全局命令）
 # ---------------------------------------------------------------------------
 find_package(spdlog CONFIG REQUIRED)
+find_package(Threads REQUIRED)
 
 add_library(agv_build_config INTERFACE)
 target_compile_features(agv_build_config INTERFACE cxx_std_20)
@@ -53,7 +54,10 @@ target_include_directories(agv_build_config INTERFACE
     "$<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/source>"
     "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
 )
-target_link_libraries(agv_build_config INTERFACE spdlog::spdlog)
+target_link_libraries(agv_build_config INTERFACE spdlog::spdlog Threads::Threads)
+if(UNIX)
+    target_link_libraries(agv_build_config INTERFACE ${CMAKE_DL_LIBS})
+endif()
 target_compile_definitions(agv_build_config INTERFACE
     SPDLOG_COMPILED_LIB
     SPDLOG_SHARED_LIB

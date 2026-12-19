@@ -36,7 +36,11 @@ jobs:
 
       - name: Run CI
         shell: pwsh
-        run: ./tools/ci/run_ci.ps1 -Configs ${{ matrix.config }} -VcpkgRoot C:/vcpkg -BuildDir build/ci -SkipInstall
+        run: ./tools/ci/run_ci.ps1 -Configs ${{ matrix.config }} -VcpkgRoot C:/vcpkg -BuildDir build/ci
+
+      - name: Validate install consumer
+        shell: pwsh
+        run: ./tools/ci/test_install_consumer.ps1 -Prefix install -BuildDir build/consumer -Config ${{ matrix.config }} -VcpkgRoot C:/vcpkg
 
   asan:
     name: windows-asan
@@ -73,6 +77,10 @@ jobs:
         shell: pwsh
         run: ./tools/ci/run_ci.ps1 -Configs Release -VcpkgRoot C:/vcpkg -BuildDir build/asan -EnableAsan -Targets agv_basic_test -TestFilter agv_basic_test -SkipInstall
 
+      - name: Run ASan engine smoke CI
+        shell: pwsh
+        run: ./tools/ci/run_ci.ps1 -Configs Release -VcpkgRoot C:/vcpkg -BuildDir build/asan -EnableAsan -Targets agv_smoke_test -TestFilter agv_smoke_test -SkipInstall
+
   style:
     name: style
     runs-on: windows-latest
@@ -83,3 +91,42 @@ jobs:
           python-version: '3.12'
       - name: Coding standard gate
         run: python tools/style_check.py source/agile_vision
+
+  linux:
+    name: linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ libspdlog-dev libfmt-dev
+      - name: Configure
+        run: cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DAGV_BUILD_STUDIO=OFF -DAGV_BUILD_TOOLBOX=OFF -DAGV_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build/linux --parallel
+      - name: Test
+        run: ctest --test-dir build/linux --output-on-failure
+
+  tsan:
+    name: linux-tsan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build g++ libspdlog-dev libfmt-dev
+      - name: Configure with TSan
+        run: |
+          cmake -S . -B build/tsan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DAGV_BUILD_STUDIO=OFF -DAGV_BUILD_TOOLBOX=OFF -DAGV_BUILD_TESTS=ON \
+            -DCMAKE_CXX_FLAGS="-fsanitize=thread -g -O1" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=thread"
+      - name: Build
+        run: cmake --build build/tsan --parallel
+      - name: Test under TSan
+        env:
+          TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+        run: ctest --test-dir build/tsan --output-on-failure

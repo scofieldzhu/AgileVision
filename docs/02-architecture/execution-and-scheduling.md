@@ -59,7 +59,7 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 - 工作完成后 `RunThreadTask` 先在锁内登记结果并从运行表移除，再置 promise 值、最后触发回调；`wait()` 返回后 `getResult()` 必定可查，回调内再 `wait()` 自身也不会死锁（结果表可查到已完成工作）。
 - `commit()` 在入队失败（池已停止）时会回滚工作表与该过程的 `lastWorkId` 并返回 `kNullId`，避免调用方永远等不到结果或误用失败的工作号。
 - 构造参数：`max_thread_number == 0` 按 1 个工作线程处理（Engine 与 ThreadPool 均记录错误并钳制）；`max_completed_results == 0` 回落到默认 4096。
-- 工作完成后除登记结果外，Engine 还会在 Process 上记录最近完成的工作号/引擎；即使结果表淘汰了该工作，`process_run_control::Wait` 也能区分“已完成”并返回 `kOk`。通用 `Engine::wait` 对已淘汰结果仍按文档返回 `kNotFound`，需要长期结果请用 `commitWithResult`。
+- 工作完成后除登记结果外，Engine 还会在 Process 上记录最近完成的工作号/引擎；即使结果表淘汰了该工作，`process_run_control::Wait` 也能区分“已完成”并返回 `kOk`。通用 `Engine::wait` 对已淘汰结果仍按文档返回 `kNotFound`（固定回归语义；`getResult` 已查不到，但 `commitWithResult` 的 `WorkHandle` 仍返回原结果），需要长期结果请用 `commitWithResult`。
 
 ## 4.4 协作式取消
 
@@ -75,7 +75,7 @@ Engine::commit / startLoop（使用方独立持有 Engine）
 
 ## 4.5 执行模式：统一异步
 
-core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`；循环由 `Engine::startLoop` 编排。**任何 Process 执行（含内联子过程）都要求 `scope.engine` 非空**，缺引擎直接失败；同一过程同一时刻只能由一个 Engine 执行（跨引擎提交被拒绝）；只有纯 `Tool::run` 预览/测试可以不带引擎。
+core 不提供任何同步执行入口：执行一律通过 `Engine::commit` 投递到线程池，由引擎工作线程调用 `Process::execute(scope, mode)`；循环由 `Engine::startLoop` 编排。**任何 Process 执行（含内联子过程）都要求 `scope.engine` 非空**，缺引擎直接失败；同一过程同一时刻只能由一个 Engine 执行：`Engine::commit` 在提交阶段对过程做过程级预占（`reserved_engine_/reserved_work_id_`），另一个引擎在目标尚未真正开始执行前就会被拒绝；`Process::execute` 消费匹配的预占并再次校验活动引擎；只有纯 `Tool::run` 预览/测试可以不带引擎。
 
 | 层次 | 异步入口 | 说明 |
 | --- | --- | --- |
@@ -132,6 +132,7 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 | `stop_on_failure` | 单轮失败是否停止；默认 false，记录警告后继续下一轮 |
 
 - 循环线程不是线程池 worker，因此可以安全地"提交一轮 + 阻塞等待"，不占用池线程。间隔等待使用 condition_variable，可被 stopLoop/析构立即唤醒，不因长 interval 阻塞停止。
+- `interval = 0` 的**成功**循环仍保持连续执行；当某一轮失败且 `stop_on_failure = false` 时，在下一轮前自动退避 10ms（不新增 LoopOptions 字段，零间隔的失败循环不会空转重试），该退避同样可被 stopLoop 立即唤醒。
 - 循环期间不要增删子过程或改拓扑；结构变更应在运行前完成。
 - 在自身工作线程/结果回调中调用 stopLoop 会延迟回收循环线程；不要在工具内销毁 Engine 或依赖 stopLoop 已完成 join。
 
@@ -144,7 +145,8 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 - `enqueue()` 是忽略返回值的兼容封装。
 - `isWorkerThread()` 用 `thread_local` 记录当前线程所属的池身份并比较，供 `Engine::runBatch` 规避同池等待（避免跨池误判）。
 - worker 循环 `cv_.wait`，条件为“停止 或 有任务”，取队首执行。
-- 析构置 `stop_ = true`、`notify_all()` 并 `join()` 全部线程。
+- `shutdown()` 置 `stop_ = true`、`notify_all()`、`join()` 全部线程并清空未开始的队列；可重复调用，析构会自动调用。
+- `Engine::~Engine()` 在回收循环线程后显式调用 `thread_pool_.shutdown()`，再对仍未开始的工作释放过程预占并把结果句柄以满足的状态置为 cancelled/failed，避免排队工作永不返回或过程残留无效引擎预占。
 
 ## 4.6.1 子过程运行控制 process_run_control
 
@@ -172,7 +174,7 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 ## 4.8 并发要点
 
 - `Process::run_mutex_` 保证同一 Process 不会被并发执行；`Process::structure_mutex_` 串行化工具/子过程的结构编辑。
-- 同一 Process 同一时刻只能由一个 Engine 执行：`Engine::commit` 检查目标过程是否正在其他引擎执行，`Process::execute` 入口再次校验并拒绝；`lastWorkId` 按引擎区分。Engine 提交阶段与 Process 执行入口之间的检查并非完全原子，跨引擎提交存在极小窗口的“提交成功但执行阶段失败”语义。
+- 同一 Process 同一时刻只能由一个 Engine 执行：`Engine::commit` 在目标尚未开始执行时也通过过程级预占拒绝其他引擎（预占使用过程树锁/结构锁，与执行入口登记同一锁序）；`Process::execute` 入口消费与 `scope.root_work_id` 匹配的预占并再次校验活动引擎；`lastWorkId`、最近完成工作按引擎唯一 `Engine::id()` 区分（单调唯一 id，不随对象析构后的地址复用而 ABA）。提交入队失败会回滚预占与最近工作号；Engine 析构会释放排队未执行工作的预占。
 - 进程树结构由 `Process::treeMutex()`（递归锁）保护：`children_`/`parent_` 修改、整树序列化/重载、`getRoot`/`findChild` 统一加锁；严格单父，`appendChild` 拒绝自引用/祖先环/已有父过程以及正在执行的子树；`removeChild`/`clearChildren` 拒绝含执行中后代（`isExecutingInSubtree`）的子树；Process 析构时解除子过程父指针。
 - 执行期间（`active_runs_ > 0`）拒绝 `appendTool/insertTool/removeTool`、`appendChild/removeChild/clearChildren`、`loadBytes` 以及 Tool 的配置写入（`setProperty*`/`resizeProperty`/`resetProperty`/`setName`/连接/校验与变更回调）；配置写入在宿主结构锁内重新检查执行状态，变更回调在释放锁后调用。执行结束后恢复可编辑。跨宿主 Process 的 Pin 连接直接拒绝。
 - 公开迭代器 `begin()/end()`、裸指针返回值（`findTool/findChild/parent`）与返回引用的 `alias()/Tool::name()` 不提供跨线程生命周期保证；跨线程读取请用 `toolSnapshot()`、`child()`、`aliasCopy()` 等拷贝 API，并在结构编辑完成后使用。
@@ -217,5 +219,5 @@ struct ExecutionScope
 - **锁顺序**：全局 `Process::treeMutex()` → 单个 Process 的 `structure_mutex_` → `run_mutex_`（执行路径）；已有代码只按该偏序加锁，不能反向持锁调用结构编辑。
 - **结构锁范围**：工具增删、子过程增删、`loadBytes`、整树序列化、`Tool::connect`、Tool 配置写入均在结构锁内完成；执行登记（`active_runs_`）也在树锁/结构锁内，避免“检查未执行→执行启动”的竞态。`Process::execute` 内调用工具时不持结构锁（避免与工具回调互等），靠 `active_runs_` 阻止结构编辑。
 - **Engine/Process 生命周期**：`Engine` 不持有 Process 的 `shared_ptr`；`Work` 与循环线程只保存裸指针。调用方必须在提交的工作完成、循环停止并回收之前保持根 Process 及全部子过程存活；不要在子树执行期间销毁其父过程或从树上移除（当前结构操作会检查 `isExecutingInSubtree` 并拒绝）。
-- **Engine 线程**：工作线程、结果回调、循环线程都是 Engine 内部线程；结果回调在 `promise` 满足后于工作线程执行，回调异常会被捕获。`Engine` 析构应先停止/回收循环并等待线程池任务结束，不要在 Engine 自己的工作线程或循环线程中销毁 Engine。
+- **Engine 线程**：工作线程、结果回调、循环线程都是 Engine 内部线程；结果回调在 `promise` 满足后于工作线程执行，回调异常会被捕获。`Engine` 析构会停止/回收循环、`shutdown()` 线程池、处理尚未开始的排队工作（结果 cancelled/failed，并释放过程预占），然后等待在途任务结束；仍然不要在 Engine 自己的工作线程或循环线程中销毁 Engine：析构入口会检测这两种自身线程并 `std::terminate()` fail-fast，不再进入未定义行为。
 - **枚举与快照**：`Process::toolSnapshot()` 在结构锁内复制 Tool 指针，`Process::child()` 在树锁内复制子过程 `shared_ptr`，`aliasCopy()` 在结构锁内复制别名。裸指针/引用 API 仅适用于结构树静止时的单线程读取。

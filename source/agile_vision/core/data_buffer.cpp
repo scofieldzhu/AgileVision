@@ -39,6 +39,30 @@ namespace agv::core {
         using VecByteProxy = agv::VecProxy<Byte>;
         using VecVBPProxy = agv::VecProxy<VecByteProxy>;
         constexpr uint32_t kImagePixelsMagic = 0x49504741;  // "AGPI"
+
+        bool IsFundamentalType(DataType t)
+        {
+            const bool int_or_float = t == DataType::kInt || t == DataType::kFloat;
+            const bool image_or_bool = t == DataType::kImage || t == DataType::kBool;
+            return int_or_float || image_or_bool;
+        }
+
+        unsigned int GetFundamentalTypeSize(DataType t)
+        {
+            if(t == DataType::kInt){
+                return sizeof(int);
+            }
+            if(t == DataType::kFloat){
+                return sizeof(float);
+            }
+            if(t == DataType::kImage){
+                return sizeof(ImageData);
+            }
+            if(t == DataType::kBool){
+                return sizeof(bool);
+            }
+            return 0;
+        }
     }
 
     DataBuffer::DataBuffer(const DataSpec& spec)
@@ -483,7 +507,14 @@ namespace agv::core {
 
     int* DataBuffer::getIntPointer()
     {
-        return const_cast<int*>(const_cast<const DataBuffer*>(this)->getIntPointer());
+        if(ds_.major_type != DataType::kInt){
+            AGV_LOG_ERROR("Data buffer is not integer type!");
+            return nullptr;
+        }
+        if(fundamental_bytes_.empty()){
+            return nullptr;
+        }
+        return reinterpret_cast<int*>(fundamental_bytes_.data());
     }
 
     const int *DataBuffer::getIntPointer() const
@@ -548,7 +579,14 @@ namespace agv::core {
 
     float* DataBuffer::getFloatPointer()
     {
-        return const_cast<float*>(const_cast<const DataBuffer*>(this)->getFloatPointer());
+        if(ds_.major_type != DataType::kFloat){
+            AGV_LOG_ERROR("Data buffer is not float type!");
+            return nullptr;
+        }
+        if(fundamental_bytes_.empty()){
+            return nullptr;
+        }
+        return reinterpret_cast<float*>(fundamental_bytes_.data());
     }
 
     const float *DataBuffer::getFloatPointer() const
@@ -596,7 +634,14 @@ namespace agv::core {
 
     bool* DataBuffer::getBoolPointer()
     {
-        return const_cast<bool*>(const_cast<const DataBuffer*>(this)->getBoolPointer());
+        if(ds_.major_type != DataType::kBool){
+            AGV_LOG_ERROR("Data buffer is not bool type!");
+            return nullptr;
+        }
+        if(fundamental_bytes_.empty()){
+            return nullptr;
+        }
+        return reinterpret_cast<bool*>(fundamental_bytes_.data());
     }
 
     const bool* DataBuffer::getBoolPointer() const
@@ -688,7 +733,14 @@ namespace agv::core {
 
     ImageData* DataBuffer::getImagePointer()
     {
-        return const_cast<ImageData*>(const_cast<const DataBuffer*>(this)->getImagePointer());
+        if(ds_.major_type != DataType::kImage){
+            AGV_LOG_ERROR("Data buffer is not image type!");
+            return nullptr;
+        }
+        if(fundamental_bytes_.empty()){
+            return nullptr;
+        }
+        return reinterpret_cast<ImageData*>(fundamental_bytes_.data());
     }
 
     const ImageData* DataBuffer::getImagePointer() const
@@ -764,6 +816,26 @@ namespace agv::core {
         return (const char*)bytes_table_[idx].data();
     }
 
+    std::optional<std::string> DataBuffer::getStringValueCopy(size_t idx) const
+    {
+        std::shared_lock lk(io_mutex_);
+        if(ds_.major_type != DataType::kString){
+            AGV_LOG_ERROR("Data buffer is not 'string' type!");
+            return std::nullopt;
+        }
+        if(idx >= value_size_ || idx >= bytes_table_.size()){
+            AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
+            return std::nullopt;
+        }
+        const auto& bytes = bytes_table_[idx];
+        if(bytes.empty()){
+            // 与 DataBufferSnapshot 一致：从未写入的槽位没有可复制值。
+            return std::nullopt;
+        }
+        const auto terminator = std::find(bytes.begin(), bytes.end(), Byte{0});
+        return std::string(reinterpret_cast<const char*>(bytes.data()), static_cast<size_t>(terminator - bytes.begin()));
+    }
+
     MultiStrings DataBuffer::getAllStringValues() const
     {
         std::shared_lock lk(io_mutex_);
@@ -817,6 +889,16 @@ namespace agv::core {
 
     const MultiByteBuffers& DataBuffer::getAllBytesValues() const
     {
+        return bytes_table_;
+    }
+
+    MultiByteBuffers DataBuffer::getAllBytesValuesCopy() const
+    {
+        std::shared_lock lk(io_mutex_);
+        if(ds_.major_type != DataType::kBytes){
+            AGV_LOG_ERROR("Data buffer is not 'bytes' type!");
+            return {};
+        }
         return bytes_table_;
     }
 

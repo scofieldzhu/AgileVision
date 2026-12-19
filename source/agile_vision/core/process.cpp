@@ -48,6 +48,32 @@ namespace agv::core {
     {
     }
 
+    WkId Process::lastWorkIdFor(const Engine* engine) const
+    {
+        if(engine == nullptr){
+            return kNullId;
+        }
+        return last_engine_id_.load() == engine->id() ? last_work_id_.load() : kNullId;
+    }
+
+    void Process::setLastWorkId(WkId w, Engine* engine)
+    {
+        last_engine_id_.store(engine != nullptr ? engine->id() : 0);
+        last_work_id_.store(w);
+    }
+
+    void Process::setLastCompletedWork(WkId w, Engine* engine)
+    {
+        last_completed_engine_id_.store(engine != nullptr ? engine->id() : 0);
+        last_completed_work_id_.store(w);
+    }
+
+    bool Process::isWorkCompleted(const Engine* engine, WkId w) const
+    {
+        return engine != nullptr && last_completed_engine_id_.load() == engine->id()
+            && last_completed_work_id_.load() == w;
+    }
+
     Process::~Process()
     {
         // 子过程可能被外部 shared_ptr 继续持有：销毁父过程前解除其父指针，避免悬垂 parent_。
@@ -233,6 +259,37 @@ namespace agv::core {
         return all_succeeded;
     }
 
+    bool Process::reserveWork(Engine* engine, WkId work_id)
+    {
+        if(engine == nullptr || work_id == kNullId){
+            return false;
+        }
+        std::lock_guard tree_lock(treeMutex());
+        std::lock_guard lk(structure_mutex_);
+        if(reserved_engine_.load() != nullptr){
+            AGV_LOG_WARN("Process:{} already has a pending work submission, reservation rejected", iid_);
+            return false;
+        }
+        const auto* active = active_engine_.load();
+        if(active != nullptr && active != engine){
+            AGV_LOG_ERROR("Process:{} is already running in another engine, reservation rejected", iid_);
+            return false;
+        }
+        reserved_engine_.store(engine);
+        reserved_work_id_.store(work_id);
+        return true;
+    }
+
+    void Process::releaseReservedWork(Engine* engine, WkId work_id)
+    {
+        std::lock_guard tree_lock(treeMutex());
+        std::lock_guard lk(structure_mutex_);
+        if(reserved_engine_.load() == engine && reserved_work_id_.load() == work_id){
+            reserved_work_id_.store(kNullId);
+            reserved_engine_.store(nullptr);
+        }
+    }
+
     bool Process::execute(ExecutionScope& scope, ProcessRunMode mode)
     {
         // 统一约束：Process 只能由 Engine 驱动执行（含内联子过程），没有引擎一律拒绝。
@@ -245,11 +302,21 @@ namespace agv::core {
         {
             std::lock_guard tree_lock(treeMutex());
             std::lock_guard lk(structure_mutex_);
-            if(active_runs_.load() > 0 && active_engine_.load() != scope.engine){
+            const auto* reserved_engine = reserved_engine_.load();
+            if(reserved_engine != nullptr){
+                if(reserved_engine != scope.engine || reserved_work_id_.load() != scope.root_work_id){
+                    AGV_LOG_ERROR("Process:{} has a different pending work reservation, execution rejected", iid_);
+                    return false;
+                }
+                reserved_work_id_.store(kNullId);
+                reserved_engine_.store(nullptr);
+            }
+            const auto* active_engine = active_engine_.load();
+            if(active_engine != nullptr && active_engine != scope.engine){
                 AGV_LOG_ERROR("Process:{} is already running in another engine, execution rejected", iid_);
                 return false;
             }
-            if(active_runs_.load() == 0){
+            if(active_engine == nullptr){
                 active_engine_.store(scope.engine);
             }
             ++active_runs_;

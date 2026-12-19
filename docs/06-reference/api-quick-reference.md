@@ -25,7 +25,7 @@
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
 | `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`connect(sink_key, SourcePin*)`（执行期间拒绝）、`getSinkPin/getSourcePin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`（执行期间拒绝）、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareSinkPins/declareSourcePins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
-| `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`（拒绝重复 clsid；探针校验静态元数据与声明一致）、`createTool(clsid, iid)`、`getToolMeta/getAllToolMetas`、`registerCreator/registerMetadata`、`unloadToolFile`、`unloadAll`；公开接口线程安全 |
+| `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`（拒绝重复 clsid；静态元数据可选，提供时由探针校验，缺失时探针反射）、`createTool(clsid, iid)`、`getToolMeta/getAllToolMetas`、`registerCreator/registerMetadata`、`unloadToolFile`、`unloadAll`；公开接口线程安全 |
 | `StringProcessTool` | `agv_toolbox/tools/string_process/logic/string_process_tool.h` | 继承 Tool，字符串触发器 |
 | `WaitProcessTool` | `agv_toolbox/tools/wait_process/logic/wait_process_tool.h` | 继承 Tool，等待异步过程 |
 
@@ -38,7 +38,7 @@
 | `SourcePin` | `core/source_pin.h` | `mutableDataBuffer/dataBuffer`、`attach/detach/sinks`、`desc` |
 | `PropertyDesc` / `ToolProperty` | `core/tool_property.h` | 属性描述（spec/alias）与值容器；由 Tool 声明，不参与数据流连接 |
 | `DataSpec` | `core/data_spec.h` | `Single*/StaticArray/DynamicArray`、`compatibleWith`、`isStaticArray/isDynamicArray` |
-| `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`setImageValue`/`getImageHandle`（自持有 owner）、`resize`、`valueSize`、`lastModifyTime`、`snapshot` |
+| `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`setImageValue`/`getImageHandle`（自持有 owner）、`getStringValueCopy`/`getAllBytesValuesCopy`（值拷贝）、`resize`、`valueSize`、`lastModifyTime`、`snapshot` |
 | `ToolLinkage` | `core/tool_linkage.h` | `source`、`source_key`、`sink`、`sink_key`、`isValid` |
 
 ## 持久化

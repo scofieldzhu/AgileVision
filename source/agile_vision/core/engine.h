@@ -112,7 +112,10 @@ namespace agv::core {
         /// 返回 false 仅表示线程池正在停止、任务改为在调用线程就地执行。
         bool runBatch(const TaskBatch& tasks);
         static constexpr size_t kDefaultMaxCompletedResults = 4096;
+        /// @brief Engine 实例唯一标识（单调递增，不随地址复用而改变），用于过程记录最近工作的所属引擎。
+        uint64_t id()const{ return id_; }
         explicit Engine(size_t max_thread_number, size_t max_completed_results = kDefaultMaxCompletedResults);
+        /// @brief 析构 Engine；禁止在自身 worker / 循环线程内析构（检测到会 fail-fast terminate）。
         ~Engine();
 
     private:
@@ -158,6 +161,8 @@ namespace agv::core {
         agv::IdSeed<WkId> work_id_seed_{0};
         // 线程池最后声明：析构时先 stop/join，确保在途任务结束前工作表与锁仍有效
         agv::ThreadPool thread_pool_;
+        // 放在末尾，避免改变既有成员偏移。0 保留为“无引擎”。
+        uint64_t id_ = 0;
     };
 
 }

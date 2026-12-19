@@ -30,7 +30,7 @@ source/agv_toolbox/
 | --- | --- | --- |
 | StringProcessTool | `6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF` | `string_process` |
 | WaitProcessTool | `70eec671-9f3c-4b15-ad7a-c38b44c4c7da` | `wait_process` |
-| SyncProcedureTool | `sync-procedure-tool`（占位，待确认） | `sync_procedure` |
+| SyncProcedureTool | `sync-procedure-tool` | `sync_procedure` |
 | LoopProcessTool | `loop-process-tool` | `loop_process` |
 | BreakTool | `break-tool` | `break_tool` |
 | ConditionProcessTool | `condition-process-tool` | `condition_process` |
@@ -51,7 +51,7 @@ source/agv_toolbox/
 
 ## 与旧 stdtool 的关系
 
-原 `agile_vision.stdtool` 模块已删除，10 个工具（含占位与图像源）全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `toolbox_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 仍为占位（无实现，clsid 待确认）。
+原 `agile_vision.stdtool` 模块已删除，10 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `toolbox_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 已实现：属性 `ProcessIID` 指定直接子过程，`requestOutputData` 通过 `process_run_control::RunChildInline` 在当前线程同步执行该子过程；引擎为空、子过程不存在或子过程失败均返回 false。
 
 ## tool.json 与插件管理器
 

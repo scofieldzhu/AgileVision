@@ -69,8 +69,7 @@ namespace agv::toolbox::string_process {
                 process_iid_list.size(), trigger_string_list.size(), trigger_mode_size);
             return false;
         }
-        const char* trigger_value = reference_pin->dataBuffer().getStringValue();
-        const String cur_trigger_string = trigger_value != nullptr ? trigger_value : "";
+        const String cur_trigger_string = reference_pin->dataBuffer().getStringValueCopy().value_or("");
         for(size_t i = 0; i < trigger_string_list.size(); ++i){
             const String& cur_string = trigger_string_list[i];
             if(cur_string == cur_trigger_string){

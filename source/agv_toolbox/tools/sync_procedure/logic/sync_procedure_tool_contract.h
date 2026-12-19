@@ -40,7 +40,8 @@ namespace agv::toolbox::sync_procedure {
     /// @brief 显示名（英文源文，UI 层再 tr()）。
     inline constexpr const char* kDisplayName = "Sync Procedure Tool";
 
-    // TODO(迁移): 占位：stdtool 中尚未实现，clsid 沿用控制流工具命名风格，待确认
+    /// @brief 同步内联执行的直接子过程 iid 属性键。
+    inline constexpr const char* kProcessIID = "ProcessIID";
 
 }
 

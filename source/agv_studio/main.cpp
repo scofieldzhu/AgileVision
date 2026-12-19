@@ -189,12 +189,17 @@ namespace
         const auto* image_pin = tool_ref.getSourcePin("Image");
         const int total = total_pin != nullptr ? total_pin->dataBuffer().getIntValue().value_or(-1) : -1;
         const int index = index_pin != nullptr ? index_pin->dataBuffer().getIntValue().value_or(-1) : -1;
-        const char* file_name = name_pin != nullptr ? name_pin->dataBuffer().getStringValue() : nullptr;
-        const auto image = image_pin != nullptr ? image_pin->dataBuffer().getImageValue() : std::nullopt;
-        const bool image_ok = image.has_value() && image->planes[0].data != nullptr && image->width == 8 && image->height == 8;
-        const bool pass = run_ok && total == 1 && index == 0 && file_name != nullptr && std::string(file_name) == "img_0.png" && image_ok;
+        std::optional<std::string> file_name;
+        if(name_pin != nullptr){
+            file_name = name_pin->dataBuffer().getStringValueCopy();
+        }
+        const auto image = image_pin != nullptr ? image_pin->dataBuffer().getImageHandle() : std::nullopt;
+        const bool image_ok = image.has_value() && image->image().planes[0].data != nullptr
+            && image->image().width == 8 && image->image().height == 8;
+        const bool pass = run_ok && total == 1 && index == 0 && file_name.has_value() && *file_name == "img_0.png" && image_ok;
         std::fprintf(stderr, "[toolbox-selftest] run=%d total=%d index=%d file=%s image_ok=%d -> %s\n",
-            run_ok ? 1 : 0, total, index, file_name != nullptr ? file_name : "(null)", image_ok ? 1 : 0, pass ? "PASS" : "FAIL");
+            run_ok ? 1 : 0, total, index, file_name.has_value() ? file_name->c_str() : "(null)", image_ok ? 1 : 0,
+            pass ? "PASS" : "FAIL");
         QDir(temp_dir).removeRecursively();
         return pass ? 0 : 1;
     }

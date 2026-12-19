@@ -213,7 +213,7 @@ namespace agv::core {
                 return true;
             }
             for(const auto& kv : loader_dict_){
-                if(kv.second.cls_iid == clsid && kv.second.abi_version >= kToolAbiV2){
+                if(kv.second.cls_iid == clsid && kv.second.abi_version >= kToolAbiV2 && kv.second.has_metadata){
                     *out = kv.second.metadata;
                     return true;
                 }
@@ -311,6 +311,21 @@ namespace agv::core {
                 return true;
             }
         }
+        // 在 DLL 尚未卸载时捕获入口异常：异常对象/类型信息可能依赖插件映像，不能让外层 catch
+        // 在 loadToolFileImpl 展开、di.loader 卸载 DLL 之后才处理。
+        const auto call_plugin = [&filepath](auto&& fn, const char* what) -> decltype(fn()){
+            using Result = decltype(fn());
+            try{
+                return fn();
+            }catch(const std::exception& e){
+                AGV_LOG_ERROR("Plugin call {} threw while loading file:{}: {}", what, filepath.string(), e.what());
+                return Result{};
+            }catch(...){
+                AGV_LOG_ERROR("Plugin call {} threw unknown exception while loading file:{}", what, filepath.string());
+                return Result{};
+            }
+        };
+
         auto loader = std::make_unique<DynamicLibraryLoader>();
         if(!loader->load(filepath.string())){
             AGV_LOG_ERROR("Load tool file:{} failed!", filepath.string());
@@ -328,7 +343,7 @@ namespace agv::core {
             AGV_LOG_ERROR("Invalid tool file:{} failed!", filepath.string());
             return false;
         }
-        const char* cls_iid = (di.get_tool_clsid_func)();
+        const char* cls_iid = call_plugin([&di]{ return (di.get_tool_clsid_func)(); }, "GetToolClsID");
         if(cls_iid == nullptr || cls_iid[0] == '\0'){
             AGV_LOG_ERROR("Tool file:{} exports empty cls id", filepath.string());
             return false;
@@ -340,41 +355,54 @@ namespace agv::core {
             AGV_LOG_ERROR("Tool file:{} doesn't export GetToolLayoutVersion, rebuild it against current SDK", filepath.string());
             return false;
         }
-        di.layout_version = get_layout_version();
+        di.layout_version = call_plugin([&]{ return get_layout_version(); }, "GetToolLayoutVersion");
         if(di.layout_version != kToolLayoutVersion){
             AGV_LOG_ERROR("Tool layout version:{} mismatches host:{}, file:{}", di.layout_version, kToolLayoutVersion, filepath.string());
             return false;
         }
         // 元数据格式版本可缺省（按 v1 解析），但布局版本必须导出。
         if(get_abi_version != nullptr){
-            di.abi_version = static_cast<int>(get_abi_version());
+            di.abi_version = static_cast<int>(call_plugin([&]{ return get_abi_version(); }, "GetToolABIVersion"));
             if(!IsToolAbiVersionSupported(di.abi_version)){
                 AGV_LOG_ERROR("Unsupported tool ABI version:{} in file:{}", di.abi_version, filepath.string());
                 return false;
             }
         }
         if(di.abi_version >= kToolAbiV2){
-            const auto* c_meta = get_meta != nullptr ? get_meta() : nullptr;
-            if(!CopyToolMetadata(c_meta, &di.metadata) || di.metadata.clsid != di.cls_iid){
-                AGV_LOG_ERROR("Invalid tool metadata in file:{}", filepath.string());
-                return false;
+            const auto* c_meta = get_meta != nullptr ? call_plugin([&]{ return get_meta(); }, "GetToolMeta") : nullptr;
+            if(c_meta != nullptr){
+                if(!CopyToolMetadata(c_meta, &di.metadata) || di.metadata.clsid != di.cls_iid){
+                    AGV_LOG_ERROR("Invalid tool metadata in file:{}", filepath.string());
+                    return false;
+                }
+                if(di.metadata.abi_version != di.abi_version){
+                    AGV_LOG_ERROR("Tool metadata ABI:{} mismatches declared ABI:{}", di.metadata.abi_version, di.abi_version);
+                    return false;
+                }
+                di.has_metadata = true;
             }
-            if(di.metadata.abi_version != di.abi_version){
-                AGV_LOG_ERROR("Tool metadata ABI:{} mismatches declared ABI:{}", di.metadata.abi_version, di.abi_version);
-                return false;
-            }
-            // 静态元数据必须与实例实际声明一致，防止插件入口与工具构造期各写一份造成漂移。
-            ToolPtr probe_raw = (di.create_tool_func)("");
+            // 无论是否提供静态元数据都要探针：有静态元数据时校验一致；没有时由探针反射构建元数据。
+            ToolPtr probe_raw = call_plugin([&di]{ return (di.create_tool_func)(""); }, "CreateToolInstance");
             if(probe_raw == nullptr){
                 AGV_LOG_ERROR("Failed to create probe instance for tool:{} in file:{}", di.cls_iid, filepath.string());
                 return false;
             }
             ToolUPtr probe(probe_raw, ToolDeleter{di.destroy_tool_func, di.loader});
             probe->sealPinLayout();
-            std::string mismatch;
-            if(!ToolMetadataMatches(di.metadata, *probe, &mismatch)){
-                AGV_LOG_ERROR("Tool metadata mismatch for file:{}: {}", filepath.string(), mismatch);
-                return false;
+            if(di.has_metadata){
+                std::string mismatch;
+                if(!ToolMetadataMatches(di.metadata, *probe, &mismatch)){
+                    AGV_LOG_ERROR("Tool metadata mismatch for file:{}: {}", filepath.string(), mismatch);
+                    return false;
+                }
+            }else{
+                // GetToolMeta 可省略：以探针实例的构造期声明作为唯一元数据来源，避免插件双写漂移。
+                di.metadata.abi_version = di.abi_version;
+                di.metadata.clsid = di.cls_iid;
+                di.metadata.name = probe->name();
+                di.metadata.pins = probe->pinMetadata();
+                di.metadata.properties = probe->propertyMetadata();
+                di.has_metadata = true;
             }
         }
         // 加载/探针构造都在锁外完成；插入前重新做 clsid/文件冲突检查。

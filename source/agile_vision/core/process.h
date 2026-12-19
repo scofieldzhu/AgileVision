@@ -119,6 +119,10 @@ namespace agv::core {
         friend class Engine;
         friend struct process_run_control::Access;
         friend struct RunThreadTask;
+        /// @brief 引擎提交前预占过程：在真正执行前阻止另一个引擎提交同一过程。
+        bool reserveWork(Engine* engine, WkId work_id);
+        /// @brief 提交失败/引擎析构时释放尚未执行的预占。
+        void releaseReservedWork(Engine* engine, WkId work_id);
         /// @brief 引擎工作线程入口：按 mode 执行本过程。
         bool execute(ExecutionScope& scope, ProcessRunMode mode);
         /// @brief 稳定拓扑序执行（默认）。
@@ -138,20 +142,10 @@ namespace agv::core {
         /// @brief 进程树级互斥量：保护 children_/parent_ 与整树结构操作（递归，可嵌套加锁）。
         static std::recursive_mutex& treeMutex();
         /// @brief 指定引擎提交的最近工作号；最近一次提交属于其他引擎时返回 kNullId。
-        WkId lastWorkIdFor(const Engine* engine)const{
-            return last_engine_.load() == engine ? last_work_id_.load() : kNullId;
-        }
-        void setLastWorkId(WkId w, Engine* engine){
-            last_engine_.store(engine);
-            last_work_id_.store(w);
-        }
-        void setLastCompletedWork(WkId w, Engine* engine){
-            last_completed_engine_.store(engine);
-            last_completed_work_id_.store(w);
-        }
-        bool isWorkCompleted(const Engine* engine, WkId w)const{
-            return last_completed_engine_.load() == engine && last_completed_work_id_.load() == w;
-        }
+        WkId lastWorkIdFor(const Engine* engine)const;
+        void setLastWorkId(WkId w, Engine* engine);
+        void setLastCompletedWork(WkId w, Engine* engine);
+        bool isWorkCompleted(const Engine* engine, WkId w)const;
         void setParentProcess(Process* p){ parent_ = p; }
         /// @brief 调用方须持有 run_mutex_。
         bool runToolsLocked(const std::vector<ToolPtr>& ordered_tools, ExecutionScope* scope);
@@ -163,12 +157,12 @@ namespace agv::core {
         String alias_{"null"};
         ToolList tools_;
         std::atomic<WkId> last_work_id_{kNullId};
-        // 最近一次提交/执行所属的引擎；active_engine_ 仅在 active_runs_ > 0 时非空。
-        std::atomic<Engine*> last_engine_{nullptr};
+        // 最近一次提交/执行所属引擎的唯一 id（防止 Engine 析构后地址复用 ABA）；active_engine_ 仅在 active_runs_ > 0 时非空。
+        std::atomic<uint64_t> last_engine_id_{0};
         std::atomic<Engine*> active_engine_{nullptr};
         // 最近一次完成的工作（不随结果表淘汰消失），供按过程等待区分“已完成”与“从未提交”。
         std::atomic<WkId> last_completed_work_id_{kNullId};
-        std::atomic<Engine*> last_completed_engine_{nullptr};
+        std::atomic<uint64_t> last_completed_engine_id_{0};
         agv::Timestamp timestamp_ = {0};
         std::mutex run_mutex_;
         // 结构编辑串行化：tools_/children_ 的修改都在此锁内完成（const 快照读取也用它）；
@@ -179,6 +173,10 @@ namespace agv::core {
         // 执行计划：拓扑变更时置 dirty，下次执行前重建。
         std::atomic_bool plan_dirty_{true};
         std::vector<std::vector<ToolPtr>> plan_levels_;
+        // 已提交但尚未进入 execute 的过程级预占（同一时刻至多一个），由 Engine 设置/消费/释放。
+        // 放在成员末尾，避免改变既有成员的偏移（老插件内联方法仍按原偏移访问）。
+        std::atomic<Engine*> reserved_engine_{nullptr};
+        std::atomic<WkId> reserved_work_id_{kNullId};
     };
 
 }

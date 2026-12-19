@@ -28,11 +28,13 @@
  
 #include "constant_int_tool.h"
 #include "sample_tool_export.h"
+#include <stdexcept>
 
 /// @brief 插件 C ABI 入口与静态元数据。
 /// 宿主按符号名解析：GetToolClsID / CreateToolInstance / DestroyToolInstance，
 /// 以及 v2 起的 GetToolABIVersion / GetToolMeta（v3 的元数据额外带属性数组）。
 
+#ifndef AGV_SAMPLE_TOOL_NO_STATIC_METADATA
 namespace {
 
     constexpr int32_t kIntType = static_cast<int32_t>(agv::core::DataType::kInt);
@@ -63,22 +65,46 @@ namespace {
     };
 
 }
+#endif
 
 AGV_EXTERN_C_BEGIN
-    AGV_SAMPLE_TOOL_API const char* GetToolClsID(void)
+#if defined(AGV_SAMPLE_TOOL_EMPTY_CLSID)
+    AGV_SAMPLE_TOOL_API const char* GetToolClsID(void) noexcept(false)
+    {
+        return "";
+    }
+#elif defined(AGV_SAMPLE_TOOL_THROW_CLSID)
+    AGV_SAMPLE_TOOL_API const char* GetToolClsID(void) noexcept(false)
+    {
+        throw std::runtime_error("fixture entry failure");
+    }
+#else
+    AGV_SAMPLE_TOOL_API const char* GetToolClsID(void) noexcept(false)
     {
         return agv::sample::ConstantIntTool::kClsId;
     }
+#endif
 
-    AGV_SAMPLE_TOOL_API agv::core::Tool* CreateToolInstance(const char* iid)
+    AGV_SAMPLE_TOOL_API agv::core::Tool* CreateToolInstance(const char* iid) noexcept(false)
     {
+#if defined(AGV_SAMPLE_TOOL_THROW_CREATE)
+        (void)iid;
+        throw 42;
+#elif defined(AGV_SAMPLE_TOOL_NULL_CREATE)
+        (void)iid;
+        return nullptr;
+#else
         // 插件 ABI 要求由插件分配、由 DestroyToolInstance 释放，故此处使用裸 new（规范中的工厂例外）。
         return new agv::sample::ConstantIntTool(iid != nullptr ? iid : "");
+#endif
     }
 
-    AGV_SAMPLE_TOOL_API void DestroyToolInstance(agv::core::Tool* tool)
+    AGV_SAMPLE_TOOL_API void DestroyToolInstance(agv::core::Tool* tool) noexcept(false)
     {
         delete tool;
+#if defined(AGV_SAMPLE_TOOL_THROW_DESTROY)
+        throw 42;
+#endif
     }
 
     AGV_SAMPLE_TOOL_API int32_t GetToolABIVersion(void)
@@ -94,8 +120,10 @@ AGV_EXTERN_C_BEGIN
     }
 #endif
 
+#ifndef AGV_SAMPLE_TOOL_NO_STATIC_METADATA
     AGV_SAMPLE_TOOL_API const agv::core::ToolMetaC* GetToolMeta(void)
     {
         return &kPluginMeta;
     }
+#endif
 AGV_EXTERN_C_END

@@ -47,7 +47,7 @@ namespace agv::core {
         bool registerCreator(const std::string& clsid, CreatorFunc creator);
         /// @brief 注册工具元数据（UI 配置界面数据源）；meta.clsid 为空时自动用 clsid 填充。
         bool registerMetadata(const std::string& clsid, ToolMetadata meta);
-        /// @brief 查询工具元数据：显式注册 > DLL v2 元数据 > 临时实例反射。公开接口线程安全。
+        /// @brief 查询工具元数据：显式注册 > DLL 已加载元数据（静态或探针反射）> 临时实例反射。公开接口线程安全。
         bool getToolMeta(const std::string& clsid, ToolMetadata* out)const;
         std::vector<ToolMetadata> getAllToolMetas()const;
         /// @brief 查询工具 ABI 版本（元数据格式）；0 表示未注册或未加载。
@@ -77,6 +77,8 @@ namespace agv::core {
             int abi_version = kToolAbiV1;
             int layout_version = 0;
             ToolMetadata metadata;
+            // true：metadata 来自 GetToolMeta 或探针反射；false：v1/未加载，需按需反射。
+            bool has_metadata = false;
             GetToolClsIdFunc get_tool_clsid_func = nullptr;
             CreateToolInstanceFunc create_tool_func = nullptr;
             DestroyToolInstanceFunc destroy_tool_func = nullptr;

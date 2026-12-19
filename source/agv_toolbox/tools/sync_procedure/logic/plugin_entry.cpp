@@ -34,11 +34,14 @@ namespace {
     constexpr int32_t kInDirection = static_cast<int32_t>(agv::core::PinDirection::kIn);
     constexpr int32_t kOutDirection = static_cast<int32_t>(agv::core::PinDirection::kOut);
     constexpr int32_t kIntType = static_cast<int32_t>(agv::core::DataType::kInt);
-    constexpr int32_t kFloatType = static_cast<int32_t>(agv::core::DataType::kFloat);
     constexpr int32_t kStringType = static_cast<int32_t>(agv::core::DataType::kString);
 
     const agv::core::PinMetaC kPluginPins[] = {
         {.key = "Status", .pin_type = kOutDirection, .data_type = kIntType, .array_size = 1, .alias = "Status"}
+    };
+
+    const agv::core::PropertyMetaC kPluginProperties[] = {
+        {.key = "ProcessIID", .data_type = kStringType, .array_size = 1, .alias = "Child process iid"}
     };
 
     // 元数据由插件持有并保持静态；宿主会立即拷贝为值语义结构。
@@ -48,8 +51,8 @@ namespace {
         .name = agv::toolbox::sync_procedure::kDisplayName,
         .pin_count = 1,
         .pins = kPluginPins,
-        .property_count = 0,
-        .properties = nullptr,
+        .property_count = 1,
+        .properties = kPluginProperties,
         .property_defaults = nullptr
     };
 

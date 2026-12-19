@@ -131,9 +131,9 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 
 `ToolFactory`（`core/tool_factory.h/.cpp`）通过 `DynamicLibraryLoader` 加载工具 DLL：
 
-1. `loadToolFile(path)`：拒绝与其他插件文件或进程内 `registerCreator` 重复的 clsid；`load()` 后解析 `GetToolClsID`、`CreateToolInstance`、`DestroyToolInstance` 三个基础符号；随后做**类布局校验**——`GetToolLayoutVersion` 必须导出且等于 `kToolLayoutVersion`，否则拒绝加载（C++ 布局无法跨版本兼容）。最后做元数据协商：可选 `GetToolABIVersion` 缺失时按 v1 兼容，超出宿主支持范围拒绝；v2 起要求 `GetToolMeta` 并校验 clsid/版本一致性、Pin 与属性数量上限，元数据立即拷贝为值语义结构。随后构造探针实例，把静态元数据与实例实际声明（Pin/属性清单与 clsid）逐项比对，不一致拒绝加载。
+1. `loadToolFile(path)`：拒绝与其他插件文件或进程内 `registerCreator` 重复的 clsid；`load()` 后解析 `GetToolClsID`、`CreateToolInstance`、`DestroyToolInstance` 三个基础符号；随后做**类布局校验**——`GetToolLayoutVersion` 必须导出且等于 `kToolLayoutVersion`，否则拒绝加载（C++ 布局无法跨版本兼容）。最后做元数据协商：可选 `GetToolABIVersion` 缺失时按 v1 兼容，超出宿主支持范围拒绝；v2 起 `GetToolMeta` 可选：提供时校验 clsid/版本一致性、Pin 与属性数量上限并立即拷贝为值语义结构，再由探针实例与静态元数据逐项比对，不一致拒绝加载；未提供时构造探针实例并由其构造期声明反射生成并缓存元数据。
 2. `createTool(clsid, iid)`：按 clsid 找到 DllInfo，调用创建函数生成 `Tool*`，用 `ToolUPtr(instance, ToolDeleter{destroy, loader})` 包装——**将 DLL 的销毁函数作为删除器**，并持有 loader，保证跨模块正确释放。
-3. `getToolMeta(clsid, out)`：查询优先级为显式注册（`registerMetadata`）> DLL v2 元数据 > 创建临时实例反射（`Tool::pinMetadata()`）；`getAllToolMetas()` 按 clsid 去重枚举，供 UI 自动生成配置界面。`ToolFactory` 的公开接口由内部递归锁串行化（`getToolMeta` → `createTool` 可同线程重入），支持多线程创建/查询。
+3. `getToolMeta(clsid, out)`：查询优先级为显式注册（`registerMetadata`）> DLL 已加载元数据（静态或探针反射）> 创建临时实例反射（`Tool::pinMetadata()`）；`getAllToolMetas()` 按 clsid 去重枚举，供 UI 自动生成配置界面。`ToolFactory` 的公开接口由内部递归锁串行化（`getToolMeta` → `createTool` 可同线程重入），支持多线程创建/查询。
 4. `unloadAll()`（析构时自动调用）：卸载所有 DLL 并清空字典。
 
 ## 3.11 持久化的边界

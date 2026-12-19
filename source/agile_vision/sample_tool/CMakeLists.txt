@@ -28,3 +28,28 @@ set_target_properties(agv_sample_tool_legacy PROPERTIES
     DEBUG_POSTFIX "_d"
     SUFFIX ".agvt"
 )
+
+# 异常边界夹具：验证宿主对空 clsid、抛异常入口、返回空实例与抛异常删除函数的隔离。
+function(agv_add_sample_tool_bad_fixture target_name)
+    add_library(${target_name} SHARED ${sample_sources} ${sample_headers})
+    target_link_libraries(${target_name} PRIVATE
+        agv_build_config
+        agile_vision.core
+    )
+    target_compile_definitions(${target_name} PRIVATE
+        AGV_SAMPLE_TOOL_EXPORT
+        ${ARGN}
+    )
+    set_target_properties(${target_name} PROPERTIES
+        DEBUG_POSTFIX "_d"
+        SUFFIX ".agvt"
+    )
+endfunction()
+
+agv_add_sample_tool_bad_fixture(agv_sample_tool_empty_clsid AGV_SAMPLE_TOOL_EMPTY_CLSID)
+agv_add_sample_tool_bad_fixture(agv_sample_tool_throwing_clsid AGV_SAMPLE_TOOL_THROW_CLSID)
+agv_add_sample_tool_bad_fixture(agv_sample_tool_throwing_create AGV_SAMPLE_TOOL_THROW_CREATE)
+agv_add_sample_tool_bad_fixture(agv_sample_tool_null_create AGV_SAMPLE_TOOL_NULL_CREATE)
+agv_add_sample_tool_bad_fixture(agv_sample_tool_throwing_destroy AGV_SAMPLE_TOOL_THROW_DESTROY)
+# 无静态元数据变体：验证 GetToolMeta 可省略，由探针实例反射元数据。
+agv_add_sample_tool_bad_fixture(agv_sample_tool_no_static_meta AGV_SAMPLE_TOOL_NO_STATIC_METADATA)

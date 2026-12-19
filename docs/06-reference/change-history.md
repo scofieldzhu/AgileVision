@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–62 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–74 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,30 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 74 组（CI 跨平台/TSan/ASan 扩展）：`CMakeLists.txt` 为 `agv_build_config` 增加 `Threads::Threads` 与 UNIX `CMAKE_DL_LIBS` 链接，`AgileVisionConfig.cmake.in` 增加 `find_dependency(Threads)` 以保持安装消费者可解析；`smoke_test/CMakeLists.txt` 在 `AGV_BUILD_TOOLBOX=OFF` 时跳过 toolbox 测试以支持纯框架 Linux 构建；`ci.yml` 的 asan 任务新增 ASan `agv_smoke_test` 步骤；新增 `linux`（Ubuntu + Ninja + apt spdlog，build/test 核心测试）与 `tsan`（Ubuntu + GCC `-fsanitize=thread`）任务；CI 文档同步。Linux/TSan 尚未在本次本地环境执行，首次远端验证待完成。
+
+- 第 73 组（SyncProcedureTool 实现）：撤销占位，新增 `ProcessIID` 字符串属性与元数据声明；`requestOutputData` 查找直接子过程并经 `process_run_control::RunChildInline` 在当前线程同步执行；无宿主/无引擎/子过程不存在/子过程失败均返回 false；端到端测试改为真实宿主+子过程计数验证并保留未绑定/无引擎失败用例。
+
+- 第 72 组（DataBuffer 旧访问器弃用标记）：`DataBuffer::getIntPointer/getFloatPointer/getBoolPointer/getImagePointer`（含 const 重载）、`getStringValue`、`getAllBytesValues` 全部标记 `[[deprecated]]` 并附带迁移提示；可修改版 pointer getter 改为直接实现，避免在自身实现中调用已弃用 const 重载触发 /WX；内部代码无旧访问器调用，README 文档说明保留兼容窗口、下个主版本删除。
+
+- 第 71 组（插件静态元数据可选化）：`ToolFactory` 在 v2 插件未导出 `GetToolMeta`（或返回空指针）时，用已构造探针实例的 `name/pinMetadata/propertyMetadata` 反射生成并缓存 `DllInfo.metadata`（新增 `has_metadata`，`getToolMeta` 只复用已加载有效元数据）；提供静态元数据时仍做原有校验；新增 `agv_sample_tool_no_static_meta` 变体（`AGV_SAMPLE_TOOL_NO_STATIC_METADATA`）与反射元数据测试；示例工具构造期 setName，使反射名称与静态名称一致；新插件只需构造期声明一处，消除元数据双写。
+
+- 第 70 组（Engine 边界语义收尾）：固定通用 `Engine::wait` 对已淘汰结果返回 `kNotFound` 的语义并新增 WorkHandle 仍可取得结果的回归测试；`Engine::~Engine` 在入口检测当前线程是否为自身 worker（`thread_pool_.isWorkerThread()`）或自身循环线程，若是则记录 critical 并 `std::terminate()` fail-fast，取代未定义行为；Engine 已知边界项清零。
+
+- 第 69 组（确定性反序列化变异测试）：`basic_test` 新增 `TestMalformedInputMutationFuzz` 与 `ExerciseMalformedMutations`，用固定种子 `mt19937` 对 DataSpec、DataBuffer（int/string/image）、GlobalVariable、Process 的合法帧做逐字节翻转、截断、追加及随机字节输入，共约 1500 轮变异，验证 loadBytes 返回消费字节数不超过输入长度且不崩溃；保留完整有序帧一致性测试。
+
+- 第 68 组（install 消费者验证）：新增 `tools/ci/consumer` 独立 CMake 工程（`find_package(AgileVision CONFIG REQUIRED)`、链接 `AgileVision::agile_vision.core`，`Engine`+`Process` 执行一轮并校验结果）与 `tools/ci/test_install_consumer.ps1`（探测 VS 生成器、`CMAKE_PREFIX_PATH` 同时覆盖 install 前缀与 vcpkg、运行前设置 DLL 搜索路径）；CI Windows build 任务移除 `-SkipInstall` 并新增 Validate install consumer 步骤；本地以绝对 install 前缀验证安装与消费者构建运行通过。
+
+- 第 67 组（插件异常边界夹具与卸载期异常修复）：新增 `agv_sample_tool_empty_clsid/throwing_clsid/throwing_create/null_create/throwing_destroy` 五个 .agvt 反例夹具（同一 plugin_entry.cpp 用编译宏分支，入口签名声明 noexcept(false)）；`ToolFactory::loadToolFileImpl` 在 DLL 仍加载时用 `call_plugin` 捕获 `GetToolClsID/GetToolLayoutVersion/GetToolABIVersion/GetToolMeta/CreateToolInstance` 抛出的 std::exception/未知异常，避免外层 catch 在栈展开先卸载 DLL 后访问异常运行时导致崩溃；`toolbox_test` 新增 `TestPluginBoundaryFixtures` 覆盖空 clsid、抛异常入口、抛异常/空 creator、抛异常 destroy 的加载与销毁隔离。
+
+- 第 66 组（零间隔失败循环退避）：`Engine::startLoop` 在 `options.interval == 0` 且单轮失败、`stop_on_failure == false` 时，下一轮前自动等待 10ms（`kLoopFailureBackoff`，不新增 LoopOptions 字段）；成功循环与用户显式 interval 语义不变，退避等待可被 stopLoop/析构立即唤醒；新增失败时间戳探针测试验证失败仍按 max_cycles 继续且存在退避。
+
+- 第 65 组（Engine 身份防 ABA）：`Engine` 新增实例唯一 `id()`（末尾成员 + 构造时原子自增，0 保留无引擎），`Process` 的最近提交/完成引擎记录由指针改为 `last_engine_id_/last_completed_engine_id_`（与原指针同尺寸、同位置，不改变既有成员偏移）；`lastWorkIdFor/setLastWorkId/setLastCompletedWork/isWorkCompleted` 改为按 id 比较并在 process.cpp 实现，Engine 析构后新对象复用栈/堆地址不再误继承旧工作；`Engine::submit` 入队失败回滚时按 id 恢复；新增析构后身份不混淆回归测试。
+
+- 第 64 组（Engine 提交预占与析构清理）：`Process` 新增过程级 `reserved_engine_/reserved_work_id_`（置成员末尾）与 `reserveWork/releaseReservedWork`，`Engine::submit` 先预占再入队（入队失败/竞态重复时回滚），`Process::execute` 消费匹配的 root work id 预占，消除“已提交未开始”的跨引擎提交窗口；`ThreadPool` 新增可重复调用的 `shutdown()`（join worker、清空未开始队列）；`Engine::~Engine` 在回收循环后 shutdown 线程池、对剩余排队工作释放预占并满足结果句柄为 cancelled/failed；新增跨引擎排队窗口与析构清理回归测试。
+
+- 第 63 组（DataBuffer 值拷贝访问器）：新增 `getStringValueCopy()`（未写入槽位返回 nullopt，按 NUL 终止，锁内拷贝）与 `getAllBytesValuesCopy()`（共享锁下复制字节表）；`Tool::propertyString`、`StringProcessTool`、`StringOperatorTool` 及其 GUI 面板、Studio selftest 改用值拷贝/ImageHandle；头文件标注原始指针/引用访问器为借用 API；新增字符串/字节拷贝与隔离性回归测试。
 
 - 第 62 组（执行计划算法统一）：新增核心内部头 `core/stable_topology.hpp`，提供 `detail::BuildStableTopologyLevels`（稳定分层 Kahn：层内按节点下标升序、重复边按边计入）；`Process::compileExecutionPlanLocked` 改为调用该实现，`RelationshipNetwork::topologicalLevels` 复用同一实现，`topologicalSort` 改为其分层结果的展平，消除两套 Kahn 语义漂移；既有顺序/判环/并行层测试通过。
 

@@ -26,13 +26,18 @@
  *   SOFTWARE.
  */
 #include "sync_procedure_tool.h"
+#include "agile_vision/basic/log_service.h"
+#include "agile_vision/core/process.h"
+#include "agile_vision/core/process_run_control.h"
 
 namespace agv::toolbox::sync_procedure {
+
+    using namespace agv::core;
 
     SyncProcedureTool::SyncProcedureTool(const std::string& iid)
         : Tool(iid)
     {
-        // TODO(迁移): 迁入 stdtool/sync_procedure_tool.cpp 的 declareSinkPins / declareSourcePins / declareProperty。
+        declareProperty(kProcessIID, DataSpec::SingleString(), "Child process iid");
     }
 
     SyncProcedureTool::~SyncProcedureTool()
@@ -46,8 +51,21 @@ namespace agv::toolbox::sync_procedure {
 
     bool SyncProcedureTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
-        (void)scope;
-        // TODO(迁移): 迁入 Sync Procedure Tool 的算法逻辑。
+        auto* host = hostProcess();
+        const auto iid = propertyString(kProcessIID).value_or(String());
+        auto* child = (host == nullptr || iid.empty()) ? nullptr : host->findChild(iid, false);
+        if(child == nullptr){
+            AGV_LOG_ERROR("Sync procedure tool:{} cannot find direct child process:{}", name(), iid);
+            return false;
+        }
+        if(scope.engine == nullptr){
+            AGV_LOG_ERROR("Sync procedure tool:{} requires an execution engine", name());
+            return false;
+        }
+        if(!process_run_control::RunChildInline(child, scope)){
+            AGV_LOG_ERROR("Sync procedure tool:{} failed inline child:{}", name(), iid);
+            return false;
+        }
         return true;
     }
 

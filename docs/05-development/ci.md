@@ -11,7 +11,7 @@
 | 构建 | `cmake --build build/ci --config <Config> --parallel` | 默认 Release、Debug 各一遍 |
 | 测试 | `ctest --test-dir build/ci -C <Config> --output-on-failure` | 冒烟测试内置 120s 超时，死锁回归会转成失败 |
 | 规范门禁 | `python tools/style_check.py source/agile_vision` | 必须 0 违规 |
-| 安装（可选） | `cmake --install build/ci --config Release` | 校验安装规则；CI 工作流里用 `-SkipInstall` 关闭 |
+| 安装（可选） | `cmake --install build/ci --config Release` | 校验安装规则；Windows build 任务会执行，并随后用 `tools/ci/test_install_consumer.ps1` 验证独立消费者 |
 
 ## 2. 本地用法
 
@@ -43,11 +43,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/ci/run_ci.ps1 -Configs
 
 ## 3. GitHub Actions
 
-`.github/workflows/ci.yml` 有三个任务：
+`.github/workflows/ci.yml` 的任务：
 
-- **build**（矩阵 `Release` / `Debug`）：checkout → 缓存/安装 vcpkg `spdlog:x64-windows` → 调用 `run_ci.ps1 -Configs <config> -VcpkgRoot C:/vcpkg -SkipInstall`。
-- **asan**：把 MSVC 的 `clang_rt.asan_dynamic-x86_64.dll` 所在目录加入 `PATH`，调用 `run_ci.ps1 -Configs Release -BuildDir build/asan -EnableAsan -Targets agv_basic_test -TestFilter agv_basic_test -SkipInstall`，用 AddressSanitizer 跑基础/序列化用例。
+- **build**（矩阵 `Release` / `Debug`）：checkout → 缓存/安装 vcpkg `spdlog:x64-windows` → 调用 `run_ci.ps1`（不带 `-SkipInstall`，安装后）→ `test_install_consumer.ps1` 验证安装包。
+- **asan**：把 MSVC 的 `clang_rt.asan_dynamic-x86_64.dll` 所在目录加入 `PATH`，先用 AddressSanitizer 跑 `agv_basic_test`，再以同一 `build/asan` 配置构建并跑 `agv_smoke_test`（引擎/引脚/插件用例）。
 - **style**：`actions/setup-python` + `tools/style_check.py`，失败即红。
+- **linux**：Ubuntu + apt 的 cmake/ninja/g++/libspdlog-dev，`AGV_BUILD_STUDIO=OFF`、`AGV_BUILD_TOOLBOX=OFF`、`AGV_BUILD_TESTS=ON` 构建并跑两套核心测试；根 CMake 为 `agv_build_config` 链接 `Threads::Threads` 与 `CMAKE_DL_LIBS`（UNIX），`smoke_test/CMakeLists.txt` 在 toolbox 关闭时跳过 `agv_toolbox_test` 目标。
+- **tsan**：Ubuntu 同依赖，GCC `-fsanitize=thread` 配置/链接（`AGV_BUILD_STUDIO/OFF + TOOLBOX/OFF`），启用 `TSAN_OPTIONS=halt_on_error=1` 运行核心测试。Linux/TSan 任务为新增，首次远端结果待验证。
 
 触发条件：`push` 到 `main`、所有 `pull_request`、手动 `workflow_dispatch`。
 
