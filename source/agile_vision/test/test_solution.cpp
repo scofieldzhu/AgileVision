@@ -46,6 +46,23 @@ namespace {
     const PinKey kDirType{"DirType"};
     const PinKey kImageData{"ImageData"};
     path stExecDir;
+
+    path ExecutableDirectory()
+    {
+#ifdef PLATFORM_WIN
+        char exe_path[MAX_PATH] = {0};
+        if(GetModuleFileNameA(nullptr, exe_path, MAX_PATH) == 0){
+            return current_path();
+        }
+        return path(exe_path).parent_path();
+#elif defined(PLATFORM_LINUX)
+        std::error_code ec;
+        const auto exe_path = read_symlink("/proc/self/exe", ec);
+        return ec ? current_path() : exe_path.parent_path();
+#else
+        return current_path();
+#endif
+    }
 }
 
 void InitToolFactory()
@@ -67,6 +84,10 @@ void InitProcess(ProcessPtr p)
     path img_path = stExecDir;
     img_path /= "ImageCalib.bmp";
     ToolUPtr local_image = stToolFactory.createTool(stLocalImage2dClsId, NewUid());
+    if(local_image == nullptr){
+        AGV_LOG_WARN("LocalImage2d tool is unavailable, demo step skipped");
+        return;
+    }
     // 属性由工具自身声明；外部插件尚未迁移到属性 API 时这里返回 false，只记录不阻断演示。
     const bool path_ok = local_image->setPropertyString(kImagePath, img_path.string());
     const bool dir_ok = local_image->setPropertyInt(kDirType, 0);
@@ -79,9 +100,7 @@ void InitProcess(ProcessPtr p)
 void Test_Solution()
 {
     _AUTO_FUNC_TRACK_
-    char exe_path[MAX_PATH] = {0};
-    GetModuleFileName(NULL, exe_path, MAX_PATH);
-    stExecDir = path(exe_path).parent_path();
+    stExecDir = ExecutableDirectory();
     InitToolFactory();
     Process root(NewUid());
     InitProcess(&root);

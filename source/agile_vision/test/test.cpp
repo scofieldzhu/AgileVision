@@ -38,10 +38,5 @@ int main()
     spdlog::set_level(spdlog::level::trace);
     _AUTO_FUNC_TRACK_
     Test_Solution();
-    // cv::waitKey(0); 
-    // getchar();
-    while(true){
-        std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-    };
     return 0;
 }

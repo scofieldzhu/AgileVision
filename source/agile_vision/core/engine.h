@@ -163,6 +163,8 @@ namespace agv::core {
         agv::ThreadPool thread_pool_;
         // 放在末尾，避免改变既有成员偏移。0 保留为“无引擎”。
         uint64_t id_ = 0;
+        // 析构入口置位；拒绝回调重入时的新提交/新循环。
+        std::atomic_bool shutting_down_{false};
     };
 
 }

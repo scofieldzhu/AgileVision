@@ -43,7 +43,8 @@ namespace agv::core {
     /// v7：DataBuffer 增加图像 owner 表，SourcePin/SinkPin 内嵌的 DataBuffer 布局随之变化。
     /// v8：ImageData 增加 plane_count/planes[3]，多平面（YUV420P 等）随插件 ABI 变化。
     /// v9：ImageData 移除 type/channel/bits/size/stride/data，统一为 pixel_format + planes[]。
-    constexpr int32_t kToolLayoutVersion = 9;
+    /// v10：宿主 Process/Engine 布局调整（预留工作号、引擎唯一 id 等），插件需按当前 SDK 重编。
+    constexpr int32_t kToolLayoutVersion = 10;
     /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值。
     constexpr int kToolAbiV1 = 1;
     constexpr int kToolAbiV2 = 2;

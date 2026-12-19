@@ -42,13 +42,13 @@ kUnk = 0, kInt = 1, kFloat = 2, kString = 3, kBytes = 4, kImage = 5, kBool = 6
 用 `subtype` 补图像格式有四个结构性缺陷：
 
 1. **像素格式是多维属性**（元素类型 × 通道数 × 位深 × 通道顺序 × 色彩模型 × 调色板），单个 `uint32` 装不下，硬塞只会变成「魔法数字」。
-2. **两个真相源**：`ImageData` 已有 `type/channel/bits`，再在 `DataSpec.subtype` 存一份，必然漂移。
+2. **两个真相源**：`ImageData` 已有 `pixel_format` 与 `planes[]`（每平面 stride/size），再在 `DataSpec.subtype` 存一份，必然漂移。
 3. **语义错位**：`subtype` 参与 `compatibleWith()` 三字段全等；一旦表达像素格式，就把「连接只判断是不是图像」和「运行时具体格式」耦合死。
 4. **容器与像素正交**：BMP/PNG/JPEG 是文件容器/编码，不是像素排布，混入同一字段会搅乱两层概念。
 
 **图像格式的正确归属**：
 
-- 像素格式放在 `ImageData`（`type` 元素类型 + `channel` 通道数 + `bits` 位深），已覆盖 24 位 RGB、32 位 BGRA 等常规格式。
+- 像素格式放在 `ImageData`（`pixel_format` 表达元素类型/通道/位深，`planes` 表达平面布局），已覆盖 24 位 RGB、32 位 BGRA 等常规格式。
 - 伪彩色/索引色若确有需求，应给 `ImageData` 增加 `kind`(direct/indexed) + palette 指针/长度，而不是塞 `subtype`。
 - 容器/编码字节流（BMP/PNG/JPEG 文件）本质是 `kBytes`，不塞 `kImage`。
 

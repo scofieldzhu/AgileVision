@@ -31,13 +31,13 @@
 | 授权头 Ratel 字样 | 部分文件头的 MIT 授权注释仍含 Ratel 字样（历史文本，与外部依赖无关） |
 | `Tool::clone()` 基类实现 | 默认返回 `nullptr`，由需要的派生类重写；基类无法通用复制派生行为与引脚连接 |
 | 全角文档路径 | 内嵌源码授权条款需对外分发前确认（Ratel 源码副本） |
-| DataBuffer 原始指针/引用访问器（兼容保留） | `getXxxPointer/getStringValue/getAllBytesValues` 已标记 `[[deprecated]]`，内部调用已迁移到值拷贝/句柄接口；保留兼容窗口，计划下个主版本删除 |
+| DataBuffer 原始指针/引用访问器（兼容保留） | `getXxxPointer/getStringValue/getAllBytesValues/getImageValue` 已标记 `[[deprecated]]`，内部调用已迁移到值拷贝/句柄接口；保留兼容窗口，计划下个主版本删除 |
 | 线程模型与生命周期 | 配置写入/结构编辑/stopLoop 已补原子门禁与契约，但公开 `begin/end`、返回裸指针/引用的 API 仍要求调用方自行保证结构静止与对象存活；详见 execution-and-scheduling §4.10 |
 | 文档/CI 覆盖 | 部分文档仍与实现有偏差；Windows build 已加入 install 消费者验证，ASan 已扩到 agv_basic_test + agv_smoke_test；已加入 Linux 与 GCC TSan 工作流任务（首次远端结果待验证）；已有固定种子的反序列化变异测试，尚无 libFuzzer 级持续 fuzz |
 
 ## 11.5 已修复的问题（记录备查）
 
-历次修复与重构的完整记录已拆分到 [变更与重构历史](change-history.md)（含第 14–75 组结构改造与 P0/P1/P2 收尾记录）。
+历次修复与重构的完整记录已拆分到 [变更与重构历史](change-history.md)（含第 14–76 组结构改造与 P0/P1/P2 收尾记录）。
 
 ## 11.6 演进优先级建议
 

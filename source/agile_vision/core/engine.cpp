@@ -72,6 +72,7 @@ namespace agv::core {
             AGV_LOG_CRITICAL("Engine destroyed from its own worker or loop thread; aborting");
             std::terminate();
         }
+        shutting_down_.store(true, std::memory_order_release);
         std::vector<std::shared_ptr<LoopSession>> sessions;
         {
             std::lock_guard lk(loop_mutex_);
@@ -127,6 +128,18 @@ namespace agv::core {
                 try{
                     work->prm.set_value(result);
                 }catch(const std::future_error&){
+                }
+                // 与正常完成路径一致地通知回调；此时 shutting_down_ 已置位，重入提交/启动循环会被拒绝。
+                try{
+                    if(work->result_callback){
+                        work->result_callback(result);
+                    }else if(work->finish_callback){
+                        work->finish_callback(work_id);
+                    }
+                }catch(const std::exception& e){
+                    AGV_LOG_ERROR("Discarded work callback failed, work id:{}, error:{}", work_id, e.what());
+                }catch(...){
+                    AGV_LOG_ERROR("Discarded work callback failed with unknown exception, work id:{}", work_id);
                 }
             }
         }
@@ -238,6 +251,10 @@ namespace agv::core {
             AGV_LOG_ERROR("Null process pointer!");
             return kNullId;
         }
+        if(shutting_down_.load(std::memory_order_acquire)){
+            AGV_LOG_WARN("Engine is shutting down, submission rejected");
+            return kNullId;
+        }
         auto work = std::make_shared<Work>();
         work->process = p;
         work->mode = mode;
@@ -268,58 +285,81 @@ namespace agv::core {
             AGV_LOG_ERROR("Process:{} is already running or reserved by another engine!", p->iid());
             return kNullId;
         }
-        work->scope.engine = this;
-        work->scope.root_work_id = new_wid;
-        work->scope.abort = std::make_shared<AbortToken>();
-        // 在某个执行作用域内提交的异步子工作，继承父令牌/截止时间/循环控制：
-        // 父取消 → 子取消（子取消不影响父），父超时同样约束子工作。
-        if(parent != nullptr){
-            if(parent->abort != nullptr){
-                work->scope.abort->setParent(parent->abort);
-            }
-            work->scope.has_deadline = parent->has_deadline;
-            work->scope.deadline = parent->deadline;
-        }
-        bool enqueued = false;
-        bool duplicate_after_reserve = false;
-        {
-            std::lock_guard lk(running_work_table_mutex_);
-            const bool already_running = std::any_of(
-                running_work_table_.begin(),
-                running_work_table_.end(),
-                [p](const auto& pair){
-                    return pair.second->process == p;
+        bool reservation_held = true;
+        bool work_inserted = false;
+        WkId prev_work_id = kNullId;
+        uint64_t prev_engine_id = 0;
+        try{
+            work->scope.engine = this;
+            work->scope.root_work_id = new_wid;
+            work->scope.abort = std::make_shared<AbortToken>();
+            // 在某个执行作用域内提交的异步子工作，继承父令牌/截止时间/循环控制：
+            // 父取消 → 子取消（子取消不影响父），父超时同样约束子工作。
+            if(parent != nullptr){
+                if(parent->abort != nullptr){
+                    work->scope.abort->setParent(parent->abort);
                 }
-            );
-            if(already_running){
-                duplicate_after_reserve = true;
-            }else{
-                const auto prev_work_id = p->last_work_id_.load();
-                const auto prev_engine_id = p->last_engine_id_.load();
-                running_work_table_.insert({new_wid, work});
-                p->setLastWorkId(new_wid, this);
-                agv::ThreadPool::task_func task_func = RunThreadTask{this, new_wid};
-                // 池正在停止时入队会被丢弃：回滚工作表与该过程最近工作号，避免调用方永远等不到结果。
-                enqueued = thread_pool_.tryEnqueue(std::move(task_func));
-                if(!enqueued){
-                    running_work_table_.erase(new_wid);
-                    if(p->last_work_id_.load() == new_wid && p->last_engine_id_.load() == id_){
-                        p->last_work_id_.store(prev_work_id);
-                        p->last_engine_id_.store(prev_engine_id);
+                work->scope.has_deadline = parent->has_deadline;
+                work->scope.deadline = parent->deadline;
+            }
+            bool enqueued = false;
+            bool duplicate_after_reserve = false;
+            {
+                std::lock_guard lk(running_work_table_mutex_);
+                const bool already_running = std::any_of(
+                    running_work_table_.begin(),
+                    running_work_table_.end(),
+                    [p](const auto& pair){
+                        return pair.second->process == p;
+                    }
+                );
+                if(already_running){
+                    duplicate_after_reserve = true;
+                }else{
+                    prev_work_id = p->last_work_id_.load();
+                    prev_engine_id = p->last_engine_id_.load();
+                    running_work_table_.insert({new_wid, work});
+                    work_inserted = true;
+                    p->setLastWorkId(new_wid, this);
+                    agv::ThreadPool::task_func task_func = RunThreadTask{this, new_wid};
+                    // 池正在停止时入队会被丢弃：回滚工作表与该过程最近工作号，避免调用方永远等不到结果。
+                    enqueued = thread_pool_.tryEnqueue(std::move(task_func));
+                    if(!enqueued){
+                        running_work_table_.erase(new_wid);
+                        work_inserted = false;
+                        if(p->last_work_id_.load() == new_wid && p->last_engine_id_.load() == id_){
+                            p->last_work_id_.store(prev_work_id);
+                            p->last_engine_id_.store(prev_engine_id);
+                        }
                     }
                 }
             }
-        }
-        if(!enqueued){
-            p->releaseReservedWork(this, new_wid);
-            if(duplicate_after_reserve){
-                AGV_LOG_ERROR("Process already running!");
-            }else{
-                AGV_LOG_ERROR("Submit work:{} failed, thread pool is stopping", new_wid);
+            if(!enqueued){
+                p->releaseReservedWork(this, new_wid);
+                reservation_held = false;
+                if(duplicate_after_reserve){
+                    AGV_LOG_ERROR("Process already running!");
+                }else{
+                    AGV_LOG_ERROR("Submit work:{} failed, thread pool is stopping", new_wid);
+                }
+                return kNullId;
             }
-            return kNullId;
+            reservation_held = false;
+            return new_wid;
+        }catch(...){
+            if(work_inserted){
+                std::lock_guard lk(running_work_table_mutex_);
+                running_work_table_.erase(new_wid);
+                if(p->last_work_id_.load() == new_wid && p->last_engine_id_.load() == id_){
+                    p->last_work_id_.store(prev_work_id);
+                    p->last_engine_id_.store(prev_engine_id);
+                }
+            }
+            if(reservation_held){
+                p->releaseReservedWork(this, new_wid);
+            }
+            throw;
         }
-        return new_wid;
     }
 
     void Engine::cancel(WkId w, bool wait_infinite)
@@ -406,6 +446,9 @@ namespace agv::core {
     {
         if(p == nullptr){
             AGV_LOG_ERROR("Null process pointer for loop!");
+            return false;
+        }
+        if(shutting_down_.load(std::memory_order_acquire)){
             return false;
         }
         std::lock_guard lk(loop_mutex_);

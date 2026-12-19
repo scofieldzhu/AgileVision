@@ -60,7 +60,7 @@ namespace agv::core {
         std::optional<float> getFloatValue(size_t idx = 0)const;
         std::optional<bool> getBoolValue(size_t idx = 0)const;
         /// @brief 借用视图（不保活像素）；跨阶段请使用 getImageHandle()。
-        std::optional<ImageData> getImageValue(size_t idx = 0)const;
+        [[deprecated("Borrowed pixels; use getImageHandle()")]] std::optional<ImageData> getImageValue(size_t idx = 0)const;
         /// @brief 自持有像素所有权的图像句柄；owner 与 ImageData 在同一读锁内取出。
         std::optional<ImageHandle> getImageHandle(size_t idx = 0)const;
         std::optional<std::string> getStringValue(size_t idx = 0)const;
@@ -113,7 +113,7 @@ namespace agv::core {
         /// @brief 设置自持有所有权的图像句柄（等价于传入 image() 与 owner()）。
         void setImageValue(const ImageHandle& v, size_t idx = 0);
         /// @brief 借用视图（不保活像素）；跨阶段请使用 getImageHandle()。
-        std::optional<ImageData> getImageValue(size_t idx = 0)const;
+        [[deprecated("Borrowed pixels; use getImageHandle()")]] std::optional<ImageData> getImageValue(size_t idx = 0)const;
         /// @brief 自持有像素所有权的图像句柄；owner 与 ImageData 在同一读锁内取出。
         std::optional<ImageHandle> getImageHandle(size_t idx = 0)const;
         /// @brief 借用内部 ImageData 视图（不持锁）；像素所有权请用 getImageHandle()。

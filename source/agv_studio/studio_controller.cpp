@@ -118,11 +118,11 @@ namespace agv::studio {
                     return value.has_value() ? QString::fromStdString(*value) : QString();
                 }
                 case agv::core::DataType::kImage: {
-                    const auto value = buffer.getImageValue();
-                    if(!value.has_value() || value->width == 0 || value->height == 0){
+                    const auto value = buffer.getImageHandle();
+                    if(!value.has_value() || value->image().width == 0 || value->image().height == 0){
                         return QString();
                     }
-                    return QStringLiteral("%1 × %2").arg(value->width).arg(value->height);
+                    return QStringLiteral("%1 × %2").arg(value->image().width).arg(value->image().height);
                 }
                 case agv::core::DataType::kBytes: {
                     const auto value = buffer.getBytesValue();

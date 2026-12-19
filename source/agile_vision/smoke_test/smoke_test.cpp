@@ -1576,13 +1576,13 @@ namespace {
         auto bytes = buf.serializeToBytes();
         agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         const auto used = restored.loadBytes(bytes.data(), bytes.size());
-        const auto loaded = restored.getImageValue(0);
-        const bool meta_ok = loaded.has_value() && loaded->pixel_format == img.pixel_format;
-        const bool dims_ok = loaded.has_value() && loaded->width == 640 && loaded->height == 480;
-        const bool size_ok = loaded.has_value() && loaded->planes[0].size == img.planes[0].size
-            && loaded->planes[0].stride == img.planes[0].stride;
+        const auto loaded = restored.getImageHandle(0);
+        const bool meta_ok = loaded.has_value() && loaded->image().pixel_format == img.pixel_format;
+        const bool dims_ok = loaded.has_value() && loaded->image().width == 640 && loaded->image().height == 480;
+        const bool size_ok = loaded.has_value() && loaded->image().planes[0].size == img.planes[0].size
+            && loaded->image().planes[0].stride == img.planes[0].stride;
         Check(
-            used == bytes.size() && meta_ok && dims_ok && size_ok && loaded->planes[0].data == nullptr,
+            used == bytes.size() && meta_ok && dims_ok && size_ok && loaded->image().planes[0].data == nullptr,
             "ImageData frame keeps metadata and drops process-local pointer"
         );
     }
@@ -1602,10 +1602,10 @@ namespace {
 
         agv::core::DataBuffer buf(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         buf.setImageValue(img, 0);
-        const auto got = buf.getImageValue(0);
-        Check(got.has_value() && got->pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
-                  && got->width == 4 && got->height == 3
-                  && got->planes[0].stride == 16 && got->planes[0].size == 48,
+        const auto got = buf.getImageHandle(0);
+        Check(got.has_value() && got->image().pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
+                  && got->image().width == 4 && got->image().height == 3
+                  && got->image().planes[0].stride == 16 && got->image().planes[0].size == 48,
             "ImageData descriptor survives DataBuffer in-memory round-trip");
     }
 
@@ -1663,15 +1663,15 @@ namespace {
 
         agv::core::DataBuffer dst(agv::core::DataSpec::StaticArray(agv::core::DataType::kImage, 1));
         const auto used = dst.loadImagePixels(block.data(), block.size());
-        const auto restored = dst.getImageValue(0);
+        const auto restored = dst.getImageHandle(0);
         Check(used == block.size() && restored.has_value()
-                  && restored->width == 2 && restored->height == 2
-                  && restored->pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
-                  && restored->planes[0].data != nullptr,
+                  && restored->image().width == 2 && restored->image().height == 2
+                  && restored->image().pixel_format == static_cast<uint16_t>(agv::PixelFormat::kRGB888)
+                  && restored->image().planes[0].data != nullptr,
             "loadImagePixels restores descriptor and pixels");
         const agv::Byte* first = nullptr;
-        if(restored.has_value() && restored->planes[0].data != nullptr){
-            first = static_cast<const agv::Byte*>(restored->planes[0].data);
+        if(restored.has_value() && restored->image().planes[0].data != nullptr){
+            first = static_cast<const agv::Byte*>(restored->image().planes[0].data);
         }
         Check(first != nullptr && first[0] == agv::Byte{0x5A}, "restored pixels preserve payload bytes");
     }
@@ -1970,6 +1970,11 @@ namespace {
         auto* blocker_tool_p = blocker_tool.get();
         Check(blocker->appendTool(std::move(blocker_tool)), "Destructor blocker tool appended");
         agv::core::WorkHandle queued_handle;
+        auto callback_target = std::make_shared<agv::core::Process>("destroy-callback-target");
+        Check(callback_target->appendTool(std::make_unique<TestTool>("destroy-callback-target-tool", true)),
+            "Destructor callback target tool appended");
+        std::atomic<int> callback_count{0};
+        std::atomic_bool callback_cancelled{false};
         std::thread releaser;
         {
             agv::core::Engine engine(1);
@@ -1978,6 +1983,12 @@ namespace {
             Check(WaitUntil(blocker_tool_p->started, std::chrono::seconds(2)), "Destructor blocker is executing");
             queued_handle = engine.commitWithResult(target.get());
             Check(queued_handle.isValid(), "Queued target work handle is valid before destruction");
+            const auto callback_id = engine.commit(callback_target.get(), agv::core::Engine::ResultCallback(
+                [&callback_count, &callback_cancelled](const agv::core::WorkResult& result){
+                    callback_count.fetch_add(1);
+                    callback_cancelled.store(result.cancelled);
+                }));
+            Check(callback_id != agv::core::kNullId, "Queued callback target is submitted before destruction");
             releaser = std::thread([blocker_tool_p]{
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
                 blocker_tool_p->release.store(true);
@@ -1990,6 +2001,8 @@ namespace {
             "Engine destruction fulfills a queued work handle");
         const auto queued_result = queued_handle.result.get();
         Check(!queued_result.success && queued_result.cancelled, "Dropped queued work is reported cancelled");
+        Check(callback_count.load() == 1 && callback_cancelled.load(),
+            "Dropped queued work invokes its result callback with cancelled result");
         agv::core::Engine next(1);
         const auto retry_id = next.commit(target.get(), agv::core::Engine::ResultCallback());
         Check(retry_id != agv::core::kNullId, "Process reservation is released after engine destruction");

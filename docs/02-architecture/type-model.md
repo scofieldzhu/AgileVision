@@ -329,8 +329,8 @@ classDiagram
 
 | 常量 | 当前值 | 含义 |
 | --- | --- | --- |
-| `kToolLayoutVersion` | 6 | 插件编译期 Tool/SinkPin/SourcePin/ToolProperty 类布局版本，精确匹配才能加载 |
-| `kTopologyVersion` | 6 | 拓扑帧版本（子过程段已在进程帧；v6 去掉 active_iid），读取端接受 1–6 |
+| `kToolLayoutVersion` | 10 | 插件/宿主类布局版本（Tool/SinkPin/SourcePin/ToolProperty；Process/Engine 布局变动一同递增），精确匹配才能加载 |
+| `kTopologyVersion` | 7 | 拓扑帧版本（v6 去掉 active_iid；v7 删除 Procedure 层），读取端接受 1–7 |
 | `kToolAbiCurrent` | 4（`kToolAbiV4`） | 插件元数据格式版本（`ToolMetaC`/`PropertyMetaC` 布局） |
 
 ## 5. 渲染产物
