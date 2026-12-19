@@ -2,7 +2,7 @@
 
 框架核心层，命名空间 `agv::core`（公共类型在 `agv` 根），编译为 `agile_vision.core` SHARED 库，PUBLIC 依赖 basic。
 
-## 文件清单（37 个，含 CMakeLists.txt）
+## 文件清单（38 个，含 CMakeLists.txt）
 
 | 分类 | 文件 |
 | --- | --- |
@@ -11,7 +11,7 @@
 | Pin 层 | `pin_desc.h`、`sink_pin.h/.cpp`、`source_pin.h/.cpp` |
 | 工具层 | `tool.h/.cpp`、`tool_property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
 | 流程层 | `process.h/.cpp`、`process_run_control.h/.cpp` |
-| 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp` |
+| 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp`、`stable_topology.hpp`（稳定分层 Kahn 公共实现） |
 | 持久化层 | `topology_codec.h/.cpp` |
 
 ## 核心类职责速查

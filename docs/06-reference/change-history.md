@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–61 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–62 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,8 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 62 组（执行计划算法统一）：新增核心内部头 `core/stable_topology.hpp`，提供 `detail::BuildStableTopologyLevels`（稳定分层 Kahn：层内按节点下标升序、重复边按边计入）；`Process::compileExecutionPlanLocked` 改为调用该实现，`RelationshipNetwork::topologicalLevels` 复用同一实现，`topologicalSort` 改为其分层结果的展平，消除两套 Kahn 语义漂移；既有顺序/判环/并行层测试通过。
 
 - 第 61 组（运行时 iid 唯一性）：`Process::appendTool/insertTool` 拒绝同一过程内重复工具 iid；`appendChild` 在合并前收集目标树与待挂子树的过程 iid，拒绝子树内部重复及与现有树冲突；`TopologyCodec::ReadProcess` 拒绝帧内子树重复过程 iid；过程树合并与反序列化路径的 iid 唯一性闭环；新增重复工具/子过程 iid 与树合并冲突回归测试。
 

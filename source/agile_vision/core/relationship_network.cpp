@@ -28,8 +28,8 @@
 
 #include "relationship_network.h"
 #include "process.h"
+#include "stable_topology.hpp"
 #include "tool.h"
-#include <queue>
 #include <unordered_map>
 
 namespace agv::core {
@@ -79,105 +79,56 @@ namespace agv::core {
     bool RelationshipNetwork::topologicalSort(std::vector<ConstToolPtr>& out_order) const
     {
         out_order.clear();
-        if(vertex_tools_.empty()){
-            return true;
+        std::vector<std::vector<ToolPtr>> levels;
+        if(!topologicalLevels(levels)){
+            return false;
         }
-        std::unordered_map<std::string, size_t> in_degree;
-        for(const auto* tool : vertex_tools_){
-            in_degree[tool->iid()] = 0;
-        }
-        for(const auto* tool : vertex_tools_){
-            ToolLinkageList sink_links;
-            getToolRelationships(tool, nullptr, &sink_links);
-            const auto it = in_degree.find(tool->iid());
-            if(it != in_degree.end()){
-                it->second = sink_links.size();
+        for(const auto& level : levels){
+            for(auto* tool : level){
+                out_order.push_back(tool);
             }
         }
-        std::queue<std::string> ready;
-        for(const auto* tool : vertex_tools_){
-            if(in_degree[tool->iid()] == 0){
-                ready.push(tool->iid());
-            }
-        }
-        while(!ready.empty()){
-            const auto cur_key = ready.front();
-            ready.pop();
-            VertexData vd;
-            dg_.getVertexData(cur_key, vd);
-            if(vd.t != nullptr){
-                out_order.push_back(vd.t);
-            }
-            DGType::ArcInfoList out_arcs, in_arcs;
-            dg_.getVertexArcs(cur_key, out_arcs, in_arcs);
-            for(const auto& arc : out_arcs){
-                auto degree_it = in_degree.find(arc.target_vertex);
-                if(degree_it == in_degree.end()){
-                    continue;
-                }
-                --degree_it->second;
-                if(degree_it->second == 0){
-                    ready.push(arc.target_vertex);
-                }
-            }
-        }
-        return out_order.size() == vertex_tools_.size();
+        return true;
     }
 
     bool RelationshipNetwork::topologicalLevels(std::vector<std::vector<ToolPtr>>& out_levels) const
     {
         out_levels.clear();
-        if(vertex_tools_.empty()){
+        const size_t tool_count = vertex_tools_.size();
+        if(tool_count == 0){
             return true;
         }
-        std::unordered_map<std::string, size_t> in_degree;
-        for(const auto* tool : vertex_tools_){
-            in_degree[tool->iid()] = 0;
+        std::unordered_map<std::string, size_t> index;
+        index.reserve(tool_count);
+        for(size_t i = 0; i < tool_count; ++i){
+            index[vertex_tools_[i]->iid()] = i;
         }
-        for(const auto* tool : vertex_tools_){
-            ToolLinkageList sink_links;
-            getToolRelationships(tool, nullptr, &sink_links);
-            auto it = in_degree.find(tool->iid());
-            if(it != in_degree.end()){
-                it->second = sink_links.size();
-            }
-        }
-        std::vector<std::string> ready;
-        for(const auto* tool : vertex_tools_){
-            if(in_degree[tool->iid()] == 0){
-                ready.push_back(tool->iid());
-            }
-        }
-        size_t visited = 0;
-        while(!ready.empty()){
-            std::vector<ToolPtr> level;
-            level.reserve(ready.size());
-            std::vector<std::string> next;
-            for(const auto& cur_key : ready){
-                VertexData vd;
-                dg_.getVertexData(cur_key, vd);
-                if(vd.t != nullptr){
-                    // 图是派生只读视图，执行时需要可调用的工具指针。
-                    level.push_back(const_cast<ToolPtr>(vd.t));
-                }
-                DGType::ArcInfoList out_arcs, in_arcs;
-                dg_.getVertexArcs(cur_key, out_arcs, in_arcs);
-                for(const auto& arc : out_arcs){
-                    auto degree_it = in_degree.find(arc.target_vertex);
-                    if(degree_it == in_degree.end()){
-                        continue;
-                    }
-                    --degree_it->second;
-                    if(degree_it->second == 0){
-                        next.push_back(arc.target_vertex);
-                    }
+        std::vector<std::vector<size_t>> outgoing(tool_count);
+        for(size_t i = 0; i < tool_count; ++i){
+            DGType::ArcInfoList out_arcs, in_arcs;
+            dg_.getVertexArcs(vertex_tools_[i]->iid(), out_arcs, in_arcs);
+            for(const auto& arc : out_arcs){
+                const auto target = index.find(arc.target_vertex);
+                if(target != index.end()){
+                    outgoing[i].push_back(target->second);
                 }
             }
-            visited += level.size();
-            out_levels.push_back(std::move(level));
-            ready.swap(next);
         }
-        return visited == vertex_tools_.size();
+        std::vector<std::vector<size_t>> level_indices;
+        if(!detail::BuildStableTopologyLevels(tool_count, outgoing, &level_indices)){
+            return false;
+        }
+        out_levels.reserve(level_indices.size());
+        for(const auto& level : level_indices){
+            std::vector<ToolPtr> tools;
+            tools.reserve(level.size());
+            for(const auto node_index : level){
+                // 图是只读派生视图，执行层需要可变 Tool 指针以调用 run()。
+                tools.push_back(const_cast<ToolPtr>(vertex_tools_[node_index]));
+            }
+            out_levels.push_back(std::move(tools));
+        }
+        return true;
     }
 
     RelationshipNetwork::RelationshipNetwork()

@@ -95,7 +95,7 @@
 当前架构已确立 **Pin 直连为唯一运行时真相源**，`RelationshipNetwork` 降级为从 Pin 连接派生的只读校验视图：
 
 - `Tool::collectSinkLinkages()` 从本工具的 SinkPin 绑定关系派生 `ToolLinkage` 列表（生产引脚键通过反查生产者字典得到）。
-- `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子 Process），先登记所有工具顶点，再由各工具的 `collectSinkLinkages()` 建立弧；它现在主要用于测试/诊断，Process 执行计划直接基于 `collectSinkLinkages()` 编译稳定 Kahn 计划，两套算法应保持语义一致（如需统一见复审记录）。
+- `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子 Process），先登记所有工具顶点，再由各工具的 `collectSinkLinkages()` 建立弧；它现在主要用于测试/诊断。Process 执行计划与 `RelationshipNetwork::topologicalSort/topologicalLevels` 共用 `core/stable_topology.hpp` 的稳定分层 Kahn 实现（`detail::BuildStableTopologyLevels`），保证两层排序/判环语义一致。
 - `Process::execute` 在进入工具循环前编译执行计划（有环则拒绝执行），检测到回路时本次工作失败且一个工具都不执行，避免数据流自引用导致的死锁或未定义行为。
 
 图不再单独维护连接状态，仅在执行前即时派生，因此不存在“图与 Pin 两份状态”不一致的风险。旧的基于图网络做兼容校验的代码保持注释。

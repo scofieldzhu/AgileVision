@@ -107,7 +107,8 @@ CI 只有 Windows；虽然代码含 `PLATFORM_LINUX` 分支，但没有 Linux �
 
 - 高优先级 2.1（配置门禁 TOCTOU）、2.2（Engine 循环停止/生命周期契约）、2.3（Process 树访问与生命周期）、2.4（拓扑计数上限/异常边界/事务式加载）已在本轮修复，见 `change-history.md` 第 55–57 组；新增回归测试覆盖外部线程配置写入、工作线程 stopLoop、子过程存活、子树执行编辑拒绝、跨过程连接拒绝、超大计数、事务失败与无工厂复用。
 - 3.3 插件边界（空 clsid、C ABI 异常隔离、creator clsid 校验、锁外构造）与 3.4 部分 Engine 边界语义（0 线程钳制、lastWorkId 失败回滚、Wait 完成标记）已在第 58–59 组修复。
-- 3.2 DataBuffer/ImageData 所有权已在第 60 组提供 `ImageHandle`、`DataBuffer::getImageHandle/setImageValue` 与 `DataBufferSnapshot::getImageHandle`；旧的裸指针/引用访问器保留为借用视图并已注明。3.4 其余项、3.5 与 CI/测试项仍待实施。
+- 3.2 DataBuffer/ImageData 所有权已在第 60 组提供 `ImageHandle`、`DataBuffer::getImageHandle/setImageValue` 与 `DataBufferSnapshot::getImageHandle`；旧的裸指针/引用访问器保留为借用视图并已注明。
+- 3.5 RelationshipNetwork 与 Process 计划已在第 62 组统一到 `core/stable_topology.hpp` 的同一稳定分层 Kahn 实现。3.4 其余项、3.3 剩余测试夹具与 CI/测试项仍待实施。
 - 3.1 的跨过程连接已在 `Tool::connect` 拒绝；iid 唯一性已在第 61 组闭环：工具 append/insert、子过程 append 合并与反序列化均拒绝重复 iid。
 - 文档漂移项已同步工具数量、collectSinkLinkages、RelationshipNetwork 现状、Process 执行入口、移除 SerializePolicy 引用，并补充线程/生命周期契约（execution-and-scheduling §4.10、serialization 6.4.2）。
 - 其余中低优先级项（DataBuffer/ImageData 所有权、插件边界、Engine 边界语义、RelationshipNetwork 统一、Linux/TSan/install CI、fuzz、测试文件继续拆分等）记录在 `known-issues.md`，尚未实施。
