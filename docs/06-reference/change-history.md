@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–77 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–78 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,8 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 78 组（批量标量数组序列化）：`basic/portable_stream.h` 新增 `WriteScalarArray/ReadScalarArray`：本机小端且非 bool 时整段复制（`AppendBytes`/`std::memcpy`），bool 保留 0/1 规范化，大端宿主走逐元素 `WriteScalar/ReadScalar`；`DataBuffer` 的 int/float/bool 基础段与图像元数据每个平面的 stride/size 对改走数组接口，移除对应的逐元素循环；新增 `TestPortableScalarArrayRoundTrip` 覆盖往返、小端字节与短缓冲游标不变；serialization 文档同步。
 
 - 第 77 组（复审后续 3/4/6）：`Process::alias()/Tool::name()` 标记 `[[deprecated]]`，新增 `Tool::nameCopy()`（宿主结构锁内复制）并迁移 Studio/测试/core 调用到 `nameCopy/aliasCopy`；`Engine` 析构回调线程语义与 `shutting_down_` 边界写入 execution-and-scheduling；`DirectedGraph` 的 ArcNode 改为 `unique_ptr` 容器持有（移除手写 new/delete），`existArc` 不再依赖 key 的 `empty()`；删除 `_AUTO_FUNC_TRACK_`/`DbgTracker`、`Tool::clone()`；批量将文件头中的 Ratel 描述性文字切换为 AgileVision；`DataBuffer` 基础类型编解码提取为 `AppendFundamentalPayload/ReadFundamentalPayload/EncodedFundamentalItemSize` 内部 helper；basic/test/domain/known-issues 文档同步。
 

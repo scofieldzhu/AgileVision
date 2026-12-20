@@ -31,6 +31,7 @@
 
 #include <bit>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -245,6 +246,67 @@ namespace agv::detail {
         }
         const auto* bytes = static_cast<const Byte*>(data);
         out.insert(out.end(), bytes, bytes + size);
+    }
+
+    // 连续算术数组的批量小端读写：小端宿主的非 bool 数组走单次整段复制；
+    // 大端宿主与 bool 数组保持逐元素转换，语义与逐字段 WriteScalar/ReadScalar 一致。
+    template <typename T>
+    void WriteScalarArray(ByteBuffer& out, const T* values, size_t count)
+    {
+        static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
+        static_assert(std::is_trivially_copyable_v<T>, "T must be trivially copyable");
+        static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8, "Unsupported scalar size");
+        if(count == 0){
+            return;
+        }
+        if constexpr(std::is_same_v<T, bool>){
+            const size_t offset = out.size();
+            out.resize(offset + count);
+            for(size_t i = 0; i < count; ++i){
+                out[offset + i] = static_cast<Byte>(values[i] ? 1 : 0);
+            }
+        }else if constexpr(std::endian::native == std::endian::little){
+            AppendBytes(out, values, count * sizeof(T));
+        }else{
+            out.reserve(out.size() + count * sizeof(T));
+            for(size_t i = 0; i < count; ++i){
+                WriteScalar(out, values[i]);
+            }
+        }
+    }
+
+    // 失败时保持 cur/left 不变；成功时精确消耗 count*sizeof(T) 字节。
+    template <typename T>
+    bool ReadScalarArray(ConsBytePtr& cur, size_t& left, T* values, size_t count)
+    {
+        static_assert(std::is_arithmetic_v<T>, "T must be an arithmetic type");
+        static_assert(std::is_trivially_copyable_v<T>, "T must be trivially copyable");
+        static_assert(sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8, "Unsupported scalar size");
+        const size_t bytes = count * sizeof(T);
+        if(count != 0 && (cur == nullptr || left < bytes)){
+            return false;
+        }
+        if(count == 0){
+            return true;
+        }
+        if constexpr(std::is_same_v<T, bool>){
+            for(size_t i = 0; i < count; ++i){
+                values[i] = static_cast<unsigned char>(cur[i]) != 0u;
+            }
+            cur += count;
+            left -= count;
+        }else if constexpr(std::endian::native == std::endian::little){
+            std::memcpy(values, cur, bytes);
+            cur += bytes;
+            left -= bytes;
+        }else{
+            for(size_t i = 0; i < count; ++i){
+                if(!ReadScalar(cur, left, values[i])){
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     // 统一帧头：[magic:u32][version:u32][payload_size:u32]，字段均为小端。

@@ -33,7 +33,7 @@
 | `Rect<T>` | `RECT` | 左上点帧 + 尺寸帧 + `float` 小端角度 |
 | `ProxyCombine<A,B,Ref>` | 无 | A、B 字节流顺序拼接；`Ref=true` 时持成员引用，用于直接读写宿主字段 |
 
-编码工具集中在 `basic/portable_stream.h`（`agv::detail::WriteScalar/ReadScalar/WriteUxx/ReadUxx/WriteFrameHeader/ReadFrameHeader/WriteFramedBytes/ReadFramedBytes`），所有 Proxy 复用同一套判定逻辑；`loadBytes` 只消费自身帧并返回消费字节数，因此可安全用于组合帧。`core/serialization_frame.h` 不再保留第二套端序/帧头实现：U8/U32 读写通过 `using` 复用 `agv::detail`，帧头读写委托通用版本区间校验，只保留拓扑帧自己的版本范围、字段长度上限与 Pin/属性段格式逻辑。
+编码工具集中在 `basic/portable_stream.h`（`agv::detail::WriteScalar/ReadScalar/WriteScalarArray/ReadScalarArray/WriteUxx/ReadUxx/WriteFrameHeader/ReadFrameHeader/WriteFramedBytes/ReadFramedBytes`），所有 Proxy 复用同一套判定逻辑；`WriteScalarArray/ReadScalarArray` 在本机小端且非 bool 时对连续数组整段复制（`AppendBytes`/`std::memcpy`），bool 继续保持 0/1 规范化，大端端序走逐元素小端转换。DataBuffer 的 int/float/bool 基础段与图像平面的 stride/size 对都已改走数组接口；图像元数据仍需逐记录处理。`loadBytes` 只消费自身帧并返回消费字节数，因此可安全用于组合帧。`core/serialization_frame.h` 不再保留第二套端序/帧头实现：U8/U32 读写通过 `using` 复用 `agv::detail`，帧头读写委托通用版本区间校验，只保留拓扑帧自己的版本范围、字段长度上限与 Pin/属性段格式逻辑。
 
 设计核心是**存储与序列化职责分离**：每个 Proxy 模板带 `bool Ref` 参数，在“拥有数据（false）”与“引用现有数据（true）”两种特化间切换。`Ref=true` 特化把实现委托给静态 `SerializeToBytes/LoadBytes`，让实体类在序列化时把成员“喂”给临时代理对象。约束由 C++20 concept（`is_serializable.hpp`）表达。
 

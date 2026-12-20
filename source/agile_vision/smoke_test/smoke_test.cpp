@@ -1416,6 +1416,56 @@ namespace {
         Check(magic_ok && version_ok && little_ok, "ArrayX frame stores little-endian payload");
     }
 
+    void TestPortableScalarArrayRoundTrip()
+    {
+        const int src_ints[4] = {1, -2, 0x01020304, 0};
+        agv::ByteBuffer ints;
+        agv::detail::WriteScalarArray(ints, src_ints, 4);
+        const auto* int_bytes = reinterpret_cast<const unsigned char*>(ints.data());
+        const bool int_little = ints.size() == sizeof(src_ints)
+            && int_bytes[8] == 0x04 && int_bytes[9] == 0x03 && int_bytes[10] == 0x02 && int_bytes[11] == 0x01;
+        agv::ConsBytePtr int_cur = ints.data();
+        size_t int_left = ints.size();
+        int decoded_ints[4] = {};
+        const bool int_ok = agv::detail::ReadScalarArray(int_cur, int_left, decoded_ints, 4);
+        Check(int_little && int_ok && int_left == 0 && int_cur == ints.data() + ints.size()
+                && decoded_ints[0] == 1 && decoded_ints[1] == -2 && decoded_ints[2] == 0x01020304,
+            "ReadScalarArray round-trips int arrays in little-endian order");
+
+        const float src_floats[2] = {1.5f, -2.25f};
+        agv::ByteBuffer floats;
+        agv::detail::WriteScalarArray(floats, src_floats, 2);
+        agv::ConsBytePtr float_cur = floats.data();
+        size_t float_left = floats.size();
+        float decoded_floats[2] = {};
+        const bool float_ok = agv::detail::ReadScalarArray(float_cur, float_left, decoded_floats, 2);
+        Check(float_ok && float_left == 0 && decoded_floats[0] == 1.5f && decoded_floats[1] == -2.25f,
+            "ReadScalarArray round-trips float arrays");
+
+        const bool src_bools[3] = {true, false, true};
+        agv::ByteBuffer bools;
+        agv::detail::WriteScalarArray(bools, src_bools, 3);
+        const bool bool_canonical = bools.size() == 3
+            && static_cast<unsigned char>(bools[0]) == 1
+            && static_cast<unsigned char>(bools[1]) == 0
+            && static_cast<unsigned char>(bools[2]) == 1;
+        bool decoded_bools[3] = {};
+        agv::ConsBytePtr bool_cur = bools.data();
+        size_t bool_left = bools.size();
+        const bool bool_ok = agv::detail::ReadScalarArray(bool_cur, bool_left, decoded_bools, 3);
+        Check(bool_canonical && bool_ok && decoded_bools[0] && !decoded_bools[1] && decoded_bools[2],
+            "ReadScalarArray round-trips bool arrays canonically");
+
+        agv::ConsBytePtr short_cur = ints.data();
+        size_t short_left = ints.size() - 1;
+        int partial[4] = {};
+        const auto before_cur = short_cur;
+        const auto before_left = short_left;
+        Check(!agv::detail::ReadScalarArray(short_cur, short_left, partial, 4)
+                && short_cur == before_cur && short_left == before_left,
+            "ReadScalarArray rejects a short buffer without changing its cursor");
+    }
+
     void TestPortableFrameRejectsCorruption()
     {
         agv::ByteBuffer bytes;
@@ -2475,6 +2525,7 @@ int main()
     TestProjectTopologyRoundTrip();
     TestTopologyFrameRejectsMalformed();
     TestPortableFrameHeaderAndEndian();
+    TestPortableScalarArrayRoundTrip();
     TestPortableFrameRejectsCorruption();
     TestStringFrameCommitsAtEnd();
     TestStrUtilNumericConversions();

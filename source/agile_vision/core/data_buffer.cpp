@@ -39,6 +39,8 @@ namespace agv::core {
         using VecByteProxy = agv::VecProxy<Byte>;
         using VecVBPProxy = agv::VecProxy<VecByteProxy>;
         constexpr uint32_t kImagePixelsMagic = 0x49504741;  // "AGPI"
+        static_assert(sizeof(int) == 4 && sizeof(float) == 4 && sizeof(bool) == 1,
+            "DataBuffer fundamental wire layout requires 32-bit int/float and 1-byte bool");
 
         bool IsFundamentalType(DataType t)
         {
@@ -71,35 +73,36 @@ namespace agv::core {
             }
             const auto item_size = GetFundamentalTypeSize(type);
             const size_t count = item_size == 0 ? 0 : fundamental_bytes.size() / item_size;
+            if(type == DataType::kInt){
+                agv::detail::WriteScalarArray(out, reinterpret_cast<const int*>(fundamental_bytes.data()), count);
+                return;
+            }
+            if(type == DataType::kFloat){
+                agv::detail::WriteScalarArray(out, reinterpret_cast<const float*>(fundamental_bytes.data()), count);
+                return;
+            }
+            if(type == DataType::kBool){
+                agv::detail::WriteScalarArray(out, reinterpret_cast<const bool*>(fundamental_bytes.data()), count);
+                return;
+            }
+            if(type != DataType::kImage){
+                return;
+            }
             for(size_t i = 0; i < count; ++i){
                 const auto* raw = fundamental_bytes.data() + i * item_size;
-                if(type == DataType::kInt){
-                    int v = 0;
-                    std::memcpy(&v, raw, sizeof(v));
-                    agv::detail::WriteScalar(out, v);
-                }else if(type == DataType::kFloat){
-                    float v = 0.0f;
-                    std::memcpy(&v, raw, sizeof(v));
-                    agv::detail::WriteScalar(out, v);
-                }else if(type == DataType::kImage){
-                    ImageData img{};
-                    std::memcpy(&img, raw, sizeof(img));
-                    // 畸形的 plane_count 不得写出超长记录，clamp 到 [0,3]；0 会被 loader 拒绝。
-                    const uint8_t plane_count = std::min<uint8_t>(img.plane_count, 3);
-                    agv::detail::WriteU32(out, img.width);
-                    agv::detail::WriteU32(out, img.height);
-                    agv::detail::WriteU16(out, img.pixel_format);
-                    agv::detail::WriteU16(out, img.flags);
-                    agv::detail::WriteU8(out, plane_count);
-                    agv::detail::WriteU8(out, 0);
-                    for(uint8_t p = 0; p < plane_count; ++p){
-                        agv::detail::WriteU32(out, img.planes[p].stride);
-                        agv::detail::WriteU32(out, img.planes[p].size);
-                    }
-                }else if(type == DataType::kBool){
-                    bool flag = false;
-                    std::memcpy(&flag, raw, sizeof(flag));
-                    agv::detail::WriteU8(out, flag ? 1 : 0);
+                ImageData img{};
+                std::memcpy(&img, raw, sizeof(img));
+                // 畸形的 plane_count 不得写出超长记录，clamp 到 [0,3]；0 会被 loader 拒绝。
+                const uint8_t plane_count = std::min<uint8_t>(img.plane_count, 3);
+                agv::detail::WriteU32(out, img.width);
+                agv::detail::WriteU32(out, img.height);
+                agv::detail::WriteU16(out, img.pixel_format);
+                agv::detail::WriteU16(out, img.flags);
+                agv::detail::WriteU8(out, plane_count);
+                agv::detail::WriteU8(out, 0);
+                for(uint8_t p = 0; p < plane_count; ++p){
+                    const uint32_t fields[2] = {img.planes[p].stride, img.planes[p].size};
+                    agv::detail::WriteScalarArray(out, fields, 2);
                 }
             }
         }
@@ -126,21 +129,13 @@ namespace agv::core {
             out.clear();
             if(type == DataType::kInt){
                 out.resize(count * sizeof(int), Byte{0});
-                for(size_t i = 0; i < count; ++i){
-                    int v = 0;
-                    if(!agv::detail::ReadScalar(cur, left, v)){
-                        return false;
-                    }
-                    std::memcpy(out.data() + i * sizeof(v), &v, sizeof(v));
+                if(!agv::detail::ReadScalarArray(cur, left, reinterpret_cast<int*>(out.data()), count)){
+                    return false;
                 }
             }else if(type == DataType::kFloat){
                 out.resize(count * sizeof(float), Byte{0});
-                for(size_t i = 0; i < count; ++i){
-                    float v = 0.0f;
-                    if(!agv::detail::ReadScalar(cur, left, v)){
-                        return false;
-                    }
-                    std::memcpy(out.data() + i * sizeof(v), &v, sizeof(v));
+                if(!agv::detail::ReadScalarArray(cur, left, reinterpret_cast<float*>(out.data()), count)){
+                    return false;
                 }
             }else if(type == DataType::kImage){
                 image_owners.clear();
@@ -169,10 +164,12 @@ namespace agv::core {
                     img.flags = flags;
                     img.plane_count = plane_count;
                     for(uint8_t i = 0; i < plane_count; ++i){
-                        if(!agv::detail::ReadU32(cur, left, img.planes[i].stride)
-                            || !agv::detail::ReadU32(cur, left, img.planes[i].size)){
+                        uint32_t fields[2] = {0, 0};
+                        if(!agv::detail::ReadScalarArray(cur, left, fields, 2)){
                             return false;
                         }
+                        img.planes[i].stride = fields[0];
+                        img.planes[i].size = fields[1];
                     }
                     const size_t offset = out.size();
                     out.resize(offset + sizeof(ImageData));
@@ -181,13 +178,8 @@ namespace agv::core {
                 }
             }else if(type == DataType::kBool){
                 out.resize(count * sizeof(bool), Byte{0});
-                for(size_t i = 0; i < count; ++i){
-                    uint8_t b = 0;
-                    if(!agv::detail::ReadU8(cur, left, b)){
-                        return false;
-                    }
-                    bool flag = b != 0;
-                    std::memcpy(out.data() + i * sizeof(flag), &flag, sizeof(flag));
+                if(!agv::detail::ReadScalarArray(cur, left, reinterpret_cast<bool*>(out.data()), count)){
+                    return false;
                 }
             }
             return true;
