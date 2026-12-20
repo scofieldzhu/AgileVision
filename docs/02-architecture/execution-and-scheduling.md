@@ -177,7 +177,7 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 - 同一 Process 同一时刻只能由一个 Engine 执行：`Engine::commit` 在目标尚未开始执行时也通过过程级预占拒绝其他引擎（预占使用过程树锁/结构锁，与执行入口登记同一锁序）；`Process::execute` 入口消费与 `scope.root_work_id` 匹配的预占并再次校验活动引擎；`lastWorkId`、最近完成工作按引擎唯一 `Engine::id()` 区分（单调唯一 id，不随对象析构后的地址复用而 ABA）。提交入队失败会回滚预占与最近工作号；Engine 析构会释放排队未执行工作的预占。
 - 进程树结构由 `Process::treeMutex()`（递归锁）保护：`children_`/`parent_` 修改、整树序列化/重载、`getRoot`/`findChild` 统一加锁；严格单父，`appendChild` 拒绝自引用/祖先环/已有父过程以及正在执行的子树；`removeChild`/`clearChildren` 拒绝含执行中后代（`isExecutingInSubtree`）的子树；Process 析构时解除子过程父指针。
 - 执行期间（`active_runs_ > 0`）拒绝 `appendTool/insertTool/removeTool`、`appendChild/removeChild/clearChildren`、`loadBytes` 以及 Tool 的配置写入（`setProperty*`/`resizeProperty`/`resetProperty`/`setName`/连接/校验与变更回调）；配置写入在宿主结构锁内重新检查执行状态，变更回调在释放锁后调用。执行结束后恢复可编辑。跨宿主 Process 的 Pin 连接直接拒绝。
-- 公开迭代器 `begin()/end()`、裸指针返回值（`findTool/findChild/parent`）与返回引用的 `alias()/Tool::name()` 不提供跨线程生命周期保证；跨线程读取请用 `toolSnapshot()`、`child()`、`aliasCopy()` 等拷贝 API，并在结构编辑完成后使用。
+- 公开迭代器 `begin()/end()`、裸指针返回值（`findTool/findChild/parent`）不提供跨线程生命周期保证；跨线程读取请用 `toolSnapshot()`、`child()` 等拷贝 API，并在结构编辑完成后使用。返回引用的 `alias()` / `Tool::name()` 已标记 `[[deprecated]]`，请改用 `aliasCopy()` / `nameCopy()`。
 - `Engine::running_work_table_mutex_` 保护工作表的增删查；工作结果先登记再满足 promise，`wait()` 返回后 `getResult()` 必定可查。
 - `IdSeed` 非线程安全，仅在 Engine 内部顺序分配 ID。
 - `Timestamp`（basic）基于 `std::atomic_uint64_t`，用于跨线程时间戳/序号。
@@ -219,5 +219,5 @@ struct ExecutionScope
 - **锁顺序**：全局 `Process::treeMutex()` → 单个 Process 的 `structure_mutex_` → `run_mutex_`（执行路径）；已有代码只按该偏序加锁，不能反向持锁调用结构编辑。
 - **结构锁范围**：工具增删、子过程增删、`loadBytes`、整树序列化、`Tool::connect`、Tool 配置写入均在结构锁内完成；执行登记（`active_runs_`）也在树锁/结构锁内，避免“检查未执行→执行启动”的竞态。`Process::execute` 内调用工具时不持结构锁（避免与工具回调互等），靠 `active_runs_` 阻止结构编辑。
 - **Engine/Process 生命周期**：`Engine` 不持有 Process 的 `shared_ptr`；`Work` 与循环线程只保存裸指针。调用方必须在提交的工作完成、循环停止并回收之前保持根 Process 及全部子过程存活；不要在子树执行期间销毁其父过程或从树上移除（当前结构操作会检查 `isExecutingInSubtree` 并拒绝）。
-- **Engine 线程**：工作线程、结果回调、循环线程都是 Engine 内部线程；结果回调在 `promise` 满足后于工作线程执行，回调异常会被捕获。`Engine` 析构会停止/回收循环、`shutdown()` 线程池、处理尚未开始的排队工作（结果 cancelled/failed，并释放过程预占），然后等待在途任务结束；仍然不要在 Engine 自己的工作线程或循环线程中销毁 Engine：析构入口会检测这两种自身线程并 `std::terminate()` fail-fast，不再进入未定义行为。
+- **Engine 线程**：工作线程、结果回调、循环线程都是 Engine 内部线程；结果回调在 `promise` 满足后于工作线程执行，回调异常会被捕获。`Engine` 析构会停止/回收循环、`shutdown()` 线程池、处理尚未开始的排队工作（结果 cancelled/failed，并释放过程预占），然后等待在途任务结束；丢弃的排队工作会在**析构线程**上满足 promise 并调用其 result/finish 回调（`shutting_down_` 使回调中的新 submit/startLoop 被拒绝）。仍然不要在 Engine 自己的工作线程或循环线程中销毁 Engine：析构入口会检测这两种自身线程并 `std::terminate()` fail-fast，不再进入未定义行为。
 - **枚举与快照**：`Process::toolSnapshot()` 在结构锁内复制 Tool 指针，`Process::child()` 在树锁内复制子过程 `shared_ptr`，`aliasCopy()` 在结构锁内复制别名。裸指针/引用 API 仅适用于结构树静止时的单线程读取。

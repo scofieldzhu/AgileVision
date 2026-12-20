@@ -31,7 +31,6 @@
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/basic/str_util.h"
-#include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/core/tool_factory.h"
 #include "agile_vision/basic/log_service.h"
 #include <chrono>
@@ -67,7 +66,6 @@ namespace {
 
 void InitToolFactory()
 {
-    _AUTO_FUNC_TRACK_
     path tool_root_dir = stExecDir;
     for(const auto& it : directory_iterator(tool_root_dir)){
         auto cur_path = it.path();
@@ -80,7 +78,6 @@ void InitToolFactory()
 
 void InitProcess(ProcessPtr p)
 {
-    _AUTO_FUNC_TRACK_
     path img_path = stExecDir;
     img_path /= "ImageCalib.bmp";
     ToolUPtr local_image = stToolFactory.createTool(stLocalImage2dClsId, NewUid());
@@ -99,7 +96,6 @@ void InitProcess(ProcessPtr p)
 
 void Test_Solution()
 {
-    _AUTO_FUNC_TRACK_
     stExecDir = ExecutableDirectory();
     InitToolFactory();
     Process root(NewUid());

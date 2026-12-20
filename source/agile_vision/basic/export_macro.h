@@ -1,6 +1,6 @@
 /* 
- *  Ratel is a application framework, which provides some convenient librarys
- *  for for those c++ developers pursuing fast-developement.
+ *  AgileVision is a generic vision framework, which provides functional modules
+ *  to make it easier to build vision solutions.
  *  
  *  File: export_macro.h  
  *  Copyright (c) 2024-2024 scofieldzhu

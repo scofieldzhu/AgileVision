@@ -78,7 +78,7 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 | 内建引脚 | 构造时自动添加 `SingleInt()` 的 SourcePin，键为 `Tool::kStatusPinKey = "Status"`；取值 0=成功、1=Pin 兼容检查失败、2=作用域已取消/超时被跳过、3=`requestOutputData` 失败 |
 | 纯虚接口 | `getClsGuid()`（类 GUID）、`requestOutputData(ExecutionScope&)`（派生类实现算法并产出数据） |
 | 布局封闭 | 端口在构造期声明，`sealPinLayout()` 后不可增删；拓扑帧只能校验/更新已声明端口的元数据，出现未声明端口即拒绝加载 |
-| 虚函数 | `serializeToBytes/loadBytes`、`clone()`（基类默认返回 `nullptr`） |
+| 虚函数 | `serializeToBytes/loadBytes`（`clone()` 已移除；需要克隆语义的派生类自行定义非虚方法） |
 | 公共接口 | `run()`、`connect(sink_key, SourcePin*)`、`getSourcePin/getSinkPin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`、`propertyMetadata()`、`setName/name/iid`、`hostProcess`（所属 Process） |
 | 配置写入门禁 | 宿主过程执行期间拒绝 `connect`、`setProperty*`/`resizeProperty`/`resetProperty`、`setName` 与属性校验/变更回调；执行结束后恢复（属性值本身由 DataBuffer 内锁保护，但运行期不允许语义变更） |
 | 保护接口 | `declareSinkPins/declareSourcePins`（构造期一次性声明）、`declareProperty`、`checkPinDataCompatible`；`addSinkPin/addSourcePin` 仅作为声明实现 |

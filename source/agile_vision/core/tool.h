@@ -115,13 +115,14 @@ namespace agv::core {
         const SinkPin* getSinkPin(const PinKey& key)const;
         const std::string& iid()const{ return iid_; }
         void setName(const String& str);
-        const auto& name()const{ return name_; }
+        [[deprecated("Borrowed string reference; use nameCopy()")]] const auto& name()const{ return name_; }
+        /// @brief 在宿主结构锁内（有宿主时）复制显示名，适合跨线程读取。
+        String nameCopy()const;
         virtual std::string getClsGuid()const = 0;
         /// @brief 所属 Process（非拥有）：由 Process::appendTool/removeTool 维护，
         /// 控制流工具借此按 iid 解析所在进程的子过程，Pin 变更也用它失效父进程执行计划。
         ProcessPtr hostProcess(){ return host_process_; }
         ConstProcessPtr hostProcess()const { return host_process_; }
-        virtual Tool* clone()const;
         /// @brief 封闭 Pin 布局：ToolFactory 在实例构造完成后调用，工具首次运行/连接时也会自动封闭。
         /// 封闭后 declareSinkPins/declareSourcePins/addSinkPin/addSourcePin 一律拒绝，重复调用幂等。
         void sealPinLayout();

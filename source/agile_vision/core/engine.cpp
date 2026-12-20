@@ -32,7 +32,6 @@
 #include <latch>
 #include "process.h"
 #include "agile_vision/basic/log_service.h"
-#include "agile_vision/basic/dbg_tracker.h"
 
 namespace agv::core {
 
@@ -149,7 +148,6 @@ namespace agv::core {
     {
         void operator()()
         {
-            _AUTO_FUNC_TRACK_
             // 先在锁内取出 Work 副本，后续通过副本访问，避免并发查表与 erase 竞争
             Engine::WorkSPtr work;
             {

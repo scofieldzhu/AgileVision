@@ -307,7 +307,7 @@ namespace agv::studio {
             node["id"] = QString::fromStdString(tool->iid());
             node["type"] = QString::fromStdString(schema->type_key);
             node["name"] = displayNameOf(*tool, *schema);
-            node["sub"] = QString::fromStdString(tool->name());
+            node["sub"] = QString::fromStdString(tool->nameCopy());
             node["x"] = tool->propertyInt("ui.x").value_or(0);
             node["y"] = tool->propertyInt("ui.y").value_or(0);
             node["inputsJson"] = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(inputs)).toJson(QJsonDocument::Compact));
@@ -351,7 +351,7 @@ namespace agv::studio {
             node["id"] = QString::fromStdString(tool->iid());
             node["type"] = QString::fromStdString(info->type_key);
             node["name"] = (title.has_value() && !title->empty()) ? QString::fromStdString(*title) : QString::fromStdString(info->display_name);
-            node["sub"] = QString::fromStdString(tool->name());
+            node["sub"] = QString::fromStdString(tool->nameCopy());
             node["x"] = tool->propertyInt("ui.x").value_or(0);
             node["y"] = tool->propertyInt("ui.y").value_or(0);
             node["inputsJson"] = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(inputs)).toJson(QJsonDocument::Compact));
@@ -566,7 +566,7 @@ namespace agv::studio {
         const ToolSchema* schema = selectedSchema();
         map["valid"] = true;
         map["id"] = QString::fromStdString(tool->iid());
-        map["sub"] = QString::fromStdString(tool->name());
+        map["sub"] = QString::fromStdString(tool->nameCopy());
         if(schema != nullptr){
             map["type"] = QString::fromStdString(schema->type_key);
             map["name"] = displayNameOf(*tool, *schema);
@@ -575,7 +575,7 @@ namespace agv::studio {
             const auto title = tool->propertyString("ui.title");
             map["type"] = info != nullptr ? QString::fromStdString(info->type_key) : QString();
             map["name"] = (title.has_value() && !title->empty()) ? QString::fromStdString(*title)
-                : (info != nullptr ? QString::fromStdString(info->display_name) : QString::fromStdString(tool->name()));
+                : (info != nullptr ? QString::fromStdString(info->display_name) : QString::fromStdString(tool->nameCopy()));
         }
         return map;
     }
@@ -1248,7 +1248,7 @@ namespace agv::studio {
             return;
         }
         const ToolSchema* schema = selectedSchema();
-        const QString name = schema != nullptr ? displayNameOf(*tool, *schema) : QString::fromStdString(tool->name());
+        const QString name = schema != nullptr ? displayNameOf(*tool, *schema) : QString::fromStdString(tool->nameCopy());
         markDirty();
         emit toastRequested(tr("Parameters applied to %1").arg(name));
     }

@@ -227,7 +227,7 @@ namespace agv::core {
         ToolMetadata meta;
         meta.abi_version = kToolAbiCurrent;
         meta.clsid = clsid;
-        meta.name = probe->name();
+        meta.name = probe->nameCopy();
         meta.pins = probe->pinMetadata();
         meta.properties = probe->propertyMetadata();
         *out = std::move(meta);
@@ -399,7 +399,7 @@ namespace agv::core {
                 // GetToolMeta 可省略：以探针实例的构造期声明作为唯一元数据来源，避免插件双写漂移。
                 di.metadata.abi_version = di.abi_version;
                 di.metadata.clsid = di.cls_iid;
-                di.metadata.name = probe->name();
+                di.metadata.name = probe->nameCopy();
                 di.metadata.pins = probe->pinMetadata();
                 di.metadata.properties = probe->propertyMetadata();
                 di.has_metadata = true;

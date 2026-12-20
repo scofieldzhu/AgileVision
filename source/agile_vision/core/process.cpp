@@ -32,7 +32,6 @@
 #include "topology_codec.h"
 #include "tool.h"
 #include "tool_factory.h"
-#include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/graphics/graphics.h"
 #include <algorithm>
@@ -569,7 +568,7 @@ namespace agv::core {
         std::lock_guard tree_lock(treeMutex());
         std::lock_guard lk(structure_mutex_);
         if(!tools_.empty()){
-            auto it = std::find_if(tools_.begin(), tools_.end(), [name](const auto& item){ return item->name() == name; });
+            auto it = std::find_if(tools_.begin(), tools_.end(), [name](const auto& item){ return item->nameCopy() == name; });
             if(it != tools_.end()){
                 return (*it).get();
             }

@@ -12,18 +12,15 @@
 ## test.cpp
 
 - 设置 `spdlog::set_level(trace)`（日志级别配置，符合规范例外）。
-- 使用 `_AUTO_FUNC_TRACK_` 启用函数跟踪。
-- 调用 `Test_Solution()`。
-- `while(true)` 每秒 sleep 1000ms 保持进程存活，便于观察异步流程。
+- 调用 `Test_Solution()` 后正常返回退出（已移除无限 sleep 循环）。
 
 ## Test_Solution() 演示流程
 
 全局静态：`ToolFactory sToolFactory`、本地 2D 图像工具 CLSID `dbd43f17-8e6d-4776-b383-a73b75b20601`、引脚键 `ImagePath`/`DirType`/`ImageData`、`sExecDir`。
 
-1. `GetModuleFileName` 获取可执行文件目录 `sExecDir`。
+1. `ExecutableDirectory()` 获取可执行文件目录 `sExecDir`（Windows 使用 `GetModuleFileNameA`，Linux 读取 `/proc/self/exe`，其他平台回退当前目录）。
 2. `InitToolFactory()`：遍历目录下的 `.agvt` 工具文件，调用 `sToolFactory.loadToolFile()` 动态加载。
-3. `InitFlow()`：`sln->createProcess(uid)` 创建根过程（流程）。
-4. `InitProcess()`：`sToolFactory.createTool(clsId, uid)` 创建工具，用 `setPropertyString/setPropertyInt` 设置属性 `ImagePath`（`ImageCalib.bmp`）、`DirType`（0），`p->appendTool(local_image)`。属性由工具声明，插件未迁移时调用返回 false 并记录告警。
+3. `InitProcess()`：`sToolFactory.createTool(clsId, uid)` 创建工具；空返回时记录告警并跳过，用 `setPropertyString/setPropertyInt` 设置属性 `ImagePath`（`ImageCalib.bmp`）、`DirType`（0），`p->appendTool(local_image)`。属性由工具声明，插件未迁移时调用返回 false 并记录告警。
 5. 构造根 `Process` 与 `Engine(3)`，`InitProcess(&root)`，`engine.commit(&root) + wait` 运行。
 
 ## 演示的 API 用法
@@ -33,7 +30,7 @@
 - `Process` / `Tool` 的层级操作
 - `Tool::setPropertyString` / `setPropertyInt`（属性按 key 写入，由工具声明）
 - `NewUid()`（`basic/str_util.h`）生成 UID
-- `_AUTO_FUNC_TRACK_` 与 `AGV_LOG_TRACE`
+- `AGV_LOG_TRACE`
 
 ## 运行前提
 

@@ -63,6 +63,135 @@ namespace agv::core {
             }
             return 0;
         }
+
+        void AppendFundamentalPayload(DataType type, const ByteBuffer& fundamental_bytes, ByteBuffer& out)
+        {
+            if(!IsFundamentalType(type)){
+                return;
+            }
+            const auto item_size = GetFundamentalTypeSize(type);
+            const size_t count = item_size == 0 ? 0 : fundamental_bytes.size() / item_size;
+            for(size_t i = 0; i < count; ++i){
+                const auto* raw = fundamental_bytes.data() + i * item_size;
+                if(type == DataType::kInt){
+                    int v = 0;
+                    std::memcpy(&v, raw, sizeof(v));
+                    agv::detail::WriteScalar(out, v);
+                }else if(type == DataType::kFloat){
+                    float v = 0.0f;
+                    std::memcpy(&v, raw, sizeof(v));
+                    agv::detail::WriteScalar(out, v);
+                }else if(type == DataType::kImage){
+                    ImageData img{};
+                    std::memcpy(&img, raw, sizeof(img));
+                    // 畸形的 plane_count 不得写出超长记录，clamp 到 [0,3]；0 会被 loader 拒绝。
+                    const uint8_t plane_count = std::min<uint8_t>(img.plane_count, 3);
+                    agv::detail::WriteU32(out, img.width);
+                    agv::detail::WriteU32(out, img.height);
+                    agv::detail::WriteU16(out, img.pixel_format);
+                    agv::detail::WriteU16(out, img.flags);
+                    agv::detail::WriteU8(out, plane_count);
+                    agv::detail::WriteU8(out, 0);
+                    for(uint8_t p = 0; p < plane_count; ++p){
+                        agv::detail::WriteU32(out, img.planes[p].stride);
+                        agv::detail::WriteU32(out, img.planes[p].size);
+                    }
+                }else if(type == DataType::kBool){
+                    bool flag = false;
+                    std::memcpy(&flag, raw, sizeof(flag));
+                    agv::detail::WriteU8(out, flag ? 1 : 0);
+                }
+            }
+        }
+
+        size_t EncodedFundamentalItemSize(DataType type)
+        {
+            if(type == DataType::kInt || type == DataType::kFloat){
+                return 4;
+            }
+            if(type == DataType::kBool){
+                return 1;
+            }
+            return 0;
+        }
+
+        bool ReadFundamentalPayload(DataType type, size_t fundamental_size, ConsBytePtr& cur, size_t& left,
+            ByteBuffer& out, std::vector<std::shared_ptr<void>>& image_owners)
+        {
+            const size_t encoded_item_size = EncodedFundamentalItemSize(type);
+            if(encoded_item_size != 0 && fundamental_size % encoded_item_size != 0){
+                return false;
+            }
+            const size_t count = encoded_item_size == 0 ? 0 : fundamental_size / encoded_item_size;
+            out.clear();
+            if(type == DataType::kInt){
+                out.resize(count * sizeof(int), Byte{0});
+                for(size_t i = 0; i < count; ++i){
+                    int v = 0;
+                    if(!agv::detail::ReadScalar(cur, left, v)){
+                        return false;
+                    }
+                    std::memcpy(out.data() + i * sizeof(v), &v, sizeof(v));
+                }
+            }else if(type == DataType::kFloat){
+                out.resize(count * sizeof(float), Byte{0});
+                for(size_t i = 0; i < count; ++i){
+                    float v = 0.0f;
+                    if(!agv::detail::ReadScalar(cur, left, v)){
+                        return false;
+                    }
+                    std::memcpy(out.data() + i * sizeof(v), &v, sizeof(v));
+                }
+            }else if(type == DataType::kImage){
+                image_owners.clear();
+                while(left > 0){
+                    uint32_t width = 0;
+                    uint32_t height = 0;
+                    uint16_t pixel_format = 0;
+                    uint16_t flags = 0;
+                    uint8_t plane_count = 0;
+                    uint8_t reserved = 0;
+                    if(!agv::detail::ReadU32(cur, left, width)
+                        || !agv::detail::ReadU32(cur, left, height)
+                        || !agv::detail::ReadU16(cur, left, pixel_format)
+                        || !agv::detail::ReadU16(cur, left, flags)
+                        || !agv::detail::ReadU8(cur, left, plane_count)
+                        || !agv::detail::ReadU8(cur, left, reserved)){
+                        return false;
+                    }
+                    if(plane_count == 0 || plane_count > 3){
+                        return false;
+                    }
+                    ImageData img{};
+                    img.width = width;
+                    img.height = height;
+                    img.pixel_format = pixel_format;
+                    img.flags = flags;
+                    img.plane_count = plane_count;
+                    for(uint8_t i = 0; i < plane_count; ++i){
+                        if(!agv::detail::ReadU32(cur, left, img.planes[i].stride)
+                            || !agv::detail::ReadU32(cur, left, img.planes[i].size)){
+                            return false;
+                        }
+                    }
+                    const size_t offset = out.size();
+                    out.resize(offset + sizeof(ImageData));
+                    std::memcpy(out.data() + offset, &img, sizeof(img));
+                    image_owners.push_back(nullptr);
+                }
+            }else if(type == DataType::kBool){
+                out.resize(count * sizeof(bool), Byte{0});
+                for(size_t i = 0; i < count; ++i){
+                    uint8_t b = 0;
+                    if(!agv::detail::ReadU8(cur, left, b)){
+                        return false;
+                    }
+                    bool flag = b != 0;
+                    std::memcpy(out.data() + i * sizeof(flag), &flag, sizeof(flag));
+                }
+            }
+            return true;
+        }
     }
 
     DataBuffer::DataBuffer(const DataSpec& spec)
@@ -93,41 +222,7 @@ namespace agv::core {
 
         // 基础类型数组按小端逐元素编码；图像仅写入元数据，不写入进程内指针。
         ByteBuffer fundamental_payload;
-        if(IsFundamentalType(ds_.major_type)){
-            const auto item_size = GetFundamentalTypeSize(ds_.major_type);
-            const size_t count = item_size == 0 ? 0 : fundamental_bytes_.size() / item_size;
-            for(size_t i = 0; i < count; ++i){
-                const auto* raw = fundamental_bytes_.data() + i * item_size;
-                if(ds_.major_type == DataType::kInt){
-                    int v = 0;
-                    std::memcpy(&v, raw, sizeof(v));
-                    agv::detail::WriteScalar(fundamental_payload, v);
-                }else if(ds_.major_type == DataType::kFloat){
-                    float v = 0.0f;
-                    std::memcpy(&v, raw, sizeof(v));
-                    agv::detail::WriteScalar(fundamental_payload, v);
-                }else if(ds_.major_type == DataType::kImage){
-                    ImageData img{};
-                    std::memcpy(&img, raw, sizeof(img));
-                    // 畸形的 plane_count 不得写出超长记录，clamp 到 [0,3]；0 会被 loader 拒绝。
-                    const uint8_t plane_count = std::min<uint8_t>(img.plane_count, 3);
-                    agv::detail::WriteU32(fundamental_payload, img.width);
-                    agv::detail::WriteU32(fundamental_payload, img.height);
-                    agv::detail::WriteU16(fundamental_payload, img.pixel_format);
-                    agv::detail::WriteU16(fundamental_payload, img.flags);
-                    agv::detail::WriteU8(fundamental_payload, plane_count);
-                    agv::detail::WriteU8(fundamental_payload, 0);
-                    for(uint8_t p = 0; p < plane_count; ++p){
-                        agv::detail::WriteU32(fundamental_payload, img.planes[p].stride);
-                        agv::detail::WriteU32(fundamental_payload, img.planes[p].size);
-                    }
-                }else if(ds_.major_type == DataType::kBool){
-                    bool flag = false;
-                    std::memcpy(&flag, raw, sizeof(flag));
-                    agv::detail::WriteU8(fundamental_payload, flag ? 1 : 0);
-                }
-            }
-        }
+        AppendFundamentalPayload(ds_.major_type, fundamental_bytes_, fundamental_payload);
         agv::detail::WriteU32(payload, static_cast<uint32_t>(fundamental_payload.size()));
         agv::detail::AppendBytes(payload, fundamental_payload);
 
@@ -170,83 +265,8 @@ namespace agv::core {
         }
         ConsBytePtr fund_cur = cur;
         size_t fund_left = fundamental_size;
-        size_t encoded_item_size = 0;
-        if(ds_.major_type == DataType::kInt || ds_.major_type == DataType::kFloat){
-            encoded_item_size = 4;
-        }else if(ds_.major_type == DataType::kBool){
-            encoded_item_size = 1;
-        }
-        if(encoded_item_size != 0 && fundamental_size % encoded_item_size != 0){
+        if(!ReadFundamentalPayload(ds_.major_type, fundamental_size, fund_cur, fund_left, fundamental_bytes_, image_owners_)){
             return 0;
-        }
-        const size_t count = encoded_item_size == 0 ? 0 : fundamental_size / encoded_item_size;
-        fundamental_bytes_.clear();
-        if(ds_.major_type == DataType::kInt){
-            fundamental_bytes_.resize(count * sizeof(int), Byte{0});
-            for(size_t i = 0; i < count; ++i){
-                int v = 0;
-                if(!agv::detail::ReadScalar(fund_cur, fund_left, v)){
-                    return 0;
-                }
-                std::memcpy(fundamental_bytes_.data() + i * sizeof(v), &v, sizeof(v));
-            }
-        }else if(ds_.major_type == DataType::kFloat){
-            fundamental_bytes_.resize(count * sizeof(float), Byte{0});
-            for(size_t i = 0; i < count; ++i){
-                float v = 0.0f;
-                if(!agv::detail::ReadScalar(fund_cur, fund_left, v)){
-                    return 0;
-                }
-                std::memcpy(fundamental_bytes_.data() + i * sizeof(v), &v, sizeof(v));
-            }
-        }else if(ds_.major_type == DataType::kImage){
-            fundamental_bytes_.clear();
-            image_owners_.clear();
-            while(fund_left > 0){
-                uint32_t width = 0;
-                uint32_t height = 0;
-                uint16_t pixel_format = 0;
-                uint16_t flags = 0;
-                uint8_t plane_count = 0;
-                uint8_t reserved = 0;
-                if(!agv::detail::ReadU32(fund_cur, fund_left, width)
-                    || !agv::detail::ReadU32(fund_cur, fund_left, height)
-                    || !agv::detail::ReadU16(fund_cur, fund_left, pixel_format)
-                    || !agv::detail::ReadU16(fund_cur, fund_left, flags)
-                    || !agv::detail::ReadU8(fund_cur, fund_left, plane_count)
-                    || !agv::detail::ReadU8(fund_cur, fund_left, reserved)){
-                    return 0;
-                }
-                if(plane_count == 0 || plane_count > 3){
-                    return 0;
-                }
-                ImageData img{};
-                img.width = width;
-                img.height = height;
-                img.pixel_format = pixel_format;
-                img.flags = flags;
-                img.plane_count = plane_count;
-                for(uint8_t i = 0; i < plane_count; ++i){
-                    if(!agv::detail::ReadU32(fund_cur, fund_left, img.planes[i].stride)
-                        || !agv::detail::ReadU32(fund_cur, fund_left, img.planes[i].size)){
-                        return 0;
-                    }
-                }
-                const size_t offset = fundamental_bytes_.size();
-                fundamental_bytes_.resize(offset + sizeof(ImageData));
-                std::memcpy(fundamental_bytes_.data() + offset, &img, sizeof(img));
-                image_owners_.push_back(nullptr);
-            }
-        }else if(ds_.major_type == DataType::kBool){
-            fundamental_bytes_.resize(count * sizeof(bool), Byte{0});
-            for(size_t i = 0; i < count; ++i){
-                uint8_t b = 0;
-                if(!agv::detail::ReadU8(fund_cur, fund_left, b)){
-                    return 0;
-                }
-                bool flag = b != 0;
-                std::memcpy(fundamental_bytes_.data() + i * sizeof(flag), &flag, sizeof(flag));
-            }
         }
         if(fund_left != 0){
             return 0;

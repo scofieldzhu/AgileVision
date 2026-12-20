@@ -395,7 +395,7 @@ namespace {
             }
         }
         Check(rebuilt_a != nullptr && rebuilt_b != nullptr, "Rebuilt tools keep their iids");
-        Check(restored.alias() == "serialized", "Process alias survives round-trip");
+        Check(restored.aliasCopy() == "serialized", "Process alias survives round-trip");
 
         auto* test_b = dynamic_cast<TestTool*>(rebuilt_b);
         const auto* rebound_pin = test_b != nullptr ? test_b->sinkPin("in") : nullptr;
@@ -2076,7 +2076,7 @@ namespace {
         Check(WaitUntil(tool_p->started, std::chrono::seconds(2)), "Blocking tool starts");
         Check(!tool_p->setPropertyInt("GateValue", 9), "Property write rejected while executing");
         tool_p->setName("blocked-name");
-        Check(tool_p->name() == "unnamed", "Name change rejected while executing");
+        Check(tool_p->nameCopy() == "unnamed", "Name change rejected while executing");
         Check(!tool_p->connect("in", source_pin), "Pin connection rejected while executing");
         tool_p->release.store(true);
         Check(engine.wait(wid, std::chrono::seconds(3)) == agv::core::Engine::WaitResult::kOk, "Gate work completes");
@@ -2220,7 +2220,7 @@ namespace {
         Check(target.loadBytes(frame.data(), frame.size(), nullptr) == 0, "Failure mid-frame rejects load");
         auto snapshot = target.toolSnapshot();
         Check(snapshot.size() == 2 && snapshot[0] == existing_a_p && snapshot[1] == existing_b_p, "Failed load leaves existing tools intact");
-        Check(target.alias() == "null", "Failed load leaves process alias intact");
+        Check(target.aliasCopy() == "null", "Failed load leaves process alias intact");
     }
 
     void TestTopologyNoFactoryReusesTools()

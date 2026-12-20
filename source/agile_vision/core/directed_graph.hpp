@@ -1,6 +1,6 @@
  /*
- *  Ratel is a application framework, which provides some convenient librarys
- *  for for those c++ developers pursuing fast-developement.
+ *  AgileVision is a generic vision framework, which provides functional modules
+ *  to make it easier to build vision solutions.
  *  
  *  File: directed_graph.hpp  
  *  Copyright (c) 2023-2023 scofieldzhu
@@ -29,6 +29,7 @@
 #define __agile_vision_core_directed_graph_h__
 
 #include <map>
+#include <memory>
 #include <vector>
 #include <string>
 #include <cstdint>
@@ -68,6 +69,10 @@ namespace agv {
         void clear();
         DirectedGraph();
         ~DirectedGraph();
+        DirectedGraph(const DirectedGraph&) = delete;
+        DirectedGraph& operator=(const DirectedGraph&) = delete;
+        DirectedGraph(DirectedGraph&&) noexcept = default;
+        DirectedGraph& operator=(DirectedGraph&&) noexcept = default;
 
     private:
         struct ArcNode;
@@ -100,6 +105,8 @@ namespace agv {
             ArcNode* head_out_arc = nullptr;
         };
         std::map<vertex_key_type, VertexNode> vertex_node_map_;
+        // ArcNode 由本容器统一持有；head_out_arc_/head_in_arc 只是非拥有链指针。
+        std::vector<std::unique_ptr<ArcNode>> arc_nodes_;
     };
 
     template<class VDT, class ADT, class VKT>
@@ -149,14 +156,18 @@ namespace agv {
         if(existArc(source_vertex, target_vertex)){
             return;
         }
-        ArcNode* anode = new ArcNode;
+        auto& source_node = vertex_node_map_[source_vertex];
+        auto& target_node = vertex_node_map_[target_vertex];
+        auto anode = std::make_unique<ArcNode>();
         anode->data = data;
         anode->source_vertex = source_vertex;
         anode->target_vertex = target_vertex;
-        anode->next_out_arc = vertex_node_map_[source_vertex].head_out_arc;
-        vertex_node_map_[source_vertex].head_out_arc = anode;
-        anode->next_in_arc = vertex_node_map_[target_vertex].head_in_arc;
-        vertex_node_map_[target_vertex].head_in_arc = anode;
+        ArcNode* raw_anode = anode.get();
+        arc_nodes_.push_back(std::move(anode));
+        raw_anode->next_out_arc = source_node.head_out_arc;
+        source_node.head_out_arc = raw_anode;
+        raw_anode->next_in_arc = target_node.head_in_arc;
+        target_node.head_in_arc = raw_anode;
     }
 
     template<class VDT, class ADT, class VKT>
@@ -168,14 +179,19 @@ namespace agv {
         ArcNode* target_arc_node = locateArcNode(source_vertex, target_vertex);
         removeOutArcNode(vertex_node_map_[source_vertex], target_vertex);
         removeInArcNode(vertex_node_map_[target_vertex], source_vertex);
-        delete target_arc_node;
+        for(auto it = arc_nodes_.begin(); it != arc_nodes_.end(); ++it){
+            if(it->get() == target_arc_node){
+                arc_nodes_.erase(it);
+                break;
+            }
+        }
     }
 
     template<class VDT, class ADT, class VKT>
     inline bool DirectedGraph<VDT, ADT, VKT>::existArc(const_vertex_key_reference source_vertex, const_vertex_key_reference target_vertex) const
     {
-        const bool source_invalid = source_vertex.empty() || !existVertex(source_vertex);
-        const bool target_invalid = target_vertex.empty() || !existVertex(target_vertex);
+        const bool source_invalid = source_vertex == vertex_key_type{} || !existVertex(source_vertex);
+        const bool target_invalid = target_vertex == vertex_key_type{} || !existVertex(target_vertex);
         if(source_invalid || target_invalid){
             return false;
         }
@@ -216,6 +232,7 @@ namespace agv {
             auto iter = vertex_node_map_.begin();
             removeVertex(iter->first);          
         }
+        arc_nodes_.clear();
     }
 
     template<class VDT, class ADT, class VKT>

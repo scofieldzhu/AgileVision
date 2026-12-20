@@ -512,7 +512,7 @@ namespace agv::studio {
             std::snprintf(buffer, sizeof(buffer), "%s_%02d", prefix.c_str(), index);
             bool used = false;
             for(const auto* tool : tools()){
-                if(tool->name() == buffer){
+                if(tool->nameCopy() == buffer){
                     used = true;
                     break;
                 }

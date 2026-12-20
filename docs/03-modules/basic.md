@@ -14,7 +14,6 @@
 | `log_service.h` | `AGV_LOG_*`、`GetLogger()`/`SetLogger()` | 全项目统一日志门面 |
 | `str_util.h/.cpp` | `ToString` / `ToInt32` / `ToWide` / `NewUid` 等 | 数值解析、编码转换、ASCII 大小写、UID 生成 |
 | `time_util.h/.cpp` | `TimeTracker`、`Timestamp` | 毫秒级计时器、线程安全原子计数器 |
-| `dbg_tracker.h/.cpp` | `DbgTracker`、`_AUTO_FUNC_TRACK_` | RAII 函数进入/离开跟踪 |
 | `thread_pool.h/.cpp` | `ThreadPool` | 固定 worker 数任务队列 |
 | `id_seed.hpp` | `IdSeed<T>` | header-only 无符号整型 ID 生成器 |
 | `win_header.h` | — | 统一 Windows 头入口 |
@@ -70,7 +69,6 @@
 - `ThreadPool`：构造启动固定数量 worker，`tryEnqueue(task_func&&)` 投递并返回是否被接受（池停止时 false），`enqueue()` 为忽略返回值的封装；`isWorkerThread()` 供调用方判断当前线程是否属于本池（避免同池等待饥饿）；析构停止并 join。
 - `IdSeed<T>`：模板参数限无符号整型，`next()` 递增、溢出回绕到初始值；**非线程安全**。
 - `Timestamp`：`std::atomic_uint64_t value_`，`next()/force()/value()` 原子操作，**线程安全**。
-- `DbgTracker`：RAII，构造 `AGV_LOG_TRACE` 记录 Enter，析构记录 Leave 与耗时；`_AUTO_FUNC_TRACK_` 宏一行启用。
 
 ## DirectedGraph
 

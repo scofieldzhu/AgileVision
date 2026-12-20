@@ -115,7 +115,7 @@ namespace
         }
         const auto* locate = restored.findTool("n2");
         const int locate_x = locate != nullptr ? locate->propertyInt("ui.x").value_or(-1) : -1;
-        const std::string locate_name = locate != nullptr ? locate->name() : std::string();
+        const std::string locate_name = locate != nullptr ? locate->nameCopy() : std::string();
 
         // 引脚级连接：输出可扇出到新的输入，断开后边数复原。
         const int edge_count_before_pin_test = restored.flowEdgeCount(0);

@@ -217,7 +217,7 @@ namespace agv::toolbox::string_operator {
             return QString();
         }
         const agv::core::Tool* owner = input_pin->source()->desc().owner;
-        const QString owner_name = owner != nullptr ? ToQString(owner->name()) : QString();
+        const QString owner_name = owner != nullptr ? ToQString(owner->nameCopy()) : QString();
         return owner_name + QLatin1Char('.') + ToQString(input_pin->sourceKey());
     }
 
@@ -249,7 +249,7 @@ namespace agv::toolbox::string_operator {
                 if(pin.direction != agv::core::PinDirection::kOut || pin.data_type != agv::core::DataType::kString){
                     continue;
                 }
-                candidates.append(ToQString(sibling->name()) + QLatin1Char('.') + ToQString(pin.key));
+                candidates.append(ToQString(sibling->nameCopy()) + QLatin1Char('.') + ToQString(pin.key));
             }
         }
         return candidates;

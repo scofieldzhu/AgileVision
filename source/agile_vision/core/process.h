@@ -88,7 +88,7 @@ namespace agv::core {
         /// @brief 本过程或任意后代过程是否有活动执行（执行中的子树不允许被重挂/移除/重载）。
         bool isExecutingInSubtree()const;
         void setAlias(const String& s);
-        const String& alias()const{ return alias_; }
+        [[deprecated("Borrowed string reference; use aliasCopy()")]] const String& alias()const{ return alias_; }
         /// @brief 线程安全地复制别名；返回引用版本仅为兼容既有调用方。
         String aliasCopy()const;
         const std::string& iid()const{ return iid_; }

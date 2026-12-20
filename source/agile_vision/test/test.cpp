@@ -27,7 +27,6 @@
  */
 
 #include "test_solution.h"
-#include "agile_vision/basic/dbg_tracker.h"
 
 #include <chrono>
 #include <thread>
@@ -36,7 +35,6 @@
 int main()
 {
     spdlog::set_level(spdlog::level::trace);
-    _AUTO_FUNC_TRACK_
     Test_Solution();
     return 0;
 }

@@ -31,7 +31,6 @@
 #include "process.h"
 #include "relationship_network.h"
 #include "serialization_frame.h"
-#include "agile_vision/basic/dbg_tracker.h"
 #include "agile_vision/basic/log_service.h"
 #include "agile_vision/core/execution_scope.h"
 #include <set>
@@ -96,6 +95,16 @@ namespace agv::core {
             return;
         }
         name_ = str;
+    }
+
+    String Tool::nameCopy() const
+    {
+        const auto* process = host_process_;
+        if(process == nullptr){
+            return name_;
+        }
+        std::lock_guard<std::recursive_mutex> lk(process->structure_mutex_);
+        return name_;
     }
 
     std::vector<PinMetadata> Tool::pinMetadata() const
@@ -170,7 +179,7 @@ namespace agv::core {
         // 源引脚必须归属于某个工具，key 才能被唯一确定（Pin 布局封闭后映射稳定）。
         Tool* owner = source->desc().owner;
         if(owner != nullptr && process != nullptr && owner->hostProcess() != nullptr && owner->hostProcess() != process){
-            AGV_LOG_ERROR("Cross-process pin connection is not supported: sink tool:{} source tool:{}", name_, owner->name());
+            AGV_LOG_ERROR("Cross-process pin connection is not supported: sink tool:{} source tool:{}", name_, owner->nameCopy());
             return false;
         }
         PinKey source_key = owner ? owner->getSourcePinKey(source) : "";
@@ -848,12 +857,6 @@ namespace agv::core {
         }
         notifyPropertyChanged(key);
         return true;
-    }
-
-    Tool* Tool::clone()const
-    {
-        // 默认不支持克隆：基类无法通用复制派生行为与引脚连接，由需要的派生类重写。
-        return nullptr;
     }
 
     void ToolDeleter::operator()(Tool* tool) const
