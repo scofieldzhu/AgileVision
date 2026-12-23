@@ -315,7 +315,7 @@ namespace agv::toolbox::string_operator {
         }
         const agv::core::Tool* const_owner = owner;
         const agv::core::SourcePin* source_pin = const_owner->getSourcePin(pin_key.toStdString());
-        if(source_pin == nullptr || source_pin->desc().spec.major_type != agv::core::DataType::kString){
+        if(source_pin == nullptr || source_pin->desc().spec.data_type != agv::core::DataType::kString){
             qWarning("String operator panel: %s is not a string output", qPrintable(candidate));
             return false;
         }

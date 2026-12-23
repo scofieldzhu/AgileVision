@@ -48,14 +48,14 @@ namespace agv::core {
         static DataSpec StaticArray(DataType type, unsigned int fixed_size = 1)
         { 
             assert(fixed_size);
-            return {type, 0, fixed_size}; 
+            return {type, fixed_size};
         }
-        static DataSpec DynamicArray(DataType type){ return {type, 0, 0}; }
+        static DataSpec DynamicArray(DataType type){ return {type, 0}; }
         bool isStaticArray()const{ return arry_size > 0; }
         bool isDynamicArray()const{ return arry_size == 0; }    
+        /// @brief 类型兼容判定：同 data_type，且长度相等或任一方为动态数组(arry_size==0)。
         bool compatibleWith(const DataSpec& ds)const;
-        DataType major_type = DataType::kUnk;
-        unsigned int subtype = 0;
+        DataType data_type = DataType::kUnk;
         unsigned int arry_size = 1; // 0 means: size dynamic, other value means fix size
     };
 

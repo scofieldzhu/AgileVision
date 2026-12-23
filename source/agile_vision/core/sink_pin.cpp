@@ -77,15 +77,15 @@ namespace agv::core {
         if(v.isNull()){
             return;
         }
-        if(v.type == DataType::kInt && desc_.spec.major_type == DataType::kInt){
+        if(v.type == DataType::kInt && desc_.spec.data_type == DataType::kInt){
             fallback_.setIntValue(v.int_value);
-        }else if(v.type == DataType::kFloat && desc_.spec.major_type == DataType::kFloat){
+        }else if(v.type == DataType::kFloat && desc_.spec.data_type == DataType::kFloat){
             fallback_.setFloatValue(v.float_value);
-        }else if(v.type == DataType::kString && desc_.spec.major_type == DataType::kString){
+        }else if(v.type == DataType::kString && desc_.spec.data_type == DataType::kString){
             fallback_.setStringValue(v.string_value.c_str());
-        }else if(v.type == DataType::kBytes && desc_.spec.major_type == DataType::kBytes && !v.bytes_value.empty()){
+        }else if(v.type == DataType::kBytes && desc_.spec.data_type == DataType::kBytes && !v.bytes_value.empty()){
             fallback_.setBytesValue(v.bytes_value.data(), v.bytes_value.size());
-        }else if(v.type == DataType::kBool && desc_.spec.major_type == DataType::kBool){
+        }else if(v.type == DataType::kBool && desc_.spec.data_type == DataType::kBool){
             fallback_.setBoolValue(v.bool_value);
         }else{
             AGV_LOG_WARN("Input pin fallback type mismatches its spec");

@@ -29,7 +29,8 @@
 #ifndef __agile_vision_graphics_line_hpp__
 #define __agile_vision_graphics_line_hpp__
 
-#include "agile_vision/graphics/point.h"
+#include "agile_vision/graphics/point2.hpp"
+#include "agile_vision/graphics/point3.hpp"
 #include "agile_vision/graphics/proxy_combine.hpp"
 
 namespace agv {

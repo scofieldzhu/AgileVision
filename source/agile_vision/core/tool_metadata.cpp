@@ -32,7 +32,8 @@ namespace agv::core {
 
     bool IsToolAbiVersionSupported(int version)
     {
-        return version >= kToolAbiV1 && version <= kToolAbiCurrent;
+        // v5 起 PinMetaC 移除 deprecated 字段；旧版结构体布局不再兼容，只接受当前版本。
+        return version == kToolAbiCurrent;
     }
 
     bool CopyToolMetadata(const ToolMetaC* c_meta, ToolMetadata* out)
@@ -71,10 +72,8 @@ namespace agv::core {
             pin.key = c_pin.key;
             pin.direction = static_cast<PinDirection>(c_pin.pin_type);
             pin.data_type = static_cast<DataType>(c_pin.data_type);
-            pin.subtype = c_pin.subtype;
             pin.array_size = c_pin.array_size;
             pin.alias = c_pin.alias != nullptr ? c_pin.alias : "";
-            pin.deprecated = c_pin.deprecated != 0;
             pin.optional = c_pin.optional != 0;
             result.pins.push_back(std::move(pin));
         }
@@ -95,12 +94,16 @@ namespace agv::core {
                 if(c_prop.data_type == static_cast<int32_t>(DataType::kUnk)){
                     return false;
                 }
+                if(c_prop.editor_hint < static_cast<int32_t>(PropertyEditorHint::kDefault)
+                    || c_prop.editor_hint > static_cast<int32_t>(PropertyEditorHint::kExtensionMultiSelect)){
+                    return false;
+                }
                 PropertyMetadata prop;
                 prop.key = c_prop.key;
                 prop.data_type = static_cast<DataType>(c_prop.data_type);
-                prop.subtype = c_prop.subtype;
                 prop.array_size = c_prop.array_size;
                 prop.alias = c_prop.alias != nullptr ? c_prop.alias : "";
+                prop.editor_hint = static_cast<PropertyEditorHint>(c_prop.editor_hint);
                 result.properties.push_back(std::move(prop));
             }
         }

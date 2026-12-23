@@ -100,7 +100,7 @@ namespace agv::studio {
         {
             // 在锁内取一份值快照：界面线程读取时不与引擎执行线程争用缓冲。
             const agv::core::DataBufferSnapshot buffer = pin.dataBuffer().snapshot();
-            switch(buffer.dataSpec().major_type){
+            switch(buffer.dataSpec().data_type){
                 case agv::core::DataType::kInt: {
                     const auto value = buffer.getIntValue();
                     return value.has_value() ? QString::number(*value) : QString();
@@ -421,9 +421,9 @@ namespace agv::studio {
                 item["unit"] = QString();
                 item["options"] = QVariantList();
                 int editor = 2;
-                if(prop.subtype == 1){
+                if(prop.editor_hint == agv::core::PropertyEditorHint::kFolderPicker){
                     editor = 6;   // 文件夹选择
-                }else if(prop.subtype == 2){
+                }else if(prop.editor_hint == agv::core::PropertyEditorHint::kExtensionMultiSelect){
                     editor = 7;   // 后缀多选
                 }else if(prop.data_type == agv::core::DataType::kInt || prop.data_type == agv::core::DataType::kFloat){
                     editor = 0;

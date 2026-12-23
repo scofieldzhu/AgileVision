@@ -32,35 +32,39 @@
 namespace agv::core {
 
     namespace{
-        using Arry3u = agv::ArrayX<unsigned int, 3>;
+        using Arry2u = agv::ArrayX<unsigned int, 2>;
     }
 
     ByteBuffer DataSpec::serializeToBytes() const
     {
-        Arry3u arry_d = {(unsigned int)major_type, subtype, arry_size};
+        Arry2u arry_d = {(unsigned int)data_type, arry_size};
         return arry_d.serializeToBytes();
     }
 
     size_t DataSpec::loadBytes(ConsBytePtr buffer, size_t size)
     {
-        Arry3u arry_d;
+        Arry2u arry_d;
         const auto finish_bytes = arry_d.loadBytes(buffer, size);
         if(finish_bytes == 0){
             return 0;
         }
-        major_type = static_cast<DataType>(arry_d[0]);
-        subtype = arry_d[1];
-        arry_size = arry_d[2];
+        data_type = static_cast<DataType>(arry_d[0]);
+        arry_size = arry_d[1];
         return finish_bytes;
     }
 
     bool DataSpec::compatibleWith(const DataSpec &ds) const
     {
         // 非法/未赋值的类型不参与兼容判定，避免两个「无类型」规格互相连通。
-        if(major_type == DataType::kUnk || ds.major_type == DataType::kUnk){
+        if(data_type == DataType::kUnk || ds.data_type == DataType::kUnk){
             return false;
         }
-        return ds.major_type == major_type && ds.subtype == subtype && ds.arry_size == arry_size;
+        if(ds.data_type != data_type){
+            return false;
+        }
+        // arry_size==0 表示动态长度，作为通配长度参与兼容判定；两个定长数组仍必须长度相等。
+        // 动态端实际元素数不足时由读取方按 valueSize/索引校验处理，不在规格层拒绝。
+        return arry_size == 0 || ds.arry_size == 0 || ds.arry_size == arry_size;
     }
 
 }

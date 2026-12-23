@@ -190,14 +190,14 @@ namespace agv::core {
         :ds_(spec)
     {
         if(isFixedSize()){
-            if(IsFundamentalType(ds_.major_type)){
-                fundamental_bytes_.resize(ds_.arry_size * GetFundamentalTypeSize(ds_.major_type), Byte{0});
+            if(IsFundamentalType(ds_.data_type)){
+                fundamental_bytes_.resize(ds_.arry_size * GetFundamentalTypeSize(ds_.data_type), Byte{0});
             }else{
                 bytes_table_.resize(ds_.arry_size);
             }        
         }
         value_size_ = getSize();
-        if(ds_.major_type == DataType::kImage){
+        if(ds_.data_type == DataType::kImage){
             image_owners_.resize(value_size_);
         }
     }
@@ -214,7 +214,7 @@ namespace agv::core {
 
         // 基础类型数组按小端逐元素编码；图像仅写入元数据，不写入进程内指针。
         ByteBuffer fundamental_payload;
-        AppendFundamentalPayload(ds_.major_type, fundamental_bytes_, fundamental_payload);
+        AppendFundamentalPayload(ds_.data_type, fundamental_bytes_, fundamental_payload);
         agv::detail::WriteU32(payload, static_cast<uint32_t>(fundamental_payload.size()));
         agv::detail::AppendBytes(payload, fundamental_payload);
 
@@ -257,7 +257,7 @@ namespace agv::core {
         }
         ConsBytePtr fund_cur = cur;
         size_t fund_left = fundamental_size;
-        if(!ReadFundamentalPayload(ds_.major_type, fundamental_size, fund_cur, fund_left, fundamental_bytes_, image_owners_)){
+        if(!ReadFundamentalPayload(ds_.data_type, fundamental_size, fund_cur, fund_left, fundamental_bytes_, image_owners_)){
             return 0;
         }
         if(fund_left != 0){
@@ -296,7 +296,7 @@ namespace agv::core {
     {
         std::shared_lock lk(io_mutex_);
         ByteBuffer framed;
-        if(policy == ImagePayloadPolicy::kMetadataOnly || ds_.major_type != DataType::kImage || fundamental_bytes_.empty()){
+        if(policy == ImagePayloadPolicy::kMetadataOnly || ds_.data_type != DataType::kImage || fundamental_bytes_.empty()){
             return framed;
         }
         const size_t image_count = sizeof(ImageData) == 0 ? 0 : fundamental_bytes_.size() / sizeof(ImageData);
@@ -421,7 +421,7 @@ namespace agv::core {
 
     size_t DataBuffer::getSize() const
     {
-        return IsFundamentalType(ds_.major_type) ? fundamental_bytes_.size() : bytes_table_.size();
+        return IsFundamentalType(ds_.data_type) ? fundamental_bytes_.size() : bytes_table_.size();
     }
 
     bool DataBuffer::resize(size_t number)
@@ -431,12 +431,12 @@ namespace agv::core {
             return false;
         }
         value_size_ = number;
-        if(IsFundamentalType(ds_.major_type)){
-            fundamental_bytes_.resize(value_size_ * GetFundamentalTypeSize(ds_.major_type), Byte{0});
+        if(IsFundamentalType(ds_.data_type)){
+            fundamental_bytes_.resize(value_size_ * GetFundamentalTypeSize(ds_.data_type), Byte{0});
         }else{
             bytes_table_.resize(value_size_);
         }
-        if(ds_.major_type == DataType::kImage){
+        if(ds_.data_type == DataType::kImage){
             image_owners_.resize(value_size_);
         }
         version_.fetch_add(1, std::memory_order_relaxed);
@@ -454,11 +454,11 @@ namespace agv::core {
             AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
             return;
         }
-        if(ds_.major_type == DataType::kImage && idx < image_owners_.size()){
+        if(ds_.data_type == DataType::kImage && idx < image_owners_.size()){
             image_owners_.erase(image_owners_.begin() + idx);
         }
-        if(IsFundamentalType(ds_.major_type)){
-            const size_t type_size = GetFundamentalTypeSize(ds_.major_type);
+        if(IsFundamentalType(ds_.data_type)){
+            const size_t type_size = GetFundamentalTypeSize(ds_.data_type);
             auto start_iter = fundamental_bytes_.begin() + type_size * idx;
             auto last_iter = start_iter + type_size;
             fundamental_bytes_.erase(start_iter, last_iter);
@@ -472,7 +472,7 @@ namespace agv::core {
     void DataBuffer::setIntValue(int v, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kInt){
+        if(ds_.data_type != DataType::kInt){
             AGV_LOG_ERROR("Data buffer is not integer type!");
             return;
         }
@@ -488,7 +488,7 @@ namespace agv::core {
     void DataBuffer::setIntValue(const int* vp, size_t size)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kInt){
+        if(ds_.data_type != DataType::kInt){
             AGV_LOG_ERROR("Data buffer is not integer type!");
             return;
         }
@@ -504,7 +504,7 @@ namespace agv::core {
     std::optional<int> DataBuffer::getIntValue(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kInt){
+        if(ds_.data_type != DataType::kInt){
             AGV_LOG_ERROR("Data buffer is not integer type!");
             return std::nullopt;
         }
@@ -519,7 +519,7 @@ namespace agv::core {
 
     int* DataBuffer::getIntPointer()
     {
-        if(ds_.major_type != DataType::kInt){
+        if(ds_.data_type != DataType::kInt){
             AGV_LOG_ERROR("Data buffer is not integer type!");
             return nullptr;
         }
@@ -531,7 +531,7 @@ namespace agv::core {
 
     const int *DataBuffer::getIntPointer() const
     {
-        if(ds_.major_type != DataType::kInt){
+        if(ds_.data_type != DataType::kInt){
             AGV_LOG_ERROR("Data buffer is not integer type!");
             return nullptr;
         }
@@ -544,7 +544,7 @@ namespace agv::core {
     void DataBuffer::setFloatValue(float v, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kFloat){
+        if(ds_.data_type != DataType::kFloat){
             AGV_LOG_ERROR("Data buffer is not float type!");
             return;
         }
@@ -560,7 +560,7 @@ namespace agv::core {
     void DataBuffer::setFloatValue(const float* vp, size_t size)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kFloat){
+        if(ds_.data_type != DataType::kFloat){
             AGV_LOG_ERROR("Data buffer is not float type!");
             return;
         }
@@ -576,7 +576,7 @@ namespace agv::core {
     std::optional<float> DataBuffer::getFloatValue(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kFloat){
+        if(ds_.data_type != DataType::kFloat){
             AGV_LOG_ERROR("Data buffer is not float type!");
             return std::nullopt;
         }
@@ -591,7 +591,7 @@ namespace agv::core {
 
     float* DataBuffer::getFloatPointer()
     {
-        if(ds_.major_type != DataType::kFloat){
+        if(ds_.data_type != DataType::kFloat){
             AGV_LOG_ERROR("Data buffer is not float type!");
             return nullptr;
         }
@@ -603,7 +603,7 @@ namespace agv::core {
 
     const float *DataBuffer::getFloatPointer() const
     {
-        if(ds_.major_type != DataType::kFloat){
+        if(ds_.data_type != DataType::kFloat){
             AGV_LOG_ERROR("Data buffer is not float type!");
             return nullptr;
         }
@@ -616,7 +616,7 @@ namespace agv::core {
     void DataBuffer::setBoolValue(bool v, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kBool){
+        if(ds_.data_type != DataType::kBool){
             AGV_LOG_ERROR("Data buffer is not bool type!");
             return;
         }
@@ -632,7 +632,7 @@ namespace agv::core {
     std::optional<bool> DataBuffer::getBoolValue(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kBool){
+        if(ds_.data_type != DataType::kBool){
             AGV_LOG_ERROR("Data buffer is not bool type!");
             return std::nullopt;
         }
@@ -646,7 +646,7 @@ namespace agv::core {
 
     bool* DataBuffer::getBoolPointer()
     {
-        if(ds_.major_type != DataType::kBool){
+        if(ds_.data_type != DataType::kBool){
             AGV_LOG_ERROR("Data buffer is not bool type!");
             return nullptr;
         }
@@ -658,7 +658,7 @@ namespace agv::core {
 
     const bool* DataBuffer::getBoolPointer() const
     {
-        if(ds_.major_type != DataType::kBool){
+        if(ds_.data_type != DataType::kBool){
             AGV_LOG_ERROR("Data buffer is not bool type!");
             return nullptr;
         }
@@ -671,7 +671,7 @@ namespace agv::core {
     void DataBuffer::setImageValue(const ImageData& v, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kImage){
+        if(ds_.data_type != DataType::kImage){
             AGV_LOG_ERROR("Data buffer is not image type!");
             return;
         }
@@ -695,7 +695,7 @@ namespace agv::core {
     void DataBuffer::setImageValue(const ImageData& v, std::shared_ptr<void> owner, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kImage){
+        if(ds_.data_type != DataType::kImage){
             AGV_LOG_ERROR("Data buffer is not image type!");
             return;
         }
@@ -714,7 +714,7 @@ namespace agv::core {
     std::optional<ImageHandle> DataBuffer::getImageHandle(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kImage){
+        if(ds_.data_type != DataType::kImage){
             AGV_LOG_ERROR("Data buffer is not image type!");
             return std::nullopt;
         }
@@ -730,7 +730,7 @@ namespace agv::core {
     std::optional<ImageData> DataBuffer::getImageValue(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kImage){
+        if(ds_.data_type != DataType::kImage){
             AGV_LOG_ERROR("Data buffer is not image type!");
             return std::nullopt;
         }
@@ -745,7 +745,7 @@ namespace agv::core {
 
     ImageData* DataBuffer::getImagePointer()
     {
-        if(ds_.major_type != DataType::kImage){
+        if(ds_.data_type != DataType::kImage){
             AGV_LOG_ERROR("Data buffer is not image type!");
             return nullptr;
         }
@@ -757,7 +757,7 @@ namespace agv::core {
 
     const ImageData* DataBuffer::getImagePointer() const
     {
-        if(ds_.major_type != DataType::kImage){
+        if(ds_.data_type != DataType::kImage){
             AGV_LOG_ERROR("Data buffer is not image type!");
             return nullptr;
         }
@@ -770,7 +770,7 @@ namespace agv::core {
     void DataBuffer::setStringValue(const char* source, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kString){
+        if(ds_.data_type != DataType::kString){
             AGV_LOG_ERROR("Data buffer is not 'string' type!");
             return;
         }
@@ -793,7 +793,7 @@ namespace agv::core {
     void DataBuffer::setStringValue(const MultiStrings& strs)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kString){
+        if(ds_.data_type != DataType::kString){
             AGV_LOG_ERROR("Data buffer is not 'string' type!");
             return;
         }
@@ -817,7 +817,7 @@ namespace agv::core {
 
     const char* DataBuffer::getStringValue(size_t idx) const
     {
-        if(ds_.major_type != DataType::kString){
+        if(ds_.data_type != DataType::kString){
             AGV_LOG_ERROR("Data buffer is not 'string' type!");
             return nullptr;
         }
@@ -831,7 +831,7 @@ namespace agv::core {
     std::optional<std::string> DataBuffer::getStringValueCopy(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kString){
+        if(ds_.data_type != DataType::kString){
             AGV_LOG_ERROR("Data buffer is not 'string' type!");
             return std::nullopt;
         }
@@ -851,7 +851,7 @@ namespace agv::core {
     MultiStrings DataBuffer::getAllStringValues() const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kString){
+        if(ds_.data_type != DataType::kString){
             AGV_LOG_ERROR("Data buffer is not 'string' type!");
             return {};
         }
@@ -866,7 +866,7 @@ namespace agv::core {
     void DataBuffer::setBytesValue(const Byte* source, size_t byte_size, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kBytes){
+        if(ds_.data_type != DataType::kBytes){
             AGV_LOG_ERROR("Data buffer is not 'bytes' type!");
             return;
         }
@@ -888,7 +888,7 @@ namespace agv::core {
     std::optional<ByteBuffer> DataBuffer::getBytesValue(size_t idx) const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kBytes){
+        if(ds_.data_type != DataType::kBytes){
             AGV_LOG_ERROR("Data buffer is not 'bytes' type!");
             return std::nullopt;
         }
@@ -907,7 +907,7 @@ namespace agv::core {
     MultiByteBuffers DataBuffer::getAllBytesValuesCopy() const
     {
         std::shared_lock lk(io_mutex_);
-        if(ds_.major_type != DataType::kBytes){
+        if(ds_.data_type != DataType::kBytes){
             AGV_LOG_ERROR("Data buffer is not 'bytes' type!");
             return {};
         }
@@ -944,7 +944,7 @@ namespace agv::core {
     {
         const size_t element_size = sizeof(int);
         const size_t required_bytes = (idx + 1) * element_size;
-        if(ds_.major_type != DataType::kInt || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
+        if(ds_.data_type != DataType::kInt || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
             return std::nullopt;
         }
         const auto* pvalue = reinterpret_cast<const int*>(fundamental_bytes_.data());
@@ -955,7 +955,7 @@ namespace agv::core {
     {
         const size_t element_size = sizeof(float);
         const size_t required_bytes = (idx + 1) * element_size;
-        if(ds_.major_type != DataType::kFloat || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
+        if(ds_.data_type != DataType::kFloat || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
             return std::nullopt;
         }
         const auto* pvalue = reinterpret_cast<const float*>(fundamental_bytes_.data());
@@ -966,7 +966,7 @@ namespace agv::core {
     {
         const size_t element_size = sizeof(bool);
         const size_t required_bytes = (idx + 1) * element_size;
-        if(ds_.major_type != DataType::kBool || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
+        if(ds_.data_type != DataType::kBool || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
             return std::nullopt;
         }
         const auto* pvalue = reinterpret_cast<const bool*>(fundamental_bytes_.data());
@@ -977,7 +977,7 @@ namespace agv::core {
     {
         const size_t element_size = sizeof(ImageData);
         const size_t required_bytes = (idx + 1) * element_size;
-        if(ds_.major_type != DataType::kImage || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
+        if(ds_.data_type != DataType::kImage || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
             return std::nullopt;
         }
         const auto* pvalue = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
@@ -989,7 +989,7 @@ namespace agv::core {
     {
         const size_t element_size = sizeof(ImageData);
         const size_t required_bytes = (idx + 1) * element_size;
-        if(ds_.major_type != DataType::kImage || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
+        if(ds_.data_type != DataType::kImage || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
             return std::nullopt;
         }
         const auto* pvalue = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
@@ -998,7 +998,7 @@ namespace agv::core {
 
     std::optional<std::string> DataBufferSnapshot::getStringValue(size_t idx) const
     {
-        if(ds_.major_type != DataType::kString || idx >= value_size_ || idx >= bytes_table_.size()){
+        if(ds_.data_type != DataType::kString || idx >= value_size_ || idx >= bytes_table_.size()){
             return std::nullopt;
         }
         const auto& bytes = bytes_table_[idx];
@@ -1012,7 +1012,7 @@ namespace agv::core {
 
     std::optional<ByteBuffer> DataBufferSnapshot::getBytesValue(size_t idx) const
     {
-        if(ds_.major_type != DataType::kBytes || idx >= value_size_ || idx >= bytes_table_.size()){
+        if(ds_.data_type != DataType::kBytes || idx >= value_size_ || idx >= bytes_table_.size()){
             return std::nullopt;
         }
         return std::optional<ByteBuffer>(bytes_table_[idx]);

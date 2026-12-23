@@ -68,6 +68,14 @@ namespace agv::core {
         kParallelLayers    // 同层并行、层间屏障
     };
 
+    /// @brief 属性编辑器的 UI 提示；只描述属性面板如何编辑该值，不参与数据类型/Pin 兼容判定。
+    enum class PropertyEditorHint : int
+    {
+        kDefault = 0,
+        kFolderPicker = 1,
+        kExtensionMultiSelect = 2,
+    };
+
     /// @brief 引脚/属性的键。字典键由 std::map 自己的节点持有，调用方不再需要额外保管字符串。
     using PinKey = std::string;
 

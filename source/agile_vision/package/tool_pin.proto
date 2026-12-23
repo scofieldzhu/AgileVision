@@ -9,7 +9,6 @@ message pbToolPin
 {
     pbDataSpec ds = 1;
     string alias = 2;
-    bool deprecated = 3;
 }
 
 message pbProduceInfo

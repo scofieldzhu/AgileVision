@@ -75,7 +75,7 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 
 | 项 | 内容 |
 | --- | --- |
-| 内建引脚 | 构造时自动添加 `SingleInt()` 的 SourcePin，键为 `Tool::kStatusPinKey = "Status"`；取值 0=成功、1=Pin 兼容检查失败、2=作用域已取消/超时被跳过、3=`requestOutputData` 失败 |
+| 内建引脚 | 构造时自动添加 `SingleInt()` 的 SourcePin，键为 `Tool::kStatusPinKey = "Status"`；取值见 `ToolStatus`（`kOk=0`、`kPinCheckFailed=1`、`kScopeCancelledOrExpired=2`、`kRequestOutputDataFailed=3`） |
 | 纯虚接口 | `getClsGuid()`（类 GUID）、`requestOutputData(ExecutionScope&)`（派生类实现算法并产出数据） |
 | 布局封闭 | 端口在构造期声明，`sealPinLayout()` 后不可增删；拓扑帧只能校验/更新已声明端口的元数据，出现未声明端口即拒绝加载 |
 | 虚函数 | `serializeToBytes/loadBytes`（`clone()` 已移除；需要克隆语义的派生类自行定义非虚方法） |
@@ -84,17 +84,17 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 | 保护接口 | `declareSinkPins/declareSourcePins`（构造期一次性声明）、`declareProperty`、`checkPinDataCompatible`；`addSinkPin/addSourcePin` 仅作为声明实现 |
 | 关键成员 | `string iid_`、`String name_`、`SinkPinDict sink_pins_`、`SourcePinDict source_pins_`、`PropertyDict properties_`、`ProcessPtr host_process_` |
 
-`run(scope)` 流程：作用域已取消/超时（置 2 并跳过）→ Status=0 → `checkPinDataCompatible()`（失败置 1）→ `requestOutputData(scope)`（失败置 3）→ 返回成功。
+`run(scope)` 流程：作用域已取消/超时（置 `ToolStatus::kScopeCancelledOrExpired` 并跳过）→ `ToolStatus::kOk` → `checkPinDataCompatible()`（失败置 `kPinCheckFailed`）→ `requestOutputData(scope)`（失败置 `kRequestOutputDataFailed`）→ 返回成功。
 
 ## 3.7 Pin 体系
 
 | 类型 | 关键成员 | 角色 |
 | --- | --- | --- |
-| `PinDesc`（值对象） | `DataSpec spec`、`String alias`、`bool deprecated`、`Tool* owner` | 两个引脚类**组合**持有的公共描述；无虚函数、无继承 |
+| `PinDesc`（值对象） | `DataSpec spec`、`String alias`、`Tool* owner` | 两个引脚类**组合**持有的公共描述；无虚函数、无继承 |
 | `SinkPin` | `bool optional_`、`SourcePin* source_`、`PinKey source_key_`、`DataBuffer fallback_`（可选） | 数据输入：引用上游 SourcePin；可选携带 fallback 默认值，未绑定时经 `dataBuffer()` 读取 |
 | `SourcePin` | `DataBuffer data_buffer_`、`vector<SinkPin*> sinks_` | 数据输出：数据的实际存储点，并登记下游输入引脚 |
 
-两个引脚类**互不继承**，接口按各自语义定义：只有 SinkPin 有 `bind/unbind` 与可选 fallback（`setDefaultValue/hasFallback/dataBuffer`），只有 SourcePin 有 `attach/detach/sinks`。二者通过组合共享 `PinDesc`（规格/别名/弃用/owner）。`Tool` 用两张类型化字典（`map<PinKey, shared_ptr<T>>`）分别持有，查找是一次 `map::find`，不需要类型判定，也不需要 `dynamic_cast`。方向由 `PinDirection{kIn, kOut}` 表达；帧内的记录类型与方向解耦（0/1 是方向，2 只用于读取 v1 旧属性记录），不再是类型体系的一环。
+两个引脚类**互不继承**，接口按各自语义定义：只有 SinkPin 有 `bind/unbind` 与可选 fallback（`setDefaultValue/hasFallback/dataBuffer`），只有 SourcePin 有 `attach/detach/sinks`。二者通过组合共享 `PinDesc`（规格/别名/owner）。`Tool` 用两张类型化字典（`map<PinKey, shared_ptr<T>>`）分别持有，查找是一次 `map::find`，不需要类型判定，也不需要 `dynamic_cast`。方向由 `PinDirection{kIn, kOut}` 表达；帧内的记录类型与方向解耦（0/1 是方向，2 只用于读取 v1 旧属性记录），不再是类型体系的一环。
 
 ### 3.7.1 属性（Property）
 
@@ -105,11 +105,12 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 - 校验与联动：`setPropertyValidator` 在写入前裁决（返回 false 则拒绝且原值不变），`setPropertyChangedHandler` 在写入成功后通知——子类据此裁剪取值、失效缓存或触发重算。两者是 `std::function` 而非虚函数：新增虚函数会破坏插件 vtable，扩展点优先走回调。
 - 复杂状态：`propertyBytes/setPropertyBytes` 提供 `kBytes` 属性的不透明存取，工具可把自己的结构编码进一个属性，框架只负责持久化与反射，不解释内容。
 - 反射：`propertyMetadata()` 返回 `PropertyMetadata`（key/类型/数组长度/别名/默认值文本），与 `pinMetadata()` 分表，供 UI 分别渲染「数据端口」与「参数面板」；默认值文本目前只在 C++ 侧提供（C ABI 尚未扩展该字段）。
+- 编辑器提示：`PropertyEditorHint`（`kDefault/kFolderPicker/kExtensionMultiSelect`）显式表达属性面板使用的编辑器；`declareProperty` 的可选末尾参数写入 `PropertyDesc::editor_hint` 并反射到 `PropertyMetadata.editor_hint` / `PropertyMetaC.editor_hint`。它属于属性 UI 元数据，不属于 `DataSpec`，也不参与 Pin 类型兼容判定。
 - 持久化：工具帧的 `PRPS` 段携带全部属性；v1 旧帧里写在"属性引脚记录"（记录类型 2）中的值在加载时自动迁入属性表。默认值不落盘：它是工具类的声明属性，加载时只恢复当前值。
 
 ## 3.8 数据规格与数据缓冲
 
-**DataSpec**（`struct`）：`DataType major_type`（`kUnk/kInt/kFloat/kString/kBytes/kImage/kBool`，`kUnk=0` 非法/未赋值）、`unsigned int subtype`（保留字段，必须为 0）、`unsigned int arry_size`（0 表示动态长度）。静态工厂 `Single* / StaticArray / DynamicArray`；`compatibleWith()` 要求三个字段**完全相等**，且任一侧类型非法即判不兼容。
+**DataSpec**（`struct`）：`DataType data_type`（`kUnk/kInt/kFloat/kString/kBytes/kImage/kBool`，`kUnk=0` 非法/未赋值）、`unsigned int arry_size`（0 表示动态长度）。静态工厂 `Single* / StaticArray / DynamicArray`；`compatibleWith()` 要求 `data_type` 相等，长度相等或任一方为 `0`（动态数组通配）；任一侧类型非法即判不兼容。
 
 **DataBuffer**：按 DataSpec 存储实际数据。
 - `ByteBuffer fundamental_bytes_`：连续存储 `kInt/kFloat/kImage`。
@@ -131,11 +132,11 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 
 `ToolFactory`（`core/tool_factory.h/.cpp`）通过 `DynamicLibraryLoader` 加载工具 DLL：
 
-1. `loadToolFile(path)`：拒绝与其他插件文件或进程内 `registerCreator` 重复的 clsid；`load()` 后解析 `GetToolClsID`、`CreateToolInstance`、`DestroyToolInstance` 三个基础符号；随后做**类布局校验**——`GetToolLayoutVersion` 必须导出且等于 `kToolLayoutVersion`，否则拒绝加载（C++ 布局无法跨版本兼容）。最后做元数据协商：可选 `GetToolABIVersion` 缺失时按 v1 兼容，超出宿主支持范围拒绝；v2 起 `GetToolMeta` 可选：提供时校验 clsid/版本一致性、Pin 与属性数量上限并立即拷贝为值语义结构，再由探针实例与静态元数据逐项比对，不一致拒绝加载；未提供时构造探针实例并由其构造期声明反射生成并缓存元数据。
+1. `loadToolFile(path)`：拒绝与其他插件文件或进程内 `registerCreator` 重复的 clsid；`load()` 后解析 `GetToolClsID`、`CreateToolInstance`、`DestroyToolInstance` 三个基础符号；随后做**类布局校验**——`GetToolLayoutVersion` 必须导出且等于 `kToolLayoutVersion`，否则拒绝加载（C++ 布局无法跨版本兼容）。最后做元数据协商：`GetToolABIVersion` 必须导出且等于当前 `kToolAbiV6`（旧 v1–v5 的元数据布局已不兼容，直接拒绝）；`GetToolMeta` 可选：提供时校验 clsid/版本一致性、Pin 与属性数量上限并立即拷贝为值语义结构，再由探针实例与静态元数据逐项比对，不一致拒绝加载；未提供时构造探针实例并由其构造期声明反射生成并缓存元数据。
 2. `createTool(clsid, iid)`：按 clsid 找到 DllInfo，调用创建函数生成 `Tool*`，用 `ToolUPtr(instance, ToolDeleter{destroy, loader})` 包装——**将 DLL 的销毁函数作为删除器**，并持有 loader，保证跨模块正确释放。
 3. `getToolMeta(clsid, out)`：查询优先级为显式注册（`registerMetadata`）> DLL 已加载元数据（静态或探针反射）> 创建临时实例反射（`Tool::pinMetadata()`）；`getAllToolMetas()` 按 clsid 去重枚举，供 UI 自动生成配置界面。`ToolFactory` 的公开接口由内部递归锁串行化（`getToolMeta` → `createTool` 可同线程重入），支持多线程创建/查询。
 4. `unloadAll()`（析构时自动调用）：卸载所有 DLL 并清空字典。
 
 ## 3.11 持久化的边界
 
-持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Process → Tool` 的结构、引脚元数据（spec/alias/deprecated/optional）、连接表（sink key → source iid + source key）与属性值。**引脚数据（SourcePin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；进程帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Process → 子 Process` 树均可往返，深度上限 16 层、节点上限 256。`ExecutionScope` 与 `GlobalVariable` 不参与方案持久化。
+持久化集中由 `TopologyCodec` 完成（见 [序列化体系](serialization.md)），覆盖 `Process → Tool` 的结构、引脚元数据（spec/alias/optional）、连接表（sink key → source iid + source key）与属性值。**引脚数据（SourcePin 的 DataBuffer）不落盘**——它是管道运行时的瞬时值；进程帧尾部另有可选子过程段，递归嵌入 `Process` 帧，任意层级的 `Process → 子 Process` 树均可往返，深度上限 16 层、节点上限 256。`ExecutionScope` 与 `GlobalVariable` 不参与方案持久化。

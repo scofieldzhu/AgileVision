@@ -76,7 +76,6 @@ classDiagram
         class PinDesc {
             +DataSpec spec
             +String alias
-            +bool deprecated
             +Tool* owner
         }
         class ToolProperty {
@@ -87,6 +86,7 @@ classDiagram
             +DataSpec spec
             +String alias
             +PropertyValue default_value
+            +PropertyEditorHint editor_hint
         }
         class PropertyValue {
             +DataType type
@@ -106,7 +106,6 @@ classDiagram
             +DataSpec spec
             +String alias
             +bool optional
-            +bool deprecated
             +PropertyValue default_value
         }
         class PinBinding {
@@ -115,8 +114,7 @@ classDiagram
             +string source_key
         }
         class DataSpec {
-            +DataType major_type
-            +uint subtype
+            +DataType data_type
             +uint arry_size
             +compatibleWith(ds) bool
         }
@@ -329,9 +327,9 @@ classDiagram
 
 | 常量 | 当前值 | 含义 |
 | --- | --- | --- |
-| `kToolLayoutVersion` | 10 | 插件/宿主类布局版本（Tool/SinkPin/SourcePin/ToolProperty；Process/Engine 布局变动一同递增），精确匹配才能加载 |
-| `kTopologyVersion` | 7 | 拓扑帧版本（v6 去掉 active_iid；v7 删除 Procedure 层），读取端接受 1–7 |
-| `kToolAbiCurrent` | 4（`kToolAbiV4`） | 插件元数据格式版本（`ToolMetaC`/`PropertyMetaC` 布局） |
+| `kToolLayoutVersion` | 12 | 插件/宿主类布局版本（Tool/SinkPin/SourcePin/ToolProperty；Process/Engine 布局变动一同递增），精确匹配才能加载 |
+| `kTopologyVersion` | 9 | 拓扑帧版本（v9 DataSpec 移除 subtype，仅剩 data_type/arry_size），读取端接受 1–9 |
+| `kToolAbiCurrent` | 6（`kToolAbiV6`） | 插件元数据格式版本（`ToolMetaC`/`PropertyMetaC` 布局；v6 用 editor_hint 替代 subtype，只接受当前版本） |
 
 ## 5. 渲染产物
 

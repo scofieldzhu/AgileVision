@@ -221,12 +221,11 @@ namespace {
     void TestDataSpecRoundTrip()
     {
         agv::core::DataSpec src = agv::core::DataSpec::StaticArray(agv::core::DataType::kFloat, 3);
-        src.subtype = 9;
         auto bytes = src.serializeToBytes();
         agv::core::DataSpec dst;
         auto used = dst.loadBytes(bytes.data(), bytes.size());
         const bool size_ok = used == bytes.size();
-        const bool fields_ok = dst.major_type == agv::core::DataType::kFloat && dst.subtype == 9 && dst.arry_size == 3;
+        const bool fields_ok = dst.data_type == agv::core::DataType::kFloat && dst.arry_size == 3;
         Check(size_ok && fields_ok, "DataSpec loadBytes writes back members");
     }
 

@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–78 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–83 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,20 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 83 组（DataSpec.subtype 移除、data_type 重命名与属性编辑器枚举）：
+  - `DataSpec::major_type` 统一重命名为 `data_type`，删除 `subtype`；`DataSpec` 序列化从 `Arry3u`（3×uint32）改为 `Arry2u`（`data_type`+`arry_size`）。
+  - `PinMetadata`/`PinMetaC` 删除 subtype；`PropertyMetadata`/`PropertyMetaC` 的 subtype 改为显式 `PropertyEditorHint`（`kDefault/kFolderPicker/kExtensionMultiSelect`）。
+  - `Tool::declareProperty` 增加可选 `PropertyEditorHint` 参数；ImageSourceTool 的文件夹/后缀多选 hint 迁移到显式枚举；Studio 改读 `editor_hint`。
+  - 版本升级：`kToolLayoutVersion` 12、`kToolAbiCurrent` v6、`kTopologyVersion` 9；`pbDataSpec.subtype` 删除；测试/文档同步。
+
+- 第 82 组（DataSpec 动态长度兼容）：`DataSpec::compatibleWith()` 在 `data_type`/`subtype` 相等的前提下，允许 `arry_size==0`（动态数组）与任意定长数组/标量互相兼容；两个不同的定长长度仍不兼容，`kUnk` 仍拒绝；补充 `TestDataSpecCompatibility`，同步 dataflow/domain/data-type-design/extension 文档。
+
+- 第 81 组（移除 Pin deprecated 与 ToolStatus 枚举）：删除 `PinDesc`/`PinDecl`/`PinMetadata` 的 `deprecated` 字段及所有依赖分支（Pin getter 过滤、collectSinkLinkages、兼容/可选检查、元数据比较、Studio 输入选择）；`PinMetaC` 移除 `deprecated` 并升级 `kToolAbiCurrent` 至 v5、`kToolLayoutVersion` 至 v11，宿主只接受当前元数据 ABI；拓扑帧升至 v8，新帧引脚记录不再写 deprecated 字节，旧 v1–v7 帧读取时消费并忽略该字节；新增 `agv::core::ToolStatus` 枚举（`kOk/kPinCheckFailed/kScopeCancelledOrExpired/kRequestOutputDataFailed`）替换 `Tool::run()` 的 0/1/2/3；proto 删除 deprecated 字段；文档与测试同步。
+
+- 第 80 组（移除 point.h 与 kPi）：删除 `graphics/point.h`（`line.hpp` 改为直接包含了 `point2.hpp`/`point3.hpp`）；`circle.hpp`/`rect.hpp` 直接包含 `point2.hpp`，并用 `std::numbers::pi`（`<numbers>`）替代 `kPi`；`graphics_typedef.h` 只保留包含两个点头的兼容聚合，不再定义 `kPi`；graphics 模块文档与 `CODING_STANDARD.md` 同步。
+
+- 第 79 组（点类型拆分）：`graphics_typedef.h` 中的 `Point2D<T>` 与别名 `Point2/Point2f` 移至新头 `graphics/point2.hpp`，`Point3D<T>` 与别名 `Point3/Point3f` 移至 `graphics/point3.hpp`；`graphics_typedef.h` 保留 `kPi` 并 include 两个新头作为兼容聚合，旧的 `graphics_typedef.h` / `point.h` 引用无需修改；graphics 模块与 API 速查文档同步。
 
 - 第 78 组（批量标量数组序列化）：`basic/portable_stream.h` 新增 `WriteScalarArray/ReadScalarArray`：本机小端且非 bool 时整段复制（`AppendBytes`/`std::memcpy`），bool 保留 0/1 规范化，大端宿主走逐元素 `WriteScalar/ReadScalar`；`DataBuffer` 的 int/float/bool 基础段与图像元数据每个平面的 stride/size 对改走数组接口，移除对应的逐元素循环；新增 `TestPortableScalarArrayRoundTrip` 覆盖往返、小端字节与短缓冲游标不变；serialization 文档同步。
 

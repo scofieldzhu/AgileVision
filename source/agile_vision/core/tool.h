@@ -63,9 +63,17 @@ namespace agv::core {
         DataSpec spec;
         String alias{"null"};
         bool optional = false;
-        bool deprecated = false;
         /// @brief optional 输入的 fallback 默认值（可空）；未绑定时经 dataBuffer() 读取。
         PropertyValue default_value;
+    };
+
+    /// @brief Tool::run() 写入 kStatusPinKey 输出引脚的状态值。
+    enum class ToolStatus : int
+    {
+        kOk = 0,
+        kPinCheckFailed = 1,
+        kScopeCancelledOrExpired = 2,
+        kRequestOutputDataFailed = 3,
     };
 
     class AGV_CORE_API Tool 
@@ -150,12 +158,17 @@ namespace agv::core {
         void addSinkPin(const PinKey& key, SinkPinSPtr pin);
         void addSourcePin(const PinKey& key, SourcePinSPtr pin);
         /// @brief 声明一个属性：重复 key 或非法规格返回 false，值容器按 spec 初始化。
-        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias = String());
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias = String(),
+            PropertyEditorHint editor_hint = PropertyEditorHint::kDefault);
         /// @brief 带默认值的声明：默认值仅支持定长标量（Single*），且必须与 spec 类型一致。
-        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, int default_value);
-        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, float default_value);
-        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, bool default_value);
-        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const String& default_value);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, int default_value,
+            PropertyEditorHint editor_hint = PropertyEditorHint::kDefault);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, float default_value,
+            PropertyEditorHint editor_hint = PropertyEditorHint::kDefault);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, bool default_value,
+            PropertyEditorHint editor_hint = PropertyEditorHint::kDefault);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const String& default_value,
+            PropertyEditorHint editor_hint = PropertyEditorHint::kDefault);
         /// @brief 安装/替换写入前校验与写入后通知；两个钩子都可为空（默认接受一切、不通知）。
         void setPropertyValidator(PropertyValidator validator);
         void setPropertyChangedHandler(PropertyChangedHandler handler);
@@ -172,7 +185,8 @@ namespace agv::core {
         bool acquireConfigurationLock(std::unique_lock<std::recursive_mutex>& lock)const;
         ToolProperty* findProperty(const PinKey& key);
         const ToolProperty* findProperty(const PinKey& key)const;
-        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value);
+        bool declareProperty(const PinKey& key, const DataSpec& spec, const String& alias, const PropertyValue& default_value,
+            PropertyEditorHint editor_hint = PropertyEditorHint::kDefault);
         bool validatePropertyValue(const PinKey& key, const PropertyValue& value)const;
         void notifyPropertyChanged(const PinKey& key);
         PinKey getSourcePinKey(const SourcePin* pin)const;

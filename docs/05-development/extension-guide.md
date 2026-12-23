@@ -20,12 +20,12 @@
    - `CreateToolInstance(iid)` — `new XxxTool(iid)`
    - `DestroyToolInstance(tool*)` — `delete`
 
-   如需 UI 自动生成配置界面，再导出 v2 元数据符号（旧 DLL 不导出也能按 v1 正常加载）：
-   - `GetToolLayoutVersion()`（**必须**）— 返回 `agv::core::kToolLayoutVersion`。Tool 的 vtable/成员布局以及宿主 Process/Engine 布局无法跨版本兼容，宿主对布局版本做**精确匹配**；缺失或不一致直接拒绝加载（按旧 SDK 编译的插件必须重编；当前为 v10）。
-   - `GetToolABIVersion()` — 返回 `agv::core::kToolAbiCurrent`（当前 4）
-   - `GetToolMeta()`（可选）— 返回静态 `ToolMetaC`：`pins`/`PinMetaC` 描述输入输出端口，`properties`/`PropertyMetaC`（v3 新增）描述属性，`property_defaults`（v4 新增）是与 `properties` 等长的默认值文本数组（可为空指针）。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 与 `property_count` 上限各 256。默认值用并列数组而非扩展 `PropertyMetaC`，是为了不改变该数组步长、保住 v3 布局；宿主按 `abi_version` 决定是否读取追加字段。
+   元数据与布局符号为必需导出（PinMetaC 在 v5 移除 deprecated；v6 移除 subtype 并增加 PropertyMetaC.editor_hint，旧 v1–v5 元数据布局不再加载）：
+   - `GetToolLayoutVersion()`（**必须**）— 返回 `agv::core::kToolLayoutVersion`。Tool 的 vtable/成员布局以及宿主 Process/Engine 布局无法跨版本兼容，宿主对布局版本做**精确匹配**；缺失或不一致直接拒绝加载（按旧 SDK 编译的插件必须重编；当前为 v12）。
+   - `GetToolABIVersion()`（**必须**）— 返回 `agv::core::kToolAbiCurrent`（当前 6）
+   - `GetToolMeta()`（可选）— 返回静态 `ToolMetaC`：`pins`/`PinMetaC` 描述输入输出端口，`properties`/`PropertyMetaC`（v3 新增）描述属性，`property_defaults`（v4 新增）是与 `properties` 等长的默认值文本数组（可为空指针）。宿主会立即拷贝，因此缓冲可复用；字段取值见 `core/tool_metadata.h`，`pin_count` 与 `property_count` 上限各 256。默认值用并列数组而非扩展 `PropertyMetaC`，是为了不改变该数组步长、保住 v3 布局；宿主只接受当前 v5 元数据布局。
 
-    宿主 `loadToolFile` 会构造一个探针实例：若插件导出了静态元数据，就与实例实际声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项比对，不一致直接拒绝加载；若**未导出 `GetToolMeta` 或返回空指针**，则以探针实例的构造期声明为唯一元数据来源并缓存（后续 `getToolMeta()` 不需再次构造）。因此新插件可只在构造函数声明一次，无需维护两份 pins/properties；仍提供静态元数据时则必须与构造函数中的 `declare*Pins`/`declareProperty` 完全一致（含 alias、optional/deprecated、属性 spec），内置 `Status` 输出也必须按 key/alias = `"Status"` 列出。
+    宿主 `loadToolFile` 会构造一个探针实例：若插件导出了静态元数据，就与实例实际声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项比对，不一致直接拒绝加载；若**未导出 `GetToolMeta` 或返回空指针**，则以探针实例的构造期声明为唯一元数据来源并缓存（后续 `getToolMeta()` 不需再次构造）。因此新插件可只在构造函数声明一次，无需维护两份 pins/properties；仍提供静态元数据时则必须与构造函数中的 `declare*Pins`/`declareProperty` 完全一致（含 alias、optional、属性 spec），内置 `Status` 输出也必须按 key/alias = `"Status"` 列出。
 
    进程内工具不导出 C 符号时，可用 `ToolFactory::registerCreator()` + `registerMetadata()` 接入，或直接由 `getToolMeta()` 反射实例。同一 clsid 只能有一个来源：已由插件加载的 clsid 再 `registerCreator` 会被拒绝，反之已注册 creator 的 clsid 加载插件文件也会被拒绝；`ToolFactory` 的公开接口内部加锁，可在多线程中查询/创建。
    - 插件导出函数由宿主在边界处做空指针检查与异常隔离：`GetToolClsID` 返回空/空串、插件调用抛出异常、creator 返回与所需 clsid 不一致的工具都会被拒绝；`ToolDeleter` 对插件销毁函数同样捕获异常。插件实现不应依赖异常跨 DLL 传播。
@@ -72,7 +72,7 @@
 若需调整 Pin 连接机制：
 
 1. 连接入口是 `Tool::connect(sink_key, SourcePin*)`（传 nullptr 断开），绑定与 SourcePin 侧 `sinks_` 登记由 SinkPin 内部维护，外部不要手工 attach/detach。连接前会校验两端 `DataSpec` 兼容，不兼容直接返回 false，且保留原有绑定。
-2. 类型校验在 `Tool::checkPinDataCompatible()`，依赖 `DataSpec::compatibleWith()` 的三字段全等规则。
+2. 类型校验在 `Tool::checkPinDataCompatible()`，依赖 `DataSpec::compatibleWith()`：`data_type` 必须相等，`arry_size` 相等或任一方为动态（0）即可兼容。
 3. 若启用 `RelationshipNetwork` 图联动，需在连接建立/断开时同步 `makeRelationship/breakRelationship`，并用 `checkCycle()` 防止数据流成环。
 4. 图网络与 Pin 连接已联动：`RelationshipNetwork::buildFrom()` 在流程执行前从 Pin 连接即时派生依赖图，图仅作只读校验/调度分析，Pin 直连仍是唯一运行时真相源，不要维护第二份连接状态。
 

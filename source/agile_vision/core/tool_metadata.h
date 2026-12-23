@@ -44,13 +44,18 @@ namespace agv::core {
     /// v8：ImageData 增加 plane_count/planes[3]，多平面（YUV420P 等）随插件 ABI 变化。
     /// v9：ImageData 移除 type/channel/bits/size/stride/data，统一为 pixel_format + planes[]。
     /// v10：宿主 Process/Engine 布局调整（预留工作号、引擎唯一 id 等），并移除 Tool::clone 虚函数；插件需按当前 SDK 重编。
-    constexpr int32_t kToolLayoutVersion = 10;
-    /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值。
+    /// v11：PinDesc/PinDecl/PinMetadata 移除 deprecated，PinMetaC 同步移除该字段。
+    /// v12：DataSpec 移除 subtype 并把 DataSpec::major_type 重命名为 data_type；属性增加显式 editor_hint。
+    constexpr int32_t kToolLayoutVersion = 12;
+    /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值；
+    /// 5 移除 deprecated 字段；6 移除 subtype 并以 editor_hint 显式表达属性编辑器提示。
     constexpr int kToolAbiV1 = 1;
     constexpr int kToolAbiV2 = 2;
     constexpr int kToolAbiV3 = 3;
     constexpr int kToolAbiV4 = 4;
-    constexpr int kToolAbiCurrent = kToolAbiV4;
+    constexpr int kToolAbiV5 = 5;
+    constexpr int kToolAbiV6 = 6;
+    constexpr int kToolAbiCurrent = kToolAbiV6;
     constexpr uint32_t kToolMetaMaxPins = 256;
     constexpr uint32_t kToolMetaMaxProperties = 256;
 
@@ -60,10 +65,8 @@ namespace agv::core {
         const char* key = nullptr;
         int32_t pin_type = 0;
         int32_t data_type = 0;
-        uint32_t subtype = 0;
         uint32_t array_size = 0;
         const char* alias = nullptr;
-        int32_t deprecated = 0;
         int32_t optional = 0;
     };
 
@@ -72,7 +75,7 @@ namespace agv::core {
     {
         const char* key = nullptr;
         int32_t data_type = 0;
-        uint32_t subtype = 0;
+        int32_t editor_hint = 0;
         uint32_t array_size = 0;
         const char* alias = nullptr;
     };
@@ -99,10 +102,8 @@ namespace agv::core {
         std::string key;
         PinDirection direction = PinDirection::kIn;
         DataType data_type = DataType::kUnk;
-        unsigned int subtype = 0;
         unsigned int array_size = 1;
         std::string alias;
-        bool deprecated = false;
         bool optional = false;
     };
 
@@ -111,9 +112,9 @@ namespace agv::core {
     {
         std::string key;
         DataType data_type = DataType::kUnk;
-        unsigned int subtype = 0;
         unsigned int array_size = 1;
         std::string alias;
+        PropertyEditorHint editor_hint = PropertyEditorHint::kDefault;
         /// @brief 默认值的展示文本；C ABI 尚无该字段，插件静态元数据里为空。
         std::string default_text;
     };

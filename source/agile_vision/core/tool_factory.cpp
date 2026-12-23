@@ -53,17 +53,11 @@ namespace agv::core {
             if(declared.data_type != actual.data_type){
                 return fail("data_type");
             }
-            if(declared.subtype != actual.subtype){
-                return fail("subtype");
-            }
             if(declared.array_size != actual.array_size){
                 return fail("array_size");
             }
             if(declared.alias != actual.alias){
                 return fail("alias");
-            }
-            if(declared.deprecated != actual.deprecated){
-                return fail("deprecated");
             }
             if(declared.optional != actual.optional){
                 return fail("optional");
@@ -82,14 +76,14 @@ namespace agv::core {
             if(declared.data_type != actual.data_type){
                 return fail("data_type");
             }
-            if(declared.subtype != actual.subtype){
-                return fail("subtype");
-            }
             if(declared.array_size != actual.array_size){
                 return fail("array_size");
             }
             if(declared.alias != actual.alias){
                 return fail("alias");
+            }
+            if(declared.editor_hint != actual.editor_hint){
+                return fail("editor_hint");
             }
             // 默认值展示文本由插件自行书写，格式允许与 toText() 不同，不参与一致性校验。
             return true;
@@ -360,13 +354,15 @@ namespace agv::core {
             AGV_LOG_ERROR("Tool layout version:{} mismatches host:{}, file:{}", di.layout_version, kToolLayoutVersion, filepath.string());
             return false;
         }
-        // 元数据格式版本可缺省（按 v1 解析），但布局版本必须导出。
-        if(get_abi_version != nullptr){
-            di.abi_version = static_cast<int>(call_plugin([&]{ return get_abi_version(); }, "GetToolABIVersion"));
-            if(!IsToolAbiVersionSupported(di.abi_version)){
-                AGV_LOG_ERROR("Unsupported tool ABI version:{} in file:{}", di.abi_version, filepath.string());
-                return false;
-            }
+        // 元数据格式版本与布局版本都必须导出；旧 ABI 的 PinMetaC 布局不再兼容。
+        if(get_abi_version == nullptr){
+            AGV_LOG_ERROR("Tool file:{} doesn't export GetToolABIVersion, rebuild it against current SDK", filepath.string());
+            return false;
+        }
+        di.abi_version = static_cast<int>(call_plugin([&]{ return get_abi_version(); }, "GetToolABIVersion"));
+        if(!IsToolAbiVersionSupported(di.abi_version)){
+            AGV_LOG_ERROR("Unsupported tool ABI version:{} in file:{}", di.abi_version, filepath.string());
+            return false;
         }
         if(di.abi_version >= kToolAbiV2){
             const auto* c_meta = get_meta != nullptr ? call_plugin([&]{ return get_meta(); }, "GetToolMeta") : nullptr;

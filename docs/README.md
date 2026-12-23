@@ -10,7 +10,7 @@
 | 架构 | [系统架构](02-architecture/system-architecture.md) | 分层、模块依赖、构建目标、命名空间与导出宏 |
 | 架构 | [领域模型](02-architecture/domain-model.md) | 工程（根 Process）→ Process → Tool → Pin 领域对象体系 |
 | 架构 | [类型模型图](02-architecture/type-model.md) | 领域对象与执行/持久化的 Mermaid 类图（依据当前源码） |
-| 架构 | [数据类型模型设计决策](02-architecture/data-type-design.md) | `DataType` 的取舍：不加 double、新增 bool、保留 kUnk 哨兵（实施后回退）、冻结 subtype、图像格式归属 ImageData |
+| 架构 | [数据类型模型设计决策](02-architecture/data-type-design.md) | `DataType` 的取舍：不加 double、新增 bool、保留 kUnk 哨兵（实施后回退）、移除 subtype（UI hint 改为 PropertyEditorHint）、图像格式归属 ImageData |
 | 架构 | [执行引擎与调度](02-architecture/execution-and-scheduling.md) | 运行入口、线程池、同步/异步、取消与等待 |
 | 架构 | [数据流与引脚连接](02-architecture/dataflow-and-pins.md) | DataSpec/DataBuffer、三类 Pin、连接协议、类型兼容 |
 | 架构 | [序列化体系](02-architecture/serialization.md) | 自定义二进制协议、Proxy 框架、持久化边界、Protobuf 规划 |
@@ -30,7 +30,7 @@
 | 参考 | [API 速查](06-reference/api-quick-reference.md) | 核心类型与接口的扁平索引 |
 | 参考 | [术语表](06-reference/glossary.md) | 缩写、概念、命名约定 |
 | 参考 | [已知问题与技术债](06-reference/known-issues.md) | 占位实现、疑似缺陷、演进方向 |
-| 参考 | [变更与重构历史](06-reference/change-history.md) | 历次修复与第 14–78 组结构改造记录 |
+| 参考 | [变更与重构历史](06-reference/change-history.md) | 历次修复与第 14–83 组结构改造记录 |
 | 参考 | [架构与实现复审（2026-12-18）](06-reference/architecture-review-2026-12-18.md) | 第 54 组后的架构评估与改进项 |
 
 ## 阅读路径建议

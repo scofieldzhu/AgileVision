@@ -30,8 +30,9 @@
 #define __agile_vision_graphics_rect_hpp__
 
 #include <cmath>
+#include <numbers>
 #include <type_traits>
-#include "agile_vision/graphics/graphics_typedef.h"
+#include "agile_vision/graphics/point2.hpp"
 #include "agile_vision/basic/portable_stream.h"
 
 namespace agv {
@@ -110,7 +111,7 @@ namespace agv {
         // 点是否落在矩形内：绕左上角反向旋转后做轴对齐判断（angle 按角度制）。
         bool contains(const point_type& pt)const
         {
-            const double rad = angle_ * kPi / 180.0;
+            const double rad = angle_ * std::numbers::pi / 180.0;
             const double dx = static_cast<double>(pt.x) - lt_.x;
             const double dy = static_cast<double>(pt.y) - lt_.y;
             const double c = std::cos(rad);

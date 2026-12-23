@@ -163,10 +163,9 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 
 每个 `Tool::run()` 内部：
 
-1. Status Pin 置 0（成功）。
-2. 作用域检查：`scope.isCancelled() || scope.isExpired()` 时置 Status=2 并跳过执行。
-3. `checkPinDataCompatible()`：遍历 Pin 字典，跳过非 Input 与 optional Pin；必选 SinkPin 必须已绑定 source，且 `DataSpec::compatibleWith()` 校验通过。失败则 Status=1 并返回 false。
-4. `requestOutputData(scope)`：派生类实现具体算法，经 SinkPin 读取上游数据、写 SourcePin；`scope` 显式携带引擎、取消令牌与截止时间。失败则 Status=3 并返回 false。
+1. 作用域检查：`scope.isCancelled() || scope.isExpired()` 时写入 `ToolStatus::kScopeCancelledOrExpired` 并跳过执行。
+2. `checkPinDataCompatible()`：遍历 Pin 字典，跳过非 Input 与 optional Pin；必选 SinkPin 必须已绑定 source，且 `DataSpec::compatibleWith()` 校验通过。通过前写入 `ToolStatus::kOk`，失败写 `kPinCheckFailed` 并返回 false。
+3. `requestOutputData(scope)`：派生类实现具体算法，经 SinkPin 读取上游数据、写 SourcePin；`scope` 显式携带引擎、取消令牌与截止时间。失败写 `kRequestOutputDataFailed` 并返回 false。
 5. 返回 true。
 
 引擎工作线程调用 `Process::execute()`，后者按序调用每个 `Tool::run()`，并以显式循环聚合结果：即使某个工具失败，其后的工具仍会继续执行，最终返回 false；失败工具不会被短路跳过。这一语义由冒烟用例 `Process runs all tools even if an earlier one fails` 守护。已执行的工具不会被回滚。

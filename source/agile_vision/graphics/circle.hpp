@@ -30,8 +30,9 @@
 #define __agile_vision_graphics_circle_hpp__
 
 #include <cmath>
+#include <numbers>
 #include <type_traits>
-#include "agile_vision/graphics/graphics_typedef.h"
+#include "agile_vision/graphics/point2.hpp"
 #include "agile_vision/graphics/element_proxy.hpp"
 #include "agile_vision/graphics/proxy_combine.hpp"
 
@@ -82,8 +83,8 @@ namespace agv {
         void setRadius(float r){ radius_ = r; }
         float radius()const{ return radius_; }
 
-        double area()const{ return kPi * radius_ * radius_; }
-        double circumference()const{ return 2.0 * kPi * radius_; }
+        double area()const{ return std::numbers::pi * radius_ * radius_; }
+        double circumference()const{ return 2.0 * std::numbers::pi * radius_; }
         bool contains(const point_type& pt)const{ return center_.distance(pt) <= radius_; }
 
         Circle(const point_type& pt, float r)

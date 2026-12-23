@@ -60,6 +60,7 @@ namespace agv::core {
         DataSpec spec;
         String alias;
         PropertyValue default_value;
+        PropertyEditorHint editor_hint = PropertyEditorHint::kDefault;
     };
 
     /// @brief 一个属性的存储值：描述 + 按 DataSpec 存放的 DataBuffer。

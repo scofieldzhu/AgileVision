@@ -6,13 +6,12 @@
 
 | 字段 | 类型 | 含义 |
 | --- | --- | --- |
-| `major_type` | `DataType` | `kUnk / kInt / kFloat / kString / kBytes / kImage / kBool`（`kUnk=0` 为非法/未赋值哨兵） |
-| `subtype` | `unsigned int` | 保留字段，约定必须为 0（图像格式归属 `ImageData`，见 [数据类型设计决策](data-type-design.md)） |
+| `data_type` | `DataType` | `kUnk / kInt / kFloat / kString / kBytes / kImage / kBool`（`kUnk=0` 为非法/未赋值哨兵） |
 | `arry_size` | `unsigned int` | 元素个数，默认 1；**0 表示动态长度** |
 
 静态工厂：`Single(type)`、`SingleInt/SingleFloat/SingleString/SingleBytes/SingleImage`、`StaticArray(type, fixed_size=1)`、`DynamicArray(type)`；判定 `isStaticArray()` / `isDynamicArray()`。
 
-`compatibleWith(other)` 要求 `major_type`、`subtype`、`arry_size` **三者完全相等**才兼容。这是 Pin 连接时的类型校验依据——注意定长数组长度不同也会判为不兼容。
+`compatibleWith(other)` 要求 `data_type` 相等，并且 `arry_size` 相等或任一方为 `0`（动态长度通配）。这是 Pin 连接时的类型校验依据：动态数组可连接任意长度的同类型数组，两个不同长度的定长数组仍然不兼容；动态端实际元素数不足由读取方按 `valueSize`/索引检查。
 
 基础类型判定（DataBuffer 内部实现）：`kInt/kFloat/kImage/kBool` 用连续字节存储（元素大小 4/4/`sizeof(ImageData)`/`sizeof(bool)`）；`kString/kBytes` 走逐元素字节表。`kUnk`（数值 0）是非法/未赋值哨兵：Pin 声明与 `compatibleWith` 均拒绝该类型。
 
@@ -52,10 +51,10 @@
 
 | Pin | 数据缓冲 | 上游引用 | 下游登记 | 持久化 |
 | --- | --- | --- | --- | --- |
-| `SinkPin` | 引用 + 可选 `DataBuffer fallback_` | `SourcePin* source_` + `PinKey source_key_` | — | 仅元数据（spec/alias/optional/deprecated） |
+| `SinkPin` | 引用 + 可选 `DataBuffer fallback_` | `SourcePin* source_` + `PinKey source_key_` | — | 仅元数据（spec/alias/optional） |
 | `SourcePin` | `DataBuffer data_buffer_`（运行时值） | — | `vector<SinkPin*> sinks_` | 仅元数据；**数据缓冲不落盘** |
 
-- 两者**互不继承**，公共描述（`DataSpec`、别名、弃用标记、所属工具）由组合的 `PinDesc` 提供，统一经 `pin->desc()` 读取。
+- 两者**互不继承**，公共描述（`DataSpec`、别名、所属工具）由组合的 `PinDesc` 提供，统一经 `pin->desc()` 读取。
 - SinkPin：`optional_` 标记可选；`bind/unbind` 管理上游绑定；`setDefaultValue` 安装 fallback，`dataBuffer()` 已绑定读上游、未绑定读 fallback（配置项既可写死也可被上游驱动）。
 - SourcePin：`attach`（去重追加）、`detach`、`detachAll`、`sinks`、`mutableDataBuffer/dataBuffer`。
 - 配置值不是引脚：见 `ToolProperty`（`tool_property.h`），由 Tool 声明并独立成帧段，详见 [领域模型 3.7.1](domain-model.md)。
@@ -78,7 +77,7 @@
 
 - **建边时**：`Tool::connect()` 对单条边先做 `sink.spec.compatibleWith(source.spec)`，不兼容直接返回 false 并保留原有绑定（见 5.4）。
 - **运行前**：`Tool::checkPinDataCompatible()` 再遍历 `sink_pins_` 做整工具闸门：
-  - 跳过 `optional()` 与 `deprecated()` 的输入 Pin。
+  - 跳过 `optional()` 的输入 Pin。
   - 必选 SinkPin 必须 `source()` 非空，否则 `AGV_LOG_WARN` 并返回 false。
   - 用 `inputSpec.compatibleWith(outputSpec)` 校验规格一致。
 

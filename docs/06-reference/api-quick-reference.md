@@ -33,11 +33,12 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `PinDesc` | `core/pin_desc.h` | 值对象 `spec/alias/deprecated/owner`，由三类引脚组合持有（无继承、无虚函数） |
+| `PinDesc` | `core/pin_desc.h` | 值对象 `spec/alias/owner`，由三类引脚组合持有（无继承、无虚函数） |
 | `SinkPin` | `core/sink_pin.h` | `bind(SourcePin*, PinKey)/unbind`、`source/sourceKey`、`optional`、`setDefaultValue`、`hasFallback`、`dataBuffer`、`desc` |
 | `SourcePin` | `core/source_pin.h` | `mutableDataBuffer/dataBuffer`、`attach/detach/sinks`、`desc` |
-| `PropertyDesc` / `ToolProperty` | `core/tool_property.h` | 属性描述（spec/alias）与值容器；由 Tool 声明，不参与数据流连接 |
-| `DataSpec` | `core/data_spec.h` | `Single*/StaticArray/DynamicArray`、`compatibleWith`、`isStaticArray/isDynamicArray` |
+| `PropertyDesc` / `ToolProperty` | `core/tool_property.h` | 属性描述（spec/alias/editor_hint）与值容器；由 Tool 声明，不参与数据流连接 |
+| `PropertyEditorHint` | `core/core_typedef.h` | 属性面板提示：`kDefault/kFolderPicker/kExtensionMultiSelect` |
+| `DataSpec` | `core/data_spec.h` | `data_type/arry_size`、`Single*/StaticArray/DynamicArray`、`compatibleWith`、`isStaticArray/isDynamicArray` |
 | `DataBuffer` | `core/data_buffer.h` | `setIntValue/getIntValue/...`、`setImageValue`/`getImageHandle`（自持有 owner）、`getStringValueCopy`/`getAllBytesValuesCopy`（值拷贝）、`resize`、`valueSize`、`lastModifyTime`、`snapshot` |
 | `ToolLinkage` | `core/tool_linkage.h` | `source`、`source_key`、`sink`、`sink_key`、`isValid` |
 
@@ -70,7 +71,8 @@
 
 | 类型 | 头文件 | 用途 |
 | --- | --- | --- |
-| `Point2D<T>` / `Point3D<T>` | `graphics/graphics_typedef.h` | 点 + 向量运算 |
+| `Point2D<T>`（`Point2`/`Point2f`） | `graphics/point2.hpp` | 二维点 + 向量运算 |
+| `Point3D<T>`（`Point3`/`Point3f`） | `graphics/point3.hpp` | 三维点 + 向量运算 |
 | `Line<PointType>` | `graphics/line.hpp` | 线段 |
 | `Rect<T>` | `graphics/rect.hpp` | 旋转矩形 |
 | `Circle<T>` | `graphics/circle.hpp` | 圆 |

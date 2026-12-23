@@ -44,7 +44,7 @@ namespace agv::core {
 
     namespace
     {
-        /// @brief 写入一条引脚记录：key、方向、规格、别名、弃用/可选标记。
+        /// @brief 写入一条引脚记录：key、方向、规格、别名、可选标记。
         /// v3 起引脚记录不再有载荷槽：引脚数据是瞬时值，不参与持久化。
         void WritePinRecord(ByteBuffer& payload, const PinKey& key, PinDirection direction, const PinDesc& desc, bool optional)
         {
@@ -53,7 +53,6 @@ namespace agv::core {
             const auto spec_bytes = desc.spec.serializeToBytes();
             detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
             detail::WriteString(payload, desc.alias);
-            detail::WriteU8(payload, desc.deprecated ? 1 : 0);
             detail::WriteU8(payload, optional ? 1 : 0);
         }
 
@@ -572,6 +571,8 @@ namespace agv::core {
         }
         // v1/v2 的引脚记录带一个载荷槽（v2 恒空，v1 用于属性），v3 起彻底移除。
         const bool has_pin_payload = frame_version <= 2;
+        // v8 起引脚记录移除 deprecated 字节；旧帧仍读取该占位字节并忽略。
+        const bool has_deprecated_flag = frame_version <= 7;
         std::string clsid;
         std::string loaded_iid;
         std::string loaded_name;
@@ -604,7 +605,6 @@ namespace agv::core {
             std::string key;
             std::string alias;
             uint8_t type = 0;
-            uint8_t deprecated = 0;
             uint8_t optional = 0;
             ConsBytePtr spec_data = nullptr;
             ConsBytePtr prop_data = nullptr;
@@ -622,8 +622,11 @@ namespace agv::core {
             if(!detail::ReadString(cur, left, alias)){
                 return 0;
             }
-            if(!detail::ReadU8(cur, left, deprecated)){
-                return 0;
+            if(has_deprecated_flag){
+                uint8_t legacy_deprecated = 0;
+                if(!detail::ReadU8(cur, left, legacy_deprecated)){
+                    return 0;
+                }
             }
             if(!detail::ReadU8(cur, left, optional)){
                 return 0;
@@ -646,7 +649,6 @@ namespace agv::core {
                     }
                     if(apply){
                         input->mutableDesc().alias = alias;
-                        input->mutableDesc().deprecated = deprecated != 0;
                         input->setOptional(optional != 0);
                     }
                     break;
@@ -660,7 +662,6 @@ namespace agv::core {
                     }
                     if(apply){
                         output->mutableDesc().alias = alias;
-                        output->mutableDesc().deprecated = deprecated != 0;
                     }
                     break;
                 }

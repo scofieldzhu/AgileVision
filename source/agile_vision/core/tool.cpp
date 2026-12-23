@@ -45,11 +45,9 @@ namespace agv::core {
             PinMetadata meta;
             meta.key = std::string(key);
             meta.direction = direction;
-            meta.data_type = desc.spec.major_type;
-            meta.subtype = desc.spec.subtype;
+            meta.data_type = desc.spec.data_type;
             meta.array_size = desc.spec.arry_size;
             meta.alias = desc.alias;
-            meta.deprecated = desc.deprecated;
             meta.optional = optional;
             return meta;
         }
@@ -135,10 +133,10 @@ namespace agv::core {
             const auto& desc = kv.second->desc();
             PropertyMetadata meta;
             meta.key = std::string(kv.first);
-            meta.data_type = desc.spec.major_type;
-            meta.subtype = desc.spec.subtype;
+            meta.data_type = desc.spec.data_type;
             meta.array_size = desc.spec.arry_size;
             meta.alias = desc.alias;
+            meta.editor_hint = desc.editor_hint;
             meta.default_text = desc.default_value.toText();
             metadata_list.push_back(std::move(meta));
         }
@@ -205,7 +203,7 @@ namespace agv::core {
         ToolLinkageList linkages;
         for(const auto& kv : sink_pins_){
             const auto* input = kv.second.get();
-            if(input == nullptr || input->desc().deprecated){
+            if(input == nullptr){
                 continue;
             }
             const auto* source_pin = input->source();
@@ -235,23 +233,23 @@ namespace agv::core {
         auto* status_pin = getSourcePin(kStatusPinKey);
         if(status_pin == nullptr){
             // 帧里的弃用标记可以让 Status 引脚不可见，这里必须防御，否则解引用空指针。
-            AGV_LOG_ERROR("Status pin is missing or deprecated, tool:{}", name_);
+            AGV_LOG_ERROR("Status pin is missing, tool:{}", name_);
             return false;
         }
         if(scope.isCancelled() || scope.isExpired()){
-            status_pin->mutableDataBuffer().setIntValue(2);
+            status_pin->mutableDataBuffer().setIntValue(static_cast<int>(ToolStatus::kScopeCancelledOrExpired));
             AGV_LOG_WARN("Tool:{} skipped, execution scope cancelled or expired", name_);
             return false;
         }
-        status_pin->mutableDataBuffer().setIntValue(0);
+        status_pin->mutableDataBuffer().setIntValue(static_cast<int>(ToolStatus::kOk));
         if(!checkPinDataCompatible()){
             AGV_LOG_ERROR("CheckPinDataCompatible failed!");
-            status_pin->mutableDataBuffer().setIntValue(1);
+            status_pin->mutableDataBuffer().setIntValue(static_cast<int>(ToolStatus::kPinCheckFailed));
             return false;
         }
         if(!requestOutputData(scope)){
             AGV_LOG_ERROR("RequestOutputData failed!");
-            status_pin->mutableDataBuffer().setIntValue(3);
+            status_pin->mutableDataBuffer().setIntValue(static_cast<int>(ToolStatus::kRequestOutputDataFailed));
             return false;
         }
         return true;
@@ -260,7 +258,7 @@ namespace agv::core {
     const SourcePin* Tool::getSourcePin(const PinKey &key) const
     {
         const auto it = source_pins_.find(key);
-        if(it == source_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        if(it == source_pins_.end() || it->second == nullptr){
             return nullptr;
         }
         return it->second.get();
@@ -269,7 +267,7 @@ namespace agv::core {
     const SinkPin* Tool::getSinkPin(const PinKey &key) const
     {
         const auto it = sink_pins_.find(key);
-        if(it == sink_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        if(it == sink_pins_.end() || it->second == nullptr){
             return nullptr;
         }
         return it->second.get();
@@ -278,7 +276,7 @@ namespace agv::core {
     SourcePin* Tool::getSourcePin(const PinKey &key)
     {
         const auto it = source_pins_.find(key);
-        if(it == source_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        if(it == source_pins_.end() || it->second == nullptr){
             return nullptr;
         }
         return it->second.get();
@@ -287,7 +285,7 @@ namespace agv::core {
     SinkPin* Tool::getSinkPin(const PinKey &key) 
     {
         const auto it = sink_pins_.find(key);
-        if(it == sink_pins_.end() || it->second == nullptr || it->second->desc().deprecated){
+        if(it == sink_pins_.end() || it->second == nullptr){
             return nullptr;
         }
         return it->second.get();
@@ -297,7 +295,7 @@ namespace agv::core {
     {
         for(const auto& kv : sink_pins_){
             const auto* sink_pin = kv.second.get();
-            if(sink_pin == nullptr || sink_pin->optional() || sink_pin->desc().deprecated){
+            if(sink_pin == nullptr || sink_pin->optional()){
                 continue;
             }
             const auto* source_pin = sink_pin->source();
@@ -364,7 +362,7 @@ namespace agv::core {
                 AGV_LOG_ERROR("Input pin:{} conflicts with an output pin, tool:{}", decl.key, name_);
                 return false;
             }
-            if(decl.spec.major_type == DataType::kUnk){
+            if(decl.spec.data_type == DataType::kUnk){
                 AGV_LOG_ERROR("Input pin:{} has invalid data type, tool:{}", decl.key, name_);
                 return false;
             }
@@ -373,7 +371,6 @@ namespace agv::core {
         for(const auto& decl : pins){
             auto pin = std::make_shared<SinkPin>(decl.spec, decl.optional);
             pin->mutableDesc().alias = decl.alias;
-            pin->mutableDesc().deprecated = decl.deprecated;
             if(!decl.default_value.isNull()){
                 pin->setDefaultValue(decl.default_value);
             }
@@ -402,7 +399,7 @@ namespace agv::core {
                 AGV_LOG_ERROR("Output pin:{} conflicts with an input pin, tool:{}", decl.key, name_);
                 return false;
             }
-            if(decl.spec.major_type == DataType::kUnk){
+            if(decl.spec.data_type == DataType::kUnk){
                 AGV_LOG_ERROR("Output pin:{} has invalid data type, tool:{}", decl.key, name_);
                 return false;
             }
@@ -410,7 +407,6 @@ namespace agv::core {
         for(const auto& decl : pins){
             auto pin = std::make_shared<SourcePin>(decl.spec);
             pin->mutableDesc().alias = decl.alias;
-            pin->mutableDesc().deprecated = decl.deprecated;
             addSourcePin(decl.key, std::move(pin));
         }
         return true;
@@ -431,32 +427,37 @@ namespace agv::core {
         layout_sealed_ = true;
     }
 
-    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias)
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, PropertyEditorHint editor_hint)
     {
-        return declareProperty(key, spec, alias, PropertyValue());
+        return declareProperty(key, spec, alias, PropertyValue(), editor_hint);
     }
 
-    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, int default_value)
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, int default_value,
+        PropertyEditorHint editor_hint)
     {
-        return declareProperty(key, spec, alias, PropertyValue::Int(default_value));
+        return declareProperty(key, spec, alias, PropertyValue::Int(default_value), editor_hint);
     }
 
-    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, float default_value)
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, float default_value,
+        PropertyEditorHint editor_hint)
     {
-        return declareProperty(key, spec, alias, PropertyValue::Float(default_value));
+        return declareProperty(key, spec, alias, PropertyValue::Float(default_value), editor_hint);
     }
 
-    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const String &default_value)
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const String &default_value,
+        PropertyEditorHint editor_hint)
     {
-        return declareProperty(key, spec, alias, PropertyValue::Str(default_value));
+        return declareProperty(key, spec, alias, PropertyValue::Str(default_value), editor_hint);
     }
 
-    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, bool default_value)
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, bool default_value,
+        PropertyEditorHint editor_hint)
     {
-        return declareProperty(key, spec, alias, PropertyValue::Bool(default_value));
+        return declareProperty(key, spec, alias, PropertyValue::Bool(default_value), editor_hint);
     }
 
-    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const PropertyValue &default_value)
+    bool Tool::declareProperty(const PinKey &key, const DataSpec &spec, const String &alias, const PropertyValue &default_value,
+        PropertyEditorHint editor_hint)
     {
         std::unique_lock<std::recursive_mutex> config_lock;
         if(!acquireConfigurationLock(config_lock)){
@@ -469,21 +470,22 @@ namespace agv::core {
         auto property = std::make_unique<ToolProperty>(spec);
         property->mutableDesc().alias = alias;
         property->mutableDesc().default_value = default_value;
+        property->mutableDesc().editor_hint = editor_hint;
         if(!default_value.isNull()){
             // 默认值只支持定长标量：数组的初值长度由使用者自己 resize。
             if(!spec.isStaticArray()){
                 AGV_LOG_WARN("Property:{} is an array, default value is ignored, tool:{}", key, name_);
             }else{
                 auto& buffer = property->mutableDataBuffer();
-                if(default_value.type == DataType::kInt && spec.major_type == DataType::kInt){
+                if(default_value.type == DataType::kInt && spec.data_type == DataType::kInt){
                     buffer.setIntValue(default_value.int_value);
-                }else if(default_value.type == DataType::kFloat && spec.major_type == DataType::kFloat){
+                }else if(default_value.type == DataType::kFloat && spec.data_type == DataType::kFloat){
                     buffer.setFloatValue(default_value.float_value);
-                }else if(default_value.type == DataType::kString && spec.major_type == DataType::kString){
+                }else if(default_value.type == DataType::kString && spec.data_type == DataType::kString){
                     buffer.setStringValue(default_value.string_value.c_str());
-                }else if(default_value.type == DataType::kBytes && spec.major_type == DataType::kBytes && !default_value.bytes_value.empty()){
+                }else if(default_value.type == DataType::kBytes && spec.data_type == DataType::kBytes && !default_value.bytes_value.empty()){
                     buffer.setBytesValue(default_value.bytes_value.data(), default_value.bytes_value.size());
-                }else if(default_value.type == DataType::kBool && spec.major_type == DataType::kBool){
+                }else if(default_value.type == DataType::kBool && spec.data_type == DataType::kBool){
                     buffer.setBoolValue(default_value.bool_value);
                 }else{
                     AGV_LOG_WARN("Property:{} default value type mismatches spec, tool:{}", key, name_);
@@ -612,7 +614,7 @@ namespace agv::core {
             return false;
         }
         auto* property = findProperty(key);
-        if(property == nullptr || property->desc().spec.major_type != DataType::kInt){
+        if(property == nullptr || property->desc().spec.data_type != DataType::kInt){
             AGV_LOG_WARN("Property:{} is not declared as int, tool:{}", key, name_);
             return false;
         }
@@ -640,7 +642,7 @@ namespace agv::core {
             return false;
         }
         auto* property = findProperty(key);
-        if(property == nullptr || property->desc().spec.major_type != DataType::kFloat){
+        if(property == nullptr || property->desc().spec.data_type != DataType::kFloat){
             AGV_LOG_WARN("Property:{} is not declared as float, tool:{}", key, name_);
             return false;
         }
@@ -668,7 +670,7 @@ namespace agv::core {
             return false;
         }
         auto* property = findProperty(key);
-        if(property == nullptr || property->desc().spec.major_type != DataType::kBool){
+        if(property == nullptr || property->desc().spec.data_type != DataType::kBool){
             AGV_LOG_WARN("Property:{} is not declared as bool, tool:{}", key, name_);
             return false;
         }
@@ -696,7 +698,7 @@ namespace agv::core {
             return false;
         }
         auto* property = findProperty(key);
-        if(property == nullptr || property->desc().spec.major_type != DataType::kString){
+        if(property == nullptr || property->desc().spec.data_type != DataType::kString){
             AGV_LOG_WARN("Property:{} is not declared as string, tool:{}", key, name_);
             return false;
         }
@@ -724,7 +726,7 @@ namespace agv::core {
             return false;
         }
         auto* property = findProperty(key);
-        if(property == nullptr || property->desc().spec.major_type != DataType::kString){
+        if(property == nullptr || property->desc().spec.data_type != DataType::kString){
             AGV_LOG_WARN("Property:{} is not declared as string array, tool:{}", key, name_);
             return false;
         }
@@ -789,7 +791,7 @@ namespace agv::core {
             return false;
         }
         auto* property = findProperty(key);
-        if(property == nullptr || property->desc().spec.major_type != DataType::kBytes){
+        if(property == nullptr || property->desc().spec.data_type != DataType::kBytes){
             AGV_LOG_WARN("Property:{} is not declared as bytes, tool:{}", key, name_);
             return false;
         }
@@ -837,15 +839,15 @@ namespace agv::core {
         if(default_value.isNull()){
             return false;
         }
-        if(default_value.type == DataType::kInt && property->desc().spec.major_type == DataType::kInt){
+        if(default_value.type == DataType::kInt && property->desc().spec.data_type == DataType::kInt){
             buffer.setIntValue(default_value.int_value);
-        }else if(default_value.type == DataType::kFloat && property->desc().spec.major_type == DataType::kFloat){
+        }else if(default_value.type == DataType::kFloat && property->desc().spec.data_type == DataType::kFloat){
             buffer.setFloatValue(default_value.float_value);
-        }else if(default_value.type == DataType::kString && property->desc().spec.major_type == DataType::kString){
+        }else if(default_value.type == DataType::kString && property->desc().spec.data_type == DataType::kString){
             buffer.setStringValue(default_value.string_value.c_str());
-        }else if(default_value.type == DataType::kBytes && property->desc().spec.major_type == DataType::kBytes){
+        }else if(default_value.type == DataType::kBytes && property->desc().spec.data_type == DataType::kBytes){
             buffer.setBytesValue(default_value.bytes_value.data(), default_value.bytes_value.size());
-        }else if(default_value.type == DataType::kBool && property->desc().spec.major_type == DataType::kBool){
+        }else if(default_value.type == DataType::kBool && property->desc().spec.data_type == DataType::kBool){
             buffer.setBoolValue(default_value.bool_value);
         }else{
             AGV_LOG_WARN("Property:{} default value mismatches declared type, tool:{}", key, name_);

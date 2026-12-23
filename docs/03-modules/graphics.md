@@ -6,8 +6,9 @@
 
 | 文件 | 核心类型 | 职责 |
 | --- | --- | --- |
-| `graphics_typedef.h` | `Point2D<T>` / `Point3D<T>`，别名 `Point2/Point2f/Point3/Point3f` | 点：`x/y/z` 值语义 + 向量运算（`+ - * dot cross length distance`）；另含常量 `kPi` |
-| `point.h` | — | 点的聚合头（include graphics_typedef.h） |
+| `graphics_typedef.h` | — | 兼容聚合头，包含 point2.hpp / point3.hpp |
+| `point2.hpp` | `Point2D<T>`，别名 `Point2/Point2f` | 二维点：`x/y` 值语义 + 向量运算（`+ - - dot cross length distance`） |
+| `point3.hpp` | `Point3D<T>`，别名 `Point3/Point3f` | 三维点：`x/y/z` 值语义 + 向量运算 |
 | `line.hpp` | `Line<PointType>`，别名 `Line2/Line2f/Line3/Line3f` | 线段：两端点 + `length()` |
 | `rect.hpp` | `Rect<T>` | 旋转矩形：左上角/尺寸/角度 + `width/height/area/contains` |
 | `circle.hpp` | `Circle<T>` | 圆：圆心/半径 + `area/circumference/contains` |

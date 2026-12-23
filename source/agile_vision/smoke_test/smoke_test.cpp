@@ -116,6 +116,24 @@ namespace {
         Check(engine.getResult(acyclic_id, &acyclic_result) && acyclic_result.success, "Process passes acyclic dataflow");
     }
 
+    void TestDataSpecCompatibility()
+    {
+        using agv::core::DataSpec;
+        using agv::core::DataType;
+        const auto single_int = DataSpec::SingleInt();
+        const auto dynamic_int = DataSpec::DynamicArray(DataType::kInt);
+        const auto fixed_int_4 = DataSpec::StaticArray(DataType::kInt, 4);
+        Check(single_int.compatibleWith(DataSpec::SingleInt()), "Same scalar DataSpec stays compatible");
+        Check(dynamic_int.compatibleWith(fixed_int_4) && fixed_int_4.compatibleWith(dynamic_int),
+            "Dynamic array length is a compatible wildcard for static arrays");
+        Check(dynamic_int.compatibleWith(single_int) && single_int.compatibleWith(dynamic_int),
+            "Dynamic array length is a compatible wildcard for scalar");
+        Check(!DataSpec::StaticArray(DataType::kInt, 3).compatibleWith(fixed_int_4),
+            "Different fixed array lengths remain incompatible");
+        Check(!single_int.compatibleWith(DataSpec::SingleFloat()), "Different major types remain incompatible");
+        Check(!single_int.compatibleWith(DataSpec{}), "Invalid kUnk DataSpec remains incompatible");
+    }
+
     void TestConnectRejectsIncompatibleSpec()
     {
         // 布局封闭前追加一个 float 输出，用于制造类型不兼容的连接。
@@ -1161,7 +1179,7 @@ namespace {
         auto tool = std::make_unique<TestTool>("cfg-tool", true);
         auto* tool_p = tool.get();
         Check(
-            tool_p->declareTestSinkPins({{"cfg", agv::core::DataSpec::SingleInt(), "cfg", true, false, IntDefault(9)}}),
+            tool_p->declareTestSinkPins({{"cfg", agv::core::DataSpec::SingleInt(), "cfg", true, IntDefault(9)}}),
             "declareSinkPins accepts a fallback default"
         );
         const auto* pin = tool_p->sinkPin("cfg");
@@ -1605,7 +1623,7 @@ namespace {
         buf.setIntValue(0x01020304, 0);
         auto bytes = buf.serializeToBytes();
         const auto* p = reinterpret_cast<const unsigned char*>(bytes.data());
-        const bool little_ok = p[40] == 0x04 && p[41] == 0x03 && p[42] == 0x02 && p[43] == 0x01;
+        const bool little_ok = p[36] == 0x04 && p[37] == 0x03 && p[38] == 0x02 && p[39] == 0x01;
         agv::core::DataBuffer restored(agv::core::DataSpec::StaticArray(agv::core::DataType::kInt, 1));
         const auto used = restored.loadBytes(bytes.data(), bytes.size());
         const int value = restored.getIntValue(0).value_or(0);
@@ -1754,8 +1772,8 @@ namespace {
 
     void TestAbiVersionNegotiation()
     {
-        Check(agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiV1), "Tool ABI accepts legacy v1");
-        Check(agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiV3), "Tool ABI accepts v3");
+        Check(!agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiV1), "Tool ABI rejects obsolete v1 metadata layout");
+        Check(!agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiV4), "Tool ABI rejects obsolete v4 metadata layout");
         Check(agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiCurrent), "Tool ABI accepts current version");
         Check(!agv::core::IsToolAbiVersionSupported(agv::core::kToolAbiCurrent + 1), "Tool ABI rejects future version");
         Check(!agv::core::IsToolAbiVersionSupported(0), "Tool ABI rejects version zero");
@@ -1787,7 +1805,7 @@ namespace {
         const auto& first = meta.pins[0];
         Check(first.key == "in" && first.direction == agv::core::PinDirection::kIn, "Pin key and direction survive copy");
         Check(first.data_type == agv::core::DataType::kFloat && first.array_size == 3, "Pin spec survives copy");
-        Check(first.alias == "source" && first.optional && !first.deprecated, "Pin flags survive copy");
+        Check(first.alias == "source" && first.optional, "Pin flags survive copy");
         // 立即拷贝语义：插件可复用 C 缓冲，已拷贝的 C++ 对象不受影响。
         c_pins[0].key = "mutated";
         Check(meta.pins[0].key == "in", "Copied metadata is detached from C buffer");
@@ -1806,15 +1824,20 @@ namespace {
         c_props[0].data_type = static_cast<int32_t>(agv::core::DataType::kFloat);
         c_props[0].array_size = 2;
         c_props[0].alias = "gain alias";
+        c_props[0].editor_hint = static_cast<int32_t>(agv::core::PropertyEditorHint::kFolderPicker);
         c_meta.property_count = 1;
         c_meta.properties = c_props;
         Check(agv::core::CopyToolMetadata(&c_meta, &meta), "C ABI property metadata copies");
         Check(meta.properties.size() == 1 && meta.properties[0].key == "gain", "Property key survives copy");
         Check(meta.properties[0].data_type == agv::core::DataType::kFloat && meta.properties[0].array_size == 2, "Property spec survives copy");
         Check(meta.properties[0].alias == "gain alias", "Property alias survives copy");
-        // v2 结构体不含属性字段：低版本必须忽略扩展区，不能越界读取。
-        c_meta.abi_version = agv::core::kToolAbiV2;
-        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties.empty(), "v2 metadata ignores property fields");
+        Check(meta.properties[0].editor_hint == agv::core::PropertyEditorHint::kFolderPicker, "Property editor hint survives copy");
+        c_props[0].editor_hint = 99;
+        Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects unknown property editor hint");
+        c_props[0].editor_hint = static_cast<int32_t>(agv::core::PropertyEditorHint::kFolderPicker);
+        // v5 起 PinMetaC 移除 deprecated；旧版结构体布局不再兼容。
+        c_meta.abi_version = agv::core::kToolAbiV4;
+        Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "metadata rejects obsolete v4 layout");
         c_meta.abi_version = agv::core::kToolAbiCurrent;
         c_meta.property_count = agv::core::kToolMetaMaxProperties + 1;
         Check(!agv::core::CopyToolMetadata(&c_meta, &meta), "Metadata rejects oversized property count");
@@ -1828,10 +1851,6 @@ namespace {
         c_meta.property_defaults = c_defaults;
         Check(agv::core::CopyToolMetadata(&c_meta, &meta), "v4 metadata copies property defaults");
         Check(!meta.properties.empty() && meta.properties[0].default_text == "7", "Property default text survives ABI copy");
-        // v3 结构体里没有该字段：降版本后必须忽略，不能越界读取。
-        c_meta.abi_version = agv::core::kToolAbiV3;
-        Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(), "v3 metadata ignores property defaults");
-        c_meta.abi_version = agv::core::kToolAbiCurrent;
         c_meta.property_defaults = nullptr;
         Check(agv::core::CopyToolMetadata(&c_meta, &meta) && meta.properties[0].default_text.empty(), "Missing defaults leave default text empty");
 
@@ -2515,6 +2534,7 @@ int main()
     TestEngineLoopStopsOnRequest();
     TestAsyncChildCancelledWithParent();
     TestSealedPinLayoutRejectsNewPin();
+    TestDataSpecCompatibility();
     TestConnectRejectsIncompatibleSpec();
     TestFrameWithUndeclaredPinRejected();
     TestSinkPinFallbackValue();

@@ -15,8 +15,7 @@ enum pbDataType
 
 message pbDataSpec
 {
-    pbDataType major_type;
-    uint32 subtype;
+    pbDataType data_type;
     uint32 arry_size;
 }
 

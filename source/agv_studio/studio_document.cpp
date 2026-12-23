@@ -581,7 +581,7 @@ namespace agv::studio {
         }
         std::string sink_key;
         for(const auto& pin : sink_tool->pinMetadata()){
-            if(pin.direction == agv::core::PinDirection::kIn && !pin.deprecated){
+            if(pin.direction == agv::core::PinDirection::kIn){
                 sink_key = pin.key;
                 break;
             }

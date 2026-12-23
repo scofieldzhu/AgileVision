@@ -163,7 +163,7 @@ enum class DataType { kUnknown, kInt, kFloat, kString, kBytes, kImage };
 
 - 语义常量集中放在 `*_typedef.h` 或最近的命名空间内，不散落各处。
 
-- 数学常量与单位换算不写裸字面量：弧度↔角度一律使用项目统一的数值工具函数（如 `math_util::radToDeg()` / `math_util::degToRad()`），π 使用标准库常量或工具提供的 `kPi`。禁止出现 `180.0 / 3.14159265358979323846`、`57.29577951308232`、`3.14159... / 180.0` 这类写法 —— 抄错一位不报错，只让日志与界面阈值悄悄偏掉。界面层不引底层数值模块，改用 Qt 的 `qRadiansToDegrees()` / `qDegreesToRadians()`（`#include <QtMath>`）。
+- 数学常量与单位换算不写裸字面量：弧度↔角度一律使用项目统一的数值工具函数（如 `math_util::radToDeg()` / `math_util::degToRad()`），π 使用标准库常量 `std::numbers::pi`。禁止出现 `180.0 / 3.14159265358979323846`、`57.29577951308232`、`3.14159... / 180.0` 这类写法 —— 抄错一位不报错，只让日志与界面阈值悄悄偏掉。界面层不引底层数值模块，改用 Qt 的 `qRadiansToDegrees()` / `qDegreesToRadians()`（`#include <QtMath>`）。
 
 ## 8. 空格缩进与代码结构
 

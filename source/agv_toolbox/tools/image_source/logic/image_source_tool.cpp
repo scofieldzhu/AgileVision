@@ -90,13 +90,10 @@ namespace agv::toolbox::image_source {
             {kCurrentFileName, DataSpec::SingleString(), "Current file name"},
             {kCurrentIndex, DataSpec::SingleInt(), "Current index"},
         });
-        // subtype 作为 UI 编辑器提示：1=文件夹选择、2=后缀多选（由宿主属性面板解释）。
-        DataSpec folder_spec = DataSpec::SingleString();
-        folder_spec.subtype = 1;
-        declareProperty(kFolder, folder_spec, "Image folder", String());
-        DataSpec format_spec = DataSpec::SingleString();
-        format_spec.subtype = 2;
-        declareProperty(kFormat, format_spec, "File format", String("*.png;*.jpg;*.jpeg;*.bmp"));
+        // UI 编辑器提示由属性级枚举 explicit 表达，不占用数据类型字段。
+        declareProperty(kFolder, DataSpec::SingleString(), "Image folder", String(), PropertyEditorHint::kFolderPicker);
+        declareProperty(kFormat, DataSpec::SingleString(), "File format", String("*.png;*.jpg;*.jpeg;*.bmp"),
+            PropertyEditorHint::kExtensionMultiSelect);
         // 画布布局：与 StudioTool 保持一致，便于宿主在画布上定位节点。
         declareProperty("ui.x", DataSpec::SingleInt(), "Canvas X", 0);
         declareProperty("ui.y", DataSpec::SingleInt(), "Canvas Y", 0);
