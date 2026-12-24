@@ -280,12 +280,6 @@ classDiagram
             +Write(process)$ ByteBuffer
             +Read(buffer, size, process, factory)$ size_t
         }
-        class RelationshipNetwork {
-            +buildFrom(root, recursive) void
-            +checkCycle() bool
-            +topologicalLevels(levels) bool
-            +makeRelationship(linkage) void
-        }
     }
     Engine "1" *-- "0..*" Work : running_work_table_
     Engine ..> LoopOptions : startLoop
@@ -295,8 +289,6 @@ classDiagram
     ExecutionScope --> "0..1" LoopControl : loop
     process_run_control ..> Engine : wait
     Engine ..> Process : 运行
-    Process "1" ..> RelationshipNetwork : 派生依赖与分层
-    RelationshipNetwork ..> ToolLinkage : 弧数据
     ToolFactory ..> Tool : 创建
     TopologyCodec ..> Process : 编码 / 解码
     TopologyCodec ..> Tool : 重建
@@ -328,7 +320,7 @@ classDiagram
 | 常量 | 当前值 | 含义 |
 | --- | --- | --- |
 | `kToolLayoutVersion` | 12 | 插件/宿主类布局版本（Tool/SinkPin/SourcePin/ToolProperty；Process/Engine 布局变动一同递增），精确匹配才能加载 |
-| `kTopologyVersion` | 9 | 拓扑帧版本（v9 DataSpec 移除 subtype，仅剩 data_type/arry_size），读取端接受 1–9 |
+| `kTopologyVersion` | 9 | 拓扑帧当前第一代格式版本；读取端只接受 9（未发布，不做旧版本兼容） |
 | `kToolAbiCurrent` | 6（`kToolAbiV6`） | 插件元数据格式版本（`ToolMetaC`/`PropertyMetaC` 布局；v6 用 editor_hint 替代 subtype，只接受当前版本） |
 
 ## 5. 渲染产物

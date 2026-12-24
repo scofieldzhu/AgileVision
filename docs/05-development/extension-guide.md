@@ -73,8 +73,7 @@
 
 1. 连接入口是 `Tool::connect(sink_key, SourcePin*)`（传 nullptr 断开），绑定与 SourcePin 侧 `sinks_` 登记由 SinkPin 内部维护，外部不要手工 attach/detach。连接前会校验两端 `DataSpec` 兼容，不兼容直接返回 false，且保留原有绑定。
 2. 类型校验在 `Tool::checkPinDataCompatible()`，依赖 `DataSpec::compatibleWith()`：`data_type` 必须相等，`arry_size` 相等或任一方为动态（0）即可兼容。
-3. 若启用 `RelationshipNetwork` 图联动，需在连接建立/断开时同步 `makeRelationship/breakRelationship`，并用 `checkCycle()` 防止数据流成环。
-4. 图网络与 Pin 连接已联动：`RelationshipNetwork::buildFrom()` 在流程执行前从 Pin 连接即时派生依赖图，图仅作只读校验/调度分析，Pin 直连仍是唯一运行时真相源，不要维护第二份连接状态。
+3. 不存在独立的图对象状态：执行计划在 `Process::execute` 前从 Pin 直连即时编译并经 `stable_topology.hpp` 判环；修改连接后由 `Tool::connect()` 失效计划即可，不要另维护关系图。
 
 ## 10.5 代码规范与验证
 

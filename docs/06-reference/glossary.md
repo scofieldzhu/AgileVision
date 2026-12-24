@@ -13,7 +13,6 @@
 | 子过程 | `Process::children_` | Process 聚合引用的子图列表（`shared_ptr` 持有，严格单父树）；工具按 iid 引用，实现递归树 |
 | 工作 ID | `wkid_t` | Engine 分配的异步任务标识，`kNullId=0` 为空值 |
 | 执行作用域 | `ExecutionScope` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
-| 关系网络 | `RelationshipNetwork` | 基于有向图的工具依赖关系，支持判环 |
 | 全局变量 | `GlobalVariable` | 基于 `std::any` 的类型安全全局变量容器 |
 
 ## 数据与序列化

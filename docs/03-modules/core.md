@@ -2,7 +2,7 @@
 
 框架核心层，命名空间 `agv::core`（公共类型在 `agv` 根），编译为 `agile_vision.core` SHARED 库，PUBLIC 依赖 basic。
 
-## 文件清单（38 个，含 CMakeLists.txt）
+## 文件清单（37 个，含 CMakeLists.txt）
 
 | 分类 | 文件 |
 | --- | --- |
@@ -11,8 +11,9 @@
 | Pin 层 | `pin_desc.h`、`sink_pin.h/.cpp`、`source_pin.h/.cpp` |
 | 工具层 | `tool.h/.cpp`、`tool_property.h/.cpp`、`tool_factory.h/.cpp`、`tool_metadata.h/.cpp` |
 | 流程层 | `process.h/.cpp`、`process_run_control.h/.cpp` |
-| 调度层 | `engine.h/.cpp`、`relationship_network.h/.cpp`、`directed_graph.hpp`、`stable_topology.hpp`（稳定分层 Kahn 公共实现） |
+| 调度层 | `engine.h/.cpp`、`stable_topology.hpp`（稳定分层 Kahn 公共实现） |
 | 持久化层 | `topology_codec.h/.cpp` |
+| 文档层 | `document.h/.cpp` |
 
 ## 核心类职责速查
 
@@ -29,7 +30,7 @@
 | `ToolProperty` / `PropertyDesc` | 工具属性：值容器 + 描述，独立于引脚表，按 `PRPS` 段持久化 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
 | `DataSpec`/`DataBuffer`/`DataBufferSnapshot` | 数据规格、带版本与读写锁的存储、值语义快照 | 同上 |
 | `GlobalVariable` | `std::any` 全局变量（DT_BOOLEAN/INT/FLOAT/STRING） | — |
-| `RelationshipNetwork` | 工具依赖有向图，支持判环 | [数据流与引脚](../02-architecture/dataflow-and-pins.md) |
+| `Document` | 视觉方案文档：拥有根 `Process` 树、全局变量列表、name/version/description；`.agvflow` 序列化与文件读写 | [序列化体系](../02-architecture/serialization.md) |
 | `ExecutionScope` | 一次执行的引擎/取消/截止时间/循环控制，显式下传 | [执行引擎](../02-architecture/execution-and-scheduling.md) |
 | `TopologyCodec` | 拓扑帧编解码：魔数/版本/段/上限/兼容分支都在这里；领域对象只保留 `serializeToBytes/loadBytes` 门面 | [序列化体系](../02-architecture/serialization.md) |
 
@@ -53,4 +54,4 @@
 
 ## 已发现的问题
 
-历史修复（含 `relationship_network.cpp` 的 `sink_links` 分支、Pin 连接持久化、GlobalVariable 序列化、active child 清理等）见 [变更与重构历史](../06-reference/change-history.md)。当前剩余项的完整评估（DataBuffer/ImageData 借用指针、跨过程/iid 约束、插件边界、RelationshipNetwork 与 Process 计划重复等）见 [架构与实现复审（2026-12-18）](../06-reference/architecture-review-2026-12-18.md) 与 [已知问题](../06-reference/known-issues.md)。
+历史修复（含 `relationship_network.cpp` 的 `sink_links` 分支、Pin 连接持久化、GlobalVariable 序列化、active child 清理等）见 [变更与重构历史](../06-reference/change-history.md)。当前剩余项的完整评估（DataBuffer/ImageData 借用指针、跨过程/iid 约束、插件边界、旧依赖图清理等）见 [架构与实现复审（2026-12-18）](../06-reference/architecture-review-2026-12-18.md) 与 [已知问题](../06-reference/known-issues.md)。

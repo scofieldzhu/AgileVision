@@ -28,6 +28,7 @@
 #include "agile_vision/basic/str_util.h"
 #include "agile_vision/core/data_buffer.h"
 #include "agile_vision/core/data_spec.h"
+#include "agile_vision/core/document.h"
 #include "agile_vision/core/engine.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/global_variable.h"
@@ -35,7 +36,6 @@
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/process_run_control.h"
-#include "agile_vision/core/relationship_network.h"
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/core/tool_factory.h"
@@ -56,6 +56,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <future>
 #include <thread>
 #include <mutex>
@@ -175,25 +176,6 @@ namespace {
         proc.appendTool(std::move(tool_c));
         proc.appendTool(std::move(tool_a));
         proc.appendTool(std::move(tool_b));
-        agv::core::RelationshipNetwork network;
-        network.buildFrom(&proc, false);
-        Check(!network.checkCycle(), "Topological graph is acyclic");
-        std::vector<agv::core::ConstToolPtr> order;
-        const bool sorted_ok = network.topologicalSort(order);
-        const bool size_ok = order.size() == 3;
-        int pos_a = -1, pos_b = -1, pos_c = -1;
-        for(size_t i = 0; i < order.size(); ++i){
-            if(order[i]->iid() == "topo_a"){
-                pos_a = (int)i;
-            }
-            if(order[i]->iid() == "topo_b"){
-                pos_b = (int)i;
-            }
-            if(order[i]->iid() == "topo_c"){
-                pos_c = (int)i;
-            }
-        }
-        Check(sorted_ok && size_ok && pos_a < pos_b && pos_b < pos_c, "Topological sort restores source-before-sink order");
         Check(RunProcessSync(&proc), "Process runs tools in topological order");
     }
 
@@ -217,10 +199,6 @@ namespace {
         agv::core::Process proc("cyc_root");
         proc.appendTool(std::move(tool_a));
         proc.appendTool(std::move(tool_b));
-        agv::core::RelationshipNetwork network;
-        network.buildFrom(&proc, false);
-        std::vector<agv::core::ConstToolPtr> order;
-        Check(!network.topologicalSort(order), "Topological sort rejects cyclic graph");
         Check(!RunProcessSync(&proc), "Process refuses topological run on cycle");
         Check(!RunProcessSync(&proc, agv::core::ProcessRunMode::kParallelLayers), "Process refuses parallel run on cycle");
     }
@@ -340,10 +318,6 @@ namespace {
         proc.appendTool(std::move(tool_b));
         proc.appendTool(std::move(tool_a));
 
-        agv::core::RelationshipNetwork network;
-        network.buildFrom(&proc, false);
-        std::vector<std::vector<agv::core::ToolPtr>> levels;
-        Check(network.topologicalLevels(levels) && levels.size() == 3, "Topological layering groups independent tools");
         Check(RunProcessSync(&proc, agv::core::ProcessRunMode::kParallelLayers), "Process runs all tools in parallel layers");
         const auto pos = [&order](const std::string& iid){
             auto it = std::find(order.begin(), order.end(), iid);
@@ -1207,84 +1181,6 @@ namespace {
         Check(tool_p->serializeToBytes() == bytes, "Domain facade and codec produce identical frames");
     }
 
-    void TestLegacyPropPinFrameMigration()
-    {
-        // 手工构造 v1 工具帧：属性写在旧 kProp 引脚记录里（记录类型 2，带载荷）。
-        agv::ByteBuffer payload;
-        agv::core::detail::WriteString(payload, "test-tool");
-        agv::core::detail::WriteString(payload, "legacy");
-        agv::core::detail::WriteString(payload, "legacy");
-        agv::core::detail::WriteU32(payload, 1);
-        agv::core::detail::WriteString(payload, "gain");
-        agv::core::detail::WriteU8(payload, agv::core::detail::kPinRecordLegacyProperty);
-        const auto spec_bytes = agv::core::DataSpec::SingleInt().serializeToBytes();
-        agv::core::detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
-        agv::core::detail::WriteString(payload, "gain-alias");
-        agv::core::detail::WriteU8(payload, 0);
-        agv::core::detail::WriteU8(payload, 0);
-        agv::core::DataBuffer value(agv::core::DataSpec::SingleInt());
-        value.setIntValue(7);
-        const auto value_bytes = value.serializeToBytes();
-        agv::core::detail::WriteBytes(payload, value_bytes.data(), value_bytes.size());
-        agv::core::detail::WriteU32(payload, 0);
-        agv::core::detail::WriteU32(payload, agv::core::detail::kChildProcessSegmentMagic);
-        agv::core::detail::WriteU8(payload, 0);
-
-        agv::ByteBuffer frame;
-        agv::core::detail::WriteU32(frame, agv::core::detail::kToolFrameMagic);
-        agv::core::detail::WriteU32(frame, agv::core::detail::kTopologyMinVersion);
-        agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
-        frame.insert(frame.end(), payload.begin(), payload.end());
-
-        auto tool = std::make_unique<TestTool>("legacy", true);
-        auto* tool_p = tool.get();
-        Check(tool_p->loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v1 tool frame loads");
-        Check(tool_p->propertyInt("gain").value_or(-1) == 7, "Legacy property pin record migrates to property");
-        bool has_gain_pin = false;
-        for(const auto& pin : tool_p->pinMetadata()){
-            has_gain_pin = has_gain_pin || pin.key == "gain";
-        }
-        Check(!has_gain_pin, "Legacy frame produces no property pin");
-        const auto* desc = tool_p->propertyDesc("gain");
-        Check(desc != nullptr && desc->alias == "gain-alias", "Legacy property alias survives migration");
-    }
-
-    void TestTopologyFrameReadsV2Format()
-    {
-        // 手工构造 v2 工具帧：引脚记录仍带“长度=0”的载荷槽，属性段为空。
-        // v3 已移除载荷槽，因此版本号决定记录布局，不能靠改版本字节来伪造旧帧。
-        agv::ByteBuffer payload;
-        agv::core::detail::WriteString(payload, "test-tool");
-        agv::core::detail::WriteString(payload, "v2-tool");
-        agv::core::detail::WriteString(payload, "v2-tool");
-        agv::core::detail::WriteU32(payload, 1);
-        agv::core::detail::WriteString(payload, "out");
-        agv::core::detail::WriteU8(payload, agv::core::detail::kPinRecordOutput);
-        const auto spec_bytes = agv::core::DataSpec::SingleInt().serializeToBytes();
-        agv::core::detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
-        agv::core::detail::WriteString(payload, "out-alias");
-        agv::core::detail::WriteU8(payload, 0);
-        agv::core::detail::WriteU8(payload, 0);
-        agv::core::detail::WriteU32(payload, 0); // v2 的空载荷槽
-        agv::core::detail::WriteU32(payload, 0); // link_count
-        agv::core::detail::WriteU32(payload, agv::core::detail::kPropertySegmentMagic);
-        agv::core::detail::WriteU32(payload, 0);
-        agv::core::detail::WriteU32(payload, agv::core::detail::kChildProcessSegmentMagic);
-        agv::core::detail::WriteU8(payload, 0);
-
-        agv::ByteBuffer frame;
-        agv::core::detail::WriteU32(frame, agv::core::detail::kToolFrameMagic);
-        agv::core::detail::WriteU32(frame, 2);
-        agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
-        frame.insert(frame.end(), payload.begin(), payload.end());
-
-        auto tool = std::make_unique<TestTool>("v2-tool", true);
-        auto* tool_p = tool.get();
-        Check(tool_p->loadBytes(frame.data(), frame.size()) == frame.size(), "v2 tool frame still loads");
-        auto* out_pin = tool_p->sourcePin("out");
-        Check(out_pin != nullptr && out_pin->desc().alias == "out-alias", "v2 pin metadata survives load");
-    }
-
     void TestProjectTopologyRoundTrip()
     {
         // 工程 = 根 Process 树：流程是根节点的子过程。
@@ -1355,41 +1251,6 @@ namespace {
         const auto* rebuilt_grandchild = rebuilt_child->child().front().get();
         Check(rebuilt_grandchild->iid() == "tree_grandchild", "Grandchild identity survives two-level nesting");
         Check(rebuilt_grandchild->sizeOfTools() == 1, "Grandchild tool rebuilt");
-    }
-
-    void TestLegacyChildSegmentWithActiveIid()
-    {
-        // v5 进程帧的子过程段带 active_iid；v6 读取端必须消费后丢弃，子图仍能恢复。
-        agv::ByteBuffer child_payload;
-        agv::core::detail::WriteString(child_payload, "legacy_child");
-        agv::core::detail::WriteString(child_payload, "legacy");
-        agv::core::detail::WriteU32(child_payload, 0);
-        agv::core::detail::WriteU32(child_payload, agv::core::detail::kChildProcessSegmentMagic);
-        agv::core::detail::WriteU8(child_payload, 0);
-        agv::ByteBuffer child_frame;
-        agv::core::detail::WriteU32(child_frame, agv::core::detail::kProcessFrameMagic);
-        agv::core::detail::WriteU32(child_frame, 5);
-        agv::core::detail::WriteU32(child_frame, static_cast<uint32_t>(child_payload.size()));
-        child_frame.insert(child_frame.end(), child_payload.begin(), child_payload.end());
-
-        agv::ByteBuffer payload;
-        agv::core::detail::WriteString(payload, "legacy_root");
-        agv::core::detail::WriteString(payload, "root");
-        agv::core::detail::WriteU32(payload, 0);
-        agv::core::detail::WriteU32(payload, agv::core::detail::kChildProcessSegmentMagic);
-        agv::core::detail::WriteU8(payload, 1);
-        agv::core::detail::WriteString(payload, "legacy_child");
-        agv::core::detail::WriteU32(payload, 1);
-        agv::core::detail::WriteBytes(payload, child_frame.data(), child_frame.size());
-        agv::ByteBuffer frame;
-        agv::core::detail::WriteU32(frame, agv::core::detail::kProcessFrameMagic);
-        agv::core::detail::WriteU32(frame, 5);
-        agv::core::detail::WriteU32(frame, static_cast<uint32_t>(payload.size()));
-        frame.insert(frame.end(), payload.begin(), payload.end());
-
-        agv::core::Process restored("legacy_restored");
-        Check(restored.loadBytes(frame.data(), frame.size()) == frame.size(), "Legacy v5 child segment loads");
-        Check(restored.sizeOfChildren() == 1, "Legacy v5 child process rebuilt");
     }
 
     void TestChildProcessTreeDepthLimit()
@@ -1755,6 +1616,78 @@ namespace {
         const bool first = restored.getBoolValue(0).value_or(false);
         const bool second = restored.getBoolValue(1).value_or(true);
         Check(used == bytes.size() && first && !second, "DataBuffer bool payload round-trips");
+    }
+
+    void TestDocumentRoundTrip()
+    {
+        agv::core::Document doc;
+        doc.setName("inspection");
+        doc.setVersion("2.1");
+        doc.setDescription("document description");
+        agv::core::GlobalVariable int_var(agv::core::GlobalVariable::DT_INT);
+        int_var.setInt(42);
+        doc.addGlobalVariable(int_var);
+        agv::core::GlobalVariable str_var(agv::core::GlobalVariable::DT_STRING);
+        str_var.setString("hello");
+        doc.addGlobalVariable(str_var);
+
+        auto* root = doc.root();
+        Check(root != nullptr, "A new Document owns a root Process");
+        auto child = std::make_shared<agv::core::Process>("document_child");
+        Check(root->appendChild(child), "Document root accepts a child Process");
+        const auto original_root_iid = root->iid();
+
+        const auto bytes = doc.serializeToBytes();
+        Check(!bytes.empty(), "Document serializes to a frame");
+        agv::core::Document restored;
+        const auto used = restored.loadBytes(bytes.data(), bytes.size());
+        Check(used == bytes.size(), "Document frame loads with exact byte consumption");
+        Check(restored.name() == "inspection" && restored.version() == "2.1" && restored.description() == "document description",
+            "Document metadata survives a round-trip");
+        Check(restored.globalVariables().size() == 2
+                && restored.globalVariables()[0].getIntValue().value_or(-1) == 42
+                && restored.globalVariables()[1].getStringValue().value_or("") == "hello",
+            "Document global variable list survives a round-trip");
+        Check(restored.root() != nullptr && restored.root()->iid() == original_root_iid
+                && restored.root()->sizeOfChildren() == 1,
+            "Document root Process tree survives a round-trip");
+        Check(agv::core::kDocumentFormatVersion == 1 && agv::core::kDocumentMinReadableVersion == 1,
+            "Document starts at format version 1 and reads it");
+
+        auto future_version_bytes = bytes;
+        future_version_bytes[4] = agv::Byte{static_cast<unsigned char>(agv::core::kDocumentFormatVersion + 1)};
+        Check(restored.loadBytes(future_version_bytes.data(), future_version_bytes.size()) == 0,
+            "Future Document format version is rejected");
+        Check(restored.name() == "inspection", "Future Document rejection leaves existing content intact");
+
+        auto old_topology_bytes = bytes;
+        bool found_process_frame = false;
+        for(size_t i = 12; i + 8 <= old_topology_bytes.size(); ++i){
+            if(old_topology_bytes[i] == agv::Byte{0x41} && old_topology_bytes[i + 1] == agv::Byte{0x47}
+                && old_topology_bytes[i + 2] == agv::Byte{0x56} && old_topology_bytes[i + 3] == agv::Byte{0x50}){
+                old_topology_bytes[i + 4] = agv::Byte{static_cast<unsigned char>(agv::core::detail::kTopologyVersion - 1)};
+                found_process_frame = true;
+                break;
+            }
+        }
+        Check(found_process_frame, "Document frame embeds a Process topology frame");
+        Check(restored.loadBytes(old_topology_bytes.data(), old_topology_bytes.size()) == 0,
+            "Document v1 rejects nested Process topology older than its compatibility matrix");
+
+        Check(restored.loadBytes(bytes.data(), bytes.size() - 1) == 0, "Truncated Document frame is rejected");
+        Check(restored.name() == "inspection" && restored.root()->iid() == original_root_iid,
+            "Failed Document load leaves existing content intact");
+
+        const auto file_path = std::filesystem::temp_directory_path() / ("agv_document_" + agv::NewUid() + agv::core::kDocumentFileExtension);
+        const bool saved = doc.saveToFile(file_path);
+        agv::core::Document from_file;
+        const bool loaded = from_file.loadFromFile(file_path);
+        std::error_code remove_ec;
+        std::filesystem::remove(file_path, remove_ec);
+        Check(saved && loaded, "Document saves and loads an .agvflow file");
+        Check(from_file.name() == doc.name() && from_file.root()->iid() == original_root_iid,
+            "File round-trip preserves Document content");
+        Check(std::string(agv::core::kDocumentFileExtension) == ".agvflow", "Document file extension is .agvflow");
     }
 
     void TestGlobalVariablePortableFrame()
@@ -2540,8 +2473,6 @@ int main()
     TestSinkPinFallbackValue();
     TestDeclareSinkPinsWithDefault();
     TestTopologyCodecDirectUse();
-    TestLegacyPropPinFrameMigration();
-    TestTopologyFrameReadsV2Format();
     TestProjectTopologyRoundTrip();
     TestTopologyFrameRejectsMalformed();
     TestPortableFrameHeaderAndEndian();
@@ -2560,9 +2491,9 @@ int main()
     TestImageDataMultiplane();
     TestImagePixelsPersistence();
     TestDataBufferBoolRoundTrip();
+    TestDocumentRoundTrip();
     TestGlobalVariablePortableFrame();
     TestChildProcessTreeRoundTrip();
-    TestLegacyChildSegmentWithActiveIid();
     TestChildProcessTreeDepthLimit();
     TestAbiVersionNegotiation();
     TestToolMetadataCopy();

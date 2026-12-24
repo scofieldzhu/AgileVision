@@ -61,7 +61,6 @@
 | `ToString` / `ToInt32` / `ToWide` / `NewUid` | `basic/str_util.h` | 数值解析、编码转换、ASCII 大小写、UID |
 | `Timestamp` / `TimeTracker` | `basic/time_util.h` | 原子计数 / 计时器 |
 | `IdSeed<T>` | `basic/id_seed.hpp` | ID 生成器（非线程安全） |
-| `DirectedGraph<V,A,K>` | `core/directed_graph.hpp` | 有向图，支持判环 |
 | `AGV_LOG_*` 宏 / `GetLogger()` | `basic/log_service.h` | 统一日志门面 |
 | `DynamicLibraryLoader` | `system/dynamic_library_loader.h` | 跨平台动态库加载 |
 

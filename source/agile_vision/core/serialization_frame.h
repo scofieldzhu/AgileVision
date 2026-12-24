@@ -39,21 +39,18 @@ namespace agv::core::detail {
     // 帧类型标识，ASCII 小端排列：AGVP/AGVT（过程/工具）。
     constexpr uint32_t kProcessFrameMagic = 0x50564741;
     constexpr uint32_t kToolFrameMagic = 0x54564741;
+    // 文档帧（.agvflow）：ASCII 小端 "AGVD"。
+    constexpr uint32_t kDocumentFrameMagic = 0x44564741;
     // 工具帧尾部的可选子过程段标记（ASCII 小端 "PCGM"），旧帧无此段仍可解析。
     constexpr uint32_t kChildProcessSegmentMagic = 0x4D474350;
     // 工具帧尾部的可选属性段标记（ASCII 小端 "PRPS"）：v2 起属性不再占用引脚记录。
     constexpr uint32_t kPropertySegmentMagic = 0x53505250;
-    // 拓扑帧版本：v1 属性写在引脚记录里；v2 属性独立成段但仍保留引脚载荷槽；
-    // v3 起引脚记录只含元数据；v4 链接记录去掉 data_location；v5 子过程段从工具帧移到进程帧；
-    // v6 去掉子过程段里从未被消费的 active_iid 字段；v7 删除 Procedure 层，方案帧直接编码根过程列表。
-    // v8 引脚记录移除 deprecated 字节；v9 DataSpec 移除 subtype（2×uint32）并重命名 data_type。
-    // 方案帧只接受当前版本（旧方案文件不再兼容）；工具/过程帧仍保留历史引脚记录格式的读取能力。
-    constexpr uint32_t kTopologyMinVersion = 1;
+    // 第一代拓扑格式（项目尚未发布，格式仍在收敛）：只读写当前版本，不保留旧版本兼容分支。
     constexpr uint32_t kTopologyVersion = 9;
-    // 引脚记录类型（帧内判别值，与 PinDirection 解耦）：2 仅用于读取 v1 旧帧里的属性记录。
+    constexpr uint32_t kTopologyMinVersion = kTopologyVersion;
+    // 引脚记录类型（帧内判别值，与 PinDirection 解耦）；只允许输入/输出两种记录。
     constexpr uint8_t kPinRecordInput = 0;
     constexpr uint8_t kPinRecordOutput = 1;
-    constexpr uint8_t kPinRecordLegacyProperty = 2;
     constexpr int kMaxTreeDepth = 16;
     constexpr int kMaxTreeNodes = 256;
 

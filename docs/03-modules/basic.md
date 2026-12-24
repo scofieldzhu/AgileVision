@@ -70,13 +70,3 @@
 - `IdSeed<T>`：模板参数限无符号整型，`next()` 递增、溢出回绕到初始值；**非线程安全**。
 - `Timestamp`：`std::atomic_uint64_t value_`，`next()/force()/value()` 原子操作，**线程安全**。
 
-## DirectedGraph
-
-header-only 邻接表有向图 `template<class VDT, class ADT, class VKT=string>`：
-
-- 顶点/弧数据需可默认构造且可拷贝赋值（concept 约束）。
-- API：`addVertex`、`getVertexData`、`removeVertex`、`existVertex`、`addArc`、`removeArc`、`existArc`、`getVertexArcs`、`checkCycle`、`clear`。
-- 算法：DFS 连通分量、`checkCycleImpl` 判环。
-- 被 core 的 `RelationshipNetwork` 用作工具依赖图。
-
-> 注意：`addVertex` 实现中 `if(!existVertex(key)) { return; }` 的条件疑似颠倒（详见 [已知问题](../06-reference/known-issues.md)）。

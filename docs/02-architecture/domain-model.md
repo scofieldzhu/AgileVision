@@ -17,7 +17,6 @@
 | 引擎 | `Engine` | `agv::core` | 基于线程池的同步/异步调度器 |
 | 子图 | `Process`（`children_`） | `agv::core` | Process 聚合引用的子 Process 列表（`shared_ptr` 持有，严格单父树），工具按 iid 引用，实现树形嵌套 |
 | 连接描述 | `ToolLinkage` | `agv::core` | 高层连接三元组：source → sink + 各自 pin key |
-| 依赖图 | `RelationshipNetwork` | `agv::core` | 基于有向图的工具依赖关系，支持环检测 |
 | 执行作用域 | `ExecutionScope` | `agv::core` | 一次执行的引擎、工作号、取消令牌、截止时间与循环控制；显式传参，不落盘 |
 | 全局变量 | `GlobalVariable` | `agv::core` | 基于 `std::any` 的类型安全全局变量容器 |
 | 持久化 | `TopologyCodec` | `agv::core` | 拓扑帧编解码器：写结构 + 元数据 + 属性值，引脚数据不参与 |
@@ -106,7 +105,7 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 - 复杂状态：`propertyBytes/setPropertyBytes` 提供 `kBytes` 属性的不透明存取，工具可把自己的结构编码进一个属性，框架只负责持久化与反射，不解释内容。
 - 反射：`propertyMetadata()` 返回 `PropertyMetadata`（key/类型/数组长度/别名/默认值文本），与 `pinMetadata()` 分表，供 UI 分别渲染「数据端口」与「参数面板」；默认值文本目前只在 C++ 侧提供（C ABI 尚未扩展该字段）。
 - 编辑器提示：`PropertyEditorHint`（`kDefault/kFolderPicker/kExtensionMultiSelect`）显式表达属性面板使用的编辑器；`declareProperty` 的可选末尾参数写入 `PropertyDesc::editor_hint` 并反射到 `PropertyMetadata.editor_hint` / `PropertyMetaC.editor_hint`。它属于属性 UI 元数据，不属于 `DataSpec`，也不参与 Pin 类型兼容判定。
-- 持久化：工具帧的 `PRPS` 段携带全部属性；v1 旧帧里写在"属性引脚记录"（记录类型 2）中的值在加载时自动迁入属性表。默认值不落盘：它是工具类的声明属性，加载时只恢复当前值。
+- 持久化：工具帧尾部的 `PRPS` 段携带全部属性。默认值不落盘：它是工具类的声明属性，加载时只恢复当前值。
 
 ## 3.8 数据规格与数据缓冲
 
@@ -126,7 +125,6 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 | --- | --- |
 | `ToolLinkage` | 高层连接三元组：`source`、`source_key`、`sink`、`sink_key`；`isValid()` 要求字段齐全 |
 | `ExecutionScope` | `Engine* engine`、`WkId root_work_id`、`shared_ptr<AbortToken> abort`、`shared_ptr<LoopControl> loop`、`deadline`；`isCancelled()/isExpired()` |
-| `VertexData` / `ArcData` | `RelationshipNetwork` 的有向图顶点/弧数据，弧携带 source/sink pin key |
 
 ## 3.10 工厂与插件生命周期
 
@@ -136,6 +134,20 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 2. `createTool(clsid, iid)`：按 clsid 找到 DllInfo，调用创建函数生成 `Tool*`，用 `ToolUPtr(instance, ToolDeleter{destroy, loader})` 包装——**将 DLL 的销毁函数作为删除器**，并持有 loader，保证跨模块正确释放。
 3. `getToolMeta(clsid, out)`：查询优先级为显式注册（`registerMetadata`）> DLL 已加载元数据（静态或探针反射）> 创建临时实例反射（`Tool::pinMetadata()`）；`getAllToolMetas()` 按 clsid 去重枚举，供 UI 自动生成配置界面。`ToolFactory` 的公开接口由内部递归锁串行化（`getToolMeta` → `createTool` 可同线程重入），支持多线程创建/查询。
 4. `unloadAll()`（析构时自动调用）：卸载所有 DLL 并清空字典。
+
+## 3.12 Document（.agvflow 视觉方案文档）
+
+`core/document.h/.cpp` 的 `Document` 是视觉方案文件（扩展名 `.agvflow`）的领域对象：
+
+- 拥有根 `Process`（`root()` 返回 `Process*`，`takeRoot()/setRoot()` 转移/替换所有权）；
+- `std::vector<GlobalVariable> globalVariables()` 与 `addGlobalVariable()` 管理全局变量列表；
+- `name()/version()/description()` 保存文档级元数据（`name` 默认 "Untitled"，`version` 默认 "1.0"）；
+- `serializeToBytes()/loadBytes(..., ToolFactory*)` 编解码内存中的 `AGVD` 文档帧；
+- `saveToFile(path)/loadFromFile(path, ToolFactory*)` 读写 `.agvflow`；
+- `loadBytes` 先解析到临时对象，失败不改变现有内容；使用 `factory == nullptr` 时只能复用已存在的同 iid 工具，加载全新根通常应传入 `ToolFactory`；
+- 文件格式常量：写入版本 `kDocumentFormatVersion`（当前 1）、可读最小版本 `kDocumentMinReadableVersion`（1）、扩展名 `kDocumentFileExtension`（`.agvflow`）；`Document::version()` 是业务字段，不是格式版本。
+- 版本状态：项目尚未发布，当前只有 Document 格式 v1 + 根 Process 拓扑 v9；只接受当前组合，未来版本或旧拓扑版本明确拒绝并保持原内容。后续出现正式发布需求时再增加版本化迁移路径（只读旧、写最新）。
+- 旧 Studio `AGVSTUDIO3` .agvflow（JSON + 旧根过程帧）不再兼容，不做自动导入；新 `Document` 只识别 `AGVD` 帧。
 
 ## 3.11 持久化的边界
 

@@ -66,6 +66,12 @@ namespace agv::core {
             detail::WriteBytes(payload, value_bytes.data(), value_bytes.size());
         }
 
+        struct DepthScope
+        {
+            explicit DepthScope(detail::TopologyContext& ctx):ctx_(ctx){ ++ctx_.depth; }
+            ~DepthScope(){ --ctx_.depth; }
+            detail::TopologyContext& ctx_;
+        };
     }
 
     bool TopologyCodec::EnsurePin(
@@ -314,8 +320,7 @@ namespace agv::core {
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        uint32_t frame_version = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kProcessFrameMagic, payload_size, &frame_version)){
+        if(!detail::ReadFrameHeader(cur, left, detail::kProcessFrameMagic, payload_size)){
             return 0;
         }
         std::string loaded_iid;
@@ -324,10 +329,7 @@ namespace agv::core {
             return 0;
         }
         uint32_t tool_count = 0;
-        if(!detail::ReadU32(cur, left, tool_count)){
-            return 0;
-        }
-        if(tool_count > detail::kMaxToolsPerProcess || tool_count > left / 4){
+        if(!detail::ReadU32(cur, left, tool_count) || tool_count > detail::kMaxToolsPerProcess || tool_count > left / 4){
             AGV_LOG_ERROR("Process frame tool count:{} is out of range", tool_count);
             return 0;
         }
@@ -341,51 +343,38 @@ namespace agv::core {
             }
             tool_frames.emplace_back(data, data + data_size);
         }
-        // 子过程段（v5 起）：本过程共享持有的子图；旧帧此处 left == 0。
+        uint32_t child_magic = 0;
+        if(!detail::ReadU32(cur, left, child_magic) || child_magic != detail::kChildProcessSegmentMagic){
+            AGV_LOG_ERROR("Unexpected process frame segment magic:{:#x}", child_magic);
+            return 0;
+        }
+        uint8_t has_children = 0;
+        if(!detail::ReadU8(cur, left, has_children)){
+            return 0;
+        }
         std::vector<Process::ProcessSPtr> restored_children;
-        if(left > 0){
-            uint32_t child_magic = 0;
-            if(!detail::ReadU32(cur, left, child_magic) || child_magic != detail::kChildProcessSegmentMagic){
-                AGV_LOG_ERROR("Unexpected process frame segment magic:{:#x}", child_magic);
+        if(has_children != 0){
+            uint32_t child_count = 0;
+            if(!detail::ReadU32(cur, left, child_count) || child_count > detail::kMaxTreeNodes){
                 return 0;
             }
-            uint8_t has_children = 0;
-            if(!detail::ReadU8(cur, left, has_children)){
-                return 0;
-            }
-            if(has_children != 0){
-                // v5 及更早帧在此处还有一个从未被消费的 active_iid；v6 起删除。
-                if(frame_version < 6){
-                    std::string legacy_active_iid;
-                    if(!detail::ReadString(cur, left, legacy_active_iid)){
-                        return 0;
-                    }
-                }
-                uint32_t child_count = 0;
-                if(!detail::ReadU32(cur, left, child_count)){
+            restored_children.reserve(child_count);
+            DepthScope depth_scope(ctx);
+            for(uint32_t i = 0; i < child_count; ++i){
+                ConsBytePtr data = nullptr;
+                size_t data_size = 0;
+                if(!detail::ReadBytes(cur, left, data, data_size)){
                     return 0;
                 }
-                if(child_count > detail::kMaxTreeNodes){
+                auto child = std::make_shared<Process>("");
+                if(ReadProcess(data, data_size, *child, factory, ctx) == 0){
                     return 0;
                 }
-                restored_children.reserve(child_count);
-                ctx.depth = ctx.depth + 1;
-                for(uint32_t i = 0; i < child_count; ++i){
-                    ConsBytePtr data = nullptr;
-                    size_t data_size = 0;
-                    if(!detail::ReadBytes(cur, left, data, data_size)){
-                        ctx.depth = ctx.depth - 1;
-                        return 0;
-                    }
-                    auto child = std::make_shared<Process>("");
-                    if(ReadProcess(data, data_size, *child, factory, ctx) == 0){
-                        ctx.depth = ctx.depth - 1;
-                        return 0;
-                    }
-                    restored_children.push_back(std::move(child));
-                }
-                ctx.depth = ctx.depth - 1;
+                restored_children.push_back(std::move(child));
             }
+        }
+        if(left != 0){
+            return 0;
         }
         // 过程 iid 唯一性：本节点及其后代不得出现重复 iid。
         {
@@ -559,30 +548,21 @@ namespace agv::core {
         std::vector<PinBinding> *bindings,
         bool apply)
     {
-        if(buffer == nullptr || size < 12){
+        if(buffer == nullptr || size < agv::detail::kPortableHeaderSize){
             return 0;
         }
         auto cur = buffer;
         size_t left = size;
         uint32_t payload_size = 0;
-        uint32_t frame_version = 0;
-        if(!detail::ReadFrameHeader(cur, left, detail::kToolFrameMagic, payload_size, &frame_version)){
+        if(!detail::ReadFrameHeader(cur, left, detail::kToolFrameMagic, payload_size)){
             return 0;
         }
-        // v1/v2 的引脚记录带一个载荷槽（v2 恒空，v1 用于属性），v3 起彻底移除。
-        const bool has_pin_payload = frame_version <= 2;
-        // v8 起引脚记录移除 deprecated 字节；旧帧仍读取该占位字节并忽略。
-        const bool has_deprecated_flag = frame_version <= 7;
         std::string clsid;
         std::string loaded_iid;
         std::string loaded_name;
-        if(!detail::ReadString(cur, left, clsid)){
-            return 0;
-        }
-        if(!detail::ReadString(cur, left, loaded_iid)){
-            return 0;
-        }
-        if(!detail::ReadString(cur, left, loaded_name)){
+        if(!detail::ReadString(cur, left, clsid)
+            || !detail::ReadString(cur, left, loaded_iid)
+            || !detail::ReadString(cur, left, loaded_name)){
             return 0;
         }
         if(clsid != out.getClsGuid()){
@@ -593,11 +573,9 @@ namespace agv::core {
             out.iid_ = loaded_iid;
             out.name_ = loaded_name;
         }
+
         uint32_t pin_count = 0;
-        if(!detail::ReadU32(cur, left, pin_count)){
-            return 0;
-        }
-        if(pin_count > detail::kMaxPinsPerTool){
+        if(!detail::ReadU32(cur, left, pin_count) || pin_count > detail::kMaxPinsPerTool){
             AGV_LOG_ERROR("Tool pin count:{} is out of range", pin_count);
             return 0;
         }
@@ -607,92 +585,41 @@ namespace agv::core {
             uint8_t type = 0;
             uint8_t optional = 0;
             ConsBytePtr spec_data = nullptr;
-            ConsBytePtr prop_data = nullptr;
             size_t spec_size = 0;
-            size_t prop_size = 0;
-            if(!detail::ReadString(cur, left, key)){
-                return 0;
-            }
-            if(!detail::ReadU8(cur, left, type)){
-                return 0;
-            }
-            if(!detail::ReadBytes(cur, left, spec_data, spec_size)){
-                return 0;
-            }
-            if(!detail::ReadString(cur, left, alias)){
-                return 0;
-            }
-            if(has_deprecated_flag){
-                uint8_t legacy_deprecated = 0;
-                if(!detail::ReadU8(cur, left, legacy_deprecated)){
-                    return 0;
-                }
-            }
-            if(!detail::ReadU8(cur, left, optional)){
-                return 0;
-            }
-            if(has_pin_payload && !detail::ReadBytes(cur, left, prop_data, prop_size)){
+            if(!detail::ReadString(cur, left, key)
+                || !detail::ReadU8(cur, left, type)
+                || !detail::ReadBytes(cur, left, spec_data, spec_size)
+                || !detail::ReadString(cur, left, alias)
+                || !detail::ReadU8(cur, left, optional)){
                 return 0;
             }
             DataSpec spec;
             if(spec_size == 0 || spec.loadBytes(spec_data, spec_size) == 0){
                 return 0;
             }
-            const auto record_kind = static_cast<uint8_t>(type);
-            switch(record_kind){
-                case detail::kPinRecordInput:
-                {
-                    SinkPin* input = nullptr;
-                    SourcePin* output = nullptr;
-                    if(!EnsurePin(out, key, PinDirection::kIn, spec, &input, &output) || input == nullptr){
-                        return 0;
-                    }
-                    if(apply){
-                        input->mutableDesc().alias = alias;
-                        input->setOptional(optional != 0);
-                    }
-                    break;
+            if(type != detail::kPinRecordInput && type != detail::kPinRecordOutput){
+                return 0;
+            }
+            const auto direction = type == detail::kPinRecordInput ? PinDirection::kIn : PinDirection::kOut;
+            SinkPin* input = nullptr;
+            SourcePin* output = nullptr;
+            if(!EnsurePin(out, key, direction, spec, &input, &output)
+                || (direction == PinDirection::kIn ? input == nullptr : output == nullptr)){
+                return 0;
+            }
+            if(apply){
+                if(direction == PinDirection::kIn){
+                    input->mutableDesc().alias = alias;
+                    input->setOptional(optional != 0);
+                }else{
+                    output->mutableDesc().alias = alias;
                 }
-                case detail::kPinRecordOutput:
-                {
-                    SinkPin* input = nullptr;
-                    SourcePin* output = nullptr;
-                    if(!EnsurePin(out, key, PinDirection::kOut, spec, &input, &output) || output == nullptr){
-                        return 0;
-                    }
-                    if(apply){
-                        output->mutableDesc().alias = alias;
-                    }
-                    break;
-                }
-                case detail::kPinRecordLegacyProperty:
-                {
-                    // v1 帧把属性塞在引脚记录里：迁入属性表。v3 没有载荷槽，出现该类型即判畸形。
-                    if(!has_pin_payload){
-                        return 0;
-                    }
-                    if(apply){
-                        auto* property = EnsureProperty(out, key, spec, alias);
-                        if(property == nullptr){
-                            return 0;
-                        }
-                        if(prop_size > 0 && property->loadBytes(prop_data, prop_size) == 0){
-                            return 0;
-                        }
-                    }else if(!ValidatePropertyPayload(out, key, spec, prop_data, prop_size)){
-                        return 0;
-                    }
-                    break;
-                }
-                default:
-                    return 0;
             }
         }
+
         uint32_t link_count = 0;
-        if(!detail::ReadU32(cur, left, link_count)){
-            return 0;
-        }
-        if(link_count > detail::kMaxLinksPerTool || link_count > left / 12){
+        if(!detail::ReadU32(cur, left, link_count)
+            || link_count > detail::kMaxLinksPerTool || link_count > left / 12){
             AGV_LOG_ERROR("Tool link count:{} is out of range", link_count);
             return 0;
         }
@@ -702,101 +629,51 @@ namespace agv::core {
         }
         for(uint32_t i = 0; i < link_count; ++i){
             PinBinding binding;
-            if(!detail::ReadString(cur, left, binding.sink_key)){
+            if(!detail::ReadString(cur, left, binding.sink_key)
+                || !detail::ReadString(cur, left, binding.source_iid)
+                || !detail::ReadString(cur, left, binding.source_key)){
                 return 0;
-            }
-            if(!detail::ReadString(cur, left, binding.source_iid)){
-                return 0;
-            }
-            if(!detail::ReadString(cur, left, binding.source_key)){
-                return 0;
-            }
-            // v3 及更早的链接记录尾部还有 data_location（从未被消费），读取后丢弃。
-            if(frame_version <= 3){
-                uint32_t legacy_data_location = 0;
-                if(!detail::ReadU32(cur, left, legacy_data_location)){
-                    return 0;
-                }
             }
             if(bindings != nullptr){
                 bindings->push_back(std::move(binding));
             }
         }
-        // 尾部可选段：v1 只有 PCGM；v2 起先有 PRPS 再有 PCGM。按 magic 逐个解析，与先后顺序无关。
-        while(left > 0){
-            uint32_t magic = 0;
-            if(!detail::ReadU32(cur, left, magic)){
+
+        uint32_t property_magic = 0;
+        if(!detail::ReadU32(cur, left, property_magic) || property_magic != detail::kPropertySegmentMagic){
+            return 0;
+        }
+        uint32_t property_count = 0;
+        if(!detail::ReadU32(cur, left, property_count) || property_count > kToolMetaMaxProperties){
+            return 0;
+        }
+        for(uint32_t i = 0; i < property_count; ++i){
+            std::string prop_key;
+            std::string prop_alias;
+            ConsBytePtr spec_data = nullptr;
+            ConsBytePtr value_data = nullptr;
+            size_t spec_size = 0;
+            size_t value_size = 0;
+            if(!detail::ReadString(cur, left, prop_key)
+                || !detail::ReadBytes(cur, left, spec_data, spec_size)
+                || !detail::ReadString(cur, left, prop_alias)
+                || !detail::ReadBytes(cur, left, value_data, value_size)){
                 return 0;
             }
-            if(magic == detail::kPropertySegmentMagic){
-                uint32_t property_count = 0;
-                if(!detail::ReadU32(cur, left, property_count) || property_count > kToolMetaMaxProperties){
+            DataSpec prop_spec;
+            if(spec_size == 0 || prop_spec.loadBytes(spec_data, spec_size) == 0){
+                return 0;
+            }
+            if(apply){
+                auto* property = EnsureProperty(out, prop_key, prop_spec, prop_alias);
+                if(property == nullptr || (value_size > 0 && property->loadBytes(value_data, value_size) == 0)){
                     return 0;
                 }
-                for(uint32_t i = 0; i < property_count; ++i){
-                    std::string prop_key;
-                    std::string prop_alias;
-                    ConsBytePtr spec_data = nullptr;
-                    ConsBytePtr value_data = nullptr;
-                    size_t spec_size = 0;
-                    size_t value_size = 0;
-                    if(!detail::ReadString(cur, left, prop_key)){
-                        return 0;
-                    }
-                    if(!detail::ReadBytes(cur, left, spec_data, spec_size)){
-                        return 0;
-                    }
-                    if(!detail::ReadString(cur, left, prop_alias)){
-                        return 0;
-                    }
-                    if(!detail::ReadBytes(cur, left, value_data, value_size)){
-                        return 0;
-                    }
-                    DataSpec prop_spec;
-                    if(spec_size == 0 || prop_spec.loadBytes(spec_data, spec_size) == 0){
-                        return 0;
-                    }
-                    if(apply){
-                        auto* property = EnsureProperty(out, prop_key, prop_spec, prop_alias);
-                        if(property == nullptr){
-                            return 0;
-                        }
-                        if(value_size > 0 && property->loadBytes(value_data, value_size) == 0){
-                            return 0;
-                        }
-                    }else if(!ValidatePropertyPayload(out, prop_key, prop_spec, value_data, value_size)){
-                        return 0;
-                    }
-                }
-                continue;
+            }else if(!ValidatePropertyPayload(out, prop_key, prop_spec, value_data, value_size)){
+                return 0;
             }
-            if(magic == detail::kChildProcessSegmentMagic){
-                // v5 起子过程段已移到进程帧；旧帧里的子过程在此消费后丢弃（工具已不再持有子图容器）。
-                uint8_t has_children = 0;
-                if(!detail::ReadU8(cur, left, has_children)){
-                    return 0;
-                }
-                if(has_children != 0){
-                    std::string legacy_active_iid;
-                    uint32_t child_count = 0;
-                    if(!detail::ReadString(cur, left, legacy_active_iid) || !detail::ReadU32(cur, left, child_count)){
-                        return 0;
-                    }
-                    if(child_count > detail::kMaxTreeNodes){
-                        return 0;
-                    }
-                    for(uint32_t i = 0; i < child_count; ++i){
-                        ConsBytePtr data = nullptr;
-                        size_t data_size = 0;
-                        if(!detail::ReadBytes(cur, left, data, data_size)){
-                            return 0;
-                        }
-                    }
-                    AGV_LOG_WARN("Dropped legacy child processes of tool:{} (children moved to process frame in v5)", out.iid_);
-                }
-                continue;
-            }
-            AGV_LOG_ERROR("Unknown tool frame segment magic:{:#x}, tool:{}", magic, out.iid_);
+        }
+        if(left != 0){
             return 0;
         }
         return size - left;

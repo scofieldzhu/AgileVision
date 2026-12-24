@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–83 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–87 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,14 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 87 组（移除 RelationshipNetwork 与 DirectedGraph）：二者已无生产调用，只被 3 个冒烟测试用于重复验证 Process 执行计划；删除 `core/relationship_network.h/.cpp`、`core/directed_graph.hpp`，同时删除 tool 的未使用 include 和测试中的重复断言；执行计划继续由 `Process` + `stable_topology.hpp` 唯一提供。文档与文件清单同步（core 37 个文件）。
+
+- 第 86 组（第一代拓扑格式去兼容分支）：项目未发布，`kTopologyMinVersion = kTopologyVersion = 9`，只接受当前拓扑格式；`ReadProcess/ReadTool` 删除 v1–v8 分支（deprecated 字节、旧属性引脚记录、data_location、旧 `active_iid`/工具子过程段）并通过合并读取校验减少 `return 0`，子过程深度使用 RAII guard；删除三个旧版迁移测试，更新序列化/领域文档说明当前只支持第一代格式。
+
+- 第 85 组（Document 版本兼容策略）：新增 `kDocumentMinReadableVersion` 与按 `frame_version` 的 switch 分发（当前 v1 的 `ReadDocumentV1Payload`）；Document v1 要求内嵌 Process 拓扑为当前 v9，旧拓扑/未来文档版本明确拒绝；测试覆盖未来版本拒绝和旧嵌套拓扑拒绝；明确不兼容旧 Studio `AGVSTUDIO3` .agvflow，文档策略同步。
+
+- 第 84 组（core Document 与 .agvflow）：新增 `core/document.h/.cpp` 与 `Document`：拥有根 `Process` 树、全局变量列表、name/version/description；实现 `AGVD` 文档帧（`kDocumentFormatVersion=1`）的 `serializeToBytes/loadBytes`，以及 `.agvflow` 文件的 `saveToFile/loadFromFile`；加载先解析到临时对象，失败保持原内容；新增 `TestDocumentRoundTrip`（元数据、全局变量、子过程、截断拒绝、文件往返）。
 
 - 第 83 组（DataSpec.subtype 移除、data_type 重命名与属性编辑器枚举）：
   - `DataSpec::major_type` 统一重命名为 `data_type`，删除 `subtype`；`DataSpec` 序列化从 `Arry3u`（3×uint32）改为 `Arry2u`（`data_type`+`arry_size`）。

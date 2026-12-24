@@ -81,42 +81,17 @@
   - 必选 SinkPin 必须 `source()` 非空，否则 `AGV_LOG_WARN` 并返回 false。
   - 用 `inputSpec.compatibleWith(outputSpec)` 校验规格一致。
 
-## 5.6 关系网络（RelationshipNetwork）
+## 5.6 执行计划与并行层
 
-定义于 `core/relationship_network.h/.cpp`，基于 `agv::DirectedGraph<VertexData, ArcData, string>`（basic 模块的 header-only 邻接表有向图）。
+`Process::execute` 进入工具循环前基于 `Tool::collectSinkLinkages()` 编译并缓存分层计划（`core/stable_topology.hpp` 的稳定分层 Kahn）；有环直接拒绝，不执行任何工具。Pin 直连是唯一运行时真相源，已删除 `RelationshipNetwork`/`DirectedGraph`，不维护额外依赖图对象。
 
-| 接口 | 说明 |
-| --- | --- |
-| `addTool(tool)` / `existTool(tool)` | 增删查顶点 |
-| `makeRelationship(linkage)` | 按 ToolLinkage 添加 source → sink 的弧，弧上携带 source/sink pin key |
-| `breakRelationship(linkage)` | 删除弧 |
-| `getToolRelationships(tool, produce_links, consume_links)` | 分别取出该工具的全部出弧（产出）与入弧（消费） |
-| `checkCycle()` | 转发 `DirectedGraph::checkCycle()`，DFS 判环，用于检测数据流回路 |
-
-当前架构已确立 **Pin 直连为唯一运行时真相源**，`RelationshipNetwork` 降级为从 Pin 连接派生的只读校验视图：
-
-- `Tool::collectSinkLinkages()` 从本工具的 SinkPin 绑定关系派生 `ToolLinkage` 列表（生产引脚键通过反查生产者字典得到）。
-- `RelationshipNetwork::buildFrom(ConstProcessPtr root)` 递归遍历进程树（含子 Process），先登记所有工具顶点，再由各工具的 `collectSinkLinkages()` 建立弧；它现在主要用于测试/诊断。Process 执行计划与 `RelationshipNetwork::topologicalSort/topologicalLevels` 共用 `core/stable_topology.hpp` 的稳定分层 Kahn 实现（`detail::BuildStableTopologyLevels`），保证两层排序/判环语义一致。
-- `Process::execute` 在进入工具循环前编译执行计划（有环则拒绝执行），检测到回路时本次工作失败且一个工具都不执行，避免数据流自引用导致的死锁或未定义行为。
-
-图不再单独维护连接状态，仅在执行前即时派生，因此不存在“图与 Pin 两份状态”不一致的风险。旧的基于图网络做兼容校验的代码保持注释。
-
-### 5.8 拓扑调度（派生图的运行时复用）
-
-`RelationshipNetwork::topologicalSort()` 基于 Kahn 算法输出工具依赖顺序（source 先于 sink）；有环时返回 false。`buildFrom(root, recursive)` 支持递归开关，`recursive=false` 时只收集单个 Process 的直接工具，用于 Process 级调度。
-
-`ProcessRunMode::kTopological`（`Engine::commit` 的默认策略）按依赖顺序执行：先判环，再按拓扑序调用工具，具备失败不短路、原子中断语义。`kConfiguredOrder` 保留"严格按配置顺序、不建图"的逃生口。
-
-### 5.8.1 阶段屏障并行执行
-
-`RelationshipNetwork::topologicalLevels()` 基于 Kahn 算法逐层推进，把工具分成若干"互不依赖"的层。`ProcessRunMode::kParallelLayers` 把每层任务提交给 `Engine::runBatch` 并发执行，并等待该层全部完成后才进入下一层：
-
-- **同层无写冲突**：每个 SourcePin 只属于一个工具，同层工具互不依赖，因此不会出现两个工具同时写同一 DataBuffer；多个消费者并发读同一上游缓冲由 DataBuffer 的共享锁保护。
-- **层间 happens-before**：future 的完成建立跨阶段同步，下一层读取的一定是上一层写入完成后的数据。
-- **失败不短路**：同层所有工具都会执行，异常被隔离并记录，最终聚合失败状态；每层开始前检查 `ExecutionScope` 的取消/超时状态，取消后跳出。
-- 有环时先判环再拒绝执行；默认 `kTopological` 语义不变，`kParallelLayers` 是显式可选策略。
-
-限制：工具若通过 Pin 之外的共享状态（全局变量、外部设备）互相通信，框架无法从派生图推断依赖，需由调用方保证同层无此类冲突。裸指针/引用式 DataBuffer API 的生命周期也仅在该阶段屏障模型下得到保证。
+- `ProcessRunMode::kTopological`（默认）按依赖拓扑序串行执行工具。
+- `ProcessRunMode::kConfiguredOrder` 保留按配置顺序执行的逃生口，不建图。
+- `ProcessRunMode::kParallelLayers` 将计划层提交给 `Engine::runBatch` 并发执行，等待该层全部完成后才进入下一层：
+  - **同层无写冲突**：每个 SourcePin 只属于一个工具，同层工具互不依赖；多个消费者并发读同一上游缓冲由 DataBuffer 共享锁保护。
+  - **层间 happens-before**：future 完成建立跨阶段同步。
+  - **失败不短路**：同层所有工具都会执行，异常被隔离并记录，最终聚合失败状态；每层开始前检查取消/超时。
+- 限制：工具若通过 Pin 之外的共享状态（全局变量、外部设备）互相通信，框架无法从执行计划推断依赖，需由调用方保证同层无此类冲突。
 
 ## 5.7 数据流示意
 

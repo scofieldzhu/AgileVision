@@ -49,6 +49,9 @@
 | `DataBuffer` | `DATB` 帧：`[DataSpec 帧][uint32 基础段字节数][基础段][字节表帧][uint32 value_size]`；int/float 基础数组按小端整段复制，ImageData 仅存元数据（不写入进程内 `data` 指针） |
 | `DataSpec` | `ARRX` 帧打包 `{data_type, arry_size}` 两个 `uint32` 小端值（v9 起） |
 | `GlobalVariable` | `GLBV` 帧：`[uint32 类型][值]`；bool 1 字节、int/float 小端标量、string 内嵌 `STRP` 帧 |
+| `Document` | `.agvflow`（`AGVD` 帧，版本 1）：`[name][version][description][uint32 全局变量数][各 GLBV 字节段][根 Process 拓扑帧字节段]`；根对象由 Document 持有 |
+
+`Document` 使用独立的 `AGVD` 文档帧（`kDocumentFormatVersion = 1`），不是 `AGVT/AGVP` 拓扑帧；`saveToFile/loadFromFile` 以 `.agvflow` 为扩展名。文档帧内嵌一个完整的根 `Process` 拓扑帧和全局变量列表，`loadBytes` 失败时文档内容保持不变。项目尚未发布，当前只接受 Document v1 + 内嵌拓扑 v9 的当前组合；未来版本或旧拓扑明确拒绝。等有正式发布需求后再增加版本化迁移路径。旧 Studio `AGVSTUDIO3` .agvflow 不作为 `AGVD` 旧版本处理。
 
 ### 6.4.1 编解码器与领域对象的边界
 
@@ -61,14 +64,14 @@
 
 ### 6.4.2 拓扑帧格式
 
-所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。写入端当前写 `version=9`，读取端接受 `[1, 9]` 区间：v1 把属性写在引脚记录里，v2 属性独立成段但引脚记录仍保留载荷槽，v3 起引脚记录只含元数据，v4 起绑定表去掉 `data_location`，v5 子过程段从工具帧移到进程帧，v6 去掉 `active_iid`，v7 删除方案帧/Procedure 层（顶层就是 Process 帧），v8 引脚记录移除 deprecated 字节（旧帧读取时消费并忽略），v9 DataSpec 移除 subtype（仅剩 data_type/arry_size 两个 uint32）。**引脚数据是瞬时值，不落盘**。当前魔数只有 AGVP/AGVT（过程/工具），避免误判。
+所有拓扑帧共享 12 字节头：`[uint32 magic][uint32 version][uint32 payload_size]`，统一小端编码。当前为第一代格式 `version=9`（尚未发布，字段仍在收敛）；`kTopologyMinVersion == kTopologyVersion`，读取端只接受当前版本，不保留旧版本兼容分支。**引脚数据是瞬时值，不落盘**。当前魔数只有 AGVP/AGVT（过程/工具），避免误判。
 
 - 字符串与字节段：`[uint32 长度][字节]`，长度超过 64 MiB 或超出剩余缓冲区即判为畸形。
-- 工具帧的 Pin 表（只含输入/输出）：v8 起为 `[key][type:uint8][spec 字节段][alias][optional:uint8]`；v1–v7 在 alias 与 optional 之间还带一个已废弃的 deprecated 字节，读取端按帧版本消费后忽略。v1/v2 帧在该记录末尾还带一个 `[载荷字节段]`（v2 恒空，v1 用它存属性值），读取端按帧版本决定是否读它；v3 起彻底移除。
-- 工具帧的绑定表：`[sink_key][source_iid][source_key]`，由所属 Process 在全部工具重建后统一调用 `connect` 重连。v3 及更早的记录尾部还有一个 `data_location:uint32`，读取端按帧版本消费后丢弃。
-- 工具帧尾部的可选属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。v2 恒写（可为 0 条），v1 旧帧没有此段。
-- 进程帧尾部的子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[uint32 child_count][Process 帧...]`（v6 起；v5 帧此处还多一个从未被消费的 `active_iid`，读取端消费后丢弃；旧帧的子过程段在工具帧内，同样消费后丢弃）。
-- 尾部段按 magic 循环解析：遇到 PRPS 读属性、遇到 PCGM 读子过程，未知 magic 判为畸形，因此段顺序无关且便于后续追加新段。
+- 工具帧的 Pin 表（只含输入/输出）：`[key][type:uint8][spec 字节段][alias][optional:uint8]`；type 仅允许 0=input、1=output。
+- 工具帧的绑定表：`[sink_key][source_iid][source_key]`，由所属 Process 在全部工具重建后统一调用 `connect` 重连。
+- 工具帧尾部固定为属性段：`[uint32 magic=PRPS][uint32 property_count]`，每条为 `[key][spec 字节段][alias][值字节段]`。
+- 进程帧尾部固定为子过程段：`[uint32 magic=PCGM][uint8 has_children]`，有子节点时续写 `[uint32 child_count][Process 帧...]`。
+- 当前格式没有旧版尾部段/旧版属性引脚记录的读取分支；尾随未消费字节判为畸形。
 - 递归防护：`TopologyContext` 限制子过程树深度 16 层、节点总数 256；超限在序列化与反序列化两端均拒绝，避免畸形帧导致栈溢出或超大分配。
 - 帧总大小上限 256 MiB；版本/魔数不匹配返回 0。
 - 计数字段在分配前校验：进程内工具数 ≤ 4096、单工具 Pin 数 ≤ 256、连接数 ≤ 4096，且必须不超过剩余字节可容纳的最小记录数；解析入口捕获异常并返回 0，不向调用方抛出内存异常。
