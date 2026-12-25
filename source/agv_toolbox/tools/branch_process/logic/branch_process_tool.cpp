@@ -56,25 +56,25 @@ namespace agv::toolbox::branch_process {
     {
         const auto* selector_pin = getSinkPin(kBranchSelector);
         if(selector_pin == nullptr || selector_pin->source() == nullptr){
-            AGV_LOG_ERROR("Branch tool:{} has no bound BranchSelector pin", name());
+            AGV_LOG_ERROR("Branch tool:{} has no bound BranchSelector pin", nameCopy());
             return false;
         }
         const auto selector = selector_pin->dataBuffer().getIntValue(0);
         if(!selector.has_value()){
-            AGV_LOG_ERROR("Branch tool:{} reads an empty branch selector", name());
+            AGV_LOG_ERROR("Branch tool:{} reads an empty branch selector", nameCopy());
             return false;
         }
         const auto branch_iids = propertyStrings(kBranchProcessIIDList);
         const int index = selector.value();
         if(index < 0 || static_cast<size_t>(index) >= branch_iids.size()){
-            AGV_LOG_ERROR("Branch tool:{} selector:{} is out of range [0,{})", name(), index, branch_iids.size());
+            AGV_LOG_ERROR("Branch tool:{} selector:{} is out of range [0,{})", nameCopy(), index, branch_iids.size());
             return false;
         }
         const String& branch_iid = branch_iids[static_cast<size_t>(index)];
         auto* host = hostProcess();
         auto* target = (host == nullptr || branch_iid.empty()) ? nullptr : host->findChild(branch_iid, false);
         if(target == nullptr){
-            AGV_LOG_ERROR("Branch tool:{} cannot find child process:{}", name(), branch_iid);
+            AGV_LOG_ERROR("Branch tool:{} cannot find child process:{}", nameCopy(), branch_iid);
             return false;
         }
         return process_run_control::RunChildInline(target, scope);

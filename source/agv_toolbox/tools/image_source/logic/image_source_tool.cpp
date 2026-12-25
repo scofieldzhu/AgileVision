@@ -124,19 +124,19 @@ namespace agv::toolbox::image_source {
             cursor_ = 0;
         }
         if(image_files_.empty()){
-            AGV_LOG_ERROR("Image source tool:{} has no image in folder:{}", name(), folder);
+            AGV_LOG_ERROR("Image source tool:{} has no image in folder:{}", nameCopy(), folder);
             return false;
         }
         const size_t index = cursor_ % image_files_.size();
         const std::string& file = image_files_[index];
         QImage loaded(QString::fromStdString(file));
         if(loaded.isNull()){
-            AGV_LOG_ERROR("Image source tool:{} failed to load:{}", name(), file);
+            AGV_LOG_ERROR("Image source tool:{} failed to load:{}", nameCopy(), file);
             return false;
         }
         auto frame_image = std::make_shared<QImage>(loaded.convertToFormat(QImage::Format_RGB888));
         if(frame_image->isNull()){
-            AGV_LOG_ERROR("Image source tool:{} failed to convert:{}", name(), file);
+            AGV_LOG_ERROR("Image source tool:{} failed to convert:{}", nameCopy(), file);
             return false;
         }
         agv::ImageData image{};
@@ -153,7 +153,7 @@ namespace agv::toolbox::image_source {
         auto* name_pin = getSourcePin(kCurrentFileName);
         auto* index_pin = getSourcePin(kCurrentIndex);
         if(image_pin == nullptr || total_pin == nullptr || name_pin == nullptr || index_pin == nullptr){
-            AGV_LOG_ERROR("Image source tool:{} lost output pins", name());
+            AGV_LOG_ERROR("Image source tool:{} lost output pins", nameCopy());
             return false;
         }
         const std::string file_name = QFileInfo(QString::fromStdString(file)).fileName().toStdString();

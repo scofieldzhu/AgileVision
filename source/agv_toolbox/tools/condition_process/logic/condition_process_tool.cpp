@@ -56,12 +56,12 @@ namespace agv::toolbox::condition_process {
     {
         const auto* condition_pin = getSinkPin(kCondition);
         if(condition_pin == nullptr || condition_pin->source() == nullptr){
-            AGV_LOG_ERROR("Condition tool:{} has no bound Condition pin", name());
+            AGV_LOG_ERROR("Condition tool:{} has no bound Condition pin", nameCopy());
             return false;
         }
         const auto condition = condition_pin->dataBuffer().getIntValue(0);
         if(!condition.has_value()){
-            AGV_LOG_ERROR("Condition tool:{} reads an empty condition value", name());
+            AGV_LOG_ERROR("Condition tool:{} reads an empty condition value", nameCopy());
             return false;
         }
         const bool take_then = condition.value() != 0;
@@ -78,7 +78,7 @@ namespace agv::toolbox::condition_process {
         }
         if(target == nullptr){
             if(take_then){
-                AGV_LOG_ERROR("Condition tool:{} is true but has no Then process", name());
+                AGV_LOG_ERROR("Condition tool:{} is true but has no Then process", nameCopy());
                 return false;
             }
             // 条件为假且没有 Else：视为跳过，不算失败。

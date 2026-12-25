@@ -43,8 +43,8 @@ namespace agv::core {
         DataBuffer& mutableDataBuffer(){ return data_buffer_; }
         const DataBuffer& dataBuffer()const{ return data_buffer_; }
         /// @brief 登记 SinkPin，重复登记被忽略；归属与生命周期由 SinkPin 所属 Tool 保证。
-        void attach(SinkPin* sink);
-        void detach(SinkPin* sink);
+        void addSinkPin(SinkPin* sink);
+        void removeSinkPin(SinkPin* sink);
         void detachAll();
         const std::vector<SinkPin*>& sinks()const{ return sinks_; }
         const DataSpec& spec()const{ return spec_; }

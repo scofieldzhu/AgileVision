@@ -176,7 +176,7 @@ Engine 按工作号提供 `wait / cancel / getResult`；需要批量等待或取
 - 同一 Process 同一时刻只能由一个 Engine 执行：`Engine::commit` 在目标尚未开始执行时也通过过程级预占拒绝其他引擎（预占使用过程树锁/结构锁，与执行入口登记同一锁序）；`Process::execute` 入口消费与 `scope.root_work_id` 匹配的预占并再次校验活动引擎；`lastWorkId`、最近完成工作按引擎唯一 `Engine::id()` 区分（单调唯一 id，不随对象析构后的地址复用而 ABA）。提交入队失败会回滚预占与最近工作号；Engine 析构会释放排队未执行工作的预占。
 - 进程树结构由 `Process::treeMutex()`（递归锁）保护：`children_`/`parent_` 修改、整树序列化/重载、`getRoot`/`findChild` 统一加锁；严格单父，`appendChild` 拒绝自引用/祖先环/已有父过程以及正在执行的子树；`removeChild`/`clearChildren` 拒绝含执行中后代（`isExecutingInSubtree`）的子树；Process 析构时解除子过程父指针。
 - 执行期间（`active_runs_ > 0`）拒绝 `appendTool/insertTool/removeTool`、`appendChild/removeChild/clearChildren`、`loadBytes` 以及 Tool 的配置写入（`setProperty*`/`resizeProperty`/`resetProperty`/`setName`/连接/校验与变更回调）；配置写入在宿主结构锁内重新检查执行状态，变更回调在释放锁后调用。执行结束后恢复可编辑。跨宿主 Process 的 Pin 连接直接拒绝。
-- 公开迭代器 `begin()/end()`、裸指针返回值（`findTool/findChild/parent`）不提供跨线程生命周期保证；跨线程读取请用 `toolSnapshot()`、`child()` 等拷贝 API，并在结构编辑完成后使用。返回引用的 `alias()` / `Tool::name()` 已标记 `[[deprecated]]`，请改用 `aliasCopy()` / `nameCopy()`。
+- 公开迭代器 `begin()/end()`、裸指针返回值（`findTool/findChild/parent`）不提供跨线程生命周期保证；跨线程读取请用 `toolSnapshot()`、`child()` 等拷贝 API，并在结构编辑完成后使用。别名/名称请用线程安全的 `aliasCopy()` / `nameCopy()`。
 - `Engine::running_work_table_mutex_` 保护工作表的增删查；工作结果先登记再满足 promise，`wait()` 返回后 `getResult()` 必定可查。
 - `IdSeed` 非线程安全，仅在 Engine 内部顺序分配 ID。
 - `Timestamp`（basic）基于 `std::atomic_uint64_t`，用于跨线程时间戳/序号。

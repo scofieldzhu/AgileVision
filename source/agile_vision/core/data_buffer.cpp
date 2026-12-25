@@ -517,30 +517,6 @@ namespace agv::core {
         return std::optional<int>(*(pvalue + idx));
     }
 
-    int* DataBuffer::getIntPointer()
-    {
-        if(ds_.data_type != DataType::kInt){
-            AGV_LOG_ERROR("Data buffer is not integer type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<int*>(fundamental_bytes_.data());
-    }
-
-    const int *DataBuffer::getIntPointer() const
-    {
-        if(ds_.data_type != DataType::kInt){
-            AGV_LOG_ERROR("Data buffer is not integer type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<const int*>(fundamental_bytes_.data());
-    }
-
     void DataBuffer::setFloatValue(float v, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
@@ -589,30 +565,6 @@ namespace agv::core {
         return std::optional<float>(*(pvalue + idx));
     }
 
-    float* DataBuffer::getFloatPointer()
-    {
-        if(ds_.data_type != DataType::kFloat){
-            AGV_LOG_ERROR("Data buffer is not float type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<float*>(fundamental_bytes_.data());
-    }
-
-    const float *DataBuffer::getFloatPointer() const
-    {
-        if(ds_.data_type != DataType::kFloat){
-            AGV_LOG_ERROR("Data buffer is not float type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<const float*>(fundamental_bytes_.data());
-    }
-
     void DataBuffer::setBoolValue(bool v, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
@@ -642,30 +594,6 @@ namespace agv::core {
         }
         const bool* pvalue = reinterpret_cast<const bool*>(fundamental_bytes_.data());
         return std::optional<bool>(*(pvalue + idx));
-    }
-
-    bool* DataBuffer::getBoolPointer()
-    {
-        if(ds_.data_type != DataType::kBool){
-            AGV_LOG_ERROR("Data buffer is not bool type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<bool*>(fundamental_bytes_.data());
-    }
-
-    const bool* DataBuffer::getBoolPointer() const
-    {
-        if(ds_.data_type != DataType::kBool){
-            AGV_LOG_ERROR("Data buffer is not bool type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<const bool*>(fundamental_bytes_.data());
     }
 
     void DataBuffer::setImageValue(const ImageData& v, size_t idx)
@@ -727,46 +655,6 @@ namespace agv::core {
         return ImageHandle(*(pvalue + idx), std::move(owner));
     }
 
-    std::optional<ImageData> DataBuffer::getImageValue(size_t idx) const
-    {
-        std::shared_lock lk(io_mutex_);
-        if(ds_.data_type != DataType::kImage){
-            AGV_LOG_ERROR("Data buffer is not image type!");
-            return std::nullopt;
-        }
-        if(idx >= value_size_){
-            AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
-            return std::nullopt;
-        }
-        const ImageData* pvalue = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
-        assert(pvalue);
-        return std::optional<ImageData>(*(pvalue + idx));
-    }
-
-    ImageData* DataBuffer::getImagePointer()
-    {
-        if(ds_.data_type != DataType::kImage){
-            AGV_LOG_ERROR("Data buffer is not image type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<ImageData*>(fundamental_bytes_.data());
-    }
-
-    const ImageData* DataBuffer::getImagePointer() const
-    {
-        if(ds_.data_type != DataType::kImage){
-            AGV_LOG_ERROR("Data buffer is not image type!");
-            return nullptr;
-        }
-        if(fundamental_bytes_.empty()){
-            return nullptr;
-        }
-        return reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
-    }
-
     void DataBuffer::setStringValue(const char* source, size_t idx)
     {
         std::unique_lock lk(io_mutex_);
@@ -813,19 +701,6 @@ namespace agv::core {
             return bytes;
         });
         version_.fetch_add(1, std::memory_order_relaxed);
-    }
-
-    const char* DataBuffer::getStringValue(size_t idx) const
-    {
-        if(ds_.data_type != DataType::kString){
-            AGV_LOG_ERROR("Data buffer is not 'string' type!");
-            return nullptr;
-        }
-        if(idx >= value_size_){
-            AGV_LOG_ERROR("Index:{} out of range! size:{}", idx, value_size_);
-            return nullptr;
-        }
-        return (const char*)bytes_table_[idx].data();
     }
 
     std::optional<std::string> DataBuffer::getStringValueCopy(size_t idx) const
@@ -897,11 +772,6 @@ namespace agv::core {
             return std::nullopt;
         }
         return std::optional<ByteBuffer>(bytes_table_[idx]);
-    }
-
-    const MultiByteBuffers& DataBuffer::getAllBytesValues() const
-    {
-        return bytes_table_;
     }
 
     MultiByteBuffers DataBuffer::getAllBytesValuesCopy() const
@@ -983,17 +853,6 @@ namespace agv::core {
         const auto* pvalue = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
         std::shared_ptr<void> owner = idx < image_owners_.size() ? image_owners_[idx] : nullptr;
         return ImageHandle(*(pvalue + idx), std::move(owner));
-    }
-
-    std::optional<ImageData> DataBufferSnapshot::getImageValue(size_t idx) const
-    {
-        const size_t element_size = sizeof(ImageData);
-        const size_t required_bytes = (idx + 1) * element_size;
-        if(ds_.data_type != DataType::kImage || idx >= value_size_ || required_bytes > fundamental_bytes_.size()){
-            return std::nullopt;
-        }
-        const auto* pvalue = reinterpret_cast<const ImageData*>(fundamental_bytes_.data());
-        return std::optional<ImageData>(*(pvalue + idx));
     }
 
     std::optional<std::string> DataBufferSnapshot::getStringValue(size_t idx) const

@@ -327,7 +327,7 @@ namespace agv::studio {
         if(flow == nullptr){
             return std::string();
         }
-        const std::string& alias = flow->alias();
+        const std::string& alias = flow->aliasCopy();
         if(alias.empty() || alias == "unnamed"){
             return "Process " + std::to_string(index + 1);
         }

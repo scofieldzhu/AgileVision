@@ -123,7 +123,6 @@ namespace agv::core {
         const SinkPin* getSinkPin(const PinKey& key)const;
         const std::string& iid()const{ return iid_; }
         void setName(const String& str);
-        [[deprecated("Borrowed string reference; use nameCopy()")]] const auto& name()const{ return name_; }
         /// @brief 在宿主结构锁内（有宿主时）复制显示名，适合跨线程读取。
         String nameCopy()const;
         virtual std::string getClsGuid()const = 0;

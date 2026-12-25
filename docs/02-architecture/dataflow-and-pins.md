@@ -31,21 +31,21 @@
 
 构造时若为定长数组，按 `arry_size * 基础元素字节数`（int/float 4、ImageData 的 sizeof、bool 1）预分配 `fundamental_bytes_`，或 `resize` `bytes_table_`。
 
-**并发契约**：所有返回值的读接口（`getXxxValue`、`getAllXxxValues`、`valueSize`、`dataSpec`、`lastModifyTime`、`serializeToBytes`）持共享锁；所有写入接口持独占锁并在成功后递增版本。`DataBufferSnapshot` 在锁内一次性拷贝底层字节与版本，之后与源解耦，其取值接口全部返回值而非裸指针，适合跨阶段持有。`getXxxPointer`、`getStringValue`、`getAllBytesValues` 返回裸指针/引用，锁无法覆盖其生命周期，**仅可在阶段屏障内使用**（同一时刻只有一个生产者写该缓冲）。
+**并发契约**：所有返回值的读接口（`getXxxValue`、`getAllXxxValues`、`valueSize`、`dataSpec`、`lastModifyTime`、`serializeToBytes`）持共享锁；所有写入接口持独占锁并在成功后递增版本。`DataBufferSnapshot` 在锁内一次性拷贝底层字节与版本，之后与源解耦，其取值接口全部返回值语义，适合跨阶段持有。DataBuffer 已不再暴露内部存储指针/引用访问器。
 
 类型化 API（均先校验类型与索引，失败记 `AGV_LOG_ERROR` 并返回空/`nullopt`）：
 
-- 整型：`setIntValue / getIntValue / getIntPointer`
-- 浮点：`setFloatValue / getFloatValue / getFloatPointer`
-- 图像：`setImageValue / getImageValue / getImagePointer`（借用视图，`getImageValue/getImagePointer` 已 `[[deprecated]]`）；`setImageValue(const ImageHandle&) / getImageHandle`（自持有像素所有权）
-- 字符串：`setStringValue / getStringValue`（借用指针）/ `getStringValueCopy`（值拷贝）/ `getAllStringValues`
-- 字节：`setBytesValue / getBytesValue / getAllBytesValues`（借用引用）/ `getAllBytesValuesCopy`（值拷贝）
+- 整型：`setIntValue / getIntValue`
+- 浮点：`setFloatValue / getFloatValue`
+- 图像：`setImageValue(const ImageHandle&) / getImageHandle`（自持有像素所有权）
+- 字符串：`setStringValue / getStringValueCopy`（值拷贝）/ `getAllStringValues`
+- 字节：`setBytesValue / getBytesValue / getAllBytesValuesCopy`（值拷贝）
 - 其他：`resize`（仅动态数组）、`erase`、`valueSize`、`updateModifyTime / lastModifyTime`
 - 版本与快照：`version()`、`snapshot()` → `DataBufferSnapshot`（`version/valueSize/dataSpec/getXxxValue/getImageHandle`，全部返回值语义）
 
-**借用访问器**：`getXxxPointer`、`getStringValue`、`getAllBytesValues`、`getImageValue` 返回内部存储指针/借用视图，不持锁跨调用；需要跨线程或跨阶段持有的字符串/字节请用 `getStringValueCopy`、`getAllBytesValuesCopy` 或 `snapshot()`，图像请用 `getImageHandle`。内部生产调用已迁移到值拷贝/句柄接口；这些旧访问器已标记 `[[deprecated]]`（保留源码/二进制兼容，计划下个主版本删除），新代码不得再调用。
+**借用访问器已删除**：`getXxxPointer`、旧 `getStringValue`、`getAllBytesValues`、`getImageValue`/`getImagePointer` 均已移除。需要跨线程或跨阶段持有的内容请用 `getStringValueCopy`、`getAllBytesValuesCopy`、`getImageHandle` 或 `snapshot()`。
 
-**图像所有权**：`ImageHandle{ImageData view, shared_ptr<void> owner}` 让像素与 owner 一起存活；`getImageHandle()` 在同一读锁内取出 ImageData 与 owner，句柄复制/移动共享所有权，适合跨阶段或跨线程持有。旧的 `getImageValue()/getImageValue(snapshot)/getImagePointer()`（已 `[[deprecated]]`）仍返回借用视图，只能在阶段屏障内、源 Buffer/Snapshot 存活时即时读取。像素数据不进入拓扑帧，序列化仍只保存元数据（或显式 `serializeImagePixels` 载荷）。
+**图像所有权**：`ImageHandle{ImageData view, shared_ptr<void> owner}` 让像素与 owner 一起存活；`getImageHandle()` 在同一读锁内取出 ImageData 与 owner，句柄复制/移动共享所有权，适合跨阶段或跨线程持有。像素数据不进入拓扑帧，序列化仍只保存元数据（或显式 `serializeImagePixels` 载荷）。
 
 ## 5.3 两类引脚
 

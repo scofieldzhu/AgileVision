@@ -55,15 +55,15 @@ namespace agv::toolbox::sync_procedure {
         const auto iid = propertyString(kProcessIID).value_or(String());
         auto* child = (host == nullptr || iid.empty()) ? nullptr : host->findChild(iid, false);
         if(child == nullptr){
-            AGV_LOG_ERROR("Sync procedure tool:{} cannot find direct child process:{}", name(), iid);
+            AGV_LOG_ERROR("Sync procedure tool:{} cannot find direct child process:{}", nameCopy(), iid);
             return false;
         }
         if(scope.engine == nullptr){
-            AGV_LOG_ERROR("Sync procedure tool:{} requires an execution engine", name());
+            AGV_LOG_ERROR("Sync procedure tool:{} requires an execution engine", nameCopy());
             return false;
         }
         if(!process_run_control::RunChildInline(child, scope)){
-            AGV_LOG_ERROR("Sync procedure tool:{} failed inline child:{}", name(), iid);
+            AGV_LOG_ERROR("Sync procedure tool:{} failed inline child:{}", nameCopy(), iid);
             return false;
         }
         return true;

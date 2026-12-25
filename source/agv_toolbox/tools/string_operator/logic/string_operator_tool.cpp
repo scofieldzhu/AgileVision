@@ -323,7 +323,7 @@ namespace agv::toolbox::string_operator {
         declareProperty("ui.y", DataSpec::SingleInt(), "Canvas Y", 0);
         declareProperty("ui.title", DataSpec::SingleString(), "Canvas Title", String());
         setPropertyValidator([this](const PinKey& key, const PropertyValue& value){
-            return ValidatePropertyValue(key, value, name());
+            return ValidatePropertyValue(key, value, nameCopy());
         });
     }
 
@@ -343,7 +343,7 @@ namespace agv::toolbox::string_operator {
         SourcePin* success_pin = getSourcePin(kSuccess);
         SourcePin* error_pin = getSourcePin(kErrorMessage);
         if(result_pin == nullptr || success_pin == nullptr || error_pin == nullptr){
-            AGV_LOG_ERROR("String operator tool:{} lost output pins", name());
+            AGV_LOG_ERROR("String operator tool:{} lost output pins", nameCopy());
             return false;
         }
         String result;
@@ -354,9 +354,9 @@ namespace agv::toolbox::string_operator {
         success_pin->mutableDataBuffer().setBoolValue(succeeded);
         error_pin->mutableDataBuffer().setStringValue(error.c_str());
         if(succeeded){
-            AGV_LOG_DEBUG("String operator tool:{} produced {} byte(s)", name(), result.size());
+            AGV_LOG_DEBUG("String operator tool:{} produced {} byte(s)", nameCopy(), result.size());
         }else{
-            AGV_LOG_WARN("String operator tool:{} failed: {}", name(), error);
+            AGV_LOG_WARN("String operator tool:{} failed: {}", nameCopy(), error);
         }
         return true;
     }

@@ -59,12 +59,12 @@ namespace agv::toolbox::loop_process {
         auto* host = hostProcess();
         const auto body_iid = propertyString(kProcessIID).value_or(String());
         if(host == nullptr || body_iid.empty()){
-            AGV_LOG_ERROR("Loop tool:{} has no child process iid configured", name());
+            AGV_LOG_ERROR("Loop tool:{} has no child process iid configured", nameCopy());
             return false;
         }
         auto* body = host->findChild(body_iid, false);
         if(body == nullptr){
-            AGV_LOG_ERROR("Loop tool:{} cannot find child process:{}", name(), body_iid);
+            AGV_LOG_ERROR("Loop tool:{} cannot find child process:{}", nameCopy(), body_iid);
             return false;
         }
         const int max_iterations = propertyInt(kMaxIterations).value_or(0);
@@ -84,7 +84,7 @@ namespace agv::toolbox::loop_process {
             ExecutionScope iteration_scope = scope;
             iteration_scope.loop = std::make_shared<LoopControl>();
             if(!process_run_control::RunChildInline(body, iteration_scope)){
-                AGV_LOG_ERROR("Loop tool:{} body failed at iteration:{}", name(), iterations);
+                AGV_LOG_ERROR("Loop tool:{} body failed at iteration:{}", nameCopy(), iterations);
                 return false;
             }
             ++iterations;
@@ -94,7 +94,7 @@ namespace agv::toolbox::loop_process {
         }
         auto* out_pin = getSourcePin(kIterationIndex);
         if(out_pin == nullptr){
-            AGV_LOG_ERROR("Loop tool:{} lost output pin:{}", name(), kIterationIndex);
+            AGV_LOG_ERROR("Loop tool:{} lost output pin:{}", nameCopy(), kIterationIndex);
             return false;
         }
         out_pin->mutableDataBuffer().setIntValue(iterations);

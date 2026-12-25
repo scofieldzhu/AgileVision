@@ -1202,7 +1202,7 @@ namespace {
         Check(restored.loadBytes(bytes.data(), bytes.size(), &factory) == bytes.size(), "Project loads topology frame");
         Check(restored.sizeOfChildren() == 1, "Project restores flow count");
         const auto* loaded_proc = restored.findChild("sol_proc", false);
-        Check(loaded_proc != nullptr && loaded_proc->alias() == "demo", "Flow identity survives round-trip");
+        Check(loaded_proc != nullptr && loaded_proc->aliasCopy() == "demo", "Flow identity survives round-trip");
         Check(loaded_proc != nullptr && loaded_proc->sizeOfTools() == 1, "Flow tool rebuilt");
     }
 
@@ -1241,7 +1241,7 @@ namespace {
         }
         const auto* rebuilt_child = restored.child().front().get();
         Check(rebuilt_child->iid() == "tree_child", "Child process identity survives");
-        Check(rebuilt_child->alias() == "child-alias", "Child process alias survives");
+        Check(rebuilt_child->aliasCopy() == "child-alias", "Child process alias survives");
         Check(rebuilt_child->parent() == &restored, "Child process parent back-pointer correct");
         Check(rebuilt_child->sizeOfTools() == 1, "Child process tool rebuilt");
         Check(rebuilt_child->sizeOfChildren() == 1, "Grandchild process rebuilt");

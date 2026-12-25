@@ -48,7 +48,6 @@ classDiagram
             +sealPinLayout() void
             +getClsGuid() string
             +iid() string
-            +name() String
             #requestOutputData(scope) bool
         }
         class SinkPin {
@@ -71,8 +70,8 @@ classDiagram
             -Tool* owner_
             -DataBuffer data_buffer_
             -vector~SinkPin~ sinks_
-            +attach(sink) void
-            +detach(sink) void
+            +addSinkPin(sink) void
+            +removeSinkPin(sink) void
             +detachAll() void
             +dataBuffer() DataBuffer
             +owner() Tool*

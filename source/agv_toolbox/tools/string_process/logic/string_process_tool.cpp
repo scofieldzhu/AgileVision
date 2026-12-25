@@ -82,13 +82,13 @@ namespace agv::toolbox::string_process {
                 }
                 if(trigger_mode){ // sync mode
                     if(!process_run_control::RunChildInline(process, scope)){
-                        AGV_LOG_ERROR("Sync run process:{} failed!", process->alias());
+                        AGV_LOG_ERROR("Sync run process:{} failed!", process->aliasCopy());
                         return false;
                     }
                 }else{ // async mode
                     // 异步提交直接走 Engine::commit，工作号写回子过程自身。
                     if(scope.engine == nullptr || scope.engine->commit(process, Engine::ResultCallback(), &scope) == kNullId){
-                        AGV_LOG_ERROR("Commit process:{} work failed!", process->alias());
+                        AGV_LOG_ERROR("Commit process:{} work failed!", process->aliasCopy());
                         return false;
                     }
                 }

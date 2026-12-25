@@ -43,7 +43,7 @@ namespace agv::core {
     {
         // 归属 Tool 先于上游销毁时，必须把自己从上游的反向索引里摘掉。
         if(source_ != nullptr){
-            source_->detach(this);
+            source_->removeSinkPin(this);
         }
     }
 
@@ -54,19 +54,19 @@ namespace agv::core {
             return;
         }
         if(source_ != nullptr){
-            source_->detach(this);
+            source_->removeSinkPin(this);
         }
         source_ = source;
         source_key_ = source_key;
         if(source_ != nullptr){
-            source_->attach(this);
+            source_->addSinkPin(this);
         }
     }
 
     void SinkPin::unbind()
     {
         if(source_ != nullptr){
-            source_->detach(this);
+            source_->removeSinkPin(this);
         }
         source_ = nullptr;
         source_key_.clear();

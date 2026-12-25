@@ -51,7 +51,7 @@ namespace agv::toolbox::break_tool {
     bool BreakTool::requestOutputData(agv::core::ExecutionScope& scope)
     {
         if(scope.loop == nullptr){
-            AGV_LOG_WARN("Break tool:{} is used outside a loop", name());
+            AGV_LOG_WARN("Break tool:{} is used outside a loop", nameCopy());
             return false;
         }
         scope.loop->requestBreak();

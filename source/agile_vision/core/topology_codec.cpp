@@ -287,7 +287,7 @@ namespace agv::core {
             if(host != nullptr){
                 lock = std::unique_lock<std::recursive_mutex>(host->structure_mutex_);
                 if(host->isExecuting()){
-                    AGV_LOG_WARN("Tool:{} is in a running process, topology load rejected", out.name());
+                    AGV_LOG_WARN("Tool:{} is in a running process, topology load rejected", out.nameCopy());
                     return 0;
                 }
             }

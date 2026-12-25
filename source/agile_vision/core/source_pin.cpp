@@ -41,7 +41,7 @@ namespace agv::core {
     SourcePin::~SourcePin()
     {
         // 上游先销毁时，清掉下游 SinkPin 里的悬垂引用。
-        // 先搬走列表：unbind() 内部会回调 detach(this)，直接遍历会被修改。
+        // 先搬走列表：unbind() 内部会回调 removeSinkPin(this)，直接遍历会被修改。
         auto sinks = std::move(sinks_);
         sinks_.clear();
         for(auto* sink : sinks){
@@ -51,7 +51,7 @@ namespace agv::core {
         }
     }
 
-    void SourcePin::attach(SinkPin* sink)
+    void SourcePin::addSinkPin(SinkPin* sink)
     {
         if(sink == nullptr){
             return;
@@ -61,7 +61,7 @@ namespace agv::core {
         }
     }
 
-    void SourcePin::detach(SinkPin* sink)
+    void SourcePin::removeSinkPin(SinkPin* sink)
     {
         if(sink == nullptr){
             return;

@@ -113,7 +113,7 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 **DataBuffer**：按 DataSpec 存储实际数据。
 - `ByteBuffer fundamental_bytes_`：连续存储 `kInt/kFloat/kImage`。
 - `MultiByteBuffers bytes_table_`：逐元素存储 `kString/kBytes`。
-- 类型化 API：`setIntValue/getIntValue/getIntPointer`、`setFloatValue/...`、`setImageValue/...`、`setStringValue/...`、`setBytesValue/...`、`resize`（仅动态数组）、`erase`、`valueSize`。
+- 类型化 API：`setIntValue/getIntValue`、`setFloatValue/getFloatValue`、`setImageValue/getImageHandle`、`setStringValue/getStringValueCopy`、`setBytesValue/getBytesValue`、`getAllBytesValuesCopy`、`resize`（仅动态数组）、`erase`、`valueSize`。
 - 所有读写先校验类型与索引，失败记 `AGV_LOG_ERROR` 并返回空/`nullopt`。
 
 注意区分：`agv::core::DataType`（Pin 数据主类型）与 `GlobalVariable::DataType`（`DT_BOOLEAN/DT_INT/DT_FLOAT/DT_STRING`）是两个不同枚举。
