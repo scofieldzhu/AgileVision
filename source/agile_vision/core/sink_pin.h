@@ -29,8 +29,9 @@
 #ifndef __agile_vision_core_sink_pin_h__
 #define __agile_vision_core_sink_pin_h__
 
+#include "agile_vision/core/core_typedef.h"
 #include "agile_vision/core/data_buffer.h"
-#include "agile_vision/core/pin_desc.h"
+#include "agile_vision/core/data_spec.h"
 #include "agile_vision/core/tool_property.h"
 
 namespace agv::core {
@@ -53,13 +54,15 @@ namespace agv::core {
         bool hasValue()const{ return source_ != nullptr || has_fallback_; }
         /// @brief 生效数据缓冲：已绑定读上游，未绑定读 fallback。
         const DataBuffer& dataBuffer()const;
-        const PinDesc& desc()const{ return desc_; }
-        PinDesc& mutableDesc(){ return desc_; }
+        const DataSpec& spec()const{ return spec_; }
+        const String& alias()const{ return alias_; }
+        void setAlias(const String& alias){ alias_ = alias; }
         explicit SinkPin(const DataSpec& ds, bool optional = false);
         ~SinkPin();
 
     private:
-        PinDesc desc_;
+        DataSpec spec_;
+        String alias_{"null"};
         bool optional_ = false;
         bool has_fallback_ = false;
         SourcePin* source_ = nullptr; // 非拥有：源引脚归属其所在 Tool

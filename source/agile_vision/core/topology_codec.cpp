@@ -46,13 +46,13 @@ namespace agv::core {
     {
         /// @brief 写入一条引脚记录：key、方向、规格、别名、可选标记。
         /// v3 起引脚记录不再有载荷槽：引脚数据是瞬时值，不参与持久化。
-        void WritePinRecord(ByteBuffer& payload, const PinKey& key, PinDirection direction, const PinDesc& desc, bool optional)
+        void WritePinRecord(ByteBuffer& payload, const PinKey& key, PinDirection direction, const DataSpec& spec, const String& alias, bool optional)
         {
             detail::WriteString(payload, String(key));
             detail::WriteU8(payload, static_cast<uint8_t>(direction));
-            const auto spec_bytes = desc.spec.serializeToBytes();
+            const auto spec_bytes = spec.serializeToBytes();
             detail::WriteBytes(payload, spec_bytes.data(), spec_bytes.size());
-            detail::WriteString(payload, desc.alias);
+            detail::WriteString(payload, alias);
             detail::WriteU8(payload, optional ? 1 : 0);
         }
 
@@ -96,7 +96,7 @@ namespace agv::core {
                 AGV_LOG_ERROR("Input pin:{} is not declared by tool:{}", key, tool.name_);
                 return false;
             }
-            if(!input_it->second->desc().spec.compatibleWith(spec)){
+            if(!input_it->second->spec().compatibleWith(spec)){
                 AGV_LOG_ERROR("Input pin:{} spec mismatches frame, tool:{}", key, tool.name_);
                 return false;
             }
@@ -111,7 +111,7 @@ namespace agv::core {
             AGV_LOG_ERROR("Output pin:{} is not declared by tool:{}", key, tool.name_);
             return false;
         }
-        if(!output_it->second->desc().spec.compatibleWith(spec)){
+        if(!output_it->second->spec().compatibleWith(spec)){
             AGV_LOG_ERROR("Output pin:{} spec mismatches frame, tool:{}", key, tool.name_);
             return false;
         }
@@ -230,12 +230,12 @@ namespace agv::core {
         detail::WriteU32(payload, static_cast<uint32_t>(pin_count));
         for(const auto& kv : tool.sink_pins_){
             if(kv.second != nullptr){
-                WritePinRecord(payload, kv.first, PinDirection::kIn, kv.second->desc(), kv.second->optional());
+                WritePinRecord(payload, kv.first, PinDirection::kIn, kv.second->spec(), kv.second->alias(), kv.second->optional());
             }
         }
         for(const auto& kv : tool.source_pins_){
             if(kv.second != nullptr){
-                WritePinRecord(payload, kv.first, PinDirection::kOut, kv.second->desc(), false);
+                WritePinRecord(payload, kv.first, PinDirection::kOut, kv.second->spec(), kv.second->alias(), false);
             }
         }
         const auto linkages = tool.collectSinkLinkages();
@@ -473,7 +473,7 @@ namespace agv::core {
                     AGV_LOG_ERROR("Pin binding not found for tool:{}", target_tools[i]->iid());
                     return 0;
                 }
-                if(!input->desc().spec.compatibleWith(output->desc().spec)){
+                if(!input->spec().compatibleWith(output->spec())){
                     AGV_LOG_ERROR("Pin binding type mismatch for tool:{}", target_tools[i]->iid());
                     return 0;
                 }
@@ -609,10 +609,10 @@ namespace agv::core {
             }
             if(apply){
                 if(direction == PinDirection::kIn){
-                    input->mutableDesc().alias = alias;
+                    input->setAlias(alias);
                     input->setOptional(optional != 0);
                 }else{
-                    output->mutableDesc().alias = alias;
+                    output->setAlias(alias);
                 }
             }
         }

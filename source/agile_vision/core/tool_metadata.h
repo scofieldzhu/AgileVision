@@ -46,7 +46,8 @@ namespace agv::core {
     /// v10：宿主 Process/Engine 布局调整（预留工作号、引擎唯一 id 等），并移除 Tool::clone 虚函数；插件需按当前 SDK 重编。
     /// v11：PinDesc/PinDecl/PinMetadata 移除 deprecated，PinMetaC 同步移除该字段。
     /// v12：DataSpec 移除 subtype 并把 DataSpec::major_type 重命名为 data_type；属性增加显式 editor_hint。
-    constexpr int32_t kToolLayoutVersion = 12;
+    /// v13：PinDesc 拆解，spec/alias/owner 下放到 SinkPin 与 SourcePin。
+    constexpr int32_t kToolLayoutVersion = 13;
     /// @brief 插件 ABI 主版本：1 旧三函数；2 版本协商与 Pin 清单；3 属性清单；4 属性默认值；
     /// 5 移除 deprecated 字段；6 移除 subtype 并以 editor_hint 显式表达属性编辑器提示。
     constexpr int kToolAbiV1 = 1;

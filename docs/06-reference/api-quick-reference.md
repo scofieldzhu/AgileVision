@@ -33,7 +33,6 @@
 
 | 类型 | 头文件 | 关键接口 |
 | --- | --- | --- |
-| `PinDesc` | `core/pin_desc.h` | 值对象 `spec/alias/owner`，由三类引脚组合持有（无继承、无虚函数） |
 | `SinkPin` | `core/sink_pin.h` | `bind(SourcePin*, PinKey)/unbind`、`source/sourceKey`、`optional`、`setDefaultValue`、`hasFallback`、`dataBuffer`、`desc` |
 | `SourcePin` | `core/source_pin.h` | `mutableDataBuffer/dataBuffer`、`attach/detach/sinks`、`desc` |
 | `PropertyDesc` / `ToolProperty` | `core/tool_property.h` | 属性描述（spec/alias/editor_hint）与值容器；由 Tool 声明，不参与数据流连接 |

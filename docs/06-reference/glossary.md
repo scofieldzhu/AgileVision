@@ -8,7 +8,7 @@
 | 流程 | 根 `Process` | 一个可执行流程单元；iid/alias/run 均由根 Process 承担 |
 | 过程 | `Process` | 基本执行单元，持有 Tool 列表，可嵌套子 Process |
 | 工具 | `Tool` | 抽象算法单元，由插件 DLL 实现，持有 Pin 字典 |
-| 引脚 / Pin | `SinkPin` / `SourcePin` | 工具的数据端口，两类互不继承，公共描述由 `PinDesc` 组合提供 |
+| 引脚 / Pin | `SinkPin` / `SourcePin` | 工具的数据端口，两类互不继承，各自直接持有 spec/alias，SourcePin 另有 owner 回指 |
 | 属性 / Property | `ToolProperty` | 工具自身的配置值，由 Tool 声明，独立于引脚表，随 `PRPS` 段持久化 |
 | 子过程 | `Process::children_` | Process 聚合引用的子图列表（`shared_ptr` 持有，严格单父树）；工具按 iid 引用，实现递归树 |
 | 工作 ID | `wkid_t` | Engine 分配的异步任务标识，`kNullId=0` 为空值 |

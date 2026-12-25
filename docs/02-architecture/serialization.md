@@ -59,7 +59,7 @@
 
 - `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 为 `Process` 或 `Tool`。
 - 领域对象上的 `serializeToBytes()/loadBytes()` 保留为**兼容门面**，内部只有一行转发；新代码应直接用编解码器。
-- 编解码器是 `Tool/Process` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由"编码器只接收 `PinDesc`"从结构上保证。
+- 编解码器是 `Tool/Process` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由编码器只读取 Pin 的 `spec()/alias()`（以及 SourcePin 的 owner）元数据、不读取 `DataBuffer` 从结构上保证。
 - 这样替换后端（例如 protobuf）只需新增一个编解码器实现，不必改领域对象。
 
 ### 6.4.2 拓扑帧格式

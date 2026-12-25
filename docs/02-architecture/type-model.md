@@ -52,7 +52,8 @@ classDiagram
             #requestOutputData(scope) bool
         }
         class SinkPin {
-            -PinDesc desc_
+            -DataSpec spec_
+            -String alias_
             -bool optional_
             -bool has_fallback_
             -SourcePin* source_
@@ -65,18 +66,16 @@ classDiagram
             +dataBuffer() DataBuffer
         }
         class SourcePin {
-            -PinDesc desc_
+            -DataSpec spec_
+            -String alias_
+            -Tool* owner_
             -DataBuffer data_buffer_
             -vector~SinkPin~ sinks_
             +attach(sink) void
             +detach(sink) void
             +detachAll() void
             +dataBuffer() DataBuffer
-        }
-        class PinDesc {
-            +DataSpec spec
-            +String alias
-            +Tool* owner
+            +owner() Tool*
         }
         class ToolProperty {
             -PropertyDesc desc_
@@ -162,13 +161,10 @@ classDiagram
     Tool "0..1" --> "1" Process : host_process_
     SinkPin "0..*" --> "0..1" SourcePin : source_
     SourcePin "0..*" --> "0..*" SinkPin : sinks_
-    SinkPin "1" *-- "1" PinDesc
-    SourcePin "1" *-- "1" PinDesc
     ToolProperty "1" *-- "1" PropertyDesc
     ToolProperty "1" *-- "1" DataBuffer
     SinkPin "1" *-- "1" DataBuffer : fallback_
     SourcePin "1" *-- "1" DataBuffer : data_buffer_
-    PinDesc "1" --> "1" DataSpec
     PropertyDesc "1" --> "1" DataSpec
     PropertyDesc "1" --> "1" PropertyValue
     DataBuffer "1" --> "1" DataSpec
@@ -319,7 +315,7 @@ classDiagram
 
 | 常量 | 当前值 | 含义 |
 | --- | --- | --- |
-| `kToolLayoutVersion` | 12 | 插件/宿主类布局版本（Tool/SinkPin/SourcePin/ToolProperty；Process/Engine 布局变动一同递增），精确匹配才能加载 |
+| `kToolLayoutVersion` | 13 | 插件/宿主类布局版本（Tool/SinkPin/SourcePin/ToolProperty；Process/Engine 布局变动一同递增），精确匹配才能加载 |
 | `kTopologyVersion` | 9 | 拓扑帧当前第一代格式版本；读取端只接受 9（未发布，不做旧版本兼容） |
 | `kToolAbiCurrent` | 6（`kToolAbiV6`） | 插件元数据格式版本（`ToolMetaC`/`PropertyMetaC` 布局；v6 用 editor_hint 替代 subtype，只接受当前版本） |
 

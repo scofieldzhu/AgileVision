@@ -33,7 +33,7 @@
 namespace agv::core {
 
     SourcePin::SourcePin(const DataSpec& ds)
-        : desc_(ds),
+        : spec_(ds),
         data_buffer_(ds)
     {
     }

@@ -216,7 +216,7 @@ namespace agv::toolbox::string_operator {
         if(input_pin == nullptr || input_pin->source() == nullptr){
             return QString();
         }
-        const agv::core::Tool* owner = input_pin->source()->desc().owner;
+        const agv::core::Tool* owner = input_pin->source()->owner();
         const QString owner_name = owner != nullptr ? ToQString(owner->nameCopy()) : QString();
         return owner_name + QLatin1Char('.') + ToQString(input_pin->sourceKey());
     }
@@ -315,7 +315,7 @@ namespace agv::toolbox::string_operator {
         }
         const agv::core::Tool* const_owner = owner;
         const agv::core::SourcePin* source_pin = const_owner->getSourcePin(pin_key.toStdString());
-        if(source_pin == nullptr || source_pin->desc().spec.data_type != agv::core::DataType::kString){
+        if(source_pin == nullptr || source_pin->spec().data_type != agv::core::DataType::kString){
             qWarning("String operator panel: %s is not a string output", qPrintable(candidate));
             return false;
         }

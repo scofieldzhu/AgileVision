@@ -39,14 +39,14 @@ namespace agv::core {
 
     namespace
     {
-        PinMetadata MakePinMetadata(const PinKey& key, PinDirection direction, const PinDesc& desc, bool optional)
+        PinMetadata MakePinMetadata(const PinKey& key, PinDirection direction, const DataSpec& spec, const String& alias, bool optional)
         {
             PinMetadata meta;
             meta.key = std::string(key);
             meta.direction = direction;
-            meta.data_type = desc.spec.data_type;
-            meta.array_size = desc.spec.arry_size;
-            meta.alias = desc.alias;
+            meta.data_type = spec.data_type;
+            meta.array_size = spec.arry_size;
+            meta.alias = alias;
             meta.optional = optional;
             return meta;
         }
@@ -57,7 +57,7 @@ namespace agv::core {
     {
         // Status 引脚是框架内置输出；别名与插件静态元数据保持一致。
         auto status_pin = std::make_shared<SourcePin>(DataSpec::SingleInt());
-        status_pin->mutableDesc().alias = "Status";
+        status_pin->setAlias("Status");
         addSourcePin(kStatusPinKey, std::move(status_pin));
     }
 
@@ -110,12 +110,12 @@ namespace agv::core {
         metadata_list.reserve(sink_pins_.size() + source_pins_.size());
         for(const auto& kv : sink_pins_){
             if(kv.second != nullptr){
-                metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kIn, kv.second->desc(), kv.second->optional()));
+                metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kIn, kv.second->spec(), kv.second->alias(), kv.second->optional()));
             }
         }
         for(const auto& kv : source_pins_){
             if(kv.second != nullptr){
-                metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kOut, kv.second->desc(), false));
+                metadata_list.push_back(MakePinMetadata(kv.first, PinDirection::kOut, kv.second->spec(), kv.second->alias(), false));
             }
         }
         return metadata_list;
@@ -174,7 +174,7 @@ namespace agv::core {
             return true;
         }
         // 源引脚必须归属于某个工具，key 才能被唯一确定（Pin 布局封闭后映射稳定）。
-        Tool* owner = source->desc().owner;
+        Tool* owner = source->owner();
         if(owner != nullptr && process != nullptr && owner->hostProcess() != nullptr && owner->hostProcess() != process){
             AGV_LOG_ERROR("Cross-process pin connection is not supported: sink tool:{} source tool:{}", name_, owner->nameCopy());
             return false;
@@ -185,7 +185,7 @@ namespace agv::core {
             return false;
         }
         // 连接前先做数据规格兼容校验：不兼容直接拒绝，且保留既有绑定（先校验、后改绑定）。
-        if(!sink_pin->desc().spec.compatibleWith(source->desc().spec)){
+        if(!sink_pin->spec().compatibleWith(source->spec())){
             AGV_LOG_ERROR("Source pin's data spec is not compatible with sink pin:{}", sink_key);
             return false;
         }
@@ -212,7 +212,7 @@ namespace agv::core {
             ToolLinkage linkage;
             linkage.sink = this;
             linkage.sink_key = kv.first;
-            linkage.source = source_pin->desc().owner;
+            linkage.source = source_pin->owner();
             linkage.source_key = input->sourceKey();
             linkages.push_back(std::move(linkage));
         }
@@ -302,8 +302,8 @@ namespace agv::core {
                 AGV_LOG_WARN("No source bound at sink pin:{}", kv.first);
                 return false;
             }
-            const auto& source_spec = source_pin->desc().spec;
-            if(!sink_pin->desc().spec.compatibleWith(source_spec)){
+            const auto& source_spec = source_pin->spec();
+            if(!sink_pin->spec().compatibleWith(source_spec)){
                 AGV_LOG_WARN("Source pin's data spec is not compatible with sink pin's:{}", kv.first);
                 return false;
             }
@@ -318,7 +318,6 @@ namespace agv::core {
             return;
         }
         if(pin != nullptr && sink_pins_.find(key) == sink_pins_.end()){
-            pin->mutableDesc().owner = this;
             sink_pins_[key] = std::move(pin);
             if(auto* process = hostProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
@@ -333,7 +332,7 @@ namespace agv::core {
             return;
         }
         if(pin != nullptr && source_pins_.find(key) == source_pins_.end()){
-            pin->mutableDesc().owner = this;
+            pin->setOwner(this);
             source_pins_[key] = std::move(pin);
             if(auto* process = hostProcess(); process != nullptr){
                 process->invalidateExecutionPlan();
@@ -369,7 +368,7 @@ namespace agv::core {
         // 整批校验通过后再写入，避免留下半批布局。
         for(const auto& decl : pins){
             auto pin = std::make_shared<SinkPin>(decl.spec, decl.optional);
-            pin->mutableDesc().alias = decl.alias;
+            pin->setAlias(decl.alias);
             if(!decl.default_value.isNull()){
                 pin->setDefaultValue(decl.default_value);
             }
@@ -405,7 +404,7 @@ namespace agv::core {
         }
         for(const auto& decl : pins){
             auto pin = std::make_shared<SourcePin>(decl.spec);
-            pin->mutableDesc().alias = decl.alias;
+            pin->setAlias(decl.alias);
             addSourcePin(decl.key, std::move(pin));
         }
         return true;

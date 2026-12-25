@@ -395,7 +395,7 @@ namespace {
         Check(source_pin != nullptr, "Input pin rebound to source after load");
         // 断言失败时不要解引用空指针，否则后续用例会被崩溃掩盖。
         Check(
-            source_pin != nullptr && source_pin->desc().owner != nullptr && source_pin->desc().owner->iid() == "ser_a",
+            source_pin != nullptr && source_pin->owner() != nullptr && source_pin->owner()->iid() == "ser_a",
             "Connection points to rebuilt source"
         );
 

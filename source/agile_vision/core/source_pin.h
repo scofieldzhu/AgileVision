@@ -30,8 +30,9 @@
 #define __agile_vision_core_source_pin_h__
 
 #include <vector>
-#include "agile_vision/core/pin_desc.h"
+#include "agile_vision/core/core_typedef.h"
 #include "agile_vision/core/data_buffer.h"
+#include "agile_vision/core/data_spec.h"
 
 namespace agv::core {
 
@@ -46,13 +47,19 @@ namespace agv::core {
         void detach(SinkPin* sink);
         void detachAll();
         const std::vector<SinkPin*>& sinks()const{ return sinks_; }
-        const PinDesc& desc()const{ return desc_; }
-        PinDesc& mutableDesc(){ return desc_; }
+        const DataSpec& spec()const{ return spec_; }
+        const String& alias()const{ return alias_; }
+        void setAlias(const String& alias){ alias_ = alias; }
+        Tool* owner()const{ return owner_; }
         explicit SourcePin(const DataSpec& ds);
         ~SourcePin();
 
     private:
-        PinDesc desc_;
+        friend class Tool;
+        void setOwner(Tool* owner){ owner_ = owner; }
+        DataSpec spec_;
+        String alias_{"null"};
+        Tool* owner_ = nullptr; // 非拥有，指向所属 Tool
         DataBuffer data_buffer_;
         std::vector<SinkPin*> sinks_; // 非拥有反向索引：所有权在 SinkPin 所属 Tool
     };

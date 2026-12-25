@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–87 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–89 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,10 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 89 组（收紧 Pin owner）：确认 `SinkPin::owner_` 无任何读取点，删除该字段及 `owner()/setOwner()`、`addSinkPin()` 的设置；`SourcePin::owner_` 保留用于 connect 源 key 反查、ToolLinkage.source 与 UI 上游名称，`setOwner()` 移入 private 并仅 `friend Tool` 可调用。
+
+- 第 88 组（PinDesc 拆解）：删除 `core/pin_desc.h` 与 `PinDesc`；`SinkPin`/`SourcePin` 各自直接定义 `DataSpec spec_`、`String alias_`、`Tool* owner_` 并暴露 `spec()/alias()/owner()/setAlias()/setOwner()`，移除 `desc()/mutableDesc()`；`Tool`、`TopologyCodec`、Studio 与测试迁移到直接访问；`kToolLayoutVersion` 升至 13；同步文档与 core 文件清单（36 个文件）。
 
 - 第 87 组（移除 RelationshipNetwork 与 DirectedGraph）：二者已无生产调用，只被 3 个冒烟测试用于重复验证 Process 执行计划；删除 `core/relationship_network.h/.cpp`、`core/directed_graph.hpp`，同时删除 tool 的未使用 include 和测试中的重复断言；执行计划继续由 `Process` + `stable_topology.hpp` 唯一提供。文档与文件清单同步（core 37 个文件）。
 

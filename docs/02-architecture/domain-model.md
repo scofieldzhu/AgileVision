@@ -10,7 +10,7 @@
 | 调度器 | `Engine` | `agv::core` | 独立实例（非容器成员），提供 commit/startLoop/wait/cancel |
 | 过程 | `Process` | `agv::core` | 基本执行单元，持有多个 Tool，可嵌套子 Process |
 | 工具 | `Tool` | `agv::core` | 抽象算法工具，由插件 DLL 实现，持有 Pin 字典与属性表 |
-| 引脚 | `SinkPin` / `SourcePin`（互不继承） | `agv::core` | 工具的数据输入/输出端口，公共描述由 `PinDesc` 组合持有 |
+| 引脚 | `SinkPin` / `SourcePin`（互不继承） | `agv::core` | 工具的数据输入/输出端口，各自直接持有 `spec/alias` 字段，SourcePin 另有 owner 回指 |
 | 属性 | `ToolProperty` / `PropertyDesc` | `agv::core` | 工具自身的可持久化配置值，不属于引脚、不参与数据流连接 |
 | 数据规格 | `DataSpec` | `agv::core` | 描述 Pin 的主类型、子类型、数组形态 |
 | 数据缓冲 | `DataBuffer` | `agv::core` | 按 DataSpec 存储实际数据，Pin 间共享的数据载体 |
@@ -89,15 +89,14 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 
 | 类型 | 关键成员 | 角色 |
 | --- | --- | --- |
-| `PinDesc`（值对象） | `DataSpec spec`、`String alias`、`Tool* owner` | 两个引脚类**组合**持有的公共描述；无虚函数、无继承 |
 | `SinkPin` | `bool optional_`、`SourcePin* source_`、`PinKey source_key_`、`DataBuffer fallback_`（可选） | 数据输入：引用上游 SourcePin；可选携带 fallback 默认值，未绑定时经 `dataBuffer()` 读取 |
 | `SourcePin` | `DataBuffer data_buffer_`、`vector<SinkPin*> sinks_` | 数据输出：数据的实际存储点，并登记下游输入引脚 |
 
-两个引脚类**互不继承**，接口按各自语义定义：只有 SinkPin 有 `bind/unbind` 与可选 fallback（`setDefaultValue/hasFallback/dataBuffer`），只有 SourcePin 有 `attach/detach/sinks`。二者通过组合共享 `PinDesc`（规格/别名/owner）。`Tool` 用两张类型化字典（`map<PinKey, shared_ptr<T>>`）分别持有，查找是一次 `map::find`，不需要类型判定，也不需要 `dynamic_cast`。方向由 `PinDirection{kIn, kOut}` 表达；帧内的记录类型与方向解耦（0/1 是方向，2 只用于读取 v1 旧属性记录），不再是类型体系的一环。
+两个引脚类**互不继承**，接口按各自语义定义：只有 SinkPin 有 `bind/unbind` 与可选 fallback（`setDefaultValue/hasFallback/dataBuffer`），只有 SourcePin 有 `attach/detach/sinks`。二者各自直接定义 `DataSpec spec_`、`String alias_` 字段及 `spec()/alias()`、`setAlias()` 访问器；仅 SourcePin 另有 `Tool* owner_` 与只读 `owner()`（`setOwner()` 私有且仅 Tool 可设置）。`Tool` 用两张类型化字典（`map<PinKey, shared_ptr<T>>`）分别持有，查找是一次 `map::find`，不需要类型判定，也不需要 `dynamic_cast`。方向由 `PinDirection{kIn, kOut}` 表达；帧内的记录类型与方向解耦（0/1 是方向，2 只用于读取 v1 旧属性记录），不再是类型体系的一环。
 
 ### 3.7.1 属性（Property）
 
-属性是**工具自己的配置**，不是引脚：没有 `PinDesc`、不进引脚表、不能连数据流。子类在构造时声明，框架负责持久化与反射：
+属性是**工具自己的配置**，不是引脚：不进引脚表、不能连数据流。子类在构造时声明，框架负责持久化与反射：
 
 - 声明：`declareProperty(key, DataSpec, alias)` 或带默认值的重载（`int/float/String`，仅支持定长标量）—— 仅子类可调用，重复 key 返回 false；默认值随描述保存，可由 `resetProperty(key)` 恢复。
 - 读写：`propertyInt/Float/String(key, idx)` 与 `setPropertyInt/...`；数组型用 `propertyStrings` / `setPropertyStrings`；`propertySize/resizeProperty` 管理长度。
