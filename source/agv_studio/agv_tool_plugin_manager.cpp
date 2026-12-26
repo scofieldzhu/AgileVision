@@ -30,12 +30,75 @@
 #include <QFileInfo>
 #include <QLibrary>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QVariantMap>
 #include <filesystem>
 #include "agile_vision/core/tool_factory.h"
 #include "agv_tool_gui_interface.h"
 
 namespace agv::studio {
+
+    namespace
+    {
+        std::string ResolveLocalizedText(const std::map<std::string, std::string>& variants, const QString& locale)
+        {
+            if(variants.empty()){
+                return {};
+            }
+            std::string key = locale.trimmed().toStdString();
+            for(char& ch : key){
+                if(ch == '-'){
+                    ch = '_';
+                }
+            }
+            auto it = variants.find(key);
+            if(it != variants.end()){
+                return it->second;
+            }
+            const auto separator = key.find('_');
+            if(separator != std::string::npos){
+                it = variants.find(key.substr(0, separator));
+                if(it != variants.end()){
+                    return it->second;
+                }
+            }
+            it = variants.find("en");
+            if(it != variants.end()){
+                return it->second;
+            }
+            return variants.begin()->second;
+        }
+
+        std::string ParseLocalizedText(const QJsonValue& value, const QString& locale,
+            std::map<std::string, std::string>& variants)
+        {
+            if(!value.isObject()){
+                return value.toString().toStdString();
+            }
+            const QJsonObject object = value.toObject();
+            for(auto it = object.begin(); it != object.end(); ++it){
+                if(it.value().isString()){
+                    variants[it.key().toStdString()] = it.value().toString().toStdString();
+                }
+            }
+            return ResolveLocalizedText(variants, locale);
+        }
+
+        void RefreshLocalizedText(const std::map<std::string, std::string>& variants, const QString& locale,
+            std::string& text)
+        {
+            if(!variants.empty()){
+                text = ResolveLocalizedText(variants, locale);
+            }
+        }
+
+        void RefreshLocalizedInfo(AgvToolPluginInfo& info, const QString& locale)
+        {
+            RefreshLocalizedText(info.display_name_i18n, locale, info.display_name);
+            RefreshLocalizedText(info.category_i18n, locale, info.category);
+            RefreshLocalizedText(info.description_i18n, locale, info.description);
+        }
+    }
 
     AgvToolPluginManager::AgvToolPluginManager() = default;
 
@@ -126,11 +189,13 @@ namespace agv::studio {
             }
             AgvToolPluginInfo info;
             info.clsid = tool_meta.value(QStringLiteral("clsid")).toString().toStdString();
-            info.display_name = tool_meta.value(QStringLiteral("displayName")).toString().toStdString();
-            info.category = tool_meta.value(QStringLiteral("category")).toString().toStdString();
+            info.display_name = ParseLocalizedText(tool_meta.value(QStringLiteral("displayName")), locale_,
+                info.display_name_i18n);
+            info.category = ParseLocalizedText(tool_meta.value(QStringLiteral("category")), locale_, info.category_i18n);
             info.type_key = tool_meta.value(QStringLiteral("typeKey")).toString().toStdString();
             info.prefix = tool_meta.value(QStringLiteral("prefix")).toString().toStdString();
-            info.description = tool_meta.value(QStringLiteral("description")).toString().toStdString();
+            info.description = ParseLocalizedText(tool_meta.value(QStringLiteral("description")), locale_,
+                info.description_i18n);
             info.file_path = file.absoluteFilePath().toStdString();
             if(info.clsid.empty() || info.type_key.empty()){
                 continue;
@@ -166,10 +231,15 @@ namespace agv::studio {
 
     void AgvToolPluginManager::setLanguage(const QString& locale)
     {
+        locale_ = locale;
         for(auto& entry : entries_){
+            RefreshLocalizedInfo(entry.info, locale_);
             if(entry.plugin != nullptr){
                 entry.plugin->setLanguage(locale);
             }
+        }
+        for(auto& info : tools_){
+            RefreshLocalizedInfo(info, locale_);
         }
     }
 

@@ -39,7 +39,7 @@ namespace agv::core {
 
     namespace
     {
-        bool PinMetadataMatches(const PinMetadata& declared, const PinMetadata& actual, std::string* reason)
+        bool PinMetadataMatches(const PinMeta& declared, const PinMeta& actual, std::string* reason)
         {
             auto fail = [&declared, reason](const char* field){
                 if(reason != nullptr){
@@ -65,7 +65,7 @@ namespace agv::core {
             return true;
         }
 
-        bool PropertyMetadataMatches(const PropertyMetadata& declared, const PropertyMetadata& actual, std::string* reason)
+        bool PropertyMetadataMatches(const PropertyMeta& declared, const PropertyMeta& actual, std::string* reason)
         {
             auto fail = [&declared, reason](const char* field){
                 if(reason != nullptr){
@@ -90,7 +90,7 @@ namespace agv::core {
         }
 
         /// @brief 校验插件静态元数据与探针实例实际声明一致（Pin 清单、属性清单、clsid）。
-        bool ToolMetadataMatches(const ToolMetadata& declared, const Tool& tool, std::string* reason)
+        bool ToolMetadataMatches(const ToolMeta& declared, const Tool& tool, std::string* reason)
         {
             if(tool.getClsGuid() != declared.clsid){
                 if(reason != nullptr){
@@ -105,7 +105,7 @@ namespace agv::core {
                 }
                 return false;
             }
-            std::map<std::string, const PinMetadata*> actual_pin_by_key;
+            std::map<std::string, const PinMeta*> actual_pin_by_key;
             for(const auto& pin : actual_pins){
                 actual_pin_by_key[pin.key] = &pin;
             }
@@ -128,7 +128,7 @@ namespace agv::core {
                 }
                 return false;
             }
-            std::map<std::string, const PropertyMetadata*> actual_property_by_key;
+            std::map<std::string, const PropertyMeta*> actual_property_by_key;
             for(const auto& property : actual_properties){
                 actual_property_by_key[property.key] = &property;
             }
@@ -174,7 +174,7 @@ namespace agv::core {
         return true;
     }
 
-    bool ToolFactory::registerMetadata(const std::string& clsid, ToolMetadata meta)
+    bool ToolFactory::registerMetadata(const std::string& clsid, ToolMeta meta)
     {
         std::lock_guard lk(mutex_);
         if(clsid.empty()){
@@ -194,7 +194,7 @@ namespace agv::core {
         return true;
     }
 
-    bool ToolFactory::getToolMeta(const std::string& clsid, ToolMetadata* out) const
+    bool ToolFactory::getToolMeta(const std::string& clsid, ToolMeta* out) const
     {
         if(out == nullptr){
             return false;
@@ -218,7 +218,7 @@ namespace agv::core {
         if(probe == nullptr){
             return false;
         }
-        ToolMetadata meta;
+        ToolMeta meta;
         meta.abi_version = kToolAbiCurrent;
         meta.clsid = clsid;
         meta.name = probe->nameCopy();
@@ -228,7 +228,7 @@ namespace agv::core {
         return true;
     }
 
-    std::vector<ToolMetadata> ToolFactory::getAllToolMetas() const
+    std::vector<ToolMeta> ToolFactory::getAllToolMetas() const
     {
         std::vector<std::string> clsids;
         {
@@ -247,10 +247,10 @@ namespace agv::core {
                 }
             }
         }
-        std::vector<ToolMetadata> result;
+        std::vector<ToolMeta> result;
         result.reserve(clsids.size());
         for(const auto& clsid : clsids){
-            ToolMetadata meta;
+            ToolMeta meta;
             if(getToolMeta(clsid, &meta)){
                 result.push_back(std::move(meta));
             }

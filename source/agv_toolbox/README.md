@@ -20,7 +20,9 @@ source/agv_toolbox/
 │   ├── agv_toolbox_logic_plugin.cmake   # 通用模板：逻辑插件（.agvt）
 │   └── agv_toolbox_gui_plugin.cmake     # 通用模板：GUI 插件（Qt 插件）
 ├── interfaces/
-│   └── agv_tool_gui_interface.h         # 共享 GUI 接口 ToolGuiPlugin 与统一 IID
+│   ├── agv_tool_gui_interface.h         # 共享 GUI 接口 ToolGuiPlugin 与统一 IID
+│   └── tool_property_panel.h            # 共享 QWidget 属性面板基类
+├── i18n/                                # 每个工具插件独立中文翻译 <tool>_zh_CN.ts
 └── tools/
     └── <tool>/                          # 8 个工具，各含 logic/ 与 gui/ 两个子工程
         ├── logic/
@@ -84,10 +86,24 @@ AgvPanel {
 ## 当前状态
 
 - 8 个工具的 logic/gui 子工程骨架已就位（StringProcessTool / WaitProcessTool / SyncProcedureTool /
-  LoopProcessTool / BreakTool / ConditionProcessTool / BranchProcessTool / AsyncProcessTool）。
+  LoopProcessTool / BreakTool / ConditionCheckTool / ConditionBranchTool / AsyncProcessTool）。
 - 逻辑实现与界面均为**占位**（`getClsGuid` + 空 `requestOutputData` / 空面板），
   `stdtool` 原模块保持不变，待后续逐个迁入实现。
 - 构建开关：根 `CMakeLists.txt` 的 `AGV_BUILD_TOOLBOX`（默认 ON）；GUI 插件在缺 Qt6::Widgets 时自动跳过。
+
+## 国际化（i18n）
+
+源码保留英文源文（`tr()`/`qsTr()`）；中文译文按工具插件拆分到 `source/agv_toolbox/i18n/`，每个带面板的工具插件一份独立语言文件：
+
+| 语言文件 | 归属 |
+| --- | --- |
+| `image_source_zh_CN.ts` | `tools/image_source/gui/ImageSourceToolPanel.qml` |
+| `string_operator_zh_CN.ts` | `tools/string_operator/gui/StringOperatorToolPanel.qml` |
+| `logic_operator_zh_CN.ts` | `tools/logic_operator/gui/LogicOperatorToolPanel.qml` |
+| `tool_property_panel_zh_CN.ts` | 共享基类 `interfaces/tool_property_panel.h`（各 QWidget 兜底面板的属性标签） |
+
+`agv_studio` 的 CMake 用 `file(GLOB ... i18n/*.ts)` 汇总编译为 `.qm` 并编入 `:/i18n` 资源，启动时按 `*_zh_CN.qm` 逐一加载。
+新增带面板的工具时，在本目录补一份 `<tool>_zh_CN.ts` 即可自动纳入构建与加载。
 
 ## tool.json（GUI 插件元数据）
 
@@ -97,12 +113,25 @@ AgvPanel {
 | 字段 | 含义 |
 | --- | --- |
 | `clsid` | 对应逻辑工具 clsid（与 .agvt 的 GetToolClsID 一致） |
-| `displayName` | 工具箱显示名 |
-| `category` | 工具箱分组 |
+| `displayName` | 工具箱显示名；本地化对象（locale→文本）或兼容的纯字符串 |
+| `category` | 工具箱分组；本地化对象或纯字符串 |
 | `typeKey` | 画布类型标识 |
 | `prefix` | 节点命名前缀 |
-| `description` | 说明 |
+| `description` | 说明；本地化对象或纯字符串 |
 | `logicFile` | 逻辑插件目标名（加载 `<logicFile>_d.agvt` / `<logicFile>.agvt`） |
+
+`displayName`、`category`、`description` 支持多语言：字段可写为 locale→文本对象（当前提供 `en` 与 `zh_CN`），
+宿主按当前 locale 精确匹配，其次语言主码（如 `zh`），再回退 `en`，仍无匹配时取第一个可用值；旧的纯字符串写法继续支持。
+例如：
+
+```json
+"displayName": { "en": "Condition Branch Tool", "zh_CN": "条件分支" },
+"category": { "en": "Control", "zh_CN": "控制" },
+"description": { "en": "Select one child process by branch index.", "zh_CN": "根据分支索引选择一个子过程。" }
+```
+
+`AgvToolPluginManager::setLanguage(locale)` 会刷新 `AgvToolPluginInfo` 及 `toVariantList()` 中对应字段，Studio 同时发出
+`toolboxChanged`，使工具箱分组、显示名和说明按语言切换。
 
 ## 图像源工具（ImageSourceTool）
 
@@ -127,3 +156,19 @@ AgvPanel {
 | 绑定时序 | 面板的「来源」下拉枚举同流程内的字符串输出引脚，调用 `Tool::connect` 完成绑定——引脚直连仍是唯一真相源 |
 
 与 `tools/string_process/` 的区别：后者是**触发器**（按参考字符串匹配后同步/异步拉起子过程），二者语义不同、clsid 不同，互不替代。
+
+## 逻辑运算算子（LogicOperator）
+
+`tools/logic_operator/` 是第三个**完整实现**示例，按海康 VM「逻辑」算子语义与 `docs/design/agv-logic-preview.html` 样式实现：
+
+| 部件 | 说明 |
+| --- | --- |
+| 运算类型 | 属性 `Operation` 取 `AND` / `OR` / `NOT` / `NAND` / `NOR`；`NOT` 固定 1 行数据，其余 2–6 行 |
+| 运算数据 | 属性 `DataCount` 记录行数（默认 3）；每行对应一对可选输入引脚 `DataN`(Bool) 与 `ValueN`(Int，非 0 视为真)，由上游输出类型决定连接哪一族；行与行的增删移位由控制器维护引脚连接 |
+| 输出 | `Result`(Bool 1/0)、`ResultString`(String "OK"/"NG")、`ModuleStatus`(Int 1=OK/0=NG)；基类 `Status` 仍为框架执行状态（0=OK），二者语义不同不可混用 |
+| 失败语义 | 运算类型非法、行数与运算类型不符、存在未订阅或无数值的行时 `requestOutputData` 返回 false（`Status=kRequestOutputDataFailed`），不写旧结果 |
+| 配置校验 | 构造期用 `setPropertyValidator` 拒绝非法运算类型与越界行数（1..6），属性保持原值 |
+| 面板 | `gui/LogicOperatorToolPanel.qml`（AgvUiKit，VM 逻辑算子布局）+ `LogicOperatorPanelController`：订阅候选按同过程兄弟工具的非 `Status` 输出枚举（Bool 推荐 / Int 谨慎），`bindData` 解析 `工具名.引脚名` 并调用 `Tool::connect`；`runOnce` 调 `Tool::run()` 回读输出引脚，任何配置变更都会让上一次结果失效 |
+
+QML 面板契约见 `LogicOperatorToolPanel.qml` 文件头注释；候选清单不包含框架 `Status` 引脚（其 0=OK 约定与逻辑判定 1=OK 相反）。
+`gui/tool.json` 的 `typeKey` 用 `logic_operator`（clsid `logic-operator-tool`），避免与 Studio 内置模式 `logic` 冲突导致添加工具时命中有误。

@@ -200,7 +200,7 @@ namespace agv::studio {
             factory_.registerCreator(schema.clsid, [this, kind](const std::string& iid){
                 return agv::core::MakeTool<StudioTool>(kind, iid, &simulator_);
             });
-            agv::core::ToolMetadata metadata;
+            agv::core::ToolMeta metadata;
             metadata.clsid = schema.clsid;
             metadata.name = schema.display_name;
             factory_.registerMetadata(schema.clsid, std::move(metadata));

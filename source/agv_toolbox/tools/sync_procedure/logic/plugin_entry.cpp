@@ -27,7 +27,7 @@
  */
 #include "sync_procedure_tool.h"
 #include "sync_procedure_tool_export.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 
 namespace {
 

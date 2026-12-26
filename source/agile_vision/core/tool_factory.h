@@ -34,7 +34,7 @@
 #include <filesystem>
 #include <mutex>
 #include "agile_vision/core/core_typedef.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 #include "agile_vision/system/dynamic_library_loader.h"
 
 namespace agv::core {
@@ -46,10 +46,10 @@ namespace agv::core {
         /// @brief 注册进程内工具类型，供反序列化重建；同名注册覆盖旧实现，但已由插件加载的 clsid 拒绝注册。
         bool registerCreator(const std::string& clsid, CreatorFunc creator);
         /// @brief 注册工具元数据（UI 配置界面数据源）；meta.clsid 为空时自动用 clsid 填充。
-        bool registerMetadata(const std::string& clsid, ToolMetadata meta);
+        bool registerMetadata(const std::string& clsid, ToolMeta meta);
         /// @brief 查询工具元数据：显式注册 > DLL 已加载元数据（静态或探针反射）> 临时实例反射。公开接口线程安全。
-        bool getToolMeta(const std::string& clsid, ToolMetadata* out)const;
-        std::vector<ToolMetadata> getAllToolMetas()const;
+        bool getToolMeta(const std::string& clsid, ToolMeta* out)const;
+        std::vector<ToolMeta> getAllToolMetas()const;
         /// @brief 查询工具 ABI 版本（元数据格式）；0 表示未注册或未加载。
         int getToolAbiVersion(const std::string& clsid)const;
         /// @brief 查询插件声明类布局版本；0 表示未注册或未加载。
@@ -76,7 +76,7 @@ namespace agv::core {
             std::string cls_iid;
             int abi_version = kToolAbiV1;
             int layout_version = 0;
-            ToolMetadata metadata;
+            ToolMeta metadata;
             // true：metadata 来自 GetToolMeta 或探针反射；false：v1/未加载，需按需反射。
             bool has_metadata = false;
             GetToolClsIdFunc get_tool_clsid_func = nullptr;
@@ -88,7 +88,7 @@ namespace agv::core {
         };
         std::map<std::filesystem::path, DllInfo> loader_dict_;
         std::map<std::string, CreatorFunc> registered_creators_;
-        std::map<std::string, ToolMetadata> registered_metadata_;
+        std::map<std::string, ToolMeta> registered_metadata_;
         // 配置/加载/查询串行化；递归锁允许 getToolMeta → createTool 等同线程重入。
         mutable std::recursive_mutex mutex_;
     };

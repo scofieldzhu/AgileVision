@@ -27,7 +27,7 @@
  */
 #include "break_tool.h"
 #include "break_tool_export.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 
 namespace {
 

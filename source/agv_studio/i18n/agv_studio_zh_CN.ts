@@ -132,8 +132,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -224,8 +224,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -1335,8 +1335,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -1427,8 +1427,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -2562,8 +2562,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -2654,8 +2654,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -3765,8 +3765,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -3857,8 +3857,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -4980,8 +4980,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -5072,8 +5072,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -6183,8 +6183,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -6275,8 +6275,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -7386,8 +7386,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -7478,8 +7478,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -8589,8 +8589,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -8681,8 +8681,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -9792,8 +9792,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -9884,8 +9884,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -10995,8 +10995,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -11087,8 +11087,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -12198,8 +12198,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -12290,8 +12290,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -13401,8 +13401,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -13493,8 +13493,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -14604,8 +14604,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -14696,8 +14696,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -15807,8 +15807,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -15899,8 +15899,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -17010,8 +17010,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -17102,8 +17102,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -18213,8 +18213,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -18305,8 +18305,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -19416,8 +19416,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -19508,8 +19508,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -20631,8 +20631,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -20723,8 +20723,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -21834,8 +21834,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -21926,8 +21926,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -23037,8 +23037,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -23129,8 +23129,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -24240,8 +24240,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -24332,8 +24332,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -25443,8 +25443,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -25535,8 +25535,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -26650,8 +26650,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -26742,8 +26742,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -27853,8 +27853,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -27945,8 +27945,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -29056,8 +29056,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -29148,8 +29148,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -30259,8 +30259,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -30351,8 +30351,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -31462,8 +31462,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -31554,8 +31554,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -32665,8 +32665,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -32757,8 +32757,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -33868,8 +33868,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -33960,8 +33960,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -35071,8 +35071,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -35163,8 +35163,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -36274,8 +36274,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -36366,8 +36366,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -37477,8 +37477,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -37569,8 +37569,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -38680,8 +38680,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -38772,8 +38772,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>
@@ -39883,8 +39883,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Branch Process Tool</source>
-        <translation>分支过程</translation>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Break Tool</source>
@@ -39975,8 +39975,8 @@
         <translation>条件 C</translation>
     </message>
     <message>
-        <source>Condition Process Tool</source>
-        <translation>条件过程</translation>
+        <source>Condition Check Tool</source>
+        <translation>条件检测</translation>
     </message>
     <message>
         <source>Connection already exists</source>

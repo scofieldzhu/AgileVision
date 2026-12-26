@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>逻辑算子（Logic）· 界面布局样式效果图</title>
+<style>
+:root{
+  /* 海康 VisionMaster 经典浅色算子窗口令牌 */
+  --font-ui:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-mono:Consolas,"Courier New",monospace;
+  --page-bg:#E9EEF4;
+  --win-bg:#FFFFFF;
+  --win-chrome:#F4F6F9;
+  --win-chrome-2:#E9EDF3;
+  --subtle:#F7F9FC;
+  --input-bg:#FFFFFF;
+  --hover:#EEF4FD;
+  --selected:#E6F0FF;
+  --fg-strong:#1B2733;
+  --fg-base:#33414F;
+  --fg-muted:#667788;
+  --fg-faint:#95A3B1;
+  --stroke:#C9D3DF;
+  --stroke-soft:#E2E8F0;
+  --stroke-strong:#A8B7C8;
+  --accent:#2D7BE5;
+  --accent-soft:#E6F0FF;
+  --accent-ink:#1D5FBF;
+  --ok:#129B5B;
+  --ok-soft:#E6F6EE;
+  --ng:#DC3C34;
+  --ng-soft:#FDECEB;
+  --warn:#C87A12;
+  --warn-soft:#FDF3E2;
+  --shadow:0 18px 46px rgba(23,42,68,.16);
+  --radius:3px;
+}
+body.theme-agv{
+  /* AgvUiKit · Instrument UI v2 深色令牌 */
+  --page-bg:#060C11;
+  --win-bg:#101C24;
+  --win-chrome:#15242E;
+  --win-chrome-2:#0B141A;
+  --subtle:#15242E;
+  --input-bg:#14232D;
+  --hover:rgba(45,226,230,.08);
+  --selected:rgba(45,226,230,.14);
+  --fg-strong:#F2FBFC;
+  --fg-base:#D5E7EB;
+  --fg-muted:#96B3BC;
+  --fg-faint:#65828C;
+  --stroke:#29424E;
+  --stroke-soft:#1C2E38;
+  --stroke-strong:#3B5B68;
+  --accent:#2DE2E6;
+  --accent-soft:rgba(45,226,230,.12);
+  --accent-ink:#8DEFF1;
+  --ok:#3EE6A8;
+  --ok-soft:rgba(62,230,168,.13);
+  --ng:#FF5C47;
+  --ng-soft:rgba(255,92,71,.14);
+  --warn:#FFC25C;
+  --warn-soft:rgba(255,194,92,.13);
+  --shadow:0 18px 50px rgba(0,0,0,.42);
+  --radius:6px;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--page-bg);font-family:var(--font-ui);color:var(--fg-base);padding:24px 30px 40px}
+.sheet{max-width:1380px;margin:0 auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.topbar h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.4px;color:var(--fg-strong)}
+.topbar .sub{font:500 11px var(--font-mono);color:var(--fg-faint);letter-spacing:1px;margin-left:12px}
+.switcher{display:flex;align-items:center;gap:6px;background:var(--win-bg);border:1px solid var(--stroke);border-radius:var(--radius);padding:3px}
+.switcher button{height:26px;padding:0 12px;border:0;border-radius:2px;background:transparent;color:var(--fg-muted);font:600 11px var(--font-ui);cursor:pointer}
+.switcher button.on{background:var(--accent);color:var(--win-bg)}
+body.theme-agv .switcher button.on{color:#042024}
+.layout{display:grid;grid-template-columns:676px 1fr;gap:24px;align-items:start}
+
+/* ---------- VM 算子窗口 ---------- */
+.vmwin{width:676px;background:var(--win-bg);border:1px solid var(--stroke);border-radius:var(--radius);box-shadow:var(--shadow);overflow:visible;position:relative}
+.wintitle{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:linear-gradient(180deg,var(--win-chrome),var(--win-chrome-2));border-bottom:1px solid var(--stroke)}
+.wintitle .left{display:flex;align-items:center;gap:7px}
+.modicon{width:17px;height:17px;border-radius:3px;background:var(--accent);display:flex;align-items:center;justify-content:center;color:var(--win-bg);font:700 10px var(--font-mono)}
+body.theme-agv .modicon{color:#042024}
+.wintitle .name{font-size:12px;font-weight:700;color:var(--fg-strong)}
+.wintitle .tag{font:500 10px var(--font-mono);color:var(--fg-faint);margin-left:4px}
+.winbtns{display:flex;gap:2px}
+.winbtns span{width:20px;height:20px;display:flex;align-items:center;justify-content:center;font:500 12px var(--font-mono);color:var(--fg-muted);border:1px solid transparent}
+.winbtns span:last-child{border-color:var(--stroke);border-radius:2px;background:var(--win-bg)}
+.tabs{height:30px;display:flex;align-items:stretch;padding:0 12px;gap:2px;background:var(--win-chrome);border-bottom:1px solid var(--stroke)}
+.tab{padding:0 16px;display:flex;align-items:center;font-size:11px;color:var(--fg-muted);border:1px solid transparent;border-bottom:0;cursor:pointer;position:relative;top:1px}
+.tab.on{background:var(--win-bg);color:var(--accent-ink);font-weight:700;border-color:var(--stroke);border-radius:2px 2px 0 0}
+.tab.on::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--accent)}
+.winbody{padding:14px 16px 12px;display:flex;flex-direction:column;gap:14px}
+.sec{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.sec i{width:3px;height:13px;border-radius:1px;background:var(--accent);display:block}
+.sec b{font-size:12px;font-weight:700;color:var(--fg-strong);letter-spacing:.3px}
+.sec span{font:500 10px var(--font-mono);color:var(--fg-faint);letter-spacing:.6px}
+.formline{display:grid;grid-template-columns:76px 1fr;align-items:start;gap:10px;margin-bottom:8px}
+.formline>label{font-size:11px;color:var(--fg-muted);padding-top:7px;text-align:right;white-space:nowrap}
+.opts{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.opt{height:30px;border:1px solid var(--stroke);border-radius:var(--radius);background:var(--input-bg);display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;color:var(--fg-base);cursor:pointer;user-select:none;transition:.12s}
+.opt:hover{background:var(--hover);border-color:var(--accent)}
+.opt.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+.opt em{font:600 9px var(--font-mono);font-style:normal;opacity:.72}
+.optdesc{height:26px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--stroke-soft);background:var(--subtle);border-radius:var(--radius);font-size:10px;color:var(--fg-muted)}
+.optdesc b{color:var(--accent-ink);font-weight:600}
+.optdesc code{font:600 10px var(--font-mono);color:var(--fg-strong);background:var(--selected);padding:1px 5px;border-radius:2px}
+
+/* 运算数据列表 */
+.datalist{border:1px solid var(--stroke);border-radius:var(--radius);overflow:hidden;background:var(--input-bg)}
+.datahead{height:26px;display:grid;grid-template-columns:64px 1fr 66px 28px;align-items:center;background:var(--win-chrome);border-bottom:1px solid var(--stroke);font:600 10px var(--font-ui);color:var(--fg-muted)}
+.datahead span{padding:0 8px}
+.datahead span:first-child,.datahead span:nth-child(3){text-align:center}
+.datarow{min-height:32px;display:grid;grid-template-columns:64px 1fr 66px 28px;align-items:center;border-bottom:1px solid var(--stroke-soft);position:relative}
+.datarow:last-child{border-bottom:0}
+.datarow .idx{font:600 10px var(--font-mono);color:var(--fg-muted);text-align:center}
+.datarow .expr{height:24px;margin:4px 0 4px 8px;border:1px solid var(--stroke);border-radius:2px;background:var(--input-bg);display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 8px;font-size:11px;color:var(--fg-strong);cursor:pointer;overflow:hidden}
+.datarow .expr:hover{border-color:var(--accent);background:var(--hover)}
+.datarow .expr.empty{color:var(--fg-faint)}
+.datarow .expr .etxt{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.datarow .expr .caret{font:600 10px var(--font-mono);color:var(--fg-faint);margin-left:6px}
+.datarow .val{text-align:center;font:600 11px var(--font-mono)}
+.datarow .val.ok{color:var(--ok)}
+.datarow .val.ng{color:var(--ng)}
+.datarow .val.none{color:var(--fg-faint);font-weight:400}
+.datarow .tools{display:flex;align-items:center;justify-content:center}
+.iconbtn{width:20px;height:20px;border:1px solid transparent;background:transparent;color:var(--fg-muted);border-radius:2px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;line-height:1}
+.iconbtn:hover{color:var(--accent);border-color:var(--stroke);background:var(--hover)}
+.iconbtn.link{color:var(--accent-ink)}
+.iconbtn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.datafoot{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;border-top:1px solid var(--stroke-soft);background:var(--subtle)}
+.addbtn{height:22px;padding:0 9px;border:1px solid var(--stroke);border-radius:2px;background:var(--win-bg);color:var(--accent-ink);font:600 10px var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.addbtn:hover{border-color:var(--accent);background:var(--hover)}
+.addbtn:disabled{opacity:.45;cursor:not-allowed}
+.datafoot .note{font-size:10px;color:var(--fg-faint)}
+.guard{display:flex;align-items:flex-start;gap:7px;padding:7px 9px;border:1px solid var(--stroke-soft);border-left:2px solid var(--warn);background:var(--warn-soft);border-radius:2px;font-size:10px;line-height:1.55;color:var(--fg-muted)}
+.guard b{color:var(--warn);font-weight:700}
+
+/* 运行结果区 */
+.resultbox{border:1px solid var(--stroke);border-radius:var(--radius);background:var(--subtle);padding:9px 11px;display:flex;align-items:center;gap:14px}
+.resultbox .badge{width:66px;height:44px;border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid var(--stroke);background:var(--win-bg);font:700 17px var(--font-mono);color:var(--fg-faint)}
+.resultbox .badge.ok{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
+.resultbox .badge.ng{background:var(--ng-soft);border-color:var(--ng);color:var(--ng)}
+.resultbox .badge small{font:600 9px var(--font-mono);letter-spacing:.8px}
+.resultbox .fields{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rfield{border-left:2px solid var(--stroke);padding-left:8px}
+.rfield .k{font-size:10px;color:var(--fg-muted);white-space:nowrap}
+.rfield .v{font:700 12px var(--font-mono);color:var(--fg-strong);margin-top:3px}
+.rfield .v.ok{color:var(--ok)}
+.rfield .v.ng{color:var(--ng)}
+.rfield .v.none{color:var(--fg-faint);font-weight:400}
+
+/* 底部 VM 运行栏 */
+.winfoot{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--win-chrome);border-top:1px solid var(--stroke)}
+.vmcheckbox{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--fg-muted);cursor:pointer;user-select:none}
+.vmcheckbox input{accent-color:var(--accent)}
+.vmbtns{display:flex;align-items:center;gap:6px}
+.vmbtn{height:26px;min-width:70px;padding:0 12px;border:1px solid var(--stroke-strong);border-radius:2px;background:var(--win-bg);color:var(--fg-strong);font-size:11px;cursor:pointer}
+.vmbtn:hover{background:var(--hover)}
+.vmbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--win-bg);font-weight:700}
+body.theme-agv .vmbtn.primary{color:#042024}
+.vmbtn.confirm{border-color:var(--ok);color:var(--ok);font-weight:700}
+
+/* 订阅下拉浮层 */
+.popover{position:absolute;z-index:20;width:368px;max-height:296px;overflow:auto;background:var(--win-bg);border:1px solid var(--accent);border-radius:var(--radius);box-shadow:0 12px 34px rgba(10,30,50,.22);display:none}
+.popover.open{display:block}
+.pophead{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:var(--accent-soft);border-bottom:1px solid var(--stroke);font:700 10px var(--font-ui);color:var(--accent-ink)}
+.popgroup{font:600 10px var(--font-ui);color:var(--fg-muted);padding:7px 10px 4px;background:var(--subtle);border-bottom:1px solid var(--stroke-soft)}
+.popitem{height:29px;display:flex;align-items:center;gap:8px;padding:0 10px;cursor:pointer;font-size:11px;color:var(--fg-base);border-bottom:1px solid var(--stroke-soft)}
+.popitem:hover{background:var(--hover)}
+.popitem .pv{margin-left:auto;font:700 10px var(--font-mono)}
+.popitem .pv.ok{color:var(--ok)}
+.popitem .pv.ng{color:var(--ng)}
+.popitem .ptype{font:600 9px var(--font-mono);color:var(--fg-faint);border:1px solid var(--stroke);border-radius:2px;padding:1px 4px}
+.popitem.guarditem .ptype{color:var(--warn);border-color:var(--warn)}
+.popitem.selected{background:var(--selected);color:var(--accent-ink);font-weight:700}
+
+/* ---------- 右侧设计说明 ---------- */
+.spec{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--win-bg);border:1px solid var(--stroke);border-radius:var(--radius);padding:13px 15px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 10px;font-size:12px;font-weight:700;color:var(--fg-strong);display:flex;align-items:center;gap:7px}
+.card h2 i{width:3px;height:12px;background:var(--accent);display:block;border-radius:1px}
+.card h2 span{font:500 10px var(--font-mono);color:var(--fg-faint);margin-left:auto;letter-spacing:.6px}
+.kv{display:grid;grid-template-columns:88px 1fr;gap:6px 10px;font-size:11px;line-height:1.6}
+.kv dt{color:var(--fg-muted)}
+.kv dd{margin:0;color:var(--fg-strong)}
+.kv code{font:600 10px var(--font-mono);background:var(--selected);color:var(--accent-ink);padding:1px 5px;border-radius:2px}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th,td{text-align:left;padding:6px 7px;border-bottom:1px solid var(--stroke-soft)}
+th{font-size:10px;color:var(--fg-muted);font-weight:600;background:var(--subtle)}
+td{color:var(--fg-base)}
+td b{color:var(--accent-ink);font:700 10px var(--font-mono)}
+td .yes{color:var(--ok);font-weight:700}
+td .no{color:var(--ng);font-weight:700}
+.step{display:flex;gap:9px;align-items:flex-start;margin-bottom:8px;font-size:11px;line-height:1.5;color:var(--fg-base)}
+.step:last-child{margin-bottom:0}
+.step .n{width:18px;height:18px;flex:none;border-radius:50%;background:var(--accent-soft);color:var(--accent-ink);font:700 10px var(--font-mono);display:flex;align-items:center;justify-content:center}
+.step b{color:var(--fg-strong)}
+.tokens{display:flex;flex-wrap:wrap;gap:6px}
+.tk{height:24px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--stroke);border-radius:2px;font:500 10px var(--font-mono);color:var(--fg-base)}
+.tk i{width:10px;height:10px;border-radius:2px;border:1px solid rgba(0,0,0,.12);display:block}
+.footnote{font:500 10px/1.6 var(--font-mono);color:var(--fg-faint)}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="topbar">
+    <div><h1>逻辑算子（Logic）· 界面布局样式效果图</h1><span class="sub">VM OPERATOR STYLE / AGV UIKIT TOKENS</span></div>
+    <div class="switcher">
+      <button id="btnVm" class="on" type="button">VM 经典浅色</button>
+      <button id="btnAgv" type="button">AgvUiKit 深色</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- ==================== 左侧：算子窗口 ==================== -->
+    <div class="vmwin" id="vmwin">
+      <div class="wintitle">
+        <div class="left">
+          <span class="modicon">&amp;</span>
+          <span class="name">逻辑1</span>
+          <span class="tag">LOGIC · 逻辑工具</span>
+        </div>
+        <div class="winbtns"><span>?</span><span>×</span></div>
+      </div>
+      <div class="tabs">
+        <div class="tab on">基本参数</div>
+        <div class="tab">运行参数</div>
+        <div class="tab">结果显示</div>
+      </div>
+
+      <div class="winbody">
+        <!-- 01 运算类型 -->
+        <div>
+          <div class="sec"><i></i><b>运算类型</b><span>OPERATION</span></div>
+          <div class="formline">
+            <label>运算类型</label>
+            <div>
+              <div class="opts" id="opOpts"></div>
+              <div class="optdesc" id="opDesc" style="margin-top:6px"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 02 运算数据 -->
+        <div>
+          <div class="sec"><i></i><b>运算数据</b><span>INPUT DATA</span></div>
+          <div class="formline" style="margin-bottom:8px">
+            <label>数据列表</label>
+            <div class="datalist">
+              <div class="datahead"><span>数据项</span><span>订阅的前序模块输出</span><span>当前值</span><span></span></div>
+              <div id="dataRows"></div>
+              <div class="datafoot">
+                <button class="addbtn" id="btnAdd" type="button">＋ 添加数据</button>
+                <span class="note" id="rowNote"></span>
+              </div>
+            </div>
+          </div>
+          <div class="formline" style="margin-bottom:0">
+            <label></label>
+            <div class="guard">
+              <b>!</b>
+              <span>请引用上游模块的<b>检测判定结果</b>（Bool / OK-NG）。若上游仅输出实测数值，请先用「条件检测」做阈值判定；<b>「模块执行状态」仅表示模块运行成功，不代表产品检测合格</b>。</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 03 单次运行结果 -->
+        <div>
+          <div class="sec"><i></i><b>运行结果</b><span>MODULE RESULT</span></div>
+          <div class="resultbox" id="resultBox">
+            <div class="badge" id="resBadge">--<small>RESULT</small></div>
+            <div class="fields">
+              <div class="rfield"><div class="k">模块状态（int）</div><div class="v none" id="rStatus">未执行</div></div>
+              <div class="rfield"><div class="k">运算结果（BOOL）</div><div class="v none" id="rBool">--</div></div>
+              <div class="rfield"><div class="k">运算结果（STRING）</div><div class="v none" id="rString">--</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="winfoot">
+        <label class="vmcheckbox"><input type="checkbox" id="chkLoop">连续执行</label>
+        <div class="vmbtns">
+          <button class="vmbtn" id="btnReset" type="button">重置</button>
+          <button class="vmbtn primary" id="btnRun" type="button">执行</button>
+          <button class="vmbtn confirm" id="btnOk" type="button">确定</button>
+          <button class="vmbtn" id="btnCancel" type="button">取消</button>
+        </div>
+      </div>
+
+      <!-- 订阅数据浮层 -->
+      <div class="popover" id="popover">
+        <div class="pophead"><span>选择订阅数据 · 前序模块输出</span><span id="popTarget"></span></div>
+        <div id="popBody"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 右侧：设计说明 ==================== -->
+    <div class="spec">
+      <div class="card">
+        <h2><i></i>界面结构与操作顺序<span>LAYOUT / FLOW</span></h2>
+        <div class="step"><span class="n">1</span><div><b>选运算类型</b>：与 AND / 或 OR / 非 NOT / 与非 NAND / 或非 NOR，五选一；切换后底部即时显示判定表达式。非运算自动收缩为 1 条数据。</div></div>
+        <div class="step"><span class="n">2</span><div><b>选运算数据</b>：每行通过右侧订阅按钮引用前序模块输出；支持增删数据行，逐行显示单次运行时的当前值（1 / 0）。</div></div>
+        <div class="step"><span class="n">3</span><div><b>单次运行验证</b>：点击「执行」调用真实工具逻辑，底部同时给出模块状态、BOOL 与 STRING 三种结果，便于用「全 OK / 仅一项 OK」两组图验证。</div></div>
+      </div>
+
+      <div class="card">
+        <h2><i></i>五种运算真值<span>TRUTH TABLE</span></h2>
+        <table>
+          <thead><tr><th>类型</th><th>显示</th><th>结果为真的条件</th><th>输入数</th></tr></thead>
+          <tbody>
+            <tr><td><b>AND</b></td><td>与</td><td>所有输入都为真</td><td>≥ 2</td></tr>
+            <tr><td><b>OR</b></td><td>或</td><td>至少一个输入为真</td><td>≥ 2</td></tr>
+            <tr><td><b>NOT</b></td><td>非</td><td>对单个输入取反</td><td>= 1</td></tr>
+            <tr><td><b>NAND</b></td><td>与非</td><td>不是所有输入都为真</td><td>≥ 2</td></tr>
+            <tr><td><b>NOR</b></td><td>或非</td><td>所有输入都为假</td><td>≥ 2</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2><i></i>订阅数据可用性约束<span>DATA GUARD</span></h2>
+        <dl class="kv">
+          <dt>推荐来源</dt><dd>尺寸检测1.是否合格、外观检测1.是否合格、条件检测1.判定结果（Bool）</dd>
+          <dt>谨慎来源</dt><dd>模块状态（仅执行成功标志）、缺陷数量 / 实测尺寸（数值，需先阈值判定）</dd>
+          <dt>结果语义</dt><dd><code>模块状态</code> 1=OK 绿 / 0=NG 红；<code>运算结果(BOOL)</code> 1/0；<code>运算结果(STRING)</code> OK/NG</dd>
+          <dt>视觉对应</dt><dd>沿用 VM 浅色算子窗 + AgvUiKit 令牌双主题；浅色用于还原 VM 参考，深色用于接入 AGV Studio</dd>
+        </dl>
+      </div>
+
+      <div class="card">
+        <h2><i></i>QML 落地映射<span>HANDOFF</span></h2>
+        <dl class="kv">
+          <dt>窗口外壳</dt><dd><code>AgvPanel</code>（标题栏 + 页签）+ <code>AgvLabel(variant:"section")</code></dd>
+          <dt>运算类型</dt><dd><code>AgvButtonGroup</code> 五段单选，或 <code>AgvComboBox</code>；配表达式提示行</dd>
+          <dt>运算数据</dt><dd>自绘订阅列表行 + <code>AgvComboBox</code> / 订阅弹窗 + <code>AgvIcon("link")</code></dd>
+          <dt>试运行</dt><dd><code>AgvButton("primary")</code>；结果框复用 <code>Theme.success / danger</code></dd>
+        </dl>
+        <div class="tokens" style="margin-top:10px">
+          <span class="tk"><i style="background:#2D7BE5"></i>VM Accent #2D7BE5</span>
+          <span class="tk"><i style="background:#129B5B"></i>OK #129B5B</span>
+          <span class="tk"><i style="background:#DC3C34"></i>NG #DC3C34</span>
+          <span class="tk"><i style="background:#2DE2E6"></i>AgvUiKit #2DE2E6</span>
+        </div>
+      </div>
+      <div class="footnote">参考：海康机器人 Vision Master 用户手册「逻辑」模块（运算类型 / 运算数据 / 模块结果）。本页为界面布局样式效果图，交互仅用于演示布局与状态，不含 C++ 逻辑实现。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const OPERATIONS = [
+  {id:"AND",  zh:"与",   expr:"D1 ∧ D2 ∧ … ∧ Dn",         desc:"所有输入都为真时，运算结果为 OK",          min:2},
+  {id:"OR",   zh:"或",   expr:"D1 ∨ D2 ∨ … ∨ Dn",         desc:"至少一个输入为真时，运算结果为 OK",        min:2},
+  {id:"NOT",  zh:"非",   expr:"¬D1",                      desc:"对单个输入取反，输入为 0 时结果为 OK",     min:1},
+  {id:"NAND", zh:"与非", expr:"¬(D1 ∧ D2 ∧ … ∧ Dn)",      desc:"不是所有输入都为真时，运算结果为 OK",      min:2},
+  {id:"NOR",  zh:"或非", expr:"¬(D1 ∨ D2 ∨ … ∨ Dn)",      desc:"所有输入都为假时，运算结果为 OK",          min:2}
+];
+
+const SOURCES = [
+  {group:"检测判定结果（推荐 · Bool）", guard:false},
+  {key:"尺寸检测1.是否合格",   val:1, type:"BOOL"},
+  {key:"外观检测1.是否合格",   val:1, type:"BOOL"},
+  {key:"位置检测1.是否合格",   val:0, type:"BOOL"},
+  {key:"条件检测1.判定结果",   val:1, type:"BOOL"},
+  {group:"模块状态 / 数值（谨慎引用）", guard:true},
+  {key:"圆查找1.模块状态",     val:1, type:"INT"},
+  {key:"直线查找1.模块状态",   val:1, type:"INT"},
+  {key:"圆查找1.轮廓点状态",   val:0, type:"INT"},
+  {key:"外观检测1.缺陷数量",   val:2, type:"INT"},
+  {key:"尺寸检测1.实测尺寸",   val:9.96, type:"DOUBLE"}
+];
+
+let op = "AND";
+let loopMode = false;
+let rows = [
+  {source:"尺寸检测1.是否合格"},
+  {source:"外观检测1.是否合格"},
+  {source:"位置检测1.是否合格"}
+];
+let popRow = -1;
+let hasRun = false;
+let lastResult = null;
+
+const $ = id => document.getElementById(id);
+const curOp = () => OPERATIONS.find(o => o.id === op);
+const srcVal = key => {const s = SOURCES.find(x => x.key === key); return s ? s.val : null;};
+const isBoolSrc = key => {const s = SOURCES.find(x => x.key === key); return s ? s.type === "BOOL" : false;};
+
+function renderOpts(){
+  $("opOpts").innerHTML = OPERATIONS.map(o =>
+    `<div class="opt ${o.id===op?"on":""}" data-op="${o.id}"><em>${o.id}</em>${o.zh}</div>`
+  ).join("");
+  $("opDesc").innerHTML = `<span>判定条件：</span><b>${curOp().desc}</b><span style="margin-left:auto">表达式</span><code>${curOp().expr}</code>`;
+  document.querySelectorAll(".opt").forEach(el => el.addEventListener("click", () => {
+    op = el.dataset.op;
+    if(op === "NOT" && rows.length > 1){rows = [rows[0]];}
+    if(op !== "NOT" && rows.length < curOp().min){rows.push({source:""});}
+    closePop();
+    invalidate();
+    renderAll();
+  }));
+}
+
+function renderRows(){
+  const maxRows = op === "NOT" ? 1 : 6;
+  $("dataRows").innerHTML = rows.map((r, i) => {
+    const val = r.source ? srcVal(r.source) : null;
+    const cls = val === null ? "none" : (Number(val) !== 0 ? "ok" : "ng");
+    const txt = val === null ? "--" : (typeof val === "number" ? String(val) : String(val));
+    return `<div class="datarow">
+      <span class="idx">数据${i+1}</span>
+      <div class="expr ${r.source?"":"empty"}" data-pick="${i}">
+        <span class="etxt">${r.source || "点击订阅前序模块输出"}</span><span class="caret">▾</span>
+      </div>
+      <span class="val ${cls}">${txt}</span>
+      <span class="tools">
+        <button class="iconbtn link" data-pick="${i}" title="订阅数据">
+          <svg viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M5 11l-1.5 1.5a2.1 2.1 0 0 1-3-3L3.5 7M11 5l1.5-1.5a2.1 2.1 0 0 1 3 3L12.5 9"/></svg>
+        </button>
+        ${op!=="NOT"&&rows.length>curOp().min ? `<button class="iconbtn" data-del="${i}" title="删除">×</button>` : ""}
+      </span>
+    </div>`;
+  }).join("");
+  $("btnAdd").disabled = op === "NOT" || rows.length >= maxRows;
+  $("rowNote").textContent = op === "NOT" ? "非运算仅支持 1 个输入" : `至少 ${curOp().min} 项 · 最多 ${maxRows} 项`;
+  document.querySelectorAll("[data-pick]").forEach(el => el.addEventListener("click", () => openPop(Number(el.dataset.pick), el)));
+  document.querySelectorAll("[data-del]").forEach(el => el.addEventListener("click", () => {
+    rows.splice(Number(el.dataset.del), 1); closePop(); invalidate(); renderAll();
+  }));
+}
+
+function renderResult(){
+  const badge = $("resBadge");
+  const setField = (id, text, cls) => {const el = $(id); el.textContent = text; el.className = "v " + cls;};
+  if(!hasRun || !lastResult){
+    badge.className = "badge"; badge.innerHTML = `--<small>RESULT</small>`;
+    setField("rStatus", "未执行", "none"); setField("rBool", "--", "none"); setField("rString", "--", "none");
+    return;
+  }
+  const ok = lastResult === true;
+  badge.className = "badge " + (ok ? "ok" : "ng");
+  badge.innerHTML = `${ok ? "OK" : "NG"}<small>RESULT</small>`;
+  setField("rStatus", ok ? "1 · OK" : "0 · NG", ok ? "ok" : "ng");
+  setField("rBool", ok ? "1" : "0", ok ? "ok" : "ng");
+  setField("rString", ok ? "OK" : "NG", ok ? "ok" : "ng");
+}
+
+function renderAll(){renderOpts(); renderRows(); renderResult();}
+function invalidate(){hasRun = false; lastResult = null;}
+
+function closePop(){$("popover").classList.remove("open"); popRow = -1;}
+
+function openPop(idx, anchor){
+  popRow = idx;
+  const pop = $("popover");
+  $("popTarget").textContent = "数据" + (idx+1);
+  let html = "";
+  let group = "";
+  SOURCES.forEach(s => {
+    if(s.group){group = s.group; html += `<div class="popgroup">${group}</div>`; return;}
+    const selected = rows[idx].source === s.key ? " selected" : "";
+    const tag = `<span class="ptype">${s.guard?"谨慎":"推荐"} · ${s.type}</span>`;
+    const val = s.type === "BOOL"
+      ? `<span class="pv ${Number(s.val)!==0?"ok":"ng"}">${Number(s.val)!==0?1:0}</span>`
+      : `<span class="pv" style="color:var(--fg-muted)">${s.val}</span>`;
+    html += `<div class="popitem ${s.guard?"guarditem":""}${selected}" data-src="${s.key}"><span>${s.key}</span>${tag}${val}</div>`;
+  });
+  $("popBody").innerHTML = html;
+  pop.classList.add("open");
+  const win = $("vmwin").getBoundingClientRect();
+  const left = Math.min(Math.max(8, anchor.getBoundingClientRect().left - win.left), win.width - pop.offsetWidth - 10);
+  pop.style.left = left + "px";
+  pop.style.top = (anchor.getBoundingClientRect().bottom - win.top + 4) + "px";
+  document.querySelectorAll(".popitem").forEach(el => el.addEventListener("click", () => {
+    rows[popRow].source = el.dataset.src;
+    closePop(); invalidate(); renderAll();
+  }));
+}
+
+function evaluate(){
+  const vals = rows.map(r => r.source ? Number(srcVal(r.source)) : null);
+  if(vals.some(v => v === null)){return null;}
+  const bools = vals.map(v => v !== 0);
+  switch(op){
+    case "AND":  return bools.every(Boolean);
+    case "OR":   return bools.some(Boolean);
+    case "NOT":  return !bools[0];
+    case "NAND": return !bools.every(Boolean);
+    case "NOR":  return !bools.some(Boolean);
+  }
+  return null;
+}
+
+function runOnce(){
+  const result = evaluate();
+  if(result === null){loopMode = false; $("chkLoop").checked = false;}
+  hasRun = true;
+  lastResult = result;
+  renderResult();
+  renderRows();
+}
+
+$("btnAdd").addEventListener("click", () => {
+  if(op === "NOT" || rows.length >= 6){return;}
+  rows.push({source:""}); invalidate(); renderAll();
+});
+$("btnRun").addEventListener("click", runOnce);
+$("btnOk").addEventListener("click", runOnce);
+$("btnReset").addEventListener("click", () => {
+  op = "AND";
+  rows = [{source:"尺寸检测1.是否合格"},{source:"外观检测1.是否合格"},{source:"位置检测1.是否合格"}];
+  loopMode = false; $("chkLoop").checked = false;
+  invalidate(); closePop(); renderAll();
+});
+$("btnCancel").addEventListener("click", () => {loopMode = false; $("chkLoop").checked = false; invalidate(); renderAll();});
+$("chkLoop").addEventListener("change", e => {loopMode = e.target.checked; if(loopMode){runOnce();}});
+document.addEventListener("click", e => {
+  if(!$("popover").contains(e.target) && !e.target.closest("[data-pick]")){closePop();}
+});
+function setTheme(dark){
+  document.body.classList.toggle("theme-agv", dark);
+  $("btnVm").classList.toggle("on", !dark);
+  $("btnAgv").classList.toggle("on", dark);
+}
+$("btnVm").addEventListener("click", () => setTheme(false));
+$("btnAgv").addEventListener("click", () => setTheme(true));
+if(new URLSearchParams(location.search).get("theme") === "agv"){setTheme(true);}
+
+renderAll();
+</script>
+</body>
+</html>

@@ -38,7 +38,7 @@
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/core/tool_factory.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 #include "agile_vision/core/topology_codec.h"
 #include "agile_vision/graphics/array_x.hpp"
 #include "agile_vision/graphics/circle.hpp"

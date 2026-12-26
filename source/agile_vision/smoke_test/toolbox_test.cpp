@@ -38,7 +38,7 @@
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/core/tool_factory.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 #include "agile_vision/core/topology_codec.h"
 #include "agile_vision/graphics/array_x.hpp"
 #include "agile_vision/graphics/circle.hpp"
@@ -67,6 +67,25 @@
 using namespace test_support;
 
 namespace {
+
+    /// @brief 逻辑工具端到端夹具：构造期声明 Bool 判定与 Int 数值输出，供 LogicOperator 订阅与帧往返复用。
+    class LogicOperatorSourceTestTool final : public agv::core::Tool
+    {
+    public:
+        explicit LogicOperatorSourceTestTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+            declareSourcePins({
+                {"Pass", agv::core::DataSpec::SingleBool(), "Pass"},
+                {"Count", agv::core::DataSpec::SingleInt(), "Count"},
+            });
+        }
+        std::string getClsGuid() const override { return "logic-operator-source-test-tool"; }
+        agv::core::SourcePin* outputPin(const agv::core::PinKey& key) { return getSourcePin(key); }
+
+    private:
+        bool requestOutputData(agv::core::ExecutionScope&) override { return true; }
+    };
 
     void TestToolboxLoopBreakEndToEnd()
     {
@@ -163,7 +182,7 @@ namespace {
         Check(factory.getToolLayoutVersion(clsid) == agv::core::kToolLayoutVersion, "Plugin layout version matches host");
         Check(factory.getToolLayoutVersion("missing") == 0, "Unknown tool reports zero layout version");
 
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Plugin metadata is discoverable");
         Check(meta.name == "Constant Int Tool", "Plugin metadata carries display name");
         Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Plugin metadata lists pins and properties");
@@ -225,7 +244,7 @@ namespace {
         Check(factory.loadToolFile(AGV_SAMPLE_TOOL_NO_STATIC_META_FILE),
             "Plugin without GetToolMeta loads through probe reflection");
         const std::string clsid = "3f5c9a41-6d2b-4e87-9a10-7c8d5e2f4b63";
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Probe-reflected metadata is discoverable");
         Check(meta.name == "Constant Int Tool", "Probe-reflected metadata keeps the display name");
         Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Probe-reflected metadata carries pins and properties");
@@ -268,36 +287,36 @@ namespace {
                 return agv::core::MakeTool<TestTool>(iid, true);
             }
         );
-        agv::core::ToolMetadata discovered;
+        agv::core::ToolMeta discovered;
         Check(factory.getToolMeta("test-tool", &discovered), "Factory discovers metadata via temporary instance");
         Check(discovered.clsid == "test-tool" && !discovered.pins.empty(), "Discovered metadata has identity and pins");
         Check(factory.getToolAbiVersion("test-tool") == agv::core::kToolAbiCurrent, "Registered tool reports current ABI");
         Check(factory.getToolAbiVersion("missing") == 0, "Unknown tool reports zero ABI");
 
-        agv::core::ToolMetadata explicit_meta;
+        agv::core::ToolMeta explicit_meta;
         explicit_meta.name = "explicit name";
         explicit_meta.pins.push_back(reflected.front());
         Check(factory.registerMetadata("test-tool", explicit_meta), "Factory accepts explicit metadata");
-        agv::core::ToolMetadata queried;
+        agv::core::ToolMeta queried;
         Check(factory.getToolMeta("test-tool", &queried), "Factory returns explicit metadata");
         Check(queried.name == "explicit name" && queried.clsid == "test-tool", "Explicit metadata overrides reflection");
         const auto all_metas = factory.getAllToolMetas();
         Check(all_metas.size() == 1, "Factory enumerates unique tool metadata");
     }
 
-    void TestToolboxPluginEndToEnd()
+    void TestToolboxConditionCheckEndToEnd()
     {
         // 端到端覆盖 agv_toolbox 逻辑插件：加载 → ABI/元数据 → 建实例 → 连接 Condition → 运行 Then/Else 分支。
-        const std::string plugin_path = AGV_TOOLBOX_CONDITION_FILE;
-        const std::string clsid = "condition-process-tool";
+        const std::string plugin_path = AGV_TOOLBOX_CONDITION_CHECK_FILE;
+        const std::string clsid = "condition-check-tool";
         agv::core::ToolFactory factory;
-        Check(factory.loadToolFile(plugin_path), "Toolbox condition plugin loads");
+        Check(factory.loadToolFile(plugin_path), "Toolbox condition-check plugin loads");
         Check(factory.getToolAbiVersion(clsid) == agv::core::kToolAbiCurrent, "Toolbox plugin negotiates current ABI");
         Check(factory.getToolLayoutVersion(clsid) == agv::core::kToolLayoutVersion, "Toolbox plugin layout version matches host");
 
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox plugin metadata discoverable");
-        Check(meta.name == "Condition Process Tool", "Toolbox plugin exposes display name");
+        Check(meta.name == "Condition Check Tool", "Toolbox plugin exposes display name");
         Check(meta.pins.size() == 2 && meta.pins[0].key == "Status" && meta.pins[1].key == "Condition", "Toolbox plugin exposes pin metadata");
         Check(meta.properties.size() == 2, "Toolbox plugin exposes property metadata");
 
@@ -324,14 +343,14 @@ namespace {
         auto producer = std::make_unique<TestTool>("toolbox-condition-source", true);
         auto* producer_p = producer.get();
         producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(1);
-        Check(tool_p->connect("Condition", producer_p->sourcePin("out")), "Toolbox condition pin bound");
+        Check(tool_p->connect("Condition", producer_p->sourcePin("out")), "Toolbox condition-check pin bound");
         agv::core::Engine engine(1);
         auto scope = MakeTestScope();
         scope.engine = &engine;
-        Check(tool_p->run(scope), "Toolbox condition true runs Then");
+        Check(tool_p->run(scope), "Toolbox condition-check true runs Then");
         Check(*then_counter == 1 && *else_counter == 0, "Toolbox Then branch selected");
         producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
-        Check(tool_p->run(scope), "Toolbox condition false runs Else");
+        Check(tool_p->run(scope), "Toolbox condition-check false runs Else");
         Check(*then_counter == 1 && *else_counter == 1, "Toolbox Else branch selected");
         tool_p->connect("Condition", nullptr);
     }
@@ -342,7 +361,7 @@ namespace {
         const std::string clsid = "6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF";
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Toolbox string-process plugin loads");
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox string-process metadata discoverable");
         Check(meta.name == "String Process Tool" && meta.pins.size() == 2 && meta.properties.size() == 3, "Toolbox string-process metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-string");
@@ -359,7 +378,7 @@ namespace {
         const std::string clsid = "70eec671-9f3c-4b15-ad7a-c38b44c4c7da";
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Toolbox wait-process plugin loads");
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox wait-process metadata discoverable");
         Check(meta.pins.size() == 1 && meta.properties.size() == 2, "Toolbox wait-process metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-wait");
@@ -376,7 +395,7 @@ namespace {
         const std::string clsid = "sync-procedure-tool";
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Toolbox sync-procedure plugin loads");
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox sync-procedure metadata discoverable");
         Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox sync-procedure metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-sync");
@@ -408,7 +427,7 @@ namespace {
         const std::string clsid = "loop-process-tool";
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Toolbox loop-process plugin loads");
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox loop-process metadata discoverable");
         Check(meta.pins.size() == 3 && meta.properties.size() == 2, "Toolbox loop-process metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-loop");
@@ -438,7 +457,7 @@ namespace {
         const std::string clsid = "break-tool";
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Toolbox break plugin loads");
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox break metadata discoverable");
         Check(meta.pins.size() == 1 && meta.properties.empty(), "Toolbox break metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-break");
@@ -449,17 +468,17 @@ namespace {
         }
     }
 
-    void TestToolboxBranchProcessEndToEnd()
+    void TestToolboxConditionBranchEndToEnd()
     {
-        const std::string plugin_path = AGV_TOOLBOX_BRANCH_PROCESS_FILE;
-        const std::string clsid = "branch-process-tool";
+        const std::string plugin_path = AGV_TOOLBOX_CONDITION_BRANCH_FILE;
+        const std::string clsid = "condition-branch-tool";
         agv::core::ToolFactory factory;
-        Check(factory.loadToolFile(plugin_path), "Toolbox branch-process plugin loads");
-        agv::core::ToolMetadata meta;
-        Check(factory.getToolMeta(clsid, &meta), "Toolbox branch-process metadata discoverable");
-        Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Toolbox branch-process metadata shape");
+        Check(factory.loadToolFile(plugin_path), "Toolbox condition-branch plugin loads");
+        agv::core::ToolMeta meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox condition-branch metadata discoverable");
+        Check(meta.pins.size() == 2 && meta.properties.size() == 1, "Toolbox condition-branch metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-branch");
-        Check(tool != nullptr, "Toolbox branch-process creates tool");
+        Check(tool != nullptr, "Toolbox condition-branch creates tool");
         if(tool == nullptr){
             return;
         }
@@ -474,7 +493,7 @@ namespace {
         host.appendChild(first);
         host.appendChild(second);
         host.appendTool(std::move(tool));
-        tool_p->setPropertyStrings("BranchProcessIIDList", {first->iid(), second->iid()});
+        tool_p->setPropertyStrings("ConditionBranchIIDList", {first->iid(), second->iid()});
         auto producer = std::make_unique<TestTool>("toolbox-branch-source", true);
         auto* producer_p = producer.get();
         producer_p->sourcePin("out")->mutableDataBuffer().setIntValue(0);
@@ -519,7 +538,7 @@ namespace {
         const std::string clsid = "async-process-tool";
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Toolbox async-process plugin loads");
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(factory.getToolMeta(clsid, &meta), "Toolbox async-process metadata discoverable");
         Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox async-process metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-async");
@@ -546,6 +565,110 @@ namespace {
         Check(counter->load() == 1, "Toolbox async child submitted and ran once");
     }
 
+    void TestToolboxLogicOperatorEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_LOGIC_OPERATOR_FILE;
+        const std::string clsid = "logic-operator-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox logic-operator plugin loads");
+        agv::core::ToolMeta meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox logic-operator metadata discoverable");
+        Check(meta.name == "LogicOperator" && meta.pins.size() == 16 && meta.properties.size() == 6, "Toolbox logic-operator metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-logic-operator");
+        Check(tool != nullptr, "Toolbox logic-operator creates tool");
+        if(tool == nullptr){
+            return;
+        }
+        agv::core::Tool* logic_p = tool.get();
+        Check(logic_p->propertyString("Operation").value_or("") == "AND", "LogicOperator defaults to AND");
+        Check(logic_p->propertyInt("DataCount").value_or(0) == 3, "LogicOperator defaults to 3 data rows");
+        Check(!logic_p->setPropertyString("Operation", "XOR"), "LogicOperator rejects unsupported operation");
+        Check(!logic_p->setPropertyInt("DataCount", 7), "LogicOperator rejects data count above 6");
+        Check(logic_p->propertyString("Operation").value_or("") == "AND" && logic_p->propertyInt("DataCount").value_or(0) == 3,
+            "LogicOperator keeps defaults after rejected writes");
+
+        agv::core::Process host("toolbox-logic-operator-host");
+        auto producer = std::make_unique<LogicOperatorSourceTestTool>("toolbox-logic-operator-producer");
+        auto* producer_p = producer.get();
+        host.appendTool(std::move(producer));
+        host.appendTool(std::move(tool));
+
+        Check(logic_p->setPropertyInt("DataCount", 2), "LogicOperator accepts 2 data rows for AND");
+        Check(logic_p->connect("Data1", producer_p->outputPin("Pass")), "LogicOperator row 1 binds bool output");
+        Check(logic_p->connect("Value2", producer_p->outputPin("Count")), "LogicOperator row 2 binds int output");
+        Check(!logic_p->connect("Data2", producer_p->outputPin("Count")), "LogicOperator rejects bool/int pin mismatch");
+        producer_p->outputPin("Pass")->mutableDataBuffer().setBoolValue(true);
+        producer_p->outputPin("Count")->mutableDataBuffer().setIntValue(0);
+
+        const agv::core::Tool* logic_view = logic_p;
+        const auto check_result = [logic_view](const char* label, bool expect_ok){
+            const auto* result_pin = logic_view->getSourcePin("Result");
+            const auto* string_pin = logic_view->getSourcePin("ResultString");
+            const auto* status_pin = logic_view->getSourcePin("ModuleStatus");
+            const bool result_value = result_pin != nullptr && result_pin->dataBuffer().getBoolValue(0).value_or(!expect_ok);
+            const std::string result_text = string_pin != nullptr ? string_pin->dataBuffer().getStringValueCopy(0).value_or("") : "";
+            const int module_status = status_pin != nullptr ? status_pin->dataBuffer().getIntValue(0).value_or(-1) : -1;
+            Check(result_value == expect_ok && result_text == (expect_ok ? "OK" : "NG") && module_status == (expect_ok ? 1 : 0), label);
+        };
+
+        // 输入为 [true, false]：各运算类型的判定语义。
+        Check(logic_p->run(), "LogicOperator AND runs with bound bool and int rows");
+        check_result("LogicOperator AND [true,false] -> NG", false);
+        Check(logic_p->setPropertyString("Operation", "OR") && logic_p->run(), "LogicOperator OR runs");
+        check_result("LogicOperator OR [true,false] -> OK", true);
+        Check(logic_p->setPropertyString("Operation", "NAND") && logic_p->run(), "LogicOperator NAND runs");
+        check_result("LogicOperator NAND [true,false] -> OK", true);
+        Check(logic_p->setPropertyString("Operation", "NOR") && logic_p->run(), "LogicOperator NOR runs");
+        check_result("LogicOperator NOR [true,false] -> NG", false);
+        Check(logic_p->setPropertyString("Operation", "AND") && logic_p->run(), "LogicOperator AND runs again");
+        check_result("LogicOperator AND [true,false] -> NG again", false);
+
+        // NOT 仅接受 1 行：2 行在运行期失败，收敛为 1 行后按单输入取反。
+        Check(logic_p->setPropertyString("Operation", "NOT"), "LogicOperator accepts NOT operation");
+        Check(!logic_p->run(), "LogicOperator NOT rejects 2 data rows at runtime");
+        Check(logic_p->setPropertyInt("DataCount", 1) && logic_p->run(), "LogicOperator NOT runs with a single row");
+        check_result("LogicOperator NOT [true] -> NG", false);
+        producer_p->outputPin("Pass")->mutableDataBuffer().setBoolValue(false);
+        Check(logic_p->run(), "LogicOperator NOT reruns after upstream changed");
+        check_result("LogicOperator NOT [false] -> OK", true);
+
+        // 拓扑帧往返：DataCount 属性与 Data1 连接应持久化并在重载后继续生效。
+        factory.registerCreator("logic-operator-source-test-tool", [](const std::string& iid){
+            return agv::core::MakeTool<LogicOperatorSourceTestTool>(iid);
+        });
+        const auto snapshot = host.serializeToBytes();
+        agv::core::Process restored("toolbox-logic-operator-restored");
+        Check(!snapshot.empty() && restored.loadBytes(snapshot.data(), snapshot.size(), &factory) == snapshot.size(),
+            "LogicOperator host process roundtrips through topology frame");
+        agv::core::Tool* restored_logic = nullptr;
+        for(agv::core::Tool* candidate : restored.toolSnapshot()){
+            if(candidate != nullptr && candidate->iid() == "toolbox-logic-operator"){
+                restored_logic = candidate;
+                break;
+            }
+        }
+        Check(restored_logic != nullptr, "LogicOperator tool is restored from topology frame");
+        Check(restored_logic != nullptr && restored_logic->propertyString("Operation").value_or("") == "NOT"
+            && restored_logic->propertyInt("DataCount").value_or(0) == 1, "LogicOperator config persists across roundtrip");
+        if(restored_logic != nullptr){
+            const auto* restored_view = static_cast<const agv::core::Tool*>(restored_logic);
+            const auto* restored_sink = restored_view->getSinkPin("Data1");
+            Check(restored_sink != nullptr && restored_sink->source() != nullptr, "LogicOperator subscription persists across roundtrip");
+            Check(restored_logic->run(), "Restored LogicOperator runs with persisted subscription");
+            const auto* restored_result = restored_view->getSourcePin("Result");
+            Check(restored_result != nullptr && restored_result->dataBuffer().getBoolValue(0).value_or(false),
+                "Restored LogicOperator computes NOT false -> OK");
+        }
+
+        // 缺少订阅行时不能给出可信判定：执行失败且状态码为请求失败。
+        Check(logic_p->setPropertyString("Operation", "AND") && logic_p->setPropertyInt("DataCount", 3), "LogicOperator accepts 3 rows for AND");
+        Check(!logic_p->run(), "LogicOperator fails when a data row is unbound");
+        const auto* status_pin = logic_view->getSourcePin("Status");
+        const int expected_status = static_cast<int>(agv::core::ToolStatus::kRequestOutputDataFailed);
+        const int actual_status = status_pin != nullptr ? status_pin->dataBuffer().getIntValue(0).value_or(-1) : -1;
+        Check(actual_status == expected_status, "LogicOperator reports request failure status for unbound row");
+    }
+
 }
 
 int main()
@@ -556,15 +679,16 @@ int main()
     TestPluginBoundaryFixtures();
     TestPluginNoStaticMetadataReflection();
     TestToolFactoryMetadataDiscovery();
-    TestToolboxPluginEndToEnd();
+    TestToolboxConditionCheckEndToEnd();
     TestToolboxStringProcessEndToEnd();
     TestToolboxWaitProcessEndToEnd();
     TestToolboxSyncProcedureEndToEnd();
     TestToolboxLoopProcessEndToEnd();
     TestToolboxBreakEndToEnd();
-    TestToolboxBranchProcessEndToEnd();
+    TestToolboxConditionBranchEndToEnd();
     TestToolFactoryClsidConflicts();
     TestToolboxAsyncProcessEndToEnd();
+    TestToolboxLogicOperatorEndToEnd();
     if(gFailures != 0){
         std::printf("TOOLBOX TEST FAILED: %d case(s)\n", gFailures);
         return 1;

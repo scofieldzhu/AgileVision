@@ -29,7 +29,9 @@
 #include <QLoggingCategory>
 #include <QTranslator>
 #include <cstdio>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -160,8 +162,47 @@ namespace
         document.loadToolboxPlugins(plugin_dir);
         const auto* info = document.findPluginByType("image_source");
         const bool found = info != nullptr && info->clsid == "image-source-tool";
-        std::fprintf(stderr, "[toolbox-selftest] plugin_dir=%s found=%d\n", plugin_dir.toUtf8().constData(), found ? 1 : 0);
-        if(!found){
+        const bool en_meta_ok = found && info->display_name == "Image Source Tool"
+            && info->category == "Image Acquisition"
+            && info->description == "Read images from a local folder as a sequence.";
+        const std::string en_image_description = found ? info->description : std::string();
+        const std::string zh_image = "\xE5\x9B\xBE\xE5\x83\x8F\xE6\xBA\x90";
+        const std::string zh_image_category = "\xE5\x9B\xBE\xE5\x83\x8F\xE9\x87\x87\xE9\x9B\x86";
+        const std::string zh_branch_name = "\xE6\x9D\xA1\xE4\xBB\xB6\xE5\x88\x86\xE6\x94\xAF";
+        const std::string zh_check_name = "\xE6\x9D\xA1\xE4\xBB\xB6\xE6\xA3\x80\xE6\xB5\x8B";
+        document.setLanguage("zh_CN");
+        const auto* zh_info = document.findPluginByType("image_source");
+        const bool zh_meta_ok = zh_info != nullptr && zh_info->display_name == zh_image
+            && zh_info->category == zh_image_category && !zh_info->description.empty()
+            && zh_info->description != en_image_description;
+        const auto* branch_info = document.findPluginByType("condition_branch");
+        const auto* check_info = document.findPluginByType("condition_check");
+        const bool renamed_ok = branch_info != nullptr && branch_info->clsid == "condition-branch-tool"
+            && branch_info->display_name == zh_branch_name && check_info != nullptr
+            && check_info->clsid == "condition-check-tool" && check_info->display_name == zh_check_name;
+        bool variant_ok = false;
+        for(const QVariant& entry : document.pluginToolsVariant()){
+            const QVariantMap map = entry.toMap();
+            if(map.value("type") == "image_source"){
+                variant_ok = map.value("name") == QString::fromStdString(zh_image)
+                    && map.value("group") == QString::fromStdString(zh_image_category)
+                    && !map.value("description").toString().isEmpty()
+                    && map.value("description").toString() != "Read images from a local folder as a sequence.";
+            }
+        }
+        document.setLanguage("en");
+        const auto* restored_info = document.findPluginByType("image_source");
+        const bool locale_restore_ok = restored_info != nullptr && restored_info->display_name == "Image Source Tool"
+            && restored_info->category == "Image Acquisition";
+        document.setLanguage("fr_FR");
+        const auto* fallback_info = document.findPluginByType("image_source");
+        const bool locale_fallback_ok = fallback_info != nullptr && fallback_info->display_name == "Image Source Tool";
+        document.setLanguage("zh_CN");
+        const bool metadata_ok = en_meta_ok && zh_meta_ok && renamed_ok && variant_ok && locale_restore_ok && locale_fallback_ok;
+        std::fprintf(stderr, "[toolbox-selftest] plugin_dir=%s found=%d en=%d zh=%d renamed=%d variant=%d restore=%d fallback=%d\n",
+            plugin_dir.toUtf8().constData(), found ? 1 : 0, en_meta_ok ? 1 : 0, zh_meta_ok ? 1 : 0, renamed_ok ? 1 : 0,
+            variant_ok ? 1 : 0, locale_restore_ok ? 1 : 0, locale_fallback_ok ? 1 : 0);
+        if(!found || !metadata_ok){
             return 1;
         }
 
@@ -285,13 +326,22 @@ int main(int argc, char* argv[])
     }
     std::fprintf(stderr, "[i18n] zh_CN loaded=%d\n", zh_loaded ? 1 : 0);
 
-    // 工具箱插件共用的翻译目录（AgvUiKit 控件 + 各工具面板），与 Studio 语言保持一致。
-    QTranslator toolbox_translator;
-    const bool toolbox_loaded = toolbox_translator.load(QStringLiteral(":/i18n/toolbox_zh_CN.qm"));
-    if(toolbox_loaded){
-        QCoreApplication::installTranslator(&toolbox_translator);
+    // 工具箱各工具插件与共享控件的独立中文翻译（:/i18n/<name>_zh_CN.qm），与 Studio 语言保持一致。
+    std::vector<std::unique_ptr<QTranslator>> toolbox_translators;
+    const QStringList qm_name_filter = {QStringLiteral("*_zh_CN.qm")};
+    const QStringList toolbox_qm_files = QDir(QStringLiteral(":/i18n")).entryList(qm_name_filter, QDir::Files, QDir::Name);
+    for(const QString& qm_file : toolbox_qm_files){
+        if(qm_file == QStringLiteral("agv_studio_zh_CN.qm")){
+            continue;
+        }
+        auto tool_translator = std::make_unique<QTranslator>();
+        const bool toolbox_loaded = tool_translator->load(QStringLiteral(":/i18n/") + qm_file);
+        if(toolbox_loaded){
+            QCoreApplication::installTranslator(tool_translator.get());
+            toolbox_translators.push_back(std::move(tool_translator));
+        }
+        std::fprintf(stderr, "[i18n] %s loaded=%d\n", qm_file.toUtf8().constData(), toolbox_loaded ? 1 : 0);
     }
-    std::fprintf(stderr, "[i18n] toolbox zh_CN loaded=%d\n", toolbox_loaded ? 1 : 0);
 
     QGuiApplication::setApplicationName("AGV Studio");
     QGuiApplication::setOrganizationName("AgileVision");

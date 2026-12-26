@@ -31,6 +31,7 @@
 #include <QPluginLoader>
 #include <QString>
 #include <QVariantList>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -61,6 +62,10 @@ namespace agv::studio {
         std::string description;
         std::string file_path;
         bool logic_loaded = false;
+        /// @brief tool.json 中 displayName/category/description 的 locale→文本映射；旧版纯字符串时为空。
+        std::map<std::string, std::string> display_name_i18n;
+        std::map<std::string, std::string> category_i18n;
+        std::map<std::string, std::string> description_i18n;
     };
 
     /// @brief 工具插件管理器：管理指定目录下的所有工具 GUI 插件对象。
@@ -119,6 +124,7 @@ namespace agv::studio {
         std::vector<Entry> entries_;
         std::vector<AgvToolPluginInfo> tools_;
         QString directory_;
+        QString locale_ = QStringLiteral("en");
     };
 
 }

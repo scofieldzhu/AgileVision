@@ -1,0 +1,18 @@
+{
+    "clsid": "logic-operator-tool",
+    "displayName": {
+        "en": "LogicOperator",
+        "zh_CN": "逻辑运算"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
+    "typeKey": "logic_operator",
+    "prefix": "LOGIC_OPERATOR",
+    "description": {
+        "en": "Combine boolean verdicts with AND / OR / NOT / NAND / NOR.",
+        "zh_CN": "用 AND / OR / NOT / NAND / NOR 组合布尔判定结果。"
+    },
+    "logicFile": "agv_toolbox_logic_operator"
+}

@@ -39,9 +39,9 @@ namespace agv::core {
 
     namespace
     {
-        PinMetadata MakePinMetadata(const PinKey& key, PinDirection direction, const DataSpec& spec, const String& alias, bool optional)
+        PinMeta MakePinMetadata(const PinKey& key, PinDirection direction, const DataSpec& spec, const String& alias, bool optional)
         {
-            PinMetadata meta;
+            PinMeta meta;
             meta.key = std::string(key);
             meta.direction = direction;
             meta.data_type = spec.data_type;
@@ -104,9 +104,9 @@ namespace agv::core {
         return name_;
     }
 
-    std::vector<PinMetadata> Tool::pinMetadata() const
+    std::vector<PinMeta> Tool::pinMetadata() const
     {
-        std::vector<PinMetadata> metadata_list;
+        std::vector<PinMeta> metadata_list;
         metadata_list.reserve(sink_pins_.size() + source_pins_.size());
         for(const auto& kv : sink_pins_){
             if(kv.second != nullptr){
@@ -121,16 +121,16 @@ namespace agv::core {
         return metadata_list;
     }
 
-    std::vector<PropertyMetadata> Tool::propertyMetadata() const
+    std::vector<PropertyMeta> Tool::propertyMetadata() const
     {
-        std::vector<PropertyMetadata> metadata_list;
+        std::vector<PropertyMeta> metadata_list;
         metadata_list.reserve(properties_.size());
         for(const auto& kv : properties_){
             if(kv.second == nullptr){
                 continue;
             }
             const auto& desc = kv.second->desc();
-            PropertyMetadata meta;
+            PropertyMeta meta;
             meta.key = std::string(kv.first);
             meta.data_type = desc.spec.data_type;
             meta.array_size = desc.spec.arry_size;

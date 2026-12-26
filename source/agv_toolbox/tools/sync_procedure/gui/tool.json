@@ -1,9 +1,18 @@
 {
     "clsid": "sync-procedure-tool",
-    "displayName": "Sync Procedure Tool",
-    "category": "Control",
+    "displayName": {
+        "en": "Sync Procedure Tool",
+        "zh_CN": "同步流程"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
     "typeKey": "sync_procedure",
     "prefix": "SYNC_PROCEDURE",
-    "description": "Run a child process synchronously (placeholder).",
+    "description": {
+        "en": "Run a child process synchronously (placeholder).",
+        "zh_CN": "同步执行子过程（占位）。"
+    },
     "logicFile": "agv_toolbox_sync_procedure"
 }

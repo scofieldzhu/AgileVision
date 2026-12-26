@@ -61,10 +61,14 @@ qt_add_qml_module(agv_studio
 )
 
 # 中文翻译：源码保留英文源文，通过 .ts/.qm 让界面默认显示中文。
-# qm 编入可执行文件资源，运行时按 ":/i18n/agv_studio_zh_CN.qm" 加载。
+# qm 编入可执行文件资源，运行时按 ":/i18n/<name>_zh_CN.qm" 加载。
+# 工具箱每个工具插件与共享控件各用独立语言文件（source/agv_toolbox/i18n/*.ts）。
+file(GLOB toolbox_i18n_ts_files CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../agv_toolbox/i18n/*.ts"
+)
 qt_add_translation(studio_qm_files
     "${CMAKE_CURRENT_SOURCE_DIR}/i18n/agv_studio_zh_CN.ts"
-    "${CMAKE_CURRENT_SOURCE_DIR}/../agv_toolbox/i18n/toolbox_zh_CN.ts"
+    ${toolbox_i18n_ts_files}
 )
 foreach(qm_file IN LISTS studio_qm_files)
     get_filename_component(qm_alias "${qm_file}" NAME)

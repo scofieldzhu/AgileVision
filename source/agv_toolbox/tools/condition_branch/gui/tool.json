@@ -1,0 +1,18 @@
+{
+    "clsid": "condition-branch-tool",
+    "displayName": {
+        "en": "Condition Branch Tool",
+        "zh_CN": "条件分支"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
+    "typeKey": "condition_branch",
+    "prefix": "CONDITION_BRANCH",
+    "description": {
+        "en": "Select one child process by branch index.",
+        "zh_CN": "根据分支索引选择一个子过程。"
+    },
+    "logicFile": "agv_toolbox_condition_branch"
+}

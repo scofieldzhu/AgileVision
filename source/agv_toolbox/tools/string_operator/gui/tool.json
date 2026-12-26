@@ -1,9 +1,18 @@
 {
     "clsid": "F0F4A7C7-1F01-4B1E-A2BC-5E5A61114C46",
-    "displayName": "String Operator",
-    "category": "Data",
+    "displayName": {
+        "en": "String Operator",
+        "zh_CN": "字符串处理算子"
+    },
+    "category": {
+        "en": "System Tool",
+        "zh_CN": "系统工具"
+    },
     "typeKey": "string_operator",
     "prefix": "STRING_OPERATOR",
-    "description": "Apply one rule (trim / substring / split / replace / concat / case) to a string.",
+    "description": {
+        "en": "Apply one rule (trim / substring / split / replace / concat / case) to a string.",
+        "zh_CN": "对字符串执行一条规则（去除首尾空白 / 截取 / 分割 / 替换 / 拼接 / 大小写转换）。"
+    },
     "logicFile": "agv_toolbox_string_operator"
 }

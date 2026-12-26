@@ -118,7 +118,7 @@ PanelFrame {
                         height: 28
                         verticalAlignment: Text.AlignBottom
                         leftPadding: 6
-                        text: qsTr(groupColumn.groupData.title)
+                        text: groupColumn.groupData.title
                         color: Theme.fgFaint
                         font.family: Theme.fontMono
                         font.pixelSize: Theme.fs2xs
@@ -166,7 +166,7 @@ PanelFrame {
                                     color: Theme.brand
                                 }
                                 Text {
-                                    text: qsTr(toolItem.itemData.name)
+                                    text: toolItem.itemData.name
                                     color: toolItem.hovered ? Theme.fgStrong : Theme.fgBase
                                     font.family: Theme.fontUi
                                     font.pixelSize: Theme.fsSm

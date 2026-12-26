@@ -40,7 +40,7 @@
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool_property.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 #include "agile_vision/core/tool_linkage.h"
 
 namespace agv::core {
@@ -95,9 +95,9 @@ namespace agv::core {
         bool connect(const PinKey& sink_key, SourcePin* source);
         ToolLinkageList collectSinkLinkages()const;
         /// @brief 反射本工具全部 Pin 规格，供 UI 自动生成配置界面。
-        std::vector<PinMetadata> pinMetadata()const;
+        std::vector<PinMeta> pinMetadata()const;
         /// @brief 反射本工具声明的全部属性，与引脚分表。
-        std::vector<PropertyMetadata> propertyMetadata()const;
+        std::vector<PropertyMeta> propertyMetadata()const;
         /// @brief 属性按 key 的通用读写入口：UI/脚本无需知道 Tool 的具体类型。
         size_t propertyCount()const{ return properties_.size(); }
         bool hasProperty(const PinKey& key)const;

@@ -1,0 +1,18 @@
+{
+    "clsid": "condition-check-tool",
+    "displayName": {
+        "en": "Condition Check Tool",
+        "zh_CN": "条件检测"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
+    "typeKey": "condition_check",
+    "prefix": "CONDITION_CHECK",
+    "description": {
+        "en": "Select Then/Else child process by condition.",
+        "zh_CN": "根据条件选择 Then 或 Else 子过程。"
+    },
+    "logicFile": "agv_toolbox_condition_check"
+}

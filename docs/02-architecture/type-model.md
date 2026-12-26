@@ -140,8 +140,8 @@ classDiagram
     }
     namespace agv_toolbox {
         class LoopProcessTool
-        class ConditionProcessTool
-        class BranchProcessTool
+        class ConditionCheckTool
+        class ConditionBranchTool
         class AsyncProcessTool
         class StringProcessTool
         class WaitProcessTool
@@ -173,10 +173,10 @@ classDiagram
     Tool ..> ToolLinkage : collectLinks
     Tool ..> PinBinding : serialize
     Tool <|-- LoopProcessTool
-    Tool <|-- ConditionProcessTool
+    Tool <|-- ConditionCheckTool
     Tool <|-- StringProcessTool
     Tool <|-- WaitProcessTool
-    Tool <|-- BranchProcessTool
+    Tool <|-- ConditionBranchTool
     Tool <|-- AsyncProcessTool
     Tool <|-- BreakTool
     Tool <|-- ConstantIntTool

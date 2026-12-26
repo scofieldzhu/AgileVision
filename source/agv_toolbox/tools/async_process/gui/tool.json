@@ -1,9 +1,18 @@
 {
     "clsid": "async-process-tool",
-    "displayName": "Async Process Tool",
-    "category": "Control",
+    "displayName": {
+        "en": "Async Process Tool",
+        "zh_CN": "异步过程"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
     "typeKey": "async_process",
     "prefix": "ASYNC_PROCESS",
-    "description": "Submit a child process asynchronously.",
+    "description": {
+        "en": "Submit a child process asynchronously.",
+        "zh_CN": "异步提交一个子过程。"
+    },
     "logicFile": "agv_toolbox_async_process"
 }

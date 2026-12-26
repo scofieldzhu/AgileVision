@@ -1,7 +1,7 @@
 # 数据类型模型设计决策（DataType）
 
 > 本文件固化 `agv::core::DataType` 的取舍结论，作为后续实现的依据。结论以当前源码为准，落地后需与代码同步。
-> 相关源码：`core/core_typedef.h`、`core/data_spec.h`、`core/data_buffer.h/.cpp`、`core/tool_property.h`、`core/tool_metadata.h`。
+> 相关源码：`core/core_typedef.h`、`core/data_spec.h`、`core/data_buffer.h/.cpp`、`core/tool_property.h`、`core/tool_meta.h`。
 
 ## 1. 背景
 
@@ -63,13 +63,13 @@ kUnk = 0, kInt = 1, kFloat = 2, kString = 3, kBytes = 4, kImage = 5, kBool = 6
 当前处理方式：
 
 - `enum class DataType` 保持 `kUnk` 为首个成员（值为 0），后续 `kInt=1..kBool=6` 的数值映射不变；
-- `DataSpec::data_type`、`PropertyValue::type`、`PinMetadata/PropertyMetadata::data_type` 的默认值与判空统一使用 `DataType::kUnk`；
+- `DataSpec::data_type`、`PropertyValue::type`、`PinMeta/PropertyMeta::data_type` 的默认值与判空统一使用 `DataType::kUnk`；
 - `DataSpec::compatibleWith()` 拒绝任一方为 `kUnk` 的规格；`arry_size==0`（动态数组）在兼容判定中作为长度通配，定长数组仍要求长度相等；`declareSinkPins/declareSourcePins` 也拒绝把 `kUnk` 声明为 pin 类型；
 - `kUnk` 是未赋值/非法哨兵，不承载运行时数据；其数值 0 与既有帧/协议语义保持一致。
 
 ### D5 移除 `subtype`
 
-原结论是冻结该字段、约定必须为 0；但实现中它又被当作属性面板的 UI 编辑器提示（1=文件夹选择、2=后缀多选），和“保留字段”的约定冲突。第 83 组完成删除：`DataSpec` 序列化改为 `Arry2u`（`data_type` + `arry_size`），并把 UI 提示迁移到显式的 `PropertyEditorHint`（`PropertyDesc` / `PropertyMetadata` / `PropertyMetaC.editor_hint`）。Pin/属性元数据里的 subtype 同步删除；DataSpec 的 `major_type` 重命名为 `data_type`。
+原结论是冻结该字段、约定必须为 0；但实现中它又被当作属性面板的 UI 编辑器提示（1=文件夹选择、2=后缀多选），和“保留字段”的约定冲突。第 83 组完成删除：`DataSpec` 序列化改为 `Arry2u`（`data_type` + `arry_size`），并把 UI 提示迁移到显式的 `PropertyEditorHint`（`PropertyDesc` / `PropertyMeta` / `PropertyMetaC.editor_hint`）。Pin/属性元数据里的 subtype 同步删除；DataSpec 的 `major_type` 重命名为 `data_type`。
 
 ## 4. 兼容性
 

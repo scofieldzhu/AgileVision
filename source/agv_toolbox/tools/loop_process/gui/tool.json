@@ -1,9 +1,18 @@
 {
     "clsid": "loop-process-tool",
-    "displayName": "Loop Process Tool",
-    "category": "Control",
+    "displayName": {
+        "en": "Loop Process Tool",
+        "zh_CN": "循环过程"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
     "typeKey": "loop_process",
     "prefix": "LOOP_PROCESS",
-    "description": "Repeat a child process up to max iterations.",
+    "description": {
+        "en": "Repeat a child process up to max iterations.",
+        "zh_CN": "重复执行子过程直到达到最大迭代次数。"
+    },
     "logicFile": "agv_toolbox_loop_process"
 }

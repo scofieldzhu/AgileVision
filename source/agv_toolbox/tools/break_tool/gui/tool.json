@@ -1,9 +1,18 @@
 {
     "clsid": "break-tool",
-    "displayName": "Break Tool",
-    "category": "Control",
+    "displayName": {
+        "en": "Break Tool",
+        "zh_CN": "中断"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
     "typeKey": "break_tool",
     "prefix": "BREAK",
-    "description": "Request break of the nearest loop.",
+    "description": {
+        "en": "Request break of the nearest loop.",
+        "zh_CN": "请求中断最近的循环。"
+    },
     "logicFile": "agv_toolbox_break_tool"
 }

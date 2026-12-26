@@ -27,7 +27,7 @@
  */
 #include "wait_process_tool.h"
 #include "wait_process_tool_export.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 
 namespace {
 

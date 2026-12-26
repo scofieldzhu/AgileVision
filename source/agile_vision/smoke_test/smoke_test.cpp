@@ -39,7 +39,7 @@
 #include "agile_vision/core/serialization_frame.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/core/tool_factory.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 #include "agile_vision/core/topology_codec.h"
 #include "agile_vision/graphics/array_x.hpp"
 #include "agile_vision/graphics/circle.hpp"
@@ -1731,7 +1731,7 @@ namespace {
         c_meta.name = "meta tool";
         c_meta.pin_count = 2;
         c_meta.pins = c_pins;
-        agv::core::ToolMetadata meta;
+        agv::core::ToolMeta meta;
         Check(agv::core::CopyToolMetadata(&c_meta, &meta), "C ABI metadata copies to C++ value");
         Check(meta.clsid == "meta-tool" && meta.name == "meta tool", "Metadata preserves identity");
         Check(meta.pins.size() == 2, "Metadata preserves pin count");

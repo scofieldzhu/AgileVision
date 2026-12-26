@@ -426,7 +426,7 @@ smoke_test/smoke_test.cpp:66（1）
 - `style_check.py`：`_declared_variable()` 增加 `const` 判定，新增 `_is_const_object()` 区分「变量本身 const」与「仅 pointee const」（`const char* key` 是 POD 成员，不是静态常量）。
 - 期望前缀策略：静态常量（const / constexpr）→ `k`；非 const 全局 → `g`；非 const 静态（含匿名命名空间、类静态数据成员）→ `st`；主体均要求 PascalCase。
 - `CONSTEXPR_NAME` 规则与 `variable_declarations` 去重，避免同一行重复报告。
-- 首轮因 `const char* key` 误报 9 处（`core/tool_metadata.h`），修正判定后门禁准确报出 **23 处**，与上一轮 23 个变量一一对应。
+- 首轮因 `const char* key` 误报 9 处（`core/tool_meta.h`），修正判定后门禁准确报出 **23 处**，与上一轮 23 个变量一一对应。
 
 ### 12.3 整改清单
 

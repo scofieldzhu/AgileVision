@@ -102,8 +102,8 @@ Process(root)  ──vector<unique_ptr>──> Tool*（组合：随过程销毁�
 - 读写：`propertyInt/Float/String(key, idx)` 与 `setPropertyInt/...`；数组型用 `propertyStrings` / `setPropertyStrings`；`propertySize/resizeProperty` 管理长度。
 - 校验与联动：`setPropertyValidator` 在写入前裁决（返回 false 则拒绝且原值不变），`setPropertyChangedHandler` 在写入成功后通知——子类据此裁剪取值、失效缓存或触发重算。两者是 `std::function` 而非虚函数：新增虚函数会破坏插件 vtable，扩展点优先走回调。
 - 复杂状态：`propertyBytes/setPropertyBytes` 提供 `kBytes` 属性的不透明存取，工具可把自己的结构编码进一个属性，框架只负责持久化与反射，不解释内容。
-- 反射：`propertyMetadata()` 返回 `PropertyMetadata`（key/类型/数组长度/别名/默认值文本），与 `pinMetadata()` 分表，供 UI 分别渲染「数据端口」与「参数面板」；默认值文本目前只在 C++ 侧提供（C ABI 尚未扩展该字段）。
-- 编辑器提示：`PropertyEditorHint`（`kDefault/kFolderPicker/kExtensionMultiSelect`）显式表达属性面板使用的编辑器；`declareProperty` 的可选末尾参数写入 `PropertyDesc::editor_hint` 并反射到 `PropertyMetadata.editor_hint` / `PropertyMetaC.editor_hint`。它属于属性 UI 元数据，不属于 `DataSpec`，也不参与 Pin 类型兼容判定。
+- 反射：`propertyMetadata()` 返回 `PropertyMeta`（key/类型/数组长度/别名/默认值文本），与 `pinMetadata()` 分表，供 UI 分别渲染「数据端口」与「参数面板」；默认值文本目前只在 C++ 侧提供（C ABI 尚未扩展该字段）。
+- 编辑器提示：`PropertyEditorHint`（`kDefault/kFolderPicker/kExtensionMultiSelect`）显式表达属性面板使用的编辑器；`declareProperty` 的可选末尾参数写入 `PropertyDesc::editor_hint` 并反射到 `PropertyMeta.editor_hint` / `PropertyMetaC.editor_hint`。它属于属性 UI 元数据，不属于 `DataSpec`，也不参与 Pin 类型兼容判定。
 - 持久化：工具帧尾部的 `PRPS` 段携带全部属性。默认值不落盘：它是工具类的声明属性，加载时只恢复当前值。
 
 ## 3.8 数据规格与数据缓冲

@@ -34,7 +34,7 @@
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"
 #include "agile_vision/core/tool_linkage.h"
-#include "agile_vision/core/tool_metadata.h"
+#include "agile_vision/core/tool_meta.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -187,6 +187,7 @@ namespace agv::studio {
     void StudioController::setLanguage(const QString& locale)
     {
         document_.setLanguage(locale);
+        emit toolboxChanged();
     }
 
     QQuickItem* StudioController::createSelectedPluginQuickPanel(QQuickItem* parent)
