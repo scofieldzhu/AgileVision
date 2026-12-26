@@ -96,8 +96,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -136,8 +136,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -1040,8 +1040,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -1068,8 +1068,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -1188,8 +1188,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -1299,8 +1299,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -1339,8 +1339,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -2243,8 +2243,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -2271,8 +2271,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -2391,8 +2391,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -2526,8 +2526,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -2566,8 +2566,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -3470,8 +3470,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -3498,8 +3498,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -3618,8 +3618,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -3729,8 +3729,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -3769,8 +3769,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -4673,8 +4673,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -4701,8 +4701,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -4821,8 +4821,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -4944,8 +4944,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -4984,8 +4984,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -5888,8 +5888,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -5916,8 +5916,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -6036,8 +6036,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -6147,8 +6147,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -6187,8 +6187,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -7091,8 +7091,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -7119,8 +7119,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -7239,8 +7239,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -7350,8 +7350,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -7390,8 +7390,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -8294,8 +8294,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -8322,8 +8322,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -8442,8 +8442,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -8553,8 +8553,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -8593,8 +8593,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -9497,8 +9497,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -9525,8 +9525,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -9645,8 +9645,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -9756,8 +9756,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -9796,8 +9796,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -10700,8 +10700,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -10728,8 +10728,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -10848,8 +10848,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -10959,8 +10959,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -10999,8 +10999,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -11903,8 +11903,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -11931,8 +11931,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -12051,8 +12051,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -12162,8 +12162,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -12202,8 +12202,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -13106,8 +13106,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -13134,8 +13134,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -13254,8 +13254,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -13365,8 +13365,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -13405,8 +13405,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -14309,8 +14309,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -14337,8 +14337,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -14457,8 +14457,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -14568,8 +14568,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -14608,8 +14608,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -15512,8 +15512,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -15540,8 +15540,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -15660,8 +15660,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -15771,8 +15771,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -15811,8 +15811,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -16715,8 +16715,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -16743,8 +16743,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -16863,8 +16863,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -16974,8 +16974,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -17014,8 +17014,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -17918,8 +17918,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -17946,8 +17946,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -18066,8 +18066,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -18177,8 +18177,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -18217,8 +18217,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -19121,8 +19121,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -19149,8 +19149,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -19269,8 +19269,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -19380,8 +19380,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -19420,8 +19420,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -20324,8 +20324,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -20352,8 +20352,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -20472,8 +20472,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -20595,8 +20595,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -20635,8 +20635,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -21539,8 +21539,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -21567,8 +21567,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -21687,8 +21687,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -21798,8 +21798,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -21838,8 +21838,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -22742,8 +22742,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -22770,8 +22770,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -22890,8 +22890,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -23001,8 +23001,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -23041,8 +23041,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -23945,8 +23945,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -23973,8 +23973,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -24093,8 +24093,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -24204,8 +24204,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -24244,8 +24244,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -25148,8 +25148,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -25176,8 +25176,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -25296,8 +25296,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -25407,8 +25407,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -25447,8 +25447,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -26351,8 +26351,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -26379,8 +26379,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -26499,8 +26499,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -26614,8 +26614,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -26654,8 +26654,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -27558,8 +27558,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -27586,8 +27586,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -27706,8 +27706,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -27817,8 +27817,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -27857,8 +27857,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -28761,8 +28761,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -28789,8 +28789,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -28909,8 +28909,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -29020,8 +29020,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -29060,8 +29060,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -29964,8 +29964,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -29992,8 +29992,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -30112,8 +30112,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -30223,8 +30223,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -30263,8 +30263,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -31167,8 +31167,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -31195,8 +31195,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -31315,8 +31315,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -31426,8 +31426,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -31466,8 +31466,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -32370,8 +32370,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -32398,8 +32398,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -32518,8 +32518,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -32629,8 +32629,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -32669,8 +32669,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -33573,8 +33573,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -33601,8 +33601,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -33721,8 +33721,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -33832,8 +33832,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -33872,8 +33872,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -34776,8 +34776,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -34804,8 +34804,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -34924,8 +34924,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -35035,8 +35035,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -35075,8 +35075,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -35979,8 +35979,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -36007,8 +36007,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -36127,8 +36127,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -36238,8 +36238,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -36278,8 +36278,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -37182,8 +37182,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -37210,8 +37210,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -37330,8 +37330,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -37441,8 +37441,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -37481,8 +37481,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -38385,8 +38385,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -38413,8 +38413,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -38533,8 +38533,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -38644,8 +38644,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -38684,8 +38684,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -39588,8 +39588,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -39616,8 +39616,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -39736,8 +39736,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>
@@ -39847,8 +39847,8 @@
         <translation>应用到流程</translation>
     </message>
     <message>
-        <source>Async Process Tool</source>
-        <translation>异步过程</translation>
+        <source>Async Exec Tool</source>
+        <translation>异步执行</translation>
     </message>
     <message>
         <source>Auto Arrange</source>
@@ -39887,8 +39887,8 @@
         <translation>条件分支</translation>
     </message>
     <message>
-        <source>Break Tool</source>
-        <translation>中断</translation>
+        <source>Break Loop</source>
+        <translation>中断循环</translation>
     </message>
     <message>
         <source>CSV Path</source>
@@ -40791,8 +40791,8 @@
         <translation>已停止</translation>
     </message>
     <message>
-        <source>String Process Tool</source>
-        <translation>字符串过程</translation>
+        <source>String Branch Tool</source>
+        <translation>字符串分支</translation>
     </message>
     <message>
         <source>Sub-pixel</source>
@@ -40819,8 +40819,8 @@
         <translation>已切换到方案视图 · 流程画板已清空</translation>
     </message>
     <message>
-        <source>Sync Procedure Tool</source>
-        <translation>同步流程</translation>
+        <source>Sync Exec Tool</source>
+        <translation>同步执行</translation>
     </message>
     <message>
         <source>TCP Report</source>
@@ -40939,8 +40939,8 @@
         <translation>视图模式</translation>
     </message>
     <message>
-        <source>Wait Process Tool</source>
-        <translation>等待过程</translation>
+        <source>Wait Exec Tool</source>
+        <translation>等待执行</translation>
     </message>
     <message>
         <source>Write Register</source>

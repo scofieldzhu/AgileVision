@@ -2,7 +2,7 @@
 
 ## 10.1 新增一个标准工具
 
-以 `agv_toolbox` 中已迁移的 `StringProcessTool` / `WaitProcessTool` 为范例。
+以 `agv_toolbox` 中已迁移的 `StringBranchTool` / `WaitExecTool` 为范例。
 
 1. **创建子工程**：在 `source/agv_toolbox/tools/<tool>/` 下建 `logic/` 与 `gui/` 两个子工程。`logic/` 写契约头 `<tool>_contract.h`（clsid / 显示名 / 引脚属性 key，GUI 依赖它）、导出头 `<tool>_export.h`、工具类 `<tool>.h/.cpp` 与 `plugin_entry.cpp`，命名空间 `agv::toolbox::<tool>`。
 2. **继承基类**：`class XxxTool : public agv::core::Tool`（插件内类型不导出；C ABI 符号用 `<tool>_export.h` 的 `AGV_<TOOL>_TOOL_API`）。

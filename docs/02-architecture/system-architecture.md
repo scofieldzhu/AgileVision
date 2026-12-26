@@ -37,7 +37,7 @@ CMake 层面：`agv_build_config`（INTERFACE）统一提供 C++20、include 根
 | --- | --- | --- |
 | `agv` | 公共根空间 | basic/graphics/system 全部类型（`ByteBuffer`/`String`/`ImageData` 等）与全局 `DLL_HANDLE` |
 | `agv::core` | 框架层 | `DataType`/`PinDirection`/`PinKey`/`WkId`/`kNullId`，以及 `Process`、`Tool`、`SinkPin`/`SourcePin`、`ToolProperty`/`PropertyDesc`、`DataSpec`、`DataBuffer`、`GlobalVariable`、`Engine`、`ExecutionScope`、`TopologyCodec` 等 |
-| `agv::toolbox::<tool>` | 工具层 | 每工具独立命名空间（`StringProcessTool`、`WaitProcessTool` 等 10 个工具） |
+| `agv::toolbox::<tool>` | 工具层 | 每工具独立命名空间（`StringBranchTool`、`WaitExecTool` 等 10 个工具） |
 | 全局 | 特殊 | `system_typedef.h` 的 `DLL_HANDLE`；`test.cpp` 的 `main` |
 
 约定：业务类归入模块子空间，公共数据类型留在 `agv` 根。方案的根过程列表由 `TopologyCodec` 直接编码，不再依赖 `DefaultCreator` 特化。

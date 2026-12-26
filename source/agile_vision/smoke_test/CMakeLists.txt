@@ -30,16 +30,16 @@ target_compile_definitions(agv_toolbox_test PRIVATE
     AGV_SAMPLE_TOOL_THROWING_DESTROY_FILE="$<TARGET_FILE:agv_sample_tool_throwing_destroy>"
     AGV_SAMPLE_TOOL_NO_STATIC_META_FILE="$<TARGET_FILE:agv_sample_tool_no_static_meta>"
     AGV_TOOLBOX_CONDITION_CHECK_FILE="$<TARGET_FILE:agv_toolbox_condition_check>"
-    AGV_TOOLBOX_STRING_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_string_process>"
-    AGV_TOOLBOX_WAIT_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_wait_process>"
-    AGV_TOOLBOX_SYNC_PROCEDURE_FILE="$<TARGET_FILE:agv_toolbox_sync_procedure>"
+    AGV_TOOLBOX_STRING_BRANCH_FILE="$<TARGET_FILE:agv_toolbox_string_branch>"
+    AGV_TOOLBOX_WAIT_EXEC_FILE="$<TARGET_FILE:agv_toolbox_wait_exec>"
+    AGV_TOOLBOX_SYNC_EXEC_FILE="$<TARGET_FILE:agv_toolbox_sync_exec>"
     AGV_TOOLBOX_LOOP_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_loop_process>"
-    AGV_TOOLBOX_BREAK_FILE="$<TARGET_FILE:agv_toolbox_break_tool>"
+    AGV_TOOLBOX_BREAK_LOOP_FILE="$<TARGET_FILE:agv_toolbox_break_loop>"
     AGV_TOOLBOX_CONDITION_BRANCH_FILE="$<TARGET_FILE:agv_toolbox_condition_branch>"
-    AGV_TOOLBOX_ASYNC_PROCESS_FILE="$<TARGET_FILE:agv_toolbox_async_process>"
+    AGV_TOOLBOX_ASYNC_EXEC_FILE="$<TARGET_FILE:agv_toolbox_async_exec>"
     AGV_TOOLBOX_LOGIC_OPERATOR_FILE="$<TARGET_FILE:agv_toolbox_logic_operator>"
 )
-add_dependencies(agv_toolbox_test agv_sample_tool agv_sample_tool_legacy agv_sample_tool_empty_clsid agv_sample_tool_throwing_clsid agv_sample_tool_throwing_create agv_sample_tool_null_create agv_sample_tool_throwing_destroy agv_sample_tool_no_static_meta agv_toolbox_condition_check agv_toolbox_string_process agv_toolbox_wait_process agv_toolbox_sync_procedure agv_toolbox_loop_process agv_toolbox_break_tool agv_toolbox_condition_branch agv_toolbox_async_process agv_toolbox_logic_operator)
+add_dependencies(agv_toolbox_test agv_sample_tool agv_sample_tool_legacy agv_sample_tool_empty_clsid agv_sample_tool_throwing_clsid agv_sample_tool_throwing_create agv_sample_tool_null_create agv_sample_tool_throwing_destroy agv_sample_tool_no_static_meta agv_toolbox_condition_check agv_toolbox_string_branch agv_toolbox_wait_exec agv_toolbox_sync_exec agv_toolbox_loop_process agv_toolbox_break_loop agv_toolbox_condition_branch agv_toolbox_async_exec agv_toolbox_logic_operator)
 add_test(NAME agv_toolbox_test COMMAND agv_toolbox_test)
 set_tests_properties(agv_toolbox_test PROPERTIES TIMEOUT 120)
 endif()

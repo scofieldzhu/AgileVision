@@ -31,14 +31,14 @@ source/agv_toolbox/
 
 | 工具 | clsid | 命名空间 `agv::toolbox::<tool>` |
 | --- | --- | --- |
-| StringProcessTool | `6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF` | `string_process` |
-| WaitProcessTool | `70eec671-9f3c-4b15-ad7a-c38b44c4c7da` | `wait_process` |
-| SyncProcedureTool | `sync-procedure-tool` | `sync_procedure` |
+| StringBranchTool | `6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF` | `string_branch` |
+| WaitExecTool | `70eec671-9f3c-4b15-ad7a-c38b44c4c7da` | `wait_exec` |
+| SyncExecTool | `sync-exec-tool` | `sync_exec` |
 | LoopProcessTool | `loop-process-tool` | `loop_process` |
-| BreakTool | `break-tool` | `break_tool` |
+| BreakLoop | `break-loop` | `break_loop` |
 | ConditionCheckTool | `condition-check-tool` | `condition_check` |
 | ConditionBranchTool | `condition-branch-tool` | `condition_branch` |
-| AsyncProcessTool | `async-process-tool` | `async_process` |
+| AsyncExecTool | `async-exec-tool` | `async_exec` |
 | StringOperatorTool | `F0F4A7C7-1F01-4B1E-A2BC-5E5A61114C46` | `string_operator` |
 | LogicOperatorTool | `logic-operator-tool` | `logic_operator` |
 | ImageSourceTool | `image-source-tool` | `image_source`（依赖 Qt6::Gui） |
@@ -56,7 +56,7 @@ source/agv_toolbox/
 
 ## 与旧 stdtool 的关系
 
-原 `agile_vision.stdtool` 模块已删除，10 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `toolbox_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncProcedureTool` 已实现：属性 `ProcessIID` 指定直接子过程，`requestOutputData` 通过 `process_run_control::RunChildInline` 在当前线程同步执行该子过程；引擎为空、子过程不存在或子过程失败均返回 false。
+原 `agile_vision.stdtool` 模块已删除，10 个工具全部迁入本工程并逐个经 `ToolFactory` 端到端验证（见 `toolbox_test.cpp` 的 `TestToolbox*EndToEnd` 用例）。`SyncExecTool` 已实现：属性 `ProcessIID` 指定直接子过程，`requestOutputData` 通过 `process_run_control::RunChildInline` 在当前线程同步执行该子过程；引擎为空、子过程不存在或子过程失败均返回 false。
 
 ## tool.json 与插件管理器
 

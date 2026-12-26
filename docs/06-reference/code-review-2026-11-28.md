@@ -71,7 +71,7 @@
 | `core/engine.h:88,89` | `WorkTableType` / `ResultTableType` 为字典别名，缺 `Dict` 后缀 | `WorkDict` / `ResultDict` |
 | `core/directed_graph.hpp:75-78` | `graph_list_type`、`visit_map`、`vertex_key_list_type`、`vertex_key_list2_type` | `GraphList`、`VisitDict`、`VertexKeyList`、`VertexKeyList2` |
 | `core/tool_factory.h:65` | `DllLoaderPtr` 实际是 `shared_ptr`，应带 `SPtr` | `DllLoaderSPtr` |
-| `stdtool/string_process_tool.h:40-42`、`stdtool/wait_process_tool.h:41-42` | `PK_P_*` 常量非 `k` + PascalCase | `kProcessIidListPinKey` 等 |
+| `stdtool/string_branch_tool.h:40-42`、`stdtool/wait_exec_tool.h:41-42` | `PK_P_*` 常量非 `k` + PascalCase | `kProcessIidListPinKey` 等 |
 | `test/test_solution.{h:32,cpp:52,65,77,85}` | `Test_Solution` / `InitToolFactory` / `InitProcess` / `InitProcedure` 非 camelCase | `testSolution` / `initToolFactory` / ... |
 | `test/test_solution.cpp:44-48` | `sToolFactory`、`sLocalImage2dClsId` 匈牙利命名；`PK_P_*` / `PK_O_*` 常量命名 | snake_case 与 `kXxx` |
 | `basic/basic_typedef.h:47,58-61` | 容器别名 `ByteVec`、`AgvBytes`、`AgvMultiBytes`、`AgvMultiString` 无 `List` 后缀 | 统一 `*List`（历史兼容别名可保留并标注） |
@@ -81,8 +81,8 @@
 #### §8.5 参数列表（约 50 处，均为确定违规）
 
 - **短参数折行 30 处**：`smoke_test/smoke_test.cpp` 的 `Check(...)` 等两参数调用折成两行；已逐条计算，合并后全部 ≤160 列，按规范必须写在同一行。代表行：`238, 310, 353, 380, 383, 387, 389, 403, 415, 417, 456, 463, 475, 504, 528, 532, 549, 554, 584, 588, 611, 650, 655, 659, 668, 696, 725, 740, 765, 779`。
-- **含 lambda 未按一参一行展开 15 处（脚本确认的典型形态）**：`basic/thread_pool.cpp:44`、`core/data_buffer.cpp:555,585`、`core/engine.cpp:144`、`core/output_pin.cpp:52,62`、`core/process.cpp:339,408,421,428`、`core/process_manager.cpp:78,123`、`core/solution.cpp:215`、`core/tool_factory.cpp:244`、`stdtool/string_process_tool.cpp` 等；另有 `smoke_test.cpp:376,545,580,854,499` 等嵌套/多行形态。
-- **其他折行形态**：`basic/string_proxy.cpp:172`（`std::sprintf` 多参数挤行）、`system/dynamic_library_loader.cpp:47`（`FormatMessageA` 首参数未另起行、续行对齐左括号）、`core/tool.cpp:241-242`（5 参数无 lambda，合并约 149 列仍折行）、`stdtool/string_process_tool.cpp:71-72`（4 参数日志折行）。
+- **含 lambda 未按一参一行展开 15 处（脚本确认的典型形态）**：`basic/thread_pool.cpp:44`、`core/data_buffer.cpp:555,585`、`core/engine.cpp:144`、`core/output_pin.cpp:52,62`、`core/process.cpp:339,408,421,428`、`core/process_manager.cpp:78,123`、`core/solution.cpp:215`、`core/tool_factory.cpp:244`、`stdtool/string_branch_tool.cpp` 等；另有 `smoke_test.cpp:376,545,580,854,499` 等嵌套/多行形态。
+- **其他折行形态**：`basic/string_proxy.cpp:172`（`std::sprintf` 多参数挤行）、`system/dynamic_library_loader.cpp:47`（`FormatMessageA` 首参数未另起行、续行对齐左括号）、`core/tool.cpp:241-242`（5 参数无 lambda，合并约 149 列仍折行）、`stdtool/string_branch_tool.cpp:71-72`（4 参数日志折行）。
 
 #### §12 日志上下文（40 处）
 
@@ -101,8 +101,8 @@
 |---|---|
 | `core/procedure.cpp:43` | 行尾注释 `// same iid with procedure's` 为英文 |
 | `core/tool.cpp:470,627` | `//disconnect pin relationship.`、`//other stuffs` 为英文 |
-| `stdtool/string_process_tool.cpp:87,92` | `// sync mode`、`// async mode` 为英文 |
-| `stdtool/wait_process_tool.h:37` | `@brief` 说明为英文 |
+| `stdtool/string_branch_tool.cpp:87,92` | `// sync mode`、`// async mode` 为英文 |
+| `stdtool/wait_exec_tool.h:37` | `@brief` 说明为英文 |
 | `core/engine.cpp:172` | `//push to thread pool!` 为英文 |
 | `smoke_test/smoke_test.cpp:1-6` | 文件头 MIT 注释缺 `File:` / `Creator:` 字段 |
 | `core/directed_graph.hpp:2` | 项目简介写为 `Ratel is a application framework`，应为 AgileVision |
@@ -113,12 +113,12 @@
 |---|---|---|---|
 | §3.1 | **69 个头文件**（全部 `.h`/`.hpp`） | guard 统一为 `__agile_vision_<模块>_<文件>_h__`，规范要求 `__<文件名>_h__`（`.hpp` 用 `_hpp__`） | 全库一致且唯一，属于规范文本与项目既有约定的冲突：要么批量改名（含 12 个 `.hpp` 后缀），要么在规范中显式允许路径前缀 |
 | §4 | **105 个源文件** | 文件头有 `File:` 与 `Copyright (c) YYYY-YYYY ...`，但**全部缺 `Creator:`**，年份分隔符和 `All rights reserved.` 也与模板不完全一致 | 历史模板遗留；建议批量补齐模板并记录创建者，或明确“历史文件豁免、新文件严格执行” |
-| §5 | 约 11 个 `.cpp`（`core/global_variable.cpp:35`、`core/tool_pin.cpp:31`、`core/process.cpp:39`、`core/procedure.cpp:37`、`core/tool.cpp:37`、`core/tool_factory.cpp:34`、`stdtool/string_process_tool.cpp:36`、`stdtool/wait_process_tool.cpp:36`、`test/test_solution.cpp:37-39` 等） | `.cpp` 中 `using namespace agv` / `agv::core` / `std::filesystem` | 规范仅禁止头文件使用；`.cpp` 为“优先显式限定”，属可整改项，非硬性违规 |
+| §5 | 约 11 个 `.cpp`（`core/global_variable.cpp:35`、`core/tool_pin.cpp:31`、`core/process.cpp:39`、`core/procedure.cpp:37`、`core/tool.cpp:37`、`core/tool_factory.cpp:34`、`stdtool/string_branch_tool.cpp:36`、`stdtool/wait_exec_tool.cpp:36`、`test/test_solution.cpp:37-39` 等） | `.cpp` 中 `using namespace agv` / `agv::core` / `std::filesystem` | 规范仅禁止头文件使用；`.cpp` 为“优先显式限定”，属可整改项，非硬性违规 |
 | §5 | `core/engine.h:77`、`core/engine.cpp:47` | 文件内辅助类型 `RunThreadTask` 通过 `friend` 暴露到头文件，未放匿名命名空间 | 建议改为匿名命名空间内类型 + 公开回调接口 |
 | §14 | `CMakeLists.txt:66-68` | MSVC 仅 `/wd4996 /wd4275 /wd4251`，未显式 `/W4 /utf-8` | §1 要求根脚本统一配置编译器警告与编码；建议补齐或说明由预设注入 |
 | §14 | `test/CMakeLists.txt`、`smoke_test/CMakeLists.txt` | 子目录自行 `GLOB` 源文件并维护依赖 | §14 要求源文件与依赖统一在根脚本；建议收敛 |
 | §13 | `core/process.cpp:305-387` | 并行执行用 `std::async` / `std::future` | 规范建议优先 `QtConcurrent::run` / `QFutureWatcher`；本项目未使用 Qt，建议确认规范适用性或在规范中豁免 |
-| §7 | `stdtool/wait_process_tool.cpp:69` | `timeout * 1000` 秒转毫秒裸字面量 | 提取具名常量或改用 `std::chrono::duration_cast` |
+| §7 | `stdtool/wait_exec_tool.cpp:69` | `timeout * 1000` 秒转毫秒裸字面量 | 提取具名常量或改用 `std::chrono::duration_cast` |
 
 ## 4. 整改建议（按优先级）
 
@@ -212,7 +212,7 @@ smoke_test/smoke_test.cpp:66（1）
 | §12 日志上下文 | **仍在约 40 处** | `data_buffer.cpp` 最多（20+），另 `core/tool.cpp`、`process.cpp`、`process_runner.cpp`、`procedure.cpp`、`stdtool/*` 等 |
 | §12 异常流程控制 | **仍在 4 处** | `dynamic_library_loader.cpp:34,84,118`、`geometry/array_x.hpp:95` |
 | §13 并发 | **仍在 6 处** | `data_buffer.cpp` 5 个 const getter 无锁读 + `getAllBytesValues()` 返回内部容器引用；`log_service.cpp:45-53` 全局 logger 无锁 |
-| §1 注释语言 | **仍在约 12 处** | `core_typedef.h:79-80`、`data_spec.h:58`、`engine.cpp:40,167`、`procedure.cpp:43`、`tool.cpp:412,561`、`string_proxy.h:94`、`wait_process_tool.h:37` 等英文注释 |
+| §1 注释语言 | **仍在约 12 处** | `core_typedef.h:79-80`、`data_spec.h:58`、`engine.cpp:40,167`、`procedure.cpp:43`、`tool.cpp:412,561`、`string_proxy.h:94`、`wait_exec_tool.h:37` 等英文注释 |
 | §3.2 包含顺序 | **仍在 12 处** | `data_buffer.cpp`、`engine.cpp`、`global_variable.cpp`、`process.cpp`、`solution.cpp`、`relationship_network.cpp`、`procedure.cpp`、`stdtool/*`、`smoke_test.cpp` 等 |
 
 ### 7.5 整改建议（本轮补充，按优先级）
@@ -391,7 +391,7 @@ smoke_test/smoke_test.cpp:66（1）
 | 类静态数据成员 | 10 | `kStatusPinKey` → `st_StatusPinKey`、`PK_I_/PK_O_/PK_P_*` → `st_*`（condition / loop / string / wait 四个工具） |
 
 - 合计 **23 个变量定义、15 个文件**；全部引用点同步替换（词边界匹配），字符串字面量中的属性名（如 `"ProcessIIDList"`）保持不变，`plugin_entry.cpp` 注释中的旧名一并更新。
-- 不同类同名 `st_ProcessIIDList`（`StringProcessTool` / `WaitProcessTool`）初始化值相同、作用域独立，不构成冲突。
+- 不同类同名 `st_ProcessIIDList`（`StringBranchTool` / `WaitExecTool`）初始化值相同、作用域独立，不构成冲突。
 
 ### 11.4 验证结果
 

@@ -1,0 +1,18 @@
+{
+    "clsid": "sync-exec-tool",
+    "displayName": {
+        "en": "Sync Exec Tool",
+        "zh_CN": "同步执行"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
+    "typeKey": "sync_exec",
+    "prefix": "SYNC_EXEC",
+    "description": {
+        "en": "Run a child process synchronously (placeholder).",
+        "zh_CN": "同步执行子过程（占位）。"
+    },
+    "logicFile": "agv_toolbox_sync_exec"
+}

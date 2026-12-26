@@ -26,8 +26,8 @@
 | --- | --- | --- |
 | `Tool` | `core/tool.h` | `run()`/`run(ExecutionScope&)`、`connect(sink_key, SourcePin*)`（执行期间拒绝）、`getSinkPin/getSourcePin`、`propertyInt/Float/String/Strings`、`setPropertyInt/...`（执行期间拒绝）、`propertyMetadata()`、`hasProperty`、`resetProperty`、`propertyBytes/setPropertyBytes`、`declareSinkPins/declareSourcePins`（protected）、`sealPinLayout()`、`getClsGuid()=0`、`requestOutputData(ExecutionScope&)=0`、`kStatusPinKey` |
 | `ToolFactory` | `core/tool_factory.h` | `loadToolFile(path)`（拒绝重复 clsid；静态元数据可选，提供时由探针校验，缺失时探针反射）、`createTool(clsid, iid)`、`getToolMeta/getAllToolMetas`、`registerCreator/registerMetadata`、`unloadToolFile`、`unloadAll`；公开接口线程安全 |
-| `StringProcessTool` | `agv_toolbox/tools/string_process/logic/string_process_tool.h` | 继承 Tool，字符串触发器 |
-| `WaitProcessTool` | `agv_toolbox/tools/wait_process/logic/wait_process_tool.h` | 继承 Tool，等待异步过程 |
+| `StringBranchTool` | `agv_toolbox/tools/string_branch/logic/string_branch_tool.h` | 继承 Tool，字符串触发器 |
+| `WaitExecTool` | `agv_toolbox/tools/wait_exec/logic/wait_exec_tool.h` | 继承 Tool，等待异步执行 |
 
 ## Pin 与数据
 

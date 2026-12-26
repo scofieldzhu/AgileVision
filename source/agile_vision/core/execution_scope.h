@@ -53,7 +53,7 @@ namespace agv::core {
         std::shared_ptr<AbortToken> parent_;
     };
 
-    /// @brief 循环控制：LoopProcessTool 为每次迭代创建，BreakTool 置位、循环体消费。
+    /// @brief 循环控制：LoopProcessTool 为每次迭代创建，BreakLoop 置位、循环体消费。
     /// 嵌套循环各自持有一份，Break 只影响最近一层。
     class AGV_CORE_API LoopControl
     {

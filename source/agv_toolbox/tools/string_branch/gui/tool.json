@@ -1,0 +1,18 @@
+{
+    "clsid": "6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF",
+    "displayName": {
+        "en": "String Branch Tool",
+        "zh_CN": "字符串分支"
+    },
+    "category": {
+        "en": "Logic Control",
+        "zh_CN": "逻辑控制"
+    },
+    "typeKey": "string_branch",
+    "prefix": "STRING_BRANCH",
+    "description": {
+        "en": "Trigger child processes by reference string.",
+        "zh_CN": "根据参考字符串触发子过程。"
+    },
+    "logicFile": "agv_toolbox_string_branch"
+}

@@ -79,4 +79,4 @@ python tools/style_fix_braces.py [源码根目录，默认 source/agile_vision]
 
 注：以上为当时整改结果；日志门面现已统一为 `basic/log_service.h` 的 `AGV_LOG_*`（见 §12 与 `03-modules/basic.md`）。
 
-2026-11-24 追加：按 CODING_STANDARD.md 全量复核，检查器新增 §6.1/§6.2/§7/§8.7/§10.2/§12 共 8 条机械规则（见上表），覆盖此前仅靠人工审查的条项。同步修正 `string_process_tool.cpp` 中 `&&` 行尾断行（提具名中间量改写）、`test_solution.cpp` 中 `Solution` 裸 `new` 改为栈对象（消除泄漏）。`DefaultCreator<T*>` 工厂中的 `new` 配合 `shared_ptr` 自定义删除器（§9 允许），`DirectedGraph` 的 `ArcNode` 属双向链表内部节点管理，二者均保留。自检零违规，Debug/Release 构建通过。
+2026-11-24 追加：按 CODING_STANDARD.md 全量复核，检查器新增 §6.1/§6.2/§7/§8.7/§10.2/§12 共 8 条机械规则（见上表），覆盖此前仅靠人工审查的条项。同步修正 `string_branch_tool.cpp` 中 `&&` 行尾断行（提具名中间量改写）、`test_solution.cpp` 中 `Solution` 裸 `new` 改为栈对象（消除泄漏）。`DefaultCreator<T*>` 工厂中的 `new` 配合 `shared_ptr` 自定义删除器（§9 允许），`DirectedGraph` 的 `ArcNode` 属双向链表内部节点管理，二者均保留。自检零违规，Debug/Release 构建通过。

@@ -91,16 +91,16 @@ namespace {
     {
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(AGV_TOOLBOX_LOOP_PROCESS_FILE), "Toolbox loop-break: loop plugin loads");
-        Check(factory.loadToolFile(AGV_TOOLBOX_BREAK_FILE), "Toolbox loop-break: break plugin loads");
+        Check(factory.loadToolFile(AGV_TOOLBOX_BREAK_LOOP_FILE), "Toolbox loop-break: break plugin loads");
         auto counter = std::make_shared<int>(0);
         auto body = std::make_shared<agv::core::Process>("toolbox-loopbreak-body");
         body->appendTool(std::make_unique<CountingTool>("toolbox-loopbreak-count", counter));
-        auto break_tool = factory.createTool("break-tool", "toolbox-loopbreak-break");
-        Check(break_tool != nullptr, "Toolbox loop-break: break tool created");
-        if(break_tool == nullptr){
+        auto break_loop = factory.createTool("break-loop", "toolbox-loopbreak-break");
+        Check(break_loop != nullptr, "Toolbox break-loop: break loop tool created");
+        if(break_loop == nullptr){
             return;
         }
-        body->appendTool(std::move(break_tool));
+        body->appendTool(std::move(break_loop));
         auto loop = factory.createTool("loop-process-tool", "toolbox-loopbreak-loop");
         Check(loop != nullptr, "Toolbox loop-break: loop tool created");
         if(loop == nullptr){
@@ -123,12 +123,12 @@ namespace {
     {
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(AGV_TOOLBOX_LOOP_PROCESS_FILE), "Toolbox nested: loop plugin loads");
-        Check(factory.loadToolFile(AGV_TOOLBOX_BREAK_FILE), "Toolbox nested: break plugin loads");
+        Check(factory.loadToolFile(AGV_TOOLBOX_BREAK_LOOP_FILE), "Toolbox nested: break plugin loads");
 
         auto inner_counter = std::make_shared<int>(0);
         auto inner_body = std::make_shared<agv::core::Process>("toolbox-inner-body");
         inner_body->appendTool(std::make_unique<CountingTool>("toolbox-inner-count", inner_counter));
-        auto inner_break = factory.createTool("break-tool", "toolbox-inner-break");
+        auto inner_break = factory.createTool("break-loop", "toolbox-inner-break");
         Check(inner_break != nullptr, "Toolbox nested: inner break created");
         if(inner_break == nullptr){
             return;
@@ -355,56 +355,56 @@ namespace {
         tool_p->connect("Condition", nullptr);
     }
 
-    void TestToolboxStringProcessEndToEnd()
+    void TestToolboxStringBranchEndToEnd()
     {
-        const std::string plugin_path = AGV_TOOLBOX_STRING_PROCESS_FILE;
+        const std::string plugin_path = AGV_TOOLBOX_STRING_BRANCH_FILE;
         const std::string clsid = "6A571A8E-4C5B-4500-A5E7-6CB506DB1BDF";
         agv::core::ToolFactory factory;
-        Check(factory.loadToolFile(plugin_path), "Toolbox string-process plugin loads");
+        Check(factory.loadToolFile(plugin_path), "Toolbox string-branch plugin loads");
         agv::core::ToolMeta meta;
-        Check(factory.getToolMeta(clsid, &meta), "Toolbox string-process metadata discoverable");
-        Check(meta.name == "String Process Tool" && meta.pins.size() == 2 && meta.properties.size() == 3, "Toolbox string-process metadata shape");
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox string-branch metadata discoverable");
+        Check(meta.name == "String Branch Tool" && meta.pins.size() == 2 && meta.properties.size() == 3, "Toolbox string-branch metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-string");
-        Check(tool != nullptr, "Toolbox string-process creates tool");
+        Check(tool != nullptr, "Toolbox string-branch creates tool");
         if(tool != nullptr){
             // ReferenceString 未绑定即运行：走错误路径，顺带覆盖构造期的引脚/属性声明。
-            Check(!tool->run(), "Toolbox string-process fails without reference");
+            Check(!tool->run(), "Toolbox string-branch fails without reference");
         }
     }
 
-    void TestToolboxWaitProcessEndToEnd()
+    void TestToolboxWaitExecEndToEnd()
     {
-        const std::string plugin_path = AGV_TOOLBOX_WAIT_PROCESS_FILE;
+        const std::string plugin_path = AGV_TOOLBOX_WAIT_EXEC_FILE;
         const std::string clsid = "70eec671-9f3c-4b15-ad7a-c38b44c4c7da";
         agv::core::ToolFactory factory;
-        Check(factory.loadToolFile(plugin_path), "Toolbox wait-process plugin loads");
+        Check(factory.loadToolFile(plugin_path), "Toolbox wait-exec plugin loads");
         agv::core::ToolMeta meta;
-        Check(factory.getToolMeta(clsid, &meta), "Toolbox wait-process metadata discoverable");
-        Check(meta.pins.size() == 1 && meta.properties.size() == 2, "Toolbox wait-process metadata shape");
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox wait-exec metadata discoverable");
+        Check(meta.pins.size() == 1 && meta.properties.size() == 2, "Toolbox wait-exec metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-wait");
-        Check(tool != nullptr, "Toolbox wait-process creates tool");
+        Check(tool != nullptr, "Toolbox wait-exec creates tool");
         if(tool != nullptr){
-            Check(tool->propertyFloat("MaxWaitTimeSeconds").value_or(-1.0f) == 2.0f, "Toolbox wait-process default timeout");
-            Check(tool->run(), "Toolbox wait-process passes with empty iid list");
+            Check(tool->propertyFloat("MaxWaitTimeSeconds").value_or(-1.0f) == 2.0f, "Toolbox wait-exec default timeout");
+            Check(tool->run(), "Toolbox wait-exec passes with empty iid list");
         }
     }
 
-    void TestToolboxSyncProcedureEndToEnd()
+    void TestToolboxSyncExecEndToEnd()
     {
-        const std::string plugin_path = AGV_TOOLBOX_SYNC_PROCEDURE_FILE;
-        const std::string clsid = "sync-procedure-tool";
+        const std::string plugin_path = AGV_TOOLBOX_SYNC_EXEC_FILE;
+        const std::string clsid = "sync-exec-tool";
         agv::core::ToolFactory factory;
-        Check(factory.loadToolFile(plugin_path), "Toolbox sync-procedure plugin loads");
+        Check(factory.loadToolFile(plugin_path), "Toolbox sync-exec plugin loads");
         agv::core::ToolMeta meta;
-        Check(factory.getToolMeta(clsid, &meta), "Toolbox sync-procedure metadata discoverable");
-        Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox sync-procedure metadata shape");
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox sync-exec metadata discoverable");
+        Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox sync-exec metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-sync");
-        Check(tool != nullptr, "Toolbox sync-procedure creates tool");
+        Check(tool != nullptr, "Toolbox sync-exec creates tool");
         if(tool == nullptr){
             return;
         }
-        Check(tool->propertyString("ProcessIID").value_or("") == "", "Toolbox sync-procedure ProcessIID defaults empty");
-        Check(!tool->run(), "Toolbox sync-procedure rejects run without host process");
+        Check(tool->propertyString("ProcessIID").value_or("") == "", "Toolbox sync-exec ProcessIID defaults empty");
+        Check(!tool->run(), "Toolbox sync-exec rejects run without host process");
         auto counter = std::make_shared<int>(0);
         auto child = std::make_shared<agv::core::Process>("toolbox-sync-child");
         child->appendTool(std::make_unique<CountingTool>("toolbox-sync-count", counter));
@@ -416,9 +416,9 @@ namespace {
         agv::core::Engine engine(1);
         auto scope = MakeTestScope();
         scope.engine = &engine;
-        Check(tool_p->run(scope), "Toolbox sync-procedure runs child inline");
-        Check(*counter == 1, "Toolbox sync-procedure runs direct child once");
-        Check(!tool_p->run(), "Toolbox sync-procedure rejects a run without an engine");
+        Check(tool_p->run(scope), "Toolbox sync-exec runs child inline");
+        Check(*counter == 1, "Toolbox sync-exec runs direct child once");
+        Check(!tool_p->run(), "Toolbox sync-exec rejects a run without an engine");
     }
 
     void TestToolboxLoopProcessEndToEnd()
@@ -453,8 +453,8 @@ namespace {
 
     void TestToolboxBreakEndToEnd()
     {
-        const std::string plugin_path = AGV_TOOLBOX_BREAK_FILE;
-        const std::string clsid = "break-tool";
+        const std::string plugin_path = AGV_TOOLBOX_BREAK_LOOP_FILE;
+        const std::string clsid = "break-loop";
         agv::core::ToolFactory factory;
         Check(factory.loadToolFile(plugin_path), "Toolbox break plugin loads");
         agv::core::ToolMeta meta;
@@ -532,17 +532,17 @@ namespace {
         Check(!factory2.loadToolFile(AGV_SAMPLE_TOOL_FILE), "Plugin load rejects a clsid already registered in-process");
     }
 
-    void TestToolboxAsyncProcessEndToEnd()
+    void TestToolboxAsyncExecEndToEnd()
     {
-        const std::string plugin_path = AGV_TOOLBOX_ASYNC_PROCESS_FILE;
-        const std::string clsid = "async-process-tool";
+        const std::string plugin_path = AGV_TOOLBOX_ASYNC_EXEC_FILE;
+        const std::string clsid = "async-exec-tool";
         agv::core::ToolFactory factory;
-        Check(factory.loadToolFile(plugin_path), "Toolbox async-process plugin loads");
+        Check(factory.loadToolFile(plugin_path), "Toolbox async-exec plugin loads");
         agv::core::ToolMeta meta;
-        Check(factory.getToolMeta(clsid, &meta), "Toolbox async-process metadata discoverable");
-        Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox async-process metadata shape");
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox async-exec metadata discoverable");
+        Check(meta.pins.size() == 1 && meta.properties.size() == 1, "Toolbox async-exec metadata shape");
         auto tool = factory.createTool(clsid, "toolbox-async");
-        Check(tool != nullptr, "Toolbox async-process creates tool");
+        Check(tool != nullptr, "Toolbox async-exec creates tool");
         if(tool == nullptr){
             return;
         }
@@ -680,14 +680,14 @@ int main()
     TestPluginNoStaticMetadataReflection();
     TestToolFactoryMetadataDiscovery();
     TestToolboxConditionCheckEndToEnd();
-    TestToolboxStringProcessEndToEnd();
-    TestToolboxWaitProcessEndToEnd();
-    TestToolboxSyncProcedureEndToEnd();
+    TestToolboxStringBranchEndToEnd();
+    TestToolboxWaitExecEndToEnd();
+    TestToolboxSyncExecEndToEnd();
     TestToolboxLoopProcessEndToEnd();
     TestToolboxBreakEndToEnd();
     TestToolboxConditionBranchEndToEnd();
     TestToolFactoryClsidConflicts();
-    TestToolboxAsyncProcessEndToEnd();
+    TestToolboxAsyncExecEndToEnd();
     TestToolboxLogicOperatorEndToEnd();
     if(gFailures != 0){
         std::printf("TOOLBOX TEST FAILED: %d case(s)\n", gFailures);

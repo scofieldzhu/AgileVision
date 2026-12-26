@@ -2,7 +2,7 @@
     "clsid": "F0F4A7C7-1F01-4B1E-A2BC-5E5A61114C46",
     "displayName": {
         "en": "String Operator",
-        "zh_CN": "字符串处理算子"
+        "zh_CN": "字符串处理"
     },
     "category": {
         "en": "System Tool",

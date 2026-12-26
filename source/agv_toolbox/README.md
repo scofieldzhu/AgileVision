@@ -85,8 +85,8 @@ AgvPanel {
 
 ## 当前状态
 
-- 8 个工具的 logic/gui 子工程骨架已就位（StringProcessTool / WaitProcessTool / SyncProcedureTool /
-  LoopProcessTool / BreakTool / ConditionCheckTool / ConditionBranchTool / AsyncProcessTool）。
+- 8 个工具的 logic/gui 子工程骨架已就位（StringBranchTool / WaitExecTool / SyncExecTool /
+  LoopProcessTool / BreakLoop / ConditionCheckTool / ConditionBranchTool / AsyncExecTool）。
 - 逻辑实现与界面均为**占位**（`getClsGuid` + 空 `requestOutputData` / 空面板），
   `stdtool` 原模块保持不变，待后续逐个迁入实现。
 - 构建开关：根 `CMakeLists.txt` 的 `AGV_BUILD_TOOLBOX`（默认 ON）；GUI 插件在缺 Qt6::Widgets 时自动跳过。
@@ -155,7 +155,7 @@ AgvPanel {
 | 面板 | `gui/StringOperatorToolPanel.qml`（AgvUiKit）：输入来源 / 处理规则 / 试运行 / 输出字段四个分区；`StringOperatorPanelController` 直接调 `Tool::run()` 并回读输出引脚，不复制算法；任何配置改动都会让上一次结果失效（`hasRun=false`），避免旧的成功态被误读 |
 | 绑定时序 | 面板的「来源」下拉枚举同流程内的字符串输出引脚，调用 `Tool::connect` 完成绑定——引脚直连仍是唯一真相源 |
 
-与 `tools/string_process/` 的区别：后者是**触发器**（按参考字符串匹配后同步/异步拉起子过程），二者语义不同、clsid 不同，互不替代。
+与 `tools/string_branch/` 的区别：后者是**触发器**（按参考字符串匹配后同步/异步拉起子过程），二者语义不同、clsid 不同，互不替代。
 
 ## 逻辑运算算子（LogicOperator）
 

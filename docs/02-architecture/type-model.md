@@ -142,10 +142,10 @@ classDiagram
         class LoopProcessTool
         class ConditionCheckTool
         class ConditionBranchTool
-        class AsyncProcessTool
-        class StringProcessTool
-        class WaitProcessTool
-        class BreakTool
+        class AsyncExecTool
+        class StringBranchTool
+        class WaitExecTool
+        class BreakLoop
     }
     namespace agv_sample {
         class ConstantIntTool
@@ -174,11 +174,11 @@ classDiagram
     Tool ..> PinBinding : serialize
     Tool <|-- LoopProcessTool
     Tool <|-- ConditionCheckTool
-    Tool <|-- StringProcessTool
-    Tool <|-- WaitProcessTool
+    Tool <|-- StringBranchTool
+    Tool <|-- WaitExecTool
     Tool <|-- ConditionBranchTool
-    Tool <|-- AsyncProcessTool
-    Tool <|-- BreakTool
+    Tool <|-- AsyncExecTool
+    Tool <|-- BreakLoop
     Tool <|-- ConstantIntTool
 ```
 
