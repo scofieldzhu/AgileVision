@@ -20,6 +20,8 @@ Item {
     property string hoverDot: ""
     property string connectHoverNode: ""
     property string connectHoverPin: ""
+    property string selectedPinDir: ""
+    property string selectedPinKey: ""
     property var canvasItem: null
     property real worldWidth: Theme.canvasWidth
     property real worldHeight: Theme.canvasHeight
@@ -30,6 +32,7 @@ Item {
     signal connectMoved(real sceneX, real sceneY)
     signal connectFinished()
     signal connectCanceled()
+    signal pinSelected(string id, string dir, string pinKey)
 
     readonly property int rowCount: Math.max(1, Math.max(inputs.length, outputs.length))
     readonly property int nodeHeight: Theme.pinNodeHeight(rowCount)
@@ -67,6 +70,21 @@ Item {
         var hit = pinHit(x, y)
         hoverRow = hit !== null ? hit.row : -1
         hoverDot = (hit !== null && hit.dot) ? (hit.dir + ":" + hit.pin.key) : ""
+    }
+
+    // 点击引脚圆点或引脚行时解析出对应的 SinkPin / SourcePin。
+    function hitPin(x, y) {
+        var hit = pinHit(x, y)
+        if(hit === null)
+            return null
+        if(hit.dot && hit.dir !== "")
+            return { dir: hit.dir, key: hit.pin.key }
+        var row = hit.row
+        if(row < inputs.length)
+            return { dir: "in", key: inputs[row].key }
+        if(row < outputs.length)
+            return { dir: "out", key: outputs[row].key }
+        return null
     }
 
     Rectangle {
@@ -161,6 +179,10 @@ Item {
                     node.connectHoverPin === (inputPin !== null ? inputPin.key : "")
                 readonly property bool inputHover: inputPin !== null && node.hoverDot === "in:" + inputPin.key
                 readonly property bool outputHover: outputPin !== null && node.hoverDot === "out:" + outputPin.key
+                readonly property bool inputSelected: inputPin !== null &&
+                    node.selectedPinDir === "in" && node.selectedPinKey === inputPin.key
+                readonly property bool outputSelected: outputPin !== null &&
+                    node.selectedPinDir === "out" && node.selectedPinKey === outputPin.key
 
                 Rectangle {
                     visible: inputPin !== null
@@ -179,10 +201,12 @@ Item {
                     width: 10
                     height: 10
                     radius: 5
-                    color: (inputTarget || inputHover) ? Theme.warning : (inputPin !== null && inputPin.linked ? Theme.brand : Theme.bgPanel)
-                    border.width: 2
-                    border.color: (inputTarget || inputHover) ? Theme.warning : (node.selected ? Theme.selection : Theme.brand)
-                    scale: inputTarget || inputHover ? 1.35 : 1
+                    color: (inputTarget || inputHover) ? Theme.warning :
+                        (inputSelected ? Theme.selection : (inputPin !== null && inputPin.linked ? Theme.brand : Theme.bgPanel))
+                    border.width: inputSelected ? 3 : 2
+                    border.color: (inputTarget || inputHover) ? Theme.warning :
+                        (inputSelected ? Theme.selection : (node.selected ? Theme.selection : Theme.brand))
+                    scale: inputTarget || inputHover || inputSelected ? 1.35 : 1
                     Behavior on scale { NumberAnimation { duration: Theme.tFast } }
                     Behavior on color { ColorAnimation { duration: Theme.tFast } }
                 }
@@ -192,7 +216,7 @@ Item {
                     width: parent.width / 2 - 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: inputPin !== null ? inputPin.name : ""
-                    color: node.hoverRow === index ? Theme.fgStrong : Theme.fgMuted
+                    color: inputSelected ? Theme.selection : (node.hoverRow === index ? Theme.fgStrong : Theme.fgMuted)
                     font.family: Theme.fontMono
                     font.pixelSize: 9
                     elide: Text.ElideRight
@@ -203,7 +227,7 @@ Item {
                     width: parent.width / 2 - 14
                     anchors.verticalCenter: parent.verticalCenter
                     text: outputPin !== null ? outputPin.name : ""
-                    color: node.hoverRow === index ? Theme.fgStrong : Theme.fgMuted
+                    color: outputSelected ? Theme.selection : (node.hoverRow === index ? Theme.fgStrong : Theme.fgMuted)
                     font.family: Theme.fontMono
                     font.pixelSize: 9
                     horizontalAlignment: Text.AlignRight
@@ -226,10 +250,12 @@ Item {
                     width: 10
                     height: 10
                     radius: 5
-                    color: outputHover ? Theme.warning : (outputPin !== null && outputPin.linked ? Theme.brand : Theme.bgPanel)
-                    border.width: 2
-                    border.color: outputHover ? Theme.warning : (node.selected ? Theme.selection : Theme.brand)
-                    scale: outputHover ? 1.35 : 1
+                    color: outputHover ? Theme.warning :
+                        (outputSelected ? Theme.selection : (outputPin !== null && outputPin.linked ? Theme.brand : Theme.bgPanel))
+                    border.width: outputSelected ? 3 : 2
+                    border.color: outputHover ? Theme.warning :
+                        (outputSelected ? Theme.selection : (node.selected ? Theme.selection : Theme.brand))
+                    scale: outputHover || outputSelected ? 1.35 : 1
                     Behavior on scale { NumberAnimation { duration: Theme.tFast } }
                     Behavior on color { ColorAnimation { duration: Theme.tFast } }
                 }
@@ -272,6 +298,8 @@ Item {
             (node.hoverRow >= 0 ? Qt.ArrowCursor : Qt.SizeAllCursor))))
         property bool dragMode: false
         property bool pinPress: false
+        property string pressedPinDir: ""
+        property string pressedPinKey: ""
         property bool moved: false
         property real pressX: 0
         property real pressY: 0
@@ -318,10 +346,17 @@ Item {
         onPressed: function(m) {
             var hit = node.pinHit(m.x, m.y)
             if(hit !== null && hit.dot && hit.dir === "out"){
+                node.pinSelected(node.nodeId, "out", hit.pin.key)
                 node.connectMode = true
                 node.forceActiveFocus()
                 var sp = scenePoint(m.x, m.y)
                 node.connectStarted(node.nodeId, hit.pin.key, sp.x, sp.y)
+                return
+            }
+            if(hit !== null && hit.dot && hit.dir === "in"){
+                pinPress = true
+                pressedPinDir = "in"
+                pressedPinKey = hit.pin.key
                 return
             }
             if(hit !== null){
@@ -342,18 +377,30 @@ Item {
             const wasConnecting = node.connectMode
             const wasDragging = node.dragging
             const wasDrag = dragMode
+            const wasPinPress = pinPress
+            const pressedDir = pressedPinDir
+            const pressedKey = pressedPinKey
+            const tappedPin = node.hitPin(m.x, m.y)
             node.connectMode = false
             node.dragging = false
             dragMode = false
             pinPress = false
+            pressedPinDir = ""
+            pressedPinKey = ""
             if(wasConnecting){
                 node.updateHover(m.x, m.y)
                 node.connectFinished()
                 return
             }
+            if(wasPinPress && pressedKey !== ""){
+                node.pinSelected(node.nodeId, pressedDir, pressedKey)
+                return
+            }
             if(wasDrag){
                 if(wasDragging)
                     node.moved(node.nodeId, Math.round(node.x), Math.round(node.y))
+                else if(tappedPin !== null)
+                    node.pinSelected(node.nodeId, tappedPin.dir, tappedPin.key)
                 else
                     node.selectRequested(node.nodeId)
             }
@@ -365,6 +412,8 @@ Item {
             }
             dragMode = false
             pinPress = false
+            pressedPinDir = ""
+            pressedPinKey = ""
             node.dragging = false
         }
     }

@@ -10903,14 +10903,6 @@
         <translation>三维高度</translation>
     </message>
     <message>
-        <source>AGV Flow (*.agvflow)</source>
-        <translation>AGV 流程 (*.agvflow)</translation>
-    </message>
-    <message>
-        <source>AGV Vision Inspection Scheme</source>
-        <translation>AGV 视觉检测方案</translation>
-    </message>
-    <message>
         <source>Acquisition</source>
         <translation>采集</translation>
     </message>
@@ -10921,6 +10913,14 @@
     <message>
         <source>Advanced</source>
         <translation>高级</translation>
+    </message>
+    <message>
+        <source>AGV Flow (*.agvflow)</source>
+        <translation>AGV 流程 (*.agvflow)</translation>
+    </message>
+    <message>
+        <source>AGV Vision Inspection Scheme</source>
+        <translation>AGV 视觉检测方案</translation>
     </message>
     <message>
         <source>All</source>
@@ -10995,16 +10995,8 @@
         <translation>双线性</translation>
     </message>
     <message>
-        <source>Condition Branch Tool</source>
-        <translation>条件分支</translation>
-    </message>
-    <message>
         <source>Break Loop</source>
         <translation>中断循环</translation>
-    </message>
-    <message>
-        <source>CSV Path</source>
-        <translation>CSV 路径</translation>
     </message>
     <message>
         <source>Calibration Factor</source>
@@ -11075,12 +11067,20 @@
         <translation>通信</translation>
     </message>
     <message>
+        <source>Compatible</source>
+        <translation>类型兼容</translation>
+    </message>
+    <message>
         <source>Condition A</source>
         <translation>条件 A</translation>
     </message>
     <message>
         <source>Condition B</source>
         <translation>条件 B</translation>
+    </message>
+    <message>
+        <source>Condition Branch Tool</source>
+        <translation>条件分支</translation>
     </message>
     <message>
         <source>Condition C</source>
@@ -11167,16 +11167,16 @@
         <translation>十字线已显示</translation>
     </message>
     <message>
+        <source>CSV Path</source>
+        <translation>CSV 路径</translation>
+    </message>
+    <message>
         <source>Current Frame</source>
         <translation>当前帧</translation>
     </message>
     <message>
         <source>Custom</source>
         <translation>自定义</translation>
-    </message>
-    <message>
-        <source>DI0 / Rising Edge</source>
-        <translation>DI0 / 上升沿</translation>
     </message>
     <message>
         <source>Data</source>
@@ -11257,6 +11257,10 @@
     <message>
         <source>Detection Time</source>
         <translation>检测耗时</translation>
+    </message>
+    <message>
+        <source>DI0 / Rising Edge</source>
+        <translation>DI0 / 上升沿</translation>
     </message>
     <message>
         <source>Digits + Uppercase Letters</source>
@@ -11357,6 +11361,10 @@
     <message>
         <source>Frame Verdict</source>
         <translation>本帧判定</translation>
+    </message>
+    <message>
+        <source>From</source>
+        <translation>来源</translation>
     </message>
     <message>
         <source>Fullscreen</source>
@@ -11479,6 +11487,10 @@
         <translation>下限</translation>
     </message>
     <message>
+        <source>Match data type to connect</source>
+        <translation>连接需匹配数据类型</translation>
+    </message>
+    <message>
         <source>Match Mode</source>
         <translation>匹配模式</translation>
     </message>
@@ -11531,14 +11543,6 @@
         <translation>形态学核</translation>
     </message>
     <message>
-        <source>NG Signal</source>
-        <translation>NG 信号</translation>
-    </message>
-    <message>
-        <source>NG on Detect</source>
-        <translation>检出即 NG</translation>
-    </message>
-    <message>
         <source>Nearest Neighbor</source>
         <translation>最近邻</translation>
     </message>
@@ -11553,6 +11557,14 @@
     <message>
         <source>New project created: Untitled Scheme</source>
         <translation>已新建工程：未命名方案</translation>
+    </message>
+    <message>
+        <source>NG on Detect</source>
+        <translation>检出即 NG</translation>
+    </message>
+    <message>
+        <source>NG Signal</source>
+        <translation>NG 信号</translation>
     </message>
     <message>
         <source>No parameters in this category</source>
@@ -11575,10 +11587,6 @@
         <translation>识别区域（像素）</translation>
     </message>
     <message>
-        <source>Open Project</source>
-        <translation>打开工程</translation>
-    </message>
-    <message>
         <source>Open failed: cannot read file</source>
         <translation>打开失败：无法读取文件</translation>
     </message>
@@ -11587,28 +11595,16 @@
         <translation>打开失败：不是有效的 AGV 拓扑文件</translation>
     </message>
     <message>
+        <source>Open Project</source>
+        <translation>打开工程</translation>
+    </message>
+    <message>
         <source>Output Contour</source>
         <translation>输出轮廓</translation>
     </message>
     <message>
         <source>Output Method</source>
         <translation>输出方式</translation>
-    </message>
-    <message>
-        <source>PLC Address</source>
-        <translation>PLC 地址</translation>
-    </message>
-    <message>
-        <source>PLC Connected</source>
-        <translation>PLC 已连接</translation>
-    </message>
-    <message>
-        <source>PLC IP · Server</source>
-        <translation>PLC IP · 服务端</translation>
-    </message>
-    <message>
-        <source>PLC Only</source>
-        <translation>仅 PLC</translation>
     </message>
     <message>
         <source>Pan</source>
@@ -11643,6 +11639,22 @@
         <translation>像素格式</translation>
     </message>
     <message>
+        <source>PLC Address</source>
+        <translation>PLC 地址</translation>
+    </message>
+    <message>
+        <source>PLC Connected</source>
+        <translation>PLC 已连接</translation>
+    </message>
+    <message>
+        <source>PLC IP · Server</source>
+        <translation>PLC IP · 服务端</translation>
+    </message>
+    <message>
+        <source>PLC Only</source>
+        <translation>仅 PLC</translation>
+    </message>
+    <message>
         <source>Port</source>
         <translation>端口</translation>
     </message>
@@ -11663,16 +11675,12 @@
         <translation>流程描述</translation>
     </message>
     <message>
-        <source>Process Name</source>
-        <translation>流程名称</translation>
-    </message>
-    <message>
-        <source>Process Statistics</source>
-        <translation>流程统计</translation>
-    </message>
-    <message>
         <source>Process failed. Check connections</source>
         <translation>流程执行失败，请检查连线</translation>
+    </message>
+    <message>
+        <source>Process Name</source>
+        <translation>流程名称</translation>
     </message>
     <message>
         <source>Process properties applied: %1</source>
@@ -11681,6 +11689,10 @@
     <message>
         <source>Process properties reset</source>
         <translation>流程属性已重置</translation>
+    </message>
+    <message>
+        <source>Process Statistics</source>
+        <translation>流程统计</translation>
     </message>
     <message>
         <source>Process stopped</source>
@@ -11755,10 +11767,6 @@
         <translation>运行中</translation>
     </message>
     <message>
-        <source>SCHEME LEVEL · NO FLOW SELECTED</source>
-        <translation>方案层级 · 未选择流程</translation>
-    </message>
-    <message>
         <source>Save</source>
         <translation>保存</translation>
     </message>
@@ -11769,14 +11777,6 @@
     <message>
         <source>Save Defect Image</source>
         <translation>保存缺陷图</translation>
-    </message>
-    <message>
-        <source>Save Image</source>
-        <translation>图片存盘</translation>
-    </message>
-    <message>
-        <source>Save Scheme</source>
-        <translation>保存方案</translation>
     </message>
     <message>
         <source>Save failed: cannot write %1</source>
@@ -11791,6 +11791,14 @@
         <translation>保存失败：写入不完整</translation>
     </message>
     <message>
+        <source>Save Image</source>
+        <translation>图片存盘</translation>
+    </message>
+    <message>
+        <source>Save Scheme</source>
+        <translation>保存方案</translation>
+    </message>
+    <message>
         <source>Scale Range</source>
         <translation>缩放范围</translation>
     </message>
@@ -11803,16 +11811,12 @@
         <translation>方案描述</translation>
     </message>
     <message>
+        <source>SCHEME LEVEL · NO FLOW SELECTED</source>
+        <translation>方案层级 · 未选择流程</translation>
+    </message>
+    <message>
         <source>Scheme Name</source>
         <translation>方案名称</translation>
-    </message>
-    <message>
-        <source>Scheme Statistics</source>
-        <translation>方案统计</translation>
-    </message>
-    <message>
-        <source>Scheme View</source>
-        <translation>方案视图</translation>
     </message>
     <message>
         <source>Scheme properties applied: %1</source>
@@ -11825,6 +11829,14 @@
     <message>
         <source>Scheme saved</source>
         <translation>方案已保存</translation>
+    </message>
+    <message>
+        <source>Scheme Statistics</source>
+        <translation>方案统计</translation>
+    </message>
+    <message>
+        <source>Scheme View</source>
+        <translation>方案视图</translation>
     </message>
     <message>
         <source>Scheme view active. Select a process first</source>
@@ -11879,12 +11891,20 @@
         <translation>单次运行</translation>
     </message>
     <message>
+        <source>SinkPin</source>
+        <translation>输入引脚</translation>
+    </message>
+    <message>
         <source>Slave ID</source>
         <translation>从站地址</translation>
     </message>
     <message>
         <source>Software Trigger</source>
         <translation>软件触发</translation>
+    </message>
+    <message>
+        <source>SourcePin</source>
+        <translation>输出引脚</translation>
     </message>
     <message>
         <source>Stain</source>
@@ -11935,16 +11955,20 @@
         <translation>同步执行</translation>
     </message>
     <message>
-        <source>TCP Report</source>
-        <translation>TCP 上报</translation>
-    </message>
-    <message>
         <source>Target Cycle Time</source>
         <translation>目标节拍</translation>
     </message>
     <message>
+        <source>TCP Report</source>
+        <translation>TCP 上报</translation>
+    </message>
+    <message>
         <source>Template Image</source>
         <translation>模板图像</translation>
+    </message>
+    <message>
+        <source>Template image needs recapture or selection from scheme library</source>
+        <translation>模板图像需重新采集或从方案库选择</translation>
     </message>
     <message>
         <source>Template Match Result</source>
@@ -11953,10 +11977,6 @@
     <message>
         <source>Template Matching</source>
         <translation>模板匹配</translation>
-    </message>
-    <message>
-        <source>Template image needs recapture or selection from scheme library</source>
-        <translation>模板图像需重新采集或从方案库选择</translation>
     </message>
     <message>
         <source>Timeout</source>
@@ -12005,6 +12025,14 @@
     <message>
         <source>Two-point Distance</source>
         <translation>两点间距</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>数据类型</translation>
+    </message>
+    <message>
+        <source>Type mismatch</source>
+        <translation>类型不匹配</translation>
     </message>
     <message>
         <source>Unknown tool type: %1</source>

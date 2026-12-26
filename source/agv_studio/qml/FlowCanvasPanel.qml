@@ -20,6 +20,12 @@ Rectangle {
     property point connectToPoint: Qt.point(0, 0)
     property string connectHoverNode: ""
     property string connectHoverPin: ""
+    property string selectedPinNode: ""
+    property string selectedPinDir: ""
+    property string selectedPinKey: ""
+    property var pinHint: null
+    property real hintX: 0
+    property real hintY: 0
     readonly property bool schemeView: studio.currentFlow < 0
     readonly property bool flowLocked: studio.runMode !== "Ready"
     readonly property var flowOptions: {
@@ -56,6 +62,7 @@ Rectangle {
         nodeModel.clear()
         for(var i = 0; i < list.length; ++i)
             nodeModel.append(list[i])
+        refreshPinHint()
         wires.requestPaint()
     }
 
@@ -64,6 +71,7 @@ Rectangle {
             if(nodeModel.get(i).id === id){
                 nodeModel.setProperty(i, "x", x)
                 nodeModel.setProperty(i, "y", y)
+                refreshPinHint()
                 wires.requestPaint()
                 return
             }
@@ -116,6 +124,76 @@ Rectangle {
         return null
     }
 
+    function pinInfo(nodeId, dir, key) {
+        var n = nodeById(nodeId)
+        if(n === null)
+            return null
+        var list = pinsOf(n, dir)
+        for(var i = 0; i < list.length; ++i){
+            if(list[i].key === key){
+                return {
+                    nodeId: nodeId, dir: dir, key: key,
+                    name: list[i].name, dataType: list[i].dataType || "Unknown",
+                    linked: !!list[i].linked, point: pinPoint(n, key, dir)
+                }
+            }
+        }
+        return null
+    }
+
+    function panelPointOf(wx, wy) {
+        return canvas.mapToItem(panel, wx, wy)
+    }
+
+    function selectPin(nodeId, dir, key) {
+        selectedPinNode = nodeId
+        selectedPinDir = dir
+        selectedPinKey = key
+        refreshPinHint()
+    }
+
+    function clearSelectedPin() {
+        selectedPinNode = ""
+        selectedPinDir = ""
+        selectedPinKey = ""
+        refreshPinHint()
+    }
+
+    // 选中引脚时显示其数据类型；连线过程中改为显示源/目标类型与兼容性，便于判断能否建立连接。
+    function refreshPinHint() {
+        if(schemeView || panMode){
+            pinHint = null
+            return
+        }
+        var target = null
+        var source = null
+        if(connecting && connectHoverNode !== "" && connectHoverPin !== ""){
+            target = pinInfo(connectHoverNode, "in", connectHoverPin)
+            source = pinInfo(connectFromNode, "out", connectFromPin)
+        }else if(selectedPinNode !== "" && selectedPinKey !== ""){
+            target = pinInfo(selectedPinNode, selectedPinDir, selectedPinKey)
+        }
+        if(target === null || target.point === null){
+            pinHint = null
+            return
+        }
+        var boxW = source !== null ? 236 : 196
+        var boxH = source !== null ? 90 : 74
+        var pt = panelPointOf(target.point.x, target.point.y)
+        var hx = target.dir === "out" ? pt.x + 16 : pt.x - boxW - 16
+        if(hx < 8)
+            hx = pt.x + 16
+        if(hx + boxW > panel.width - 8)
+            hx = pt.x - boxW - 16
+        hintX = Math.max(8, Math.min(panel.width - boxW - 8, hx))
+        hintY = Math.max(8, Math.min(panel.height - 32 - boxH - 8, pt.y - boxH / 2))
+        pinHint = {
+            target: target,
+            source: source,
+            compatible: source !== null && source.dataType === target.dataType
+        }
+    }
+
     function inputPinAt(wx, wy, exceptNode) {
         var best = null
         var bestDistance = 11
@@ -148,6 +226,7 @@ Rectangle {
         connectToPoint = Qt.point(world.x, world.y)
         connectHoverNode = ""
         connectHoverPin = ""
+        refreshPinHint()
         wires.requestPaint()
     }
 
@@ -159,6 +238,7 @@ Rectangle {
         var hit = inputPinAt(world.x, world.y, connectFromNode)
         connectHoverNode = hit !== null ? hit.node : ""
         connectHoverPin = hit !== null ? hit.pin : ""
+        refreshPinHint()
         wires.requestPaint()
     }
 
@@ -174,6 +254,7 @@ Rectangle {
         connectFromPin = ""
         connectHoverNode = ""
         connectHoverPin = ""
+        refreshPinHint()
         if(!fromNode.length || !fromPin.length || !toNode.length || !toPin.length){
             wires.requestPaint()
             return
@@ -188,6 +269,7 @@ Rectangle {
         connectFromPin = ""
         connectHoverNode = ""
         connectHoverPin = ""
+        refreshPinHint()
         wires.requestPaint()
     }
 
@@ -690,6 +772,7 @@ Rectangle {
                                 return
                             }
                             studio.clearSelection()
+                            panel.clearSelectedPin()
                             panel.canvasClicked()
                         }
                     }
@@ -827,6 +910,8 @@ Rectangle {
                             outputs: panel.pinsOf(model, "out")
                             connectHoverNode: panel.connectHoverNode
                             connectHoverPin: panel.connectHoverPin
+                            selectedPinDir: panel.selectedPinNode === model.id ? panel.selectedPinDir : ""
+                            selectedPinKey: panel.selectedPinNode === model.id ? panel.selectedPinKey : ""
                             worldWidth: panel.worldW
                             worldHeight: panel.worldH
                             canvasItem: canvas
@@ -839,6 +924,7 @@ Rectangle {
                             onConnectMoved: function(sx, sy) { panel.updateConnect(sx, sy) }
                             onConnectFinished: panel.finishConnect()
                             onConnectCanceled: panel.cancelConnect()
+                            onPinSelected: function(id, dir, key) { panel.selectPin(id, dir, key) }
                         }
                     }
                 }
@@ -1029,6 +1115,116 @@ Rectangle {
             onWheel: function(event) {
                 panel.setZoom(panel.zoom + (event.angleDelta.y > 0 ? 0.1 : -0.1))
             }
+        }
+    }
+
+    // ---------- 引脚类型提示：选中 SinkPin / SourcePin 显示数据类型 ----------
+    Component {
+        id: pinTipContent
+        Column {
+            x: 12
+            y: 9
+            spacing: 5
+            Row {
+                spacing: 6
+                Rectangle {
+                    width: 58
+                    height: 16
+                    radius: 3
+                    color: Theme.selectionTint
+                    Text {
+                        anchors.centerIn: parent
+                        text: panel.pinHint.target.dir === "in" ? qsTr("SinkPin") : qsTr("SourcePin")
+                        color: Theme.selection
+                        font.family: Theme.fontMono
+                        font.pixelSize: 9
+                        font.weight: Font.Bold
+                    }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 100
+                    text: panel.pinHint.target.name
+                    color: Theme.fgStrong
+                    font.family: Theme.fontMono
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                    elide: Text.ElideRight
+                }
+            }
+            Row {
+                spacing: 6
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Type")
+                    color: Theme.fgMuted
+                    font.family: Theme.fontMono
+                    font.pixelSize: 10
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: panel.pinHint.target.dataType
+                    color: Theme.brand
+                    font.family: Theme.fontMono
+                    font.pixelSize: 11
+                    font.weight: Font.Bold
+                }
+            }
+            Row {
+                visible: panel.pinHint.source !== null
+                spacing: 6
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: panel.pinHint.source !== null ? qsTr("From") + " " + panel.pinHint.source.dataType : ""
+                    color: Theme.fgMuted
+                    font.family: Theme.fontMono
+                    font.pixelSize: 9
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: panel.pinHint.compatible ? qsTr("Compatible") : qsTr("Type mismatch")
+                    color: panel.pinHint.compatible ? Theme.success : Theme.danger
+                    font.family: Theme.fontMono
+                    font.pixelSize: 9
+                    font.weight: Font.Bold
+                }
+            }
+            Text {
+                visible: panel.pinHint.source === null
+                text: qsTr("Match data type to connect")
+                color: Theme.fgFaint
+                font.family: Theme.fontMono
+                font.pixelSize: 9
+            }
+        }
+    }
+
+    Rectangle {
+        id: pinTip
+        visible: panel.pinHint !== null
+        enabled: false
+        z: 30
+        x: panel.hintX
+        y: panel.hintY
+        width: panel.pinHint !== null && panel.pinHint.source !== null ? 236 : 196
+        height: panel.pinHint !== null && panel.pinHint.source !== null ? 90 : 74
+        radius: 8
+        color: Theme.bgPanel
+        border.width: 1
+        border.color: Theme.strokeStrong
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 3
+            radius: 8
+            color: "#000000"
+            opacity: 0.22
+            z: -1
+        }
+
+        Loader {
+            active: panel.pinHint !== null
+            sourceComponent: pinTipContent
         }
     }
 

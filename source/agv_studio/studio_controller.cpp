@@ -90,6 +90,31 @@ namespace agv::studio {
             return QString();
         }
 
+        /// @brief 把框架数据类型转为画布显示名称，与连接兼容校验保持同一真值源。
+        QString DataTypeName(agv::core::DataType type)
+        {
+            switch(type){
+                case agv::core::DataType::kInt: return QStringLiteral("Int");
+                case agv::core::DataType::kFloat: return QStringLiteral("Float");
+                case agv::core::DataType::kBool: return QStringLiteral("Bool");
+                case agv::core::DataType::kString: return QStringLiteral("String");
+                case agv::core::DataType::kImage: return QStringLiteral("Image");
+                case agv::core::DataType::kBytes: return QStringLiteral("Bytes");
+                default: return QStringLiteral("Unknown");
+            }
+        }
+
+        /// @brief 按方向与引脚键取真实数据类型名，用于画布引脚选中提示。
+        QString PinDataTypeName(const Tool& tool, const std::string& key, agv::core::PinDirection direction)
+        {
+            for(const auto& pin : tool.pinMetadata()){
+                if(pin.direction == direction && pin.key == key){
+                    return DataTypeName(pin.data_type);
+                }
+            }
+            return QStringLiteral("Unknown");
+        }
+
         QString EdgeId(const Tool& from, const QString& from_pin, const Tool& to, const QString& to_pin)
         {
             return QString::fromStdString(from.iid()) + "." + from_pin + "->" + QString::fromStdString(to.iid()) + "." + to_pin;
@@ -290,6 +315,7 @@ namespace agv::studio {
                 pin["key"] = key;
                 pin["name"] = QString::fromUtf8(def.label);
                 pin["type"] = def.type == StudioPinType::kImage ? "image" : "data";
+                pin["dataType"] = PinDataTypeName(*const_tool, def.key, agv::core::PinDirection::kIn);
                 const SinkPin* sink = const_tool->getSinkPin(def.key);
                 pin["linked"] = sink != nullptr && sink->source() != nullptr;
                 inputs.append(pin);
@@ -301,6 +327,7 @@ namespace agv::studio {
                 pin["key"] = key;
                 pin["name"] = QString::fromUtf8(def.label);
                 pin["type"] = def.type == StudioPinType::kImage ? "image" : "data";
+                pin["dataType"] = PinDataTypeName(*const_tool, def.key, agv::core::PinDirection::kOut);
                 pin["linked"] = linked_outputs.contains(QString::fromStdString(tool->iid()) + "|" + key);
                 outputs.append(pin);
             }
@@ -338,6 +365,7 @@ namespace agv::studio {
                 pin_map["key"] = QString::fromStdString(pin.key);
                 pin_map["name"] = QString::fromStdString(pin.alias.empty() ? pin.key : pin.alias);
                 pin_map["type"] = pin.data_type == agv::core::DataType::kImage ? "image" : "data";
+                pin_map["dataType"] = DataTypeName(pin.data_type);
                 if(pin.direction == agv::core::PinDirection::kIn){
                     const SinkPin* sink = tool->getSinkPin(pin.key);
                     pin_map["linked"] = sink != nullptr && sink->source() != nullptr;
@@ -539,6 +567,7 @@ namespace agv::studio {
                 item["key"] = QString::fromUtf8(def.key);
                 item["name"] = QString::fromUtf8(def.label);
                 item["type"] = def.type == StudioPinType::kImage ? "image" : "data";
+                item["dataType"] = PinDataTypeName(*tool, def.key, agv::core::PinDirection::kOut);
                 list.append(item);
             }
             return list;
@@ -551,6 +580,7 @@ namespace agv::studio {
             item["key"] = QString::fromStdString(pin.key);
             item["name"] = QString::fromStdString(pin.alias.empty() ? pin.key : pin.alias);
             item["type"] = pin.data_type == agv::core::DataType::kImage ? "image" : "data";
+            item["dataType"] = DataTypeName(pin.data_type);
             list.append(item);
         }
         return list;
