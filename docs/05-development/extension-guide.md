@@ -60,12 +60,11 @@
 
 ## 10.3 接入新的序列化后端
 
-当前序列化后端固定为内嵌 proxy，不提供后端切换开关；Protobuf 契约在 `package/` 中仅作规划。若要接入 Protobuf：
+当前序列化后端固定为内嵌 proxy/版本化拓扑帧，不提供后端切换开关。若以后引入新的序列化后端：
 
-1. 在 `package/CMakeLists.txt` 增加 `protobuf_generate()`，把 5 个 `.proto` 纳入目标并链接 protobuf 运行时；将 `AGV_REQUIRE_PROTOBUF` 设为 ON 或按需强制。
-2. 实现领域对象 ↔ pb 消息的双向转换层（Process/Tool/Pin/DataBuffer），建议以 `TopologyCodec` 为边界，新增一个 pb 编解码器而不是改动领域对象。
-3. 如果需要运行期切换后端，再引入新的构建选项与转发层；不要恢复已删除的空头文件式 `SerializePolicy`。
-4. 注意 Tool 实例由 `ToolFactory` 按 clsid 创建，反序列化时先建实例再回填属性；Pin 连接关系用 `pbProduceInfo`/`pbInputPin`/`pbOutputPin` 的字段恢复。
+1. 以 `TopologyCodec` 为边界新增编解码器，不修改领域对象，也不要恢复已删除的空头文件式 `SerializePolicy`。
+2. 保持 `serializeToBytes()` / `loadBytes()` 的统一签名与事务式失败语义；加载时先建 `Tool` 实例再回填属性和连接。
+3. 真要支持运行期切换后端时，再引入明确的构建选项与转发层。
 
 ## 10.4 扩展数据流连接
 

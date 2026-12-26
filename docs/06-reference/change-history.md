@@ -1,6 +1,6 @@
 # 变更与重构历史
 
-> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–91 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
+> 本文由 [已知问题与技术债](known-issues.md) 的原「已修复的问题」段落拆出，保留历次修复与第 14–92 组结构改造的记录，供查阅；当前状态与演进建议见 known-issues。
 
 
 - 外部 Ratel 依赖已清零，源码按模块并入主源码树。
@@ -93,6 +93,8 @@
 - 第 48 组（插件工厂线程安全、clsid 唯一与元数据一致性）：`ToolFactory` 公开接口加内部递归锁，`createTool/getToolMeta/getAllToolMetas` 等可跨线程查询创建；同一 clsid 只允许一个来源——加载插件时拒绝与已加载文件或其他进程内 creator 冲突，`registerCreator` 拒绝已由插件加载的 clsid。`loadToolFile` 在元数据协商后构造探针实例，校验静态 `ToolMetaC` 与实例声明（`pinMetadata()`/`propertyMetadata()`/`getClsGuid()`）逐项一致，不一致拒绝加载；同步修正内置 Status 引脚别名为 `Status`、condition 插件补充 Status 元数据、sample_tool Out 别名与运行时一致。新增用例：clsid 冲突双向拒绝、4 线程并发 createTool。Release/Debug 构建与测试通过。
 
 - 第 49 组（P2 清理与整树快照）：`ProcessRunMode` 移到 `core_typedef.h`，`engine.h` 不再包含 `process.h`；`Process::structure_mutex_` 改为递归锁，`TopologyCodec::WriteProcess/ReadProcess` 逐层锁住过程结构、`Tool::connect` 持宿主结构锁，使整树序列化/重载与结构编辑、Pin 连接互斥（树级锁 + 过程结构锁双锁）；删除无调用的 `Process::runTools`/`Process::checkDataflowCycle` 与 `package` 空壳 `bytes_writer`/`compressor`。Release/Debug 构建与测试通过。
+
+- 第 92 组（移除 package 模块）：删除 `source/agile_vision/package/` 整个目录（占位头、导出宏与 CMake，以及此前的 5 个 Protobuf 契约）；根 `CMakeLists.txt` 移除 `add_subdirectory`、`AGV_REQUIRE_PROTOBUF` 选项与 `agv_add_module` 的 `NO_EXPORT` 分支（无其他使用者）；同步清理 AGENTS、文档地图、模块/构建/序列化/扩展/术语/已知问题中的 package 与 Protobuf 描述。`.agvflow` 由 `Document` 直接承载，不再规划 `.agvproj`/`Package` 打包层。
 
 - 第 91 组（SourcePin 方法改名）：`SourcePin::attach`/`detach` 重命名为 `addSinkPin/removeSinkPin`，`SinkPin::bind/unbind` 调用点与文档/类型图同步；`detachAll` 保留。
 

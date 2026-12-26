@@ -11,9 +11,8 @@ enable_testing()
 option(AGV_BUILD_TESTS "Build the test executable" ON)
 option(AGV_BUILD_STUDIO "Build the AGV Studio QML workbench" ON)
 option(AGV_BUILD_TOOLBOX "Build the per-tool plugin toolbox (logic + GUI plugins)" ON)
-option(AGV_REQUIRE_PROTOBUF "Fail configuration when Protobuf is not found" OFF)
 option(AGV_ENABLE_ASAN "Enable MSVC AddressSanitizer for project targets" OFF)
-# 序列化后端固定为内嵌几何代理（proxy），无外部依赖；Protobuf 契约仍在 package/ 中，尚未接入。
+# 序列化后端固定为内嵌几何代理（proxy），无外部依赖。
 
 # ---------------------------------------------------------------------------
 # 安装前缀
@@ -80,34 +79,22 @@ endif()
 # 创建 AgileVision 模块 DLL，统一源文件收集、构建配置、Debug 后缀与安装规则。
 # 需并入本模块一同编译的额外源文件（如 basic 中的 system 实现）通过 ARGN 传入。
 # 头文件按模块名自动安装到 <prefix>/<includedir>/agile_vision/<module>。
-# NO_EXPORT：占位模块（无导出符号、无 import lib）不纳入包导出，避免 find_package 引用缺失的 .lib。
 function(agv_add_module module_name)
-    cmake_parse_arguments(AGV_MODULE "NO_EXPORT" "" "" ${ARGN})
-
     file(GLOB agv_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
     file(GLOB agv_headers CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/*.h"
         "${CMAKE_CURRENT_SOURCE_DIR}/*.hpp"
     )
-
-    add_library(${module_name} SHARED ${agv_sources} ${agv_headers} ${AGV_MODULE_UNPARSED_ARGUMENTS})
+    add_library(${module_name} SHARED ${agv_sources} ${agv_headers} ${ARGN})
     target_link_libraries(${module_name} PUBLIC agv_build_config)
     set_target_properties(${module_name} PROPERTIES DEBUG_POSTFIX "_d")
 
     string(REPLACE "agile_vision." "" module_short "${module_name}")
-    if(AGV_MODULE_NO_EXPORT)
-        install(TARGETS ${module_name}
-            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-        )
-    else()
-        install(TARGETS ${module_name} EXPORT AgileVisionTargets
-            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-        )
-    endif()
+    install(TARGETS ${module_name} EXPORT AgileVisionTargets
+        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
+        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+    )
     install(FILES ${agv_headers}
         DESTINATION "${AGV_INSTALL_INCLUDEDIR}/${module_short}"
     )
@@ -118,7 +105,6 @@ endfunction()
 # ---------------------------------------------------------------------------
 add_subdirectory(source/agile_vision/basic)
 add_subdirectory(source/agile_vision/core)
-add_subdirectory(source/agile_vision/package)
 
 # AgvUiKit：Studio 主界面与工具面板共享的 QML 设计系统（Theme + 基础控件）。
 # 需先于两个消费方加入，保证 AgvUiKit 目标在链接时已定义。

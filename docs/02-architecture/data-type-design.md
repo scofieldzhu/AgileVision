@@ -1,7 +1,7 @@
 # 数据类型模型设计决策（DataType）
 
 > 本文件固化 `agv::core::DataType` 的取舍结论，作为后续实现的依据。结论以当前源码为准，落地后需与代码同步。
-> 相关源码：`core/core_typedef.h`、`core/data_spec.h`、`core/data_buffer.h/.cpp`、`core/tool_property.h`、`core/tool_metadata.h`、`package/common.proto`。
+> 相关源码：`core/core_typedef.h`、`core/data_spec.h`、`core/data_buffer.h/.cpp`、`core/tool_property.h`、`core/tool_metadata.h`。
 
 ## 1. 背景
 
@@ -73,9 +73,8 @@ kUnk = 0, kInt = 1, kFloat = 2, kString = 3, kBytes = 4, kImage = 5, kBool = 6
 
 ## 4. 兼容性
 
-- **数值映射**：`kUnk=0`、`kInt..kImage=1..5`、`kBool=6`；0 仍表示「未赋值/非法」，因此既有帧与 `pbDataType` 的 0..5 语义不变。
+- **数值映射**：`kUnk=0`、`kInt..kImage=1..5`、`kBool=6`；0 仍表示「未赋值/非法」，既有帧的 0..5 语义不变。
 - **帧/ABI**：`DataType` 的 `uint32` 序列化形态不变；`PinMetaC/PropertyMetaC` 的 `data_type` 为 int32，新增值 6 不改变布局，无需升 ABI/帧版本。
-- **Protobuf**：`common.proto` 增加 `PB_DT_BOOL = 6`。
 - **源码级**：默认值/判空使用 `DataType::kUnk`；不再提供 `kInvalidDataType` / `IsValidDataType()` 等公开辅助，内部基础类型判定由实现按枚举值分派。
 
 ## 5. 后续（不在本次范围）

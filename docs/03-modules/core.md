@@ -50,7 +50,7 @@
 2. **插件化**：Tool 抽象 + ToolFactory 动态加载，DLL 销毁函数作 `ToolDeleter` 删除器。
 3. **弱引用数据流**：Pin 间通过裸指针互连，共享 DataBuffer，低拷贝。
 4. **协作式取消**：`Engine::cancel` 取消 Work 的共享 `AbortToken`，由 `Process::run` 按 `ExecutionScope` 检查。
-5. **序列化后端固定**：当前为内嵌 proxy/拓扑帧二进制协议；`SerializePolicy` 已删除，Protobuf 仅保留契约，接入规划见 `package` 模块。
+5. **序列化后端固定**：当前为内嵌 proxy/拓扑帧二进制协议；`SerializePolicy` 已删除。
 
 ## 已发现的问题
 

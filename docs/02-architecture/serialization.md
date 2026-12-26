@@ -4,7 +4,7 @@
 
 序列化后端固定为**内嵌几何代理（proxy）**，无外部依赖：底层使用 `agile_vision/graphics/graphics.h` 的 Proxy 系列，拓扑帧由 `core/serialization_frame.h` 直接定义，不再有后端宏分支。
 
-原先的 `AGV_SERIALIZER_BACKEND` 选项与 `core/serialize_policy.h` 已删除（长期无调用方）。Protobuf 契约仍保留在 `package/` 下，作为未来第二后端的规划，接入方式见 [扩展指南](../05-development/extension-guide.md) §10.3。
+原先的 `AGV_SERIALIZER_BACKEND` 选项与 `core/serialize_policy.h` 已删除（长期无调用方），当前只保留内嵌 proxy 后端。
 
 **拓扑帧例外**：`Process/Tool` 的拓扑序列化已改用 `core/serialization_frame.h` 定义的小端版本化帧，不再包在后端宏里；`DataSpec/DataBuffer/ToolProperty` 等底层改用 `basic/portable_stream.h` 的小端版本化 Proxy 帧，作为不透明字段嵌入拓扑帧。这样后端宏未定义时也不会出现函数无返回值的隐患。
 
@@ -60,7 +60,7 @@
 - `TopologyCodec::Write(const T&)` / `Read(buffer, size, T&, ToolFactory*)` 是通用入口，`T` 为 `Process` 或 `Tool`。
 - 领域对象上的 `serializeToBytes()/loadBytes()` 保留为**兼容门面**，内部只有一行转发；新代码应直接用编解码器。
 - 编解码器是 `Tool/Process` 的 friend，直接读取其私有结构；引脚数据（`SourcePin::dataBuffer()`）不在任何编码路径上，这一点由编码器只读取 Pin 的 `spec()/alias()`（以及 SourcePin 的 owner）元数据、不读取 `DataBuffer` 从结构上保证。
-- 这样替换后端（例如 protobuf）只需新增一个编解码器实现，不必改领域对象。
+- 这样替换后端只需新增一个编解码器实现，不必改领域对象。
 
 ### 6.4.2 拓扑帧格式
 
@@ -89,17 +89,3 @@
 - 底层 Proxy 帧与拓扑帧各自带魔数/版本；嵌套时由外层不透明携带，解析按各自帧头独立完成。
 - `ImageData` 的像素指针是进程内借用地址，序列化只保留 `pixel_format/width/height/flags/plane_count/stride/size` 元数据，加载后指针置空；像素需通过 `serializeImagePixels/loadImagePixels` 显式往返。
 - `ToolFactory` 已支持 v2 元数据协商与 Pin 清单反射（见 [扩展指南](../05-development/extension-guide.md)）。
-
-## 6.6 Protobuf 规划（package 模块）
-
-`package/` 下已有 5 个 `proto3` 消息契约，包名 `agile_vision`，依赖链 `process → tool → tool_pin → {common, data_buffer} → common`：
-
-| 文件 | 定义 |
-| --- | --- |
-| `common.proto` | `pbDataType`、`pbDataSpec`、`pbIntList`、`pbImage` |
-| `data_buffer.proto` | `pbDataBuffer`：ds + 五种 repeated 字段（fl/il/bl/sl/ml） |
-| `process.proto` | `pbProcess`：iid、alias、repeated pbTool |
-| `tool.proto` | `pbTool`：clsid、iid、name、三个 pin map、process_iid_list |
-| `tool_pin.proto` | `pbToolPin`、`pbProduceInfo`、`pbPropPin`、`pbOutputPin`、`pbInputPin` |
-
-状态：`.proto` 仅作为数据契约存在，CMake 未接入 `protobuf_generate()`，`AGV_REQUIRE_PROTOBUF` 默认 OFF 且探测为 QUIET。接入时需在 package 模块生成 C++ 代码并实现与领域对象的转换层。详见 [package 模块](../03-modules/package.md) 与 [扩展指南](../05-development/extension-guide.md)。

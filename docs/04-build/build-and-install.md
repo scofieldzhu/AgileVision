@@ -59,7 +59,7 @@ Agent shell 注意事项：若环境同时存在 `HTTPS_PROXY/https_proxy` 大�
 | 机制 | 说明 |
 | --- | --- |
 | `agv_build_config`（INTERFACE） | 统一 C++20、include（build/install 双接口）、spdlog 链接与编译宏、MSVC 警告抑制 |
-| `agv_add_module(name [NO_EXPORT] [extra_srcs...])` | 统一 GLOB 源文件、创建 SHARED 库、链接公共配置、`DEBUG_POSTFIX _d`、安装目标与头文件；`NO_EXPORT` 用于无导出符号的占位模块 |
+| `agv_add_module(name [extra_srcs...])` | 统一 GLOB 源文件、创建 SHARED 库、链接公共配置、`DEBUG_POSTFIX _d`、安装目标与头文件 |
 | 输出目录 | `${CMAKE_BINARY_DIR}/bin/$<CONFIG>`，兼容单/多配置生成器，布局一致为 `bin/<Config>` |
 | 安装前缀 | 未显式指定时回退 `${CMAKE_SOURCE_DIR}/install`；preset 的 `installDir` 优先 |
 | 头文件安装 | `<prefix>/include/agile_vision/<module>`，与源码 include 路径一致 |
@@ -72,7 +72,6 @@ Agent shell 注意事项：若环境同时存在 `HTTPS_PROXY/https_proxy` 大�
 | 选项 | 默认值 | 用途 |
 | --- | --- | --- |
 | `AGV_BUILD_TESTS` | ON | 是否构建 `agv_demo` 演示程序与 `agv_basic_test` / `agv_smoke_test` |
-| `AGV_REQUIRE_PROTOBUF` | OFF | Protobuf 缺失时是否使配置失败 |
 | `AGV_ENABLE_ASAN` | OFF | MSVC 下启用 AddressSanitizer（`/fsanitize=address` + 调试信息）；CI 提供独立 `windows-asan` 任务 |
 
 **消费安装后的库**：
@@ -82,7 +81,7 @@ find_package(AgileVision CONFIG REQUIRED)
 target_link_libraries(your_target PRIVATE AgileVision::agile_vision.core)
 ```
 
-导出目标：`AgileVision::agile_vision.{basic,core}`（package 为占位模块不导出；agv_toolbox 插件运行时加载，不参与包导出）。运行时需保证 `install/bin` 在动态库搜索路径中。
+导出目标：`AgileVision::agile_vision.{basic,core}`（agv_toolbox 插件运行时加载，不参与包导出）。运行时需保证 `install/bin` 在动态库搜索路径中。
 
 安装后可运行独立消费者验证（`find_package(AgileVision CONFIG REQUIRED)` → `AgileVision::agile_vision.core` → 创建 `Engine`/`Process` 执行一轮并校验结果）：
 
@@ -99,9 +98,8 @@ CI 的 Windows build 任务现在不带 `-SkipInstall` 运行并调用该脚本�
 | basic | `agv_add_module(agile_vision.basic ../system/dynamic_library_loader.cpp)`；在 `if(WIN32)` 中定义 `AGV_{BASIC,GRAPHICS,SYSTEM}_EXPORT`；额外安装 graphics/system 头文件 |
 | core | 标准模块，PUBLIC 链接 basic，定义 `AGV_CORE_EXPORT` |
 | agv_toolbox 逻辑插件 | 每工具 `agv_toolbox_add_logic_plugin`：SHARED（`.agvt`），链接 basic + core |
-| package | 标准模块 + Protobuf 探测，PUBLIC 链接 basic + core，定义 `AGV_PACKAGE_EXPORT` |
 | agv_demo | `add_executable`，链接 basic + core，`DEBUG_POSTFIX _d` |
 
 ## 8.6 验证结果
 
-清理 build/install 后全新执行 configure → Debug/Release build → 两种 config install，全部通过，无 error/无警告。`install/bin` 含两套 DLL/EXE 与 spdlog/fmt 运行时；`install/include/agile_vision/` 含各模块头文件。package 为占位模块无导出符号，故无 `.lib`，属正常。
+清理 build/install 后全新执行 configure → Debug/Release build → 两种 config install，全部通过，无 error/无警告。`install/bin` 含两套 DLL/EXE 与 spdlog/fmt 运行时；`install/include/agile_vision/` 含各模块头文件。

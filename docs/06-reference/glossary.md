@@ -26,7 +26,6 @@
 | Proxy | graphics 模块的序列化代理（Vec/Dict/Combine/Element/ArrayX） |
 | `Ref` 参数 | Proxy 模板的 bool 参数：false=拥有数据，true=引用宿主成员 |
 | `loadBytes` | 反序列化接口，返回已消费字节数，失败返回 0 |
-| pb 前缀 | Protobuf 消息命名前缀，如 `pbProcess`、`pbDataSpec` |
 
 ## 命名与缩写
 
@@ -56,4 +55,3 @@
 | vcpkg triplet | `x64-windows`，本机依赖目标平台 |
 | `X_VCPKG_APPLOCAL_DEPS_INSTALL` | vcpkg 选项，安装时自动拷贝运行时 DLL |
 | `AGV_BUILD_TESTS` | 顶层选项，控制是否构建 test 演示程序 |
-| `AGV_REQUIRE_PROTOBUF` | 顶层选项，控制 Protobuf 缺失时是否配置失败 |

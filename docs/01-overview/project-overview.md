@@ -16,7 +16,7 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | 第三方包管理 | vcpkg（`E:/Code/vcpkg`，triplet `x64-windows`） |
 | 日志 | spdlog（vcpkg 提供，统一经 `basic/log_service.h` 的 `AGV_LOG_*` 宏使用） |
 | Qt | 6.8.3（本机预设仅配置 `CMAKE_PREFIX_PATH`，当前源码未实际引用 Qt） |
-| 序列化 | 自研二进制协议（graphics Proxy 系列）为主；Protobuf 契约已定义、代码未接入构建 |
+| 序列化 | 自研二进制协议（graphics Proxy 系列） |
 | 产物形态 | 各模块 SHARED 库（DLL），Debug 版本加 `_d` 后缀；`test` 为可执行演示程序 |
 
 ## 1.3 顶层目录结构
@@ -28,7 +28,6 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | `source/agile_vision/system/` | 跨平台动态库加载（实现并入 basic 目标） |
 | `source/agile_vision/core/` | 领域对象与执行引擎（框架核心） |
 | `source/agv_toolbox/` | 工具插件工程（每工具 = 逻辑插件 + GUI 插件） |
-| `source/agile_vision/package/` | 打包模块（占位）+ 7 个 Protobuf 消息契约 |
 | `source/agile_vision/sample_tool/` | 示例插件（`.agvt`），插件 ABI 与加载链路的参考实现与测试夹具 |
 | `source/agile_vision/test/` | 演示程序与冒烟测试可执行程序 |
 | `tools/` | 编码规范机械检查与批量修复脚本 |
@@ -43,7 +42,6 @@ AgileVision 是一个基于 C++20 的通用机器视觉流程框架，目标是�
 | `agile_vision.basic` | SHARED | `agv` | `AGV_BASIC_API` / `AGV_GRAPHICS_API` / `AGV_SYSTEM_API` | 同时编译 system 的 cpp |
 | `agile_vision.core` | SHARED | `agv::core` | `AGV_CORE_API` | 依赖 basic |
 | `agv_toolbox_<tool>` | SHARED（`.agvt`） | `agv::toolbox::<tool>` | `AGV_<TOOL>_TOOL_API` | 每工具逻辑插件（10 个），依赖 core |
-| `agile_vision.package` | SHARED | `agv` | `AGV_PACKAGE_API` | 依赖 basic + core；实现占位 |
 | `agv_demo` | EXECUTABLE | 全局（using `agv`、`agv::core`） | — | 由 `AGV_BUILD_TESTS` 控制 |
 | `agv_basic_test` | EXECUTABLE | 全局 | — | 基础/序列化用例，CTest 注册 |
 | `agv_smoke_test` | EXECUTABLE | 全局 | — | 引擎/引脚/集成用例，CTest 注册 |
