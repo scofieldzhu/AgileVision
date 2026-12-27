@@ -123,7 +123,9 @@ namespace agv::studio {
         StudioDocument(const StudioDocument&) = delete;
         StudioDocument& operator=(const StudioDocument&) = delete;
 
-        void buildDefaultProject();
+        /// @brief 构建演示工程（多条示例流程与节点），仅用于自检与回归，不作为启动默认工程。
+        void buildDemoProject();
+        /// @brief 构建空工程：仅保留一条空流程，不预置任何工具与连线。
         void buildBlankProject();
         void clear();
 

@@ -167,7 +167,7 @@ namespace agv::studio {
     StudioController::StudioController(QObject* parent)
         : QObject(parent)
     {
-        selected_id_ = QStringLiteral("n2");
+        // 启动时不预选任何示例节点，流程画布保持空流程。
         tick_timer_.setInterval(900);
         connect(&tick_timer_, &QTimer::timeout, this, &StudioController::advanceFrame);
         // 单次执行后延迟回到就绪态，给界面留出展示结果的时间。

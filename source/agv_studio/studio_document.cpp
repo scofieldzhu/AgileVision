@@ -185,7 +185,7 @@ namespace agv::studio {
     StudioDocument::StudioDocument()
     {
         initializeFactory();
-        buildDefaultProject();
+        buildBlankProject();
     }
 
     StudioDocument::~StudioDocument()
@@ -234,7 +234,7 @@ namespace agv::studio {
         return flow.get();
     }
 
-    void StudioDocument::buildDefaultProject()
+    void StudioDocument::buildDemoProject()
     {
         clear();
         SchemeMeta scheme;
@@ -292,16 +292,6 @@ namespace agv::studio {
         scheme.created = TodayText();
         scheme_meta_ = scheme;
         appendFlow("Untitled Scheme");
-        const ToolSchema* capture = FindSchema(ToolKind::kCapture);
-        const ToolSchema* output = FindSchema(ToolKind::kOutput);
-        if(capture == nullptr || output == nullptr){
-            return;
-        }
-        auto source = addTool(*capture, 64, 120);
-        auto sink = addTool(*output, 420, 120);
-        if(source != nullptr && sink != nullptr){
-            connectTools(source->iid(), sink->iid());
-        }
     }
 
     int StudioDocument::flowCount() const
@@ -357,10 +347,6 @@ namespace agv::studio {
         agv::core::Process* flow = appendFlow(name.empty() ? std::string("Untitled Process") : name);
         if(flow == nullptr){
             return -1;
-        }
-        const ToolSchema* capture = FindSchema(ToolKind::kCapture);
-        if(capture != nullptr){
-            addTool(*capture, 16, 112);
         }
         return current_flow_;
     }

@@ -89,6 +89,9 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 侧栏折叠与自动收起、参数基本/高级/通信三页、滑块/下拉/开关/XYWH 编辑、重置与应用、
 2D/3D 切换、十字线/检测框开关、图像缩放、深浅主题、文件菜单与工程存取。
 
+启动、新建工程与新建流程均只生成一条空流程，不自动预置示例工具与连线；画布需要用户从工具箱主动添加工具。
+演示工程构建函数 `StudioDocument::buildDemoProject()` 仅供 `--selftest` 与视觉回归使用。
+
 ## AGV 框架集成点
 
 | 界面概念 | 框架对象 / API |
@@ -114,7 +117,7 @@ cmake --install build/vs2022-local --config Release --prefix E:/Code/AgileVision
 
 | 参数 | 作用 |
 | --- | --- |
-| `--selftest` | 无界面自检：跑一帧 Process + 多流程根 Process 序列化往返 + 流程增删，输出 PASS/FAIL |
+| `--selftest` | 无界面自检：显式构建演示工程，跑一帧 Process + 多流程根 Process 序列化往返 + 流程增删 + 启动空流程往返，输出 PASS/FAIL |
 | `--shot <png>` | 启动后抓取窗口截图并退出（用于视觉回归） |
 | `--shot-delay <ms>` | 截图延迟，默认 1400 |
 | `--autoplay` | 启动后自动进入运行态（截图验证用） |

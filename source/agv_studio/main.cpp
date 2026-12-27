@@ -93,6 +93,9 @@ namespace
         using agv::studio::StudioDocument;
 
         StudioDocument document;
+        const bool startup_blank = document.flowCount() == 1 && document.tools().empty();
+        // 自检显式构建演示工程（启动默认工程为空流程）。
+        document.buildDemoProject();
         const bool frame_ok = document.runFrame();
         const FrameResult frame = document.lastFrame();
         const int tool_count = static_cast<int>(document.tools().size());
@@ -126,13 +129,20 @@ namespace
         restored.disconnectPins("n6", "data");
         const bool pin_disconnect_ok = restored.flowEdgeCount(0) == edge_count_before_pin_test;
 
-        // 多流程：新增 / 删除一个流程，切回索引 0 后确认节点仍可访问。
+        // 多流程：新增 / 删除一个流程，切回索引 0 后确认节点仍可访问；新建流程保持空。
         const int before_flow_count = restored.flowCount();
         const int created_index = restored.createFlow("Self-check Process");
         const bool flow_index_ok = created_index == before_flow_count && restored.flowCount() == before_flow_count + 1;
-        const bool flow_created = flow_index_ok && restored.flowNodeCount(created_index) == 1;
+        const bool flow_created = flow_index_ok && restored.flowNodeCount(created_index) == 0;
         const bool flow_deleted = restored.deleteFlow(created_index) && restored.flowCount() == before_flow_count;
         restored.setCurrentFlow(0);
+
+        // 启动空流程的保存/打开往返：不应凭空生成工具节点。
+        StudioDocument blank;
+        const QByteArray blank_data = blank.serialize();
+        StudioDocument blank_restored;
+        const bool blank_roundtrip = startup_blank && blank.flowCount() == 1 && blank.tools().empty()
+            && blank_restored.load(blank_data) && blank_restored.flowCount() == 1 && blank_restored.tools().empty();
 
         const bool frame_pass = frame_ok && frame.valid && frame.frame == 1285 && tool_count == 6;
         const bool data_pass = !data.isEmpty() && loaded && restored.tools().size() == 6;
@@ -145,11 +155,11 @@ namespace
         const bool meta_ok = meta_name_ok && meta_stats_ok;
         const bool flows_pass = flow_names_ok && flow_counts_ok && meta_ok;
         const bool document_pass = frame_pass && data_pass && edge_pass && flows_pass && flow_created && flow_deleted;
-        const bool pass = document_pass && pin_connect_ok && pin_disconnect_ok;
-        std::fprintf(stderr, "[selftest] frame=%d ok=%d tools=%d flows=%d(%s:%d) bytes=%d loaded=%d edges=%d name=%s x=%d flow_crud=%d -> %s\n",
+        const bool pass = document_pass && pin_connect_ok && pin_disconnect_ok && blank_roundtrip;
+        std::fprintf(stderr, "[selftest] frame=%d ok=%d tools=%d flows=%d(%s:%d) bytes=%d loaded=%d edges=%d name=%s x=%d flow_crud=%d blank=%d -> %s\n",
             frame.frame, frame.ok ? 1 : 0, tool_count, flow_count, flow_two_name.c_str(), flow_two_nodes,
             static_cast<int>(data.size()), loaded ? 1 : 0, restored_edges, locate_name.c_str(), locate_x,
-            (flow_created && flow_deleted) ? 1 : 0, pass ? "PASS" : "FAIL");
+            (flow_created && flow_deleted) ? 1 : 0, blank_roundtrip ? 1 : 0, pass ? "PASS" : "FAIL");
         return pass ? 0 : 1;
     }
 
