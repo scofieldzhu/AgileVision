@@ -100,7 +100,9 @@ AgvPanel {
 | `image_source_zh_CN.ts` | `tools/image_source/gui/ImageSourceToolPanel.qml` |
 | `string_operator_zh_CN.ts` | `tools/string_operator/gui/StringOperatorToolPanel.qml` |
 | `logic_operator_zh_CN.ts` | `tools/logic_operator/gui/LogicOperatorToolPanel.qml` |
+| `make_text_zh_CN.ts` | `tools/make_text/gui/MakeTextToolPanel.qml` |
 | `tool_property_panel_zh_CN.ts` | 共享基类 `interfaces/tool_property_panel.h`（各 QWidget 兜底面板的属性标签） |
+| `agv_uikit_zh_CN.ts` | 共享数据源选择控件 `source/agv_uikit/qml/AgvSourcePicker.qml`（弹层标题、搜索栏、空态、清除动作） |
 
 `agv_studio` 的 CMake 用 `file(GLOB ... i18n/*.ts)` 汇总编译为 `.qm` 并编入 `:/i18n` 资源，启动时按 `*_zh_CN.qm` 逐一加载。
 新增带面板的工具时，在本目录补一份 `<tool>_zh_CN.ts` 即可自动纳入构建与加载。
@@ -153,7 +155,7 @@ AgvPanel {
 | 失败语义 | 规则失败只置 `Success=false` + `ErrorMessage`，`requestOutputData` 仍返回 true，下游流程可据此分支 |
 | 配置校验 | 构造期用 `setPropertyValidator` 拒绝非法规则 ID、负数起始/长度、段号 <1、大小写目标非 0/1，属性保持原值 |
 | 面板 | `gui/StringOperatorToolPanel.qml`（AgvUiKit）：输入来源 / 处理规则 / 试运行 / 输出字段四个分区；`StringOperatorPanelController` 直接调 `Tool::run()` 并回读输出引脚，不复制算法；任何配置改动都会让上一次结果失效（`hasRun=false`），避免旧的成功态被误读 |
-| 绑定时序 | 面板的「来源」下拉枚举同流程内的字符串输出引脚，调用 `Tool::connect` 完成绑定——引脚直连仍是唯一真相源 |
+| 绑定时序 | 面板的「来源」字段打开共享 `AgvSourcePicker` 数据源树（只列 STRING 类型的同流程其他工具 SourcePin），`bindUpstream` 解析引用后调用 `Tool::connect` 完成绑定——引脚直连仍是唯一真相源 |
 
 与 `tools/string_branch/` 的区别：后者是**触发器**（按参考字符串匹配后同步/异步拉起子过程），二者语义不同、clsid 不同，互不替代。
 
@@ -168,7 +170,37 @@ AgvPanel {
 | 输出 | `Result`(Bool 1/0)、`ResultString`(String "OK"/"NG")、`ModuleStatus`(Int 1=OK/0=NG)；基类 `Status` 仍为框架执行状态（0=OK），二者语义不同不可混用 |
 | 失败语义 | 运算类型非法、行数与运算类型不符、存在未订阅或无数值的行时 `requestOutputData` 返回 false（`Status=kRequestOutputDataFailed`），不写旧结果 |
 | 配置校验 | 构造期用 `setPropertyValidator` 拒绝非法运算类型与越界行数（1..6），属性保持原值 |
-| 面板 | `gui/LogicOperatorToolPanel.qml`（AgvUiKit，VM 逻辑算子布局）+ `LogicOperatorPanelController`：订阅候选按同过程兄弟工具的非 `Status` 输出枚举（Bool 推荐 / Int 谨慎），`bindData` 解析 `工具名.引脚名` 并调用 `Tool::connect`；`runOnce` 调 `Tool::run()` 回读输出引脚，任何配置变更都会让上一次结果失效 |
+| 面板 | `gui/LogicOperatorToolPanel.qml`（AgvUiKit，VM 逻辑算子布局）+ `LogicOperatorPanelController`：订阅数据用共享 `AgvSourcePicker` 树状选择（数据源树由 `source_pin_tree.h` 生成，只列同流程其他工具的 Bool/Int 输出，Bool 推荐 / Int 谨慎以徽标标注），`bindData` 解析 `工具名.引脚名` 并调用 `Tool::connect`；`runOnce` 调 `Tool::run()` 回读输出引脚，任何配置变更都会让上一次结果失效 |
 
 QML 面板契约见 `LogicOperatorToolPanel.qml` 文件头注释；候选清单不包含框架 `Status` 引脚（其 0=OK 约定与逻辑判定 1=OK 相反）。
 `gui/tool.json` 的 `typeKey` 用 `logic_operator`（clsid `logic-operator-tool`），避免与 Studio 内置模式 `logic` 冲突导致添加工具时命中有误。
+
+## 通用数据源选择器（AgvSourcePicker）
+
+工具面板选择「上游工具输出」时统一复用同一套树状选择交互，不再各写候选浮层：
+
+| 层 | 位置 | 说明 |
+| --- | --- | --- |
+| 数据层（C++ 纯头文件） | `interfaces/source_pin_tree.h` | `BuildSourcePinTree(self, filter)` 生成「流程 → 同流程其他工具 → 符合条件的 SourcePin」三级树（QVariantList，节点字段 `id/label/kind/key/type/value/children`）；`SourcePinTypeFilter` 按 Bool/Int/Float/String 过滤允许的数据类型；自动排除自身、框架 `Status`、非输出引脚与无可用引脚的工具；`ResolveSourcePinReference(self, key, filter)` 统一解析 `"工具名.引脚名"` 引用并校验类型；`SourcePinValueText()` 统一读取输出当前值文本 |
+| 视图层（QML 通用控件） | `source/agv_uikit/qml/AgvSourcePicker.qml`（模块 `AgvUiKit` 类型 `AgvSourcePicker`） | 树状弹层：搜索框（匹配标签/引用/类型/当前值并自动展开命中路径）、流程与工具节点点击展开/折叠、叶子 SourcePin 点击回传 `key` 并关闭、当前绑定项高亮、`badge`/`tone`（`brand` / `warning`）徽标、空态、可选 `allowClear` 清除链接；调用 `openFor(x, y, currentKey)` 打开 |
+| 接入方式 | 控制器新增 `sourceTree` 属性（调用 `BuildSourcePinTree` 并按需传入 `SourcePinTypeFilter`）与 `refreshSourceTree()` 槽；QML 放一个 `AgvSourcePicker { parent: root; tree: root.sourceTree; ... }`，在数据字段点击处调用 `openFor()` | MakeText（四类标量）、LogicOperator（Bool/Int + 推荐/谨慎徽标）、StringOperator（仅 String）已接入 |
+
+接入要点：树节点只来自本工具 `hostProcess()` 所在流程的其他工具；只显示其他工具的非 `Status` 输出引脚；选中回调把节点 `key`（`"工具名.引脚名"`）交给工具自己的绑定逻辑（`Tool::connect` 或属性列表写入），通用控件不直接改工具状态。
+
+## 生成文本算子（MakeText）
+
+`tools/make_text/` 按《CKVisionBuilder 软件使用手册》9.16「生成文本」（P158）实现，把多路上游数据组合成一个文本字符串：
+
+| 部件 | 说明 |
+| --- | --- |
+| 格式文本 | 属性 `FormatText`：固定文本 + 格式占位符 `%d`（状态值/整数）、`%f` / `%.2f`（浮点数，支持 1–6 位精度）、`%s`（字符串）、`%%`（字面百分号）；占位符个数必须与数据行数一致 |
+| 数据列表 | 三张等长动态数组属性 `RowIndexes`（编号 1..N）、`RowData`（数据链接 `"工具名.引脚名"`）、`RowFormats`（格式符 `%d` / `%f` / `%.Nf` / `%s`），长度 1..8；**不创建任何输入 `SinkPin`**，行数由列表长度派生，无 `DataCount` 与 `Format1..8` 属性 |
+| 运行时解析 | `requestOutputData` 才按 `RowData[i]` 解析同过程上游工具的 `SourcePin`，按该引脚 `DataType` 读取当前值并以 `RowFormats[i]` 转换；行格式符是实际转换规则，`FormatText` 占位符只决定插入位置与个数 |
+| 输出 | `Text`(String) 生成的文本字符串；基类 `Status` 仍为框架执行状态 |
+| 写日志 | 属性 `WriteLog`（默认 false）：为 true 时经 `AGV_LOG_INFO` 将生成文本写入日志栏 |
+| 失败语义 | 行属性列表长度不一致、占位符数量与行数不符、数据链接为空/悬空（工具或引脚不存在）、上游类型不支持或无数值时 `requestOutputData` 返回 false，不覆盖旧 `Text` |
+| 配置校验 | `setPropertyValidator` 拒绝非法行编号（1..8）与非法行格式符，属性保持原值 |
+| 面板 | `gui/MakeTextToolPanel.qml`（AgvUiKit，对齐 P158 交互：格式文本、数据列表的添加/删除/上移/下移、双击更改数据链接、格式下拉、写日志、确定/取消）+ `MakeTextPanelController`：数据链接用共享 `AgvSourcePicker` 树状选择（数据源树由 `source_pin_tree.h` 生成，列同流程其他工具的 Bool/Int/Float/String 输出），绑定时只写 `RowData` 并按上游类型写默认 `RowFormats`（不做引脚连接），`runOnce` 调 `Tool::run()` 回读 `Text` |
+
+QML 面板契约见 `MakeTextToolPanel.qml` 文件头注释；`gui/tool.json` 的 `typeKey` 为 `make_text`、`clsid` 为 `make-text-tool`。
+`agv_toolbox_test` 的 `TestToolboxMakeTextEndToEnd` 覆盖无 `SinkPin` 元数据、三张行属性列表默认值与校验、运行期引用解析与上游值刷新、行格式独立生效、四类型格式化、精度与 `%%` 转义、空/悬空链接失败不覆盖旧结果、拓扑帧往返。

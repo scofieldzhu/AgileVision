@@ -1,0 +1,18 @@
+{
+    "clsid": "make-text-tool",
+    "displayName": {
+        "en": "MakeText",
+        "zh_CN": "生成文本"
+    },
+    "category": {
+        "en": "System Tool",
+        "zh_CN": "系统工具"
+    },
+    "typeKey": "make_text",
+    "prefix": "MAKE_TEXT",
+    "description": {
+        "en": "Combine multiple upstream values into a formatted text string using %d / %f / %s.",
+        "zh_CN": "按格式文本将多个上游数据组合成一个文本字符串（%d / %f / %s）。"
+    },
+    "logicFile": "agv_toolbox_make_text"
+}

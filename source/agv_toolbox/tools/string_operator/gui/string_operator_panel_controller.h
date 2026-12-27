@@ -38,7 +38,7 @@ namespace agv::toolbox::string_operator {
         Q_PROPERTY(QString inputText READ inputText NOTIFY inputTextChanged)
         Q_PROPERTY(QString upstreamSource READ upstreamSource NOTIFY upstreamChanged)
         Q_PROPERTY(bool upstreamBound READ upstreamBound NOTIFY upstreamChanged)
-        Q_PROPERTY(QVariantList upstreamCandidates READ upstreamCandidates NOTIFY upstreamChanged)
+        Q_PROPERTY(QVariantList sourceTree READ sourceTree NOTIFY upstreamChanged)
         Q_PROPERTY(QString result READ result NOTIFY resultChanged)
         Q_PROPERTY(bool success READ success NOTIFY resultChanged)
         Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY resultChanged)
@@ -69,7 +69,7 @@ namespace agv::toolbox::string_operator {
         QString inputText() const;
         QString upstreamSource() const;
         bool upstreamBound() const;
-        QVariantList upstreamCandidates() const;
+        QVariantList sourceTree() const;
         QString result() const;
         bool success() const;
         QString errorMessage() const;
@@ -97,6 +97,8 @@ namespace agv::toolbox::string_operator {
         bool dryRun();
         /// @brief 按 “工具名.引脚名” 绑定上游字符串输出；失败返回 false。
         bool bindUpstream(const QString& candidate);
+        /// @brief 重新枚举同流程其他工具的字符串 SourcePin 并刷新数据源树（打开选择器前调用可拿到最新值）。
+        void refreshSourceTree();
         /// @brief 解除上游绑定并切回手动输入。
         void unbindUpstream();
 

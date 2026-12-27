@@ -30,7 +30,7 @@ namespace agv::toolbox::logic_operator {
         Q_OBJECT
         Q_PROPERTY(QString operation READ operation WRITE setOperation NOTIFY operationChanged)
         Q_PROPERTY(QStringList dataBindings READ dataBindings NOTIFY dataBindingsChanged)
-        Q_PROPERTY(QVariantList inputCandidates READ inputCandidates NOTIFY inputCandidatesChanged)
+        Q_PROPERTY(QVariantList sourceTree READ sourceTree NOTIFY sourceTreeChanged)
         Q_PROPERTY(QVariantList inputValues READ inputValues NOTIFY inputValuesChanged)
         Q_PROPERTY(bool continuous READ continuous WRITE setContinuous NOTIFY continuousChanged)
         Q_PROPERTY(bool hasRun READ hasRun NOTIFY hasRunChanged)
@@ -42,7 +42,7 @@ namespace agv::toolbox::logic_operator {
         QString operation() const;
         void setOperation(const QString& value);
         QStringList dataBindings() const;
-        QVariantList inputCandidates() const;
+        QVariantList sourceTree() const;
         QVariantList inputValues() const;
         bool continuous() const;
         bool hasRun() const;
@@ -55,7 +55,7 @@ namespace agv::toolbox::logic_operator {
     signals:
         void operationChanged();
         void dataBindingsChanged();
-        void inputCandidatesChanged();
+        void sourceTreeChanged();
         void inputValuesChanged();
         void continuousChanged();
         void hasRunChanged();
@@ -64,6 +64,8 @@ namespace agv::toolbox::logic_operator {
     public slots:
         /// @brief 把第 index 行订阅到 "工具名.引脚名" 指向的上游 Bool/Int 输出；key 为空表示解除订阅。
         void bindData(int index, const QString& key);
+        /// @brief 重新枚举同流程其他工具的 Bool/Int SourcePin 并刷新数据源树（打开选择器前调用可拿到最新值）。
+        void refreshSourceTree();
         void addData();
         void removeData(int index);
         void runOnce();

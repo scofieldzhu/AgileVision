@@ -49,5 +49,19 @@
     <message><source>Circle Find 1.Module Status</source><translation>圆查找1.模块状态</translation></message>
     <message><source>Line Find 1.Module Status</source><translation>直线查找1.模块状态</translation></message>
     <message><source>Appearance Check 1.Defect Count</source><translation>外观检测1.缺陷数量</translation></message>
+    <message><source>Current Process</source><translation>当前流程</translation></message>
+    <message><source>Size Check 1</source><translation>尺寸检测1</translation></message>
+    <message><source>Appearance Check 1</source><translation>外观检测1</translation></message>
+    <message><source>Position Check 1</source><translation>位置检测1</translation></message>
+    <message><source>Condition Check 1</source><translation>条件检测1</translation></message>
+    <message><source>Circle Find 1</source><translation>圆查找1</translation></message>
+    <message><source>Line Find 1</source><translation>直线查找1</translation></message>
+    <message><source>Recommended</source><translation>推荐</translation></message>
+    <message><source>Caution</source><translation>谨慎</translation></message>
+</context>
+<context>
+    <name>LogicOperatorPanelController</name>
+    <message><source>Recommended</source><translation>推荐</translation></message>
+    <message><source>Caution</source><translation>谨慎</translation></message>
 </context>
 </TS>

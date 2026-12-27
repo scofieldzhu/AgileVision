@@ -28,7 +28,25 @@ AgvPanel {
     readonly property bool hasRun: toolController ? toolController.hasRun : false
     readonly property bool runSucceeded: root.hasRun && toolController && toolController.success
     readonly property bool runFailed: root.hasRun && !root.runSucceeded
-    readonly property var candidates: toolController ? toolController.upstreamCandidates : []
+    readonly property var sourceTree: toolController ? toolController.sourceTree : []
+    readonly property bool hasUpstreamSource: root.treeHasPins(root.sourceTree)
+
+    // 数据源树中是否存在可选的 SourcePin 叶子。
+    function treeHasPins(nodes) {
+        if(!nodes){
+            return false
+        }
+        for(var i = 0; i < nodes.length; ++i){
+            var node = nodes[i]
+            if(node.kind === "pin"){
+                return true
+            }
+            if(node.children && root.treeHasPins(node.children)){
+                return true
+            }
+        }
+        return false
+    }
     readonly property string boundSource: toolController ? toolController.upstreamSource : ""
     readonly property string inputText: toolController ? toolController.inputText : ""
     readonly property string resultText: toolController ? toolController.result : ""
@@ -147,7 +165,7 @@ AgvPanel {
                 visible: !root.manualMode
 
                 AgvLabel {
-                    visible: root.candidates.length === 0
+                    visible: !root.hasUpstreamSource
                     text: qsTr("No upstream string output found in this process")
                     variant: "hint"
                     wrapMode: Text.WordWrap
@@ -156,16 +174,51 @@ AgvPanel {
 
                 AgvFormRow {
                     width: parent.width
-                    visible: root.candidates.length > 0
+                    visible: root.hasUpstreamSource
                     label: qsTr("Source")
                     labelWidth: 74
-                    AgvComboBox {
+                    Rectangle {
+                        id: sourceField
                         anchors.fill: parent
-                        options: root.candidates
-                        value: root.boundSource
-                        onSelected: {
-                            if(root.toolController){
-                                root.toolController.bindUpstream(value)
+                        radius: Theme.rMd
+                        color: Theme.bgInput
+                        border.width: 2
+                        border.color: sourceMouse.containsMouse ? Theme.brand : Theme.strokeBase
+                        Behavior on border.color { ColorAnimation { duration: Theme.tFast } }
+                        Text {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.right: sourceChevron.left
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.boundSource.length > 0 ? root.boundSource : qsTr("Select upstream string output")
+                            color: root.boundSource.length > 0 ? Theme.fgStrong : Theme.fgFaint
+                            font.family: Theme.fontMono
+                            font.pixelSize: Theme.fsSm
+                            elide: Text.ElideRight
+                        }
+                        AgvIcon {
+                            id: sourceChevron
+                            anchors.right: parent.right
+                            anchors.rightMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 9
+                            height: 9
+                            name: "chevron-right"
+                            rotation: 90
+                            color: Theme.fgMuted
+                        }
+                        MouseArea {
+                            id: sourceMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if(root.toolController){
+                                    root.toolController.refreshSourceTree()
+                                }
+                                var pos = root.mapFromItem(sourceField, 0, sourceField.height + 4)
+                                sourcePicker.openFor(pos.x, pos.y, root.boundSource)
                             }
                         }
                     }
@@ -590,4 +643,23 @@ AgvPanel {
             }
         }
     }
+    // ---------- 通用数据源选择器（AgvUiKit::AgvSourcePicker） ----------
+    AgvSourcePicker {
+        id: sourcePicker
+        parent: root
+        tree: root.sourceTree
+        pickerTitle: qsTr("Bind upstream output")
+        allowClear: true
+        onPicked: function(key) {
+            if(root.toolController){
+                root.toolController.bindUpstream(key)
+            }
+        }
+        onCleared: function() {
+            if(root.toolController){
+                root.toolController.unbindUpstream()
+            }
+        }
+    }
+
 }

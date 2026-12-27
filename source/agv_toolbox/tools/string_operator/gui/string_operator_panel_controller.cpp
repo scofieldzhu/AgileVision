@@ -11,6 +11,7 @@
 #include <optional>
 #include <QDebug>
 #include "string_operator_tool_contract.h"
+#include "source_pin_tree.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/tool.h"
 
@@ -230,29 +231,20 @@ namespace agv::toolbox::string_operator {
         return input_pin != nullptr && input_pin->source() != nullptr;
     }
 
-    QVariantList StringOperatorPanelController::upstreamCandidates() const
+    QVariantList StringOperatorPanelController::sourceTree() const
     {
-        QVariantList candidates;
-        if(tool_ == nullptr){
-            return candidates;
-        }
-        const agv::core::Process* process = tool_->hostProcess();
-        if(process == nullptr){
-            return candidates;
-        }
-        for(auto it = process->begin(); it != process->end(); ++it){
-            const agv::core::Tool* sibling = it->get();
-            if(sibling == nullptr || sibling == tool_){
-                continue;
-            }
-            for(const auto& pin : sibling->pinMetadata()){
-                if(pin.direction != agv::core::PinDirection::kOut || pin.data_type != agv::core::DataType::kString){
-                    continue;
-                }
-                candidates.append(ToQString(sibling->nameCopy()) + QLatin1Char('.') + ToQString(pin.key));
-            }
-        }
-        return candidates;
+        agv::toolbox::SourcePinTypeFilter filter;
+        filter.allow_bool = false;
+        filter.allow_int = false;
+        filter.allow_float = false;
+        filter.allow_string = true;
+        // 数据源树由公共接口生成：流程 → 同流程其他工具 → 字符串 SourcePin。
+        return agv::toolbox::BuildSourcePinTree(tool_, filter);
+    }
+
+    void StringOperatorPanelController::refreshSourceTree()
+    {
+        emit upstreamChanged();
     }
 
     QString StringOperatorPanelController::result() const

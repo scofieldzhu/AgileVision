@@ -67,7 +67,7 @@ namespace
         int screenshot_delay_ms = 1400;
         bool self_test = false;
         bool toolbox_self_test = false;
-        QString add_tool;
+        QStringList add_tools;
         bool autoplay = false;
         bool light_theme = false;
         int flow_index = -1;
@@ -78,7 +78,7 @@ namespace
         bool fullscreen_exit = false;
         bool flow_menu = false;
         bool scheme_view = false;
-        QPoint ui_click{-1, -1};
+        QList<QPoint> ui_clicks;
         QPoint ui_drag_from{-1, -1};
         QPoint ui_drag_to{-1, -1};
         bool hold_click = false;
@@ -271,7 +271,7 @@ namespace
             }else if(arg == "--toolbox-selftest"){
                 options.toolbox_self_test = true;
             }else if(arg == "--add-tool" && i + 1 < args.size()){
-                options.add_tool = args.at(i + 1);
+                options.add_tools.append(args.at(i + 1));
             }else if(arg == "--autoplay"){
                 options.autoplay = true;
             }else if(arg == "--light"){
@@ -307,7 +307,7 @@ namespace
             }else if(arg == "--click" && i + 1 < args.size()){
                 const QStringList parts = args.at(i + 1).split(',');
                 if(parts.size() == 2){
-                    options.ui_click = QPoint(parts.at(0).toInt(), parts.at(1).toInt());
+                    options.ui_clicks.append(QPoint(parts.at(0).toInt(), parts.at(1).toInt()));
                 }
             }
         }
@@ -395,8 +395,9 @@ int main(int argc, char* argv[])
     shell.resize(1520, 900);
     shell.show();
 
-    if(!options.add_tool.isEmpty()){
-        controller.addTool(options.add_tool, QString(), QString(), 320, 160);
+    // 允许重复传入 --add-tool：依次添加并错开节点坐标，便于验证多工具联动与数据源选择。
+    for(int i = 0; i < options.add_tools.size(); ++i){
+        controller.addTool(options.add_tools.at(i), QString(), QString(), 80 + i * 190, 140);
     }
 
     if(options.scheme_view){
@@ -408,22 +409,25 @@ int main(int argc, char* argv[])
     if(options.param_tab >= 0){
         controller.setParamTab(options.param_tab);
     }
-    if(options.ui_click.x() >= 0){
+    // 允许重复传入 --click：按顺序间隔发送，便于验证弹层打开后的二次点击。
+    if(!options.ui_clicks.isEmpty()){
         auto* window = shell.quickWidget()->quickWindow();
         if(window != nullptr){
-            const QPoint point = options.ui_click;
             const bool hold = options.hold_click;
-            QTimer::singleShot(1200, &app, [window, point, hold](){
-                QMouseEvent press(QEvent::MouseButtonPress, QPointF(point), QPointF(point), QPointF(point),
-                    Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &press);
-                if(hold){
-                    return;
-                }
-                QMouseEvent release(QEvent::MouseButtonRelease, QPointF(point), QPointF(point), QPointF(point),
-                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
-                QCoreApplication::sendEvent(window, &release);
-            });
+            for(int i = 0; i < options.ui_clicks.size(); ++i){
+                const QPoint point = options.ui_clicks.at(i);
+                QTimer::singleShot(1200 + i * 450, &app, [window, point, hold](){
+                    QMouseEvent press(QEvent::MouseButtonPress, QPointF(point), QPointF(point), QPointF(point),
+                        Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+                    QCoreApplication::sendEvent(window, &press);
+                    if(hold){
+                        return;
+                    }
+                    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(point), QPointF(point), QPointF(point),
+                        Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+                    QCoreApplication::sendEvent(window, &release);
+                });
+            }
         }
     }
     if(options.ui_drag_from.x() >= 0){

@@ -187,5 +187,17 @@
         <source>upper</source>
         <translation>大写</translation>
     </message>
+    <message>
+        <source>Select upstream string output</source>
+        <translation>选择前序字符串输出</translation>
+    </message>
+    <message>
+        <source>Bind upstream output</source>
+        <translation>绑定前序模块输出</translation>
+    </message>
+    <message>
+        <source>Current Process</source>
+        <translation>当前流程</translation>
+    </message>
 </context>
 </TS>

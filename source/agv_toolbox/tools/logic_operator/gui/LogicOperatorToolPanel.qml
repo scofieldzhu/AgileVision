@@ -10,7 +10,7 @@ import AgvUiKit 1.0
 // 开发者接入契约（toolController 为 QObject，属性与方法名如下）：
 //   read/write property string operation           // "AND" | "OR" | "NOT" | "NAND" | "NOR"
 //   read/write property var    dataBindings        // QStringList：每条数据订阅的 "工具名.引脚名"，空串表示未绑定
-//   readonly  property var    inputCandidates      // QVariantList：{ key, type, recommended, value }
+//   readonly  property var    sourceTree           // QVariantList：AgvSourcePicker 树（流程 → 工具 → SourcePin，含推荐/谨慎徽标）
 //   readonly  property var    inputValues          // QVariantList：与 dataBindings 等长的当前值文本
 //   read/write property bool  continuous           // 连续执行开关
 //   readonly  property bool   hasRun               // 是否已执行
@@ -19,6 +19,7 @@ import AgvUiKit 1.0
 //   readonly  property int    resultBool           // 运算结果（BOOL）：1 / 0
 //   readonly  property string resultString         // 运算结果（STRING）："OK" / "NG"
 //   Q_INVOKABLE void bindData(int index, const QString& key);
+//   Q_INVOKABLE void refreshSourceTree();
 //   Q_INVOKABLE void addData();
 //   Q_INVOKABLE void removeData(int index);
 //   Q_INVOKABLE void runOnce();
@@ -78,10 +79,74 @@ AgvPanel {
         { key: qsTr("Appearance Check 1.Defect Count"), type: "INT", recommended: false, value: "2" }
     ]
 
+    // previewMode 下的数据源树示例（与控制器 sourceTree 同构，Bool 推荐 / Int 谨慎带徽标）。
+    readonly property var demoTree: [
+        {
+            id: "process", label: qsTr("Current Process"), kind: "process", children: [
+                {
+                    id: "tool:Size Check 1", label: qsTr("Size Check 1"), kind: "tool", children: [
+                        {
+                            id: "pin:Size Check 1.Pass", label: "Pass", kind: "pin", key: qsTr("Size Check 1.Pass"),
+                            type: "BOOL", value: "1", badge: qsTr("Recommended"), tone: "brand", children: []
+                        }
+                    ]
+                },
+                {
+                    id: "tool:Appearance Check 1", label: qsTr("Appearance Check 1"), kind: "tool", children: [
+                        {
+                            id: "pin:Appearance Check 1.Pass", label: "Pass", kind: "pin", key: qsTr("Appearance Check 1.Pass"),
+                            type: "BOOL", value: "1", badge: qsTr("Recommended"), tone: "brand", children: []
+                        },
+                        {
+                            id: "pin:Appearance Check 1.Defect Count", label: "Defect Count", kind: "pin",
+                            key: qsTr("Appearance Check 1.Defect Count"), type: "INT", value: "2",
+                            badge: qsTr("Caution"), tone: "warning", children: []
+                        }
+                    ]
+                },
+                {
+                    id: "tool:Position Check 1", label: qsTr("Position Check 1"), kind: "tool", children: [
+                        {
+                            id: "pin:Position Check 1.Pass", label: "Pass", kind: "pin", key: qsTr("Position Check 1.Pass"),
+                            type: "BOOL", value: "0", badge: qsTr("Recommended"), tone: "brand", children: []
+                        }
+                    ]
+                },
+                {
+                    id: "tool:Condition Check 1", label: qsTr("Condition Check 1"), kind: "tool", children: [
+                        {
+                            id: "pin:Condition Check 1.Verdict", label: "Verdict", kind: "pin",
+                            key: qsTr("Condition Check 1.Verdict"), type: "BOOL", value: "1",
+                            badge: qsTr("Recommended"), tone: "brand", children: []
+                        }
+                    ]
+                },
+                {
+                    id: "tool:Circle Find 1", label: qsTr("Circle Find 1"), kind: "tool", children: [
+                        {
+                            id: "pin:Circle Find 1.Module Status", label: "Module Status", kind: "pin",
+                            key: qsTr("Circle Find 1.Module Status"), type: "INT", value: "1",
+                            badge: qsTr("Caution"), tone: "warning", children: []
+                        }
+                    ]
+                },
+                {
+                    id: "tool:Line Find 1", label: qsTr("Line Find 1"), kind: "tool", children: [
+                        {
+                            id: "pin:Line Find 1.Module Status", label: "Module Status", kind: "pin",
+                            key: qsTr("Line Find 1.Module Status"), type: "INT", value: "1",
+                            badge: qsTr("Caution"), tone: "warning", children: []
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+
     readonly property string operationId: toolController ? toolController.operation : (previewMode ? previewOperation : "AND")
     readonly property int operationIndex: Math.max(0, root.operationIds.indexOf(root.operationId))
     readonly property var dataBindings: toolController ? toolController.dataBindings : (previewMode ? previewBindings : [])
-    readonly property var inputCandidates: toolController ? toolController.inputCandidates : (previewMode ? demoCandidates : [])
+    readonly property var sourceTree: toolController ? toolController.sourceTree : (previewMode ? demoTree : [])
     readonly property var inputValues: toolController ? toolController.inputValues : (previewMode ? demoValues : [])
     readonly property var demoValues: {
         var values = [];
@@ -118,7 +183,7 @@ AgvPanel {
                 previewBindings = [previewBindings[0]];
             }
         }
-        subscribePopup.close();
+        sourcePicker.close();
     }
 
     function bindData(index, key) {
@@ -129,7 +194,7 @@ AgvPanel {
             next[index] = key;
             previewBindings = next;
         }
-        subscribePopup.close();
+        sourcePicker.close();
     }
 
     function addData() {
@@ -156,7 +221,7 @@ AgvPanel {
             next.splice(index, 1);
             previewBindings = next;
         }
-        subscribePopup.close();
+        sourcePicker.close();
     }
 
     function setContinuous(value) {
@@ -438,7 +503,7 @@ AgvPanel {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             var pos = root.mapFromItem(bindField, 0, bindField.height + 4);
-                                            subscribePopup.openFor(dataRow.index, pos.x, pos.y);
+                                            sourcePicker.openForRow(dataRow.index, pos.x, pos.y);
                                         }
                                     }
                                 }
@@ -473,7 +538,7 @@ AgvPanel {
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
                                                 var pos = root.mapFromItem(bindField, 0, bindField.height + 4);
-                                                subscribePopup.openFor(dataRow.index, pos.x, pos.y);
+                                                sourcePicker.openForRow(dataRow.index, pos.x, pos.y);
                                             }
                                         }
                                     }
@@ -736,183 +801,28 @@ AgvPanel {
         }
     }
 
-    // ---------- 订阅数据浮层 ----------
-    Popup {
-        id: subscribePopup
+    // ---------- 通用数据源选择器（AgvUiKit::AgvSourcePicker） ----------
+    AgvSourcePicker {
+        id: sourcePicker
         parent: root
-        width: Math.min(360, root.width - 20)
-        padding: 0
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        tree: root.sourceTree
+        allowClear: true
+        onPicked: function(key) {
+            root.bindData(sourcePicker.rowIndex, key)
+        }
+        onCleared: function() {
+            root.bindData(sourcePicker.rowIndex, "")
+        }
 
         property int rowIndex: 0
 
-        function openFor(index, x, y) {
-            rowIndex = index;
-            subscribePopup.x = Math.max(0, Math.min(x, root.width - subscribePopup.width - 8));
-            subscribePopup.y = Math.max(0, Math.min(y, root.height - 220));
-            subscribePopup.open();
-        }
-
-        background: Rectangle {
-            radius: Theme.rMd
-            color: Theme.bgPanel
-            border.width: 2
-            border.color: Theme.brand
-        }
-
-        contentItem: Column {
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 28
-                color: Theme.brandTint
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Subscribe upstream output") + " · " + qsTr("Data") + " " + (subscribePopup.rowIndex + 1)
-                    color: Theme.brandInk
-                    font.family: Theme.fontUi
-                    font.pixelSize: Theme.fs2xs
-                    font.weight: Font.Bold
-                }
+        function openForRow(index, x, y) {
+            rowIndex = index
+            if(toolController){
+                toolController.refreshSourceTree()
             }
-
-            // 推荐组：布尔检测判定
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 24
-                color: Theme.bgSubtle
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Inspection verdicts (recommended · BOOL)")
-                    color: Theme.fgMuted
-                    font.family: Theme.fontUi
-                    font.pixelSize: Theme.fs2xs
-                    font.weight: Font.DemiBold
-                }
-            }
-            Repeater {
-                model: root.inputCandidates
-                delegate: Item {
-                    id: candidateRow
-                    required property var modelData
-                    visible: modelData.recommended
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: visible ? 28 : 0
-                    SubscribeItem {
-                        entry: candidateRow.modelData
-                        caution: false
-                        selected: root.dataBindings[subscribePopup.rowIndex] === candidateRow.modelData.key
-                        onPicked: root.bindData(subscribePopup.rowIndex, candidateRow.modelData.key)
-                    }
-                }
-            }
-
-            // 谨慎组：模块执行状态 / 数值
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 24
-                color: Theme.bgSubtle
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Module status / numbers (use with care)")
-                    color: Theme.warning
-                    font.family: Theme.fontUi
-                    font.pixelSize: Theme.fs2xs
-                    font.weight: Font.DemiBold
-                }
-            }
-            Repeater {
-                model: root.inputCandidates
-                delegate: Item {
-                    id: cautionRow
-                    required property var modelData
-                    visible: !modelData.recommended
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    height: visible ? 28 : 0
-                    SubscribeItem {
-                        entry: cautionRow.modelData
-                        caution: true
-                        selected: root.dataBindings[subscribePopup.rowIndex] === cautionRow.modelData.key
-                        onPicked: root.bindData(subscribePopup.rowIndex, cautionRow.modelData.key)
-                    }
-                }
-            }
-        }
-    }
-
-    component SubscribeItem: Item {
-        id: item
-        property var entry: ({})
-        property bool caution: false
-        property bool selected: false
-        signal picked()
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 28
-
-        Rectangle {
-            anchors.fill: parent
-            color: item.selected ? Theme.bgSelected : (mouse.containsMouse ? Theme.bgHover : "transparent")
-        }
-        Text {
-            anchors.left: parent.left
-            anchors.leftMargin: 10
-            anchors.right: tag.left
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            text: item.entry.key ? item.entry.key : ""
-            color: item.selected ? Theme.brandInk : Theme.fgBase
-            font.family: Theme.fontUi
-            font.pixelSize: Theme.fs2xs
-            elide: Text.ElideRight
-        }
-        Rectangle {
-            id: tag
-            anchors.right: valueText.left
-            anchors.rightMargin: 8
-            anchors.verticalCenter: parent.verticalCenter
-            radius: Theme.rSm
-            color: "transparent"
-            border.width: 1
-            border.color: item.caution ? Theme.warning : Theme.strokeBase
-            width: 58
-            height: 17
-            Text {
-                anchors.centerIn: parent
-                text: (item.caution ? qsTr("Care") : qsTr("Bool")) + " · " + (item.entry.type ? item.entry.type : "")
-                color: item.caution ? Theme.warning : Theme.fgFaint
-                font.family: Theme.fontMono
-                font.pixelSize: 9
-            }
-        }
-        Text {
-            id: valueText
-            anchors.right: parent.right
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            text: item.entry.value ? String(item.entry.value) : "--"
-            color: item.caution ? Theme.fgMuted : (Number(item.entry.value) !== 0 ? Theme.success : Theme.danger)
-            font.family: Theme.fontMono
-            font.pixelSize: Theme.fs2xs
-            font.weight: Font.Bold
-        }
-        MouseArea {
-            id: mouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: item.picked()
+            pickerTitle = qsTr("Subscribe upstream output") + " · " + qsTr("Data") + " " + (index + 1)
+            openFor(x, y, root.dataBindings[index] || "")
         }
     }
 }

@@ -16,6 +16,7 @@
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/tool.h"
 #include "logic_operator_tool_contract.h"
+#include "source_pin_tree.h"
 
 namespace agv::toolbox::logic_operator {
 
@@ -100,55 +101,42 @@ namespace agv::toolbox::logic_operator {
         return values;
     }
 
-    QVariantList LogicOperatorPanelController::inputCandidates() const
+    QVariantList LogicOperatorPanelController::sourceTree() const
     {
-        QVariantList candidates;
-        if(tool_ == nullptr){
-            return candidates;
-        }
-        const agv::core::Process* process = tool_->hostProcess();
-        if(process == nullptr){
-            return candidates;
-        }
-        // 候选只列同过程其它工具的非 Status 输出：Bool 判定结果推荐，Int 状态/数值谨慎引用。
-        const std::vector<agv::core::Tool*> siblings = process->toolSnapshot();
-        for(agv::core::Tool* sibling : siblings){
-            if(sibling == nullptr || sibling == tool_){
-                continue;
+        agv::toolbox::SourcePinTypeFilter filter;
+        filter.allow_bool = true;
+        filter.allow_int = true;
+        filter.allow_float = false;
+        filter.allow_string = false;
+        // 数据源树由公共接口生成：流程 → 同流程其他工具 → Bool/Int SourcePin。
+        QVariantList tree = agv::toolbox::BuildSourcePinTree(tool_, filter);
+        // 在叶子节点上标注推荐语义：Bool 判定结果推荐，Int 状态/数值谨慎引用。
+        for(QVariant& root_variant : tree){
+            QVariantMap root_node = root_variant.toMap();
+            QVariantList tool_nodes = root_node.value(QStringLiteral("children")).toList();
+            for(QVariant& tool_variant : tool_nodes){
+                QVariantMap tool_node = tool_variant.toMap();
+                QVariantList pin_nodes = tool_node.value(QStringLiteral("children")).toList();
+                for(QVariant& pin_variant : pin_nodes){
+                    QVariantMap pin_node = pin_variant.toMap();
+                    const bool recommended = pin_node.value(QStringLiteral("type")).toString() == QLatin1String("BOOL");
+                    pin_node.insert(QStringLiteral("badge"), recommended ? tr("Recommended") : tr("Caution"));
+                    pin_node.insert(QStringLiteral("tone"), recommended ? QStringLiteral("brand") : QStringLiteral("warning"));
+                    pin_variant = pin_node;
+                }
+                tool_node.insert(QStringLiteral("children"), pin_nodes);
+                tool_variant = tool_node;
             }
-            const agv::core::Tool* const_sibling = sibling;
-            for(const auto& pin : const_sibling->pinMetadata()){
-                if(pin.direction != agv::core::PinDirection::kOut || pin.key == agv::core::Tool::kStatusPinKey){
-                    continue;
-                }
-                if(pin.data_type != agv::core::DataType::kBool && pin.data_type != agv::core::DataType::kInt){
-                    continue;
-                }
-                const bool is_bool = pin.data_type == agv::core::DataType::kBool;
-                QString value_text = QStringLiteral("--");
-                const agv::core::SourcePin* source = const_sibling->getSourcePin(pin.key);
-                if(source != nullptr){
-                    if(is_bool){
-                        const std::optional<bool> bool_value = source->dataBuffer().getBoolValue(0);
-                        if(bool_value.has_value()){
-                            value_text = bool_value.value() ? QStringLiteral("1") : QStringLiteral("0");
-                        }
-                    }else{
-                        const std::optional<int> int_value = source->dataBuffer().getIntValue(0);
-                        if(int_value.has_value()){
-                            value_text = QString::number(int_value.value());
-                        }
-                    }
-                }
-                QVariantMap entry;
-                entry.insert(QStringLiteral("key"), QString::fromStdString(const_sibling->nameCopy()) + QLatin1Char('.') + QString::fromStdString(pin.key));
-                entry.insert(QStringLiteral("type"), is_bool ? QStringLiteral("BOOL") : QStringLiteral("INT"));
-                entry.insert(QStringLiteral("recommended"), is_bool);
-                entry.insert(QStringLiteral("value"), value_text);
-                candidates.append(entry);
-            }
+            root_node.insert(QStringLiteral("children"), tool_nodes);
+            root_variant = root_node;
         }
-        return candidates;
+        return tree;
+    }
+
+    void LogicOperatorPanelController::refreshSourceTree()
+    {
+        emit sourceTreeChanged();
+        emit inputValuesChanged();
     }
 
     bool LogicOperatorPanelController::continuous() const
@@ -290,7 +278,7 @@ namespace agv::toolbox::logic_operator {
         emit resultChanged();
         emit hasRunChanged();
         emit inputValuesChanged();
-        emit inputCandidatesChanged();
+        emit sourceTreeChanged();
     }
 
     void LogicOperatorPanelController::confirm()
@@ -443,7 +431,7 @@ namespace agv::toolbox::logic_operator {
     {
         emit dataBindingsChanged();
         emit inputValuesChanged();
-        emit inputCandidatesChanged();
+        emit sourceTreeChanged();
     }
 
 }

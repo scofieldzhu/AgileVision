@@ -87,6 +87,34 @@ namespace {
         bool requestOutputData(agv::core::ExecutionScope&) override { return true; }
     };
 
+    /// @brief 文本生成工具端到端夹具：声明 Bool/Int/Float/String 四种输出供 MakeText 订阅与帧往返复用。
+    class MakeTextSourceTestTool final : public agv::core::Tool
+    {
+    public:
+        explicit MakeTextSourceTestTool(const std::string& iid)
+            : agv::core::Tool(iid)
+        {
+            declareSourcePins({
+                {"Pass", agv::core::DataSpec::SingleBool(), "Pass"},
+                {"Count", agv::core::DataSpec::SingleInt(), "Count"},
+                {"Angle", agv::core::DataSpec::SingleFloat(), "Angle"},
+                {"Label", agv::core::DataSpec::SingleString(), "Label"},
+            });
+        }
+        std::string getClsGuid() const override { return "make-text-source-test-tool"; }
+        agv::core::SourcePin* outputPin(const agv::core::PinKey& key) { return getSourcePin(key); }
+        void writeTestValues()
+        {
+            outputPin("Pass")->mutableDataBuffer().setBoolValue(true);
+            outputPin("Count")->mutableDataBuffer().setIntValue(96);
+            outputPin("Angle")->mutableDataBuffer().setFloatValue(12.5f);
+            outputPin("Label")->mutableDataBuffer().setStringValue("CAM");
+        }
+
+    private:
+        bool requestOutputData(agv::core::ExecutionScope&) override { return true; }
+    };
+
     void TestToolboxLoopBreakEndToEnd()
     {
         agv::core::ToolFactory factory;
@@ -669,6 +697,147 @@ namespace {
         Check(actual_status == expected_status, "LogicOperator reports request failure status for unbound row");
     }
 
+    void TestToolboxMakeTextEndToEnd()
+    {
+        const std::string plugin_path = AGV_TOOLBOX_MAKE_TEXT_FILE;
+        const std::string clsid = "make-text-tool";
+        agv::core::ToolFactory factory;
+        Check(factory.loadToolFile(plugin_path), "Toolbox make-text plugin loads");
+        agv::core::ToolMeta meta;
+        Check(factory.getToolMeta(clsid, &meta), "Toolbox make-text metadata discoverable");
+        Check(meta.name == "MakeText" && meta.pins.size() == 2 && meta.properties.size() == 8,
+            "Toolbox make-text metadata shape");
+        auto tool = factory.createTool(clsid, "toolbox-make-text");
+        Check(tool != nullptr, "Toolbox make-text creates tool");
+        if(tool == nullptr){
+            return;
+        }
+        agv::core::Tool* text_p = tool.get();
+        int sink_count = 0;
+        int source_count = 0;
+        for(const auto& pin : text_p->pinMetadata()){
+            if(pin.direction == agv::core::PinDirection::kIn){
+                ++sink_count;
+            }else{
+                ++source_count;
+            }
+        }
+        Check(sink_count == 0 && source_count == 2, "MakeText declares no sink pins");
+        Check(text_p->propertyString("FormatText").value_or("") == "X=%d, Y=%d, Angle=%.2f",
+            "MakeText defaults to manual format text");
+        Check(!text_p->propertyBool("WriteLog").value_or(true), "MakeText defaults WriteLog to false");
+        Check(!text_p->hasProperty("DataCount"), "MakeText derives row count from property lists");
+        const agv::MultiStrings default_links = text_p->propertyStrings("RowData");
+        const agv::MultiStrings default_formats = text_p->propertyStrings("RowFormats");
+        Check(default_links.size() == 3 && default_formats.size() == 3, "MakeText defaults to 3 property rows");
+        Check(text_p->propertyInt("RowIndexes", 0).value_or(0) == 1 && text_p->propertyInt("RowIndexes", 1).value_or(0) == 2
+            && text_p->propertyInt("RowIndexes", 2).value_or(0) == 3, "MakeText row indexes are 1..N");
+        Check(default_links[0].empty() && default_links[1].empty() && default_links[2].empty(),
+            "MakeText row data links start unbound");
+        Check(default_formats[0] == "%d" && default_formats[1] == "%d" && default_formats[2] == "%.2f",
+            "MakeText row formats default to %d/%d/%.2f");
+        Check(!text_p->setPropertyString("RowFormats", "%x", 0), "MakeText rejects unsupported row format");
+        Check(text_p->setPropertyString("RowFormats", "%.3f", 0), "MakeText accepts fractional precision format");
+        Check(text_p->propertyString("RowFormats", 0).value_or("") == "%.3f", "MakeText stores precision row format");
+        Check(!text_p->setPropertyStrings("RowFormats", {"%d", "%q", "%s"}), "MakeText rejects mixed invalid row formats");
+        Check(text_p->propertyString("RowFormats", 1).value_or("") == "%d", "MakeText keeps row formats after rejection");
+        Check(text_p->setPropertyString("RowFormats", "%d", 0), "MakeText restores default row format");
+
+        agv::core::Process host("toolbox-make-text-host");
+        auto producer = std::make_unique<MakeTextSourceTestTool>("toolbox-make-text-producer");
+        auto* producer_p = producer.get();
+        producer_p->setName("Producer A");
+        text_p->setName("MakeText 1");
+        host.appendTool(std::move(producer));
+        host.appendTool(std::move(tool));
+        producer_p->writeTestValues();
+
+        const agv::core::Tool* text_view = text_p;
+        const auto read_text = [text_view](){
+            const auto* pin = text_view->getSourcePin("Text");
+            return pin != nullptr ? pin->dataBuffer().getStringValueCopy(0).value_or("") : std::string();
+        };
+        Check(text_p->setPropertyStrings("RowData", {"Producer A.Pass", "Producer A.Count", "Producer A.Angle"}),
+            "MakeText rows accept upstream references");
+        Check(text_p->run(), "MakeText runs by resolving property references");
+        Check(read_text() == "X=1, Y=96, Angle=12.50", "MakeText formats resolved references as expected");
+
+        // 运行期每次都重新解析并读取上游 SourcePin 当前值，不做静态 SinkPin 绑定缓存。
+        producer_p->outputPin("Count")->mutableDataBuffer().setIntValue(7);
+        Check(text_p->run() && read_text() == "X=1, Y=7, Angle=12.50", "MakeText re-reads upstream values each run");
+        producer_p->outputPin("Count")->mutableDataBuffer().setIntValue(96);
+
+        // 行格式属性决定每个数据的转换方式，而不是复述格式文本中的占位符。
+        Check(text_p->setPropertyString("FormatText", "X=%.2f, Y=%.2f, Angle=%.2f"),
+            "MakeText accepts placeholder formats independent of row formats");
+        Check(text_p->run() && read_text() == "X=1, Y=96, Angle=12.50", "MakeText applies each row format at runtime");
+
+        // 字符串、%% 字面百分号与类型间安全转换。
+        Check(text_p->setPropertyString("FormatText", "[%s] %d%% · pass=%d"), "MakeText accepts string and %% format");
+        Check(text_p->setPropertyStrings("RowData", {"Producer A.Label", "Producer A.Angle", "Producer A.Pass"}),
+            "MakeText rows accept mixed type references");
+        Check(text_p->setPropertyStrings("RowFormats", {"%s", "%d", "%d"}), "MakeText accepts mixed row formats");
+        Check(text_p->setPropertyBool("WriteLog", true), "MakeText enables WriteLog");
+        Check(text_p->run(), "MakeText runs with string and %% escape");
+        Check(read_text() == "[CAM] 12% · pass=1", "MakeText formats %s, %% escape and float->int conversion");
+
+        // 占位符数量与行数不一致时执行失败，且不覆盖旧结果。
+        Check(text_p->setPropertyString("FormatText", "%s only"), "MakeText accepts shorter format text");
+        Check(!text_p->run(), "MakeText rejects placeholder/data count mismatch");
+        Check(read_text() == "[CAM] 12% · pass=1", "MakeText keeps previous output after failed run");
+        Check(text_p->setPropertyString("FormatText", "[%s] %d%% · pass=%d"), "MakeText restores matching format text");
+
+        // 空链接与悬空引用都在运行期失败，旧结果保持不变。
+        Check(text_p->setPropertyStrings("RowData", {"Producer A.Label", "", "Producer A.Pass"}),
+            "MakeText rows accept an unbound data link");
+        Check(!text_p->run(), "MakeText fails when a data link is unbound");
+        Check(text_p->setPropertyStrings("RowData", {"Producer A.Label", "Missing Tool.Count", "Producer A.Pass"}),
+            "MakeText rows accept a dangling tool reference");
+        Check(!text_p->run(), "MakeText fails when referenced tool is missing");
+        Check(text_p->setPropertyStrings("RowData", {"Producer A.Label", "Producer A.Missing", "Producer A.Pass"}),
+            "MakeText rows accept a dangling pin reference");
+        Check(!text_p->run(), "MakeText fails when referenced output pin is missing");
+        Check(text_p->setPropertyStrings("RowData", {"Producer A.Label", "Producer A.Angle", "Producer A.Pass"}),
+            "MakeText restores valid data links");
+        Check(read_text() == "[CAM] 12% · pass=1", "MakeText keeps previous output after link failures");
+
+        // 拓扑帧往返：格式文本、行属性列表与链接持久化并在重载后继续生效。
+        factory.registerCreator("make-text-source-test-tool", [](const std::string& iid){
+            return agv::core::MakeTool<MakeTextSourceTestTool>(iid);
+        });
+        const auto snapshot = host.serializeToBytes();
+        agv::core::Process restored("toolbox-make-text-restored");
+        Check(!snapshot.empty() && restored.loadBytes(snapshot.data(), snapshot.size(), &factory) == snapshot.size(),
+            "MakeText host process roundtrips through topology frame");
+        agv::core::Tool* restored_text = nullptr;
+        for(agv::core::Tool* candidate : restored.toolSnapshot()){
+            if(candidate != nullptr && candidate->iid() == "toolbox-make-text"){
+                restored_text = candidate;
+                break;
+            }
+        }
+        Check(restored_text != nullptr, "MakeText tool is restored from topology frame");
+        Check(restored_text != nullptr && restored_text->propertyString("FormatText").value_or("") == "[%s] %d%% · pass=%d"
+            && restored_text->propertyBool("WriteLog").value_or(false), "MakeText config persists across roundtrip");
+        Check(restored_text != nullptr && restored_text->propertyStrings("RowData").size() == 3
+            && restored_text->propertyStrings("RowData")[1] == "Producer A.Angle"
+            && restored_text->propertyStrings("RowFormats")[1] == "%d", "MakeText row property lists persist across roundtrip");
+        if(restored_text != nullptr){
+            // 拓扑帧只持久化连接与属性，不持久化引脚数据，恢复后需重新写入上游值。
+            for(agv::core::Tool* candidate : restored.toolSnapshot()){
+                auto* producer_view = dynamic_cast<MakeTextSourceTestTool*>(candidate);
+                if(producer_view != nullptr){
+                    producer_view->writeTestValues();
+                }
+            }
+            Check(restored_text->run(), "Restored MakeText runs with persisted property references");
+            const auto* restored_view = static_cast<const agv::core::Tool*>(restored_text);
+            const auto* restored_pin = restored_view->getSourcePin("Text");
+            Check(restored_pin != nullptr && restored_pin->dataBuffer().getStringValueCopy(0).value_or("") == "[CAM] 12% · pass=1",
+                "Restored MakeText produces the same text");
+        }
+    }
+
 }
 
 int main()
@@ -689,6 +858,7 @@ int main()
     TestToolFactoryClsidConflicts();
     TestToolboxAsyncExecEndToEnd();
     TestToolboxLogicOperatorEndToEnd();
+    TestToolboxMakeTextEndToEnd();
     if(gFailures != 0){
         std::printf("TOOLBOX TEST FAILED: %d case(s)\n", gFailures);
         return 1;
