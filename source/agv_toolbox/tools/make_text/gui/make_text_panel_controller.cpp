@@ -129,8 +129,11 @@ namespace agv::toolbox::make_text {
         }
         if(tool_->setPropertyString(kFormatText, value.toStdString())){
             invalidatePreview();
-            emit formatTextChanged();
+        }else{
+            qWarning("MakeText tool panel: cannot update FormatText while tool is running, tool iid=%s", tool_->iid().c_str());
         }
+        // 无论写入成功与否都通知界面回读属性真值，避免输入框与工具实际配置脱节。
+        emit formatTextChanged();
     }
 
     QStringList MakeTextPanelController::dataBindings() const

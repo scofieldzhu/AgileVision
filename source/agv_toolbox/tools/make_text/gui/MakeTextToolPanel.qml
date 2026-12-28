@@ -151,7 +151,7 @@ AgvPanel {
     // ---- 面板交互出口：有控制器时写控制器，否则在 previewMode 下只更新本地预览态 ----
     function setFormatText(value) {
         if(toolController){
-            toolController.setFormatText(value)
+            toolController.formatText = value
         }else if(previewMode){
             previewFormatText = value
         }

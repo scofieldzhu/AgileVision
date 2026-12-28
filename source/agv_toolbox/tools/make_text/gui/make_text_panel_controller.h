@@ -40,7 +40,8 @@ namespace agv::toolbox::make_text {
         Q_PROPERTY(QString resultText READ resultText NOTIFY resultChanged)
     public:
         QString formatText() const;
-        void setFormatText(const QString& value);
+        /// @brief QML 面板直接调用本方法更新 FormatText，必须保持 Q_INVOKABLE 以便写回 Tool 属性。
+        Q_INVOKABLE void setFormatText(const QString& value);
         QStringList dataBindings() const;
         QStringList dataFormats() const;
         QVariantList dataValues() const;
