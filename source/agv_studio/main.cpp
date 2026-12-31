@@ -13,6 +13,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickWidget>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QQuickStyle>
 #include "studio_controller.h"
 #include "studio_document.h"
@@ -78,64 +79,78 @@ namespace
         bool fullscreen_exit = false;
         bool flow_menu = false;
         bool scheme_view = false;
+        bool ui_editor = false;
         QList<QPoint> ui_clicks;
         QPoint ui_drag_from{-1, -1};
         QPoint ui_drag_to{-1, -1};
         bool hold_click = false;
         int param_tab = -1;
         QString ui_key;
+        /// @brief 启动界面语言：zh_CN（默认中文）/ en（英文源文）。
+        QString language{QStringLiteral("zh_CN")};
     };
 
-    /// @brief 无界面自检：跑一帧真实 Process，再做拓扑序列化往返。
+    /// @brief 无界面自检：加载插件工具、连接并执行一帧真实 Process，再做拓扑序列化往返与流程 CRUD。
     int RunSelfTest()
     {
-        using agv::studio::FrameResult;
         using agv::studio::StudioDocument;
 
+        const QString plugin_dir = QCoreApplication::applicationDirPath();
+        const QString temp_dir = QDir::tempPath() + QStringLiteral("/agv_studio_selftest");
+        QDir().mkpath(temp_dir);
+        QImage test_image(8, 8, QImage::Format_RGB888);
+        test_image.fill(Qt::blue);
+        const bool image_saved = test_image.save(temp_dir + QStringLiteral("/frame_0.png"));
+
         StudioDocument document;
+        document.loadToolboxPlugins(plugin_dir);
         const bool startup_blank = document.flowCount() == 1 && document.tools().empty();
-        // 自检显式构建演示工程（启动默认工程为空流程）。
-        document.buildDemoProject();
-        const bool frame_ok = document.runFrame();
-        const FrameResult frame = document.lastFrame();
+
+        agv::core::Tool* source = document.addPluginTool("image-source-tool", "IMAGE_SOURCE", "Capture Source", 120, 140);
+        agv::core::Tool* check = document.addPluginTool("condition-check-tool", "CONDITION_CHECK", "Verdict Check", 360, 140);
         const int tool_count = static_cast<int>(document.tools().size());
-        const int flow_count = document.flowCount();
-        const std::string flow_two_name = document.flowName(1);
-        const int flow_two_nodes = document.flowNodeCount(1);
+        const bool tools_added = image_saved && source != nullptr && check != nullptr && tool_count == 2;
+        std::string source_iid;
+        std::string check_iid;
+        bool frame_ok = false;
+        bool pin_connect_ok = false;
+        if(tools_added){
+            source->setPropertyString("Folder", temp_dir.toStdString());
+            source->setPropertyString("Format", "*.png");
+            source_iid = source->iid();
+            check_iid = check->iid();
+            pin_connect_ok = document.connectPins(source_iid, "CurrentIndex", check_iid, "Condition")
+                && document.flowEdgeCount(0) == 1;
+            frame_ok = document.runFrame();
+        }
+
         agv::studio::SchemeMeta scheme = document.schemeMeta();
         scheme.name = "Self-check Scheme";
         document.setSchemeMeta(scheme);
-        agv::studio::FlowMeta flow_meta = document.flowMeta(1);
+        agv::studio::FlowMeta flow_meta = document.flowMeta(0);
         flow_meta.retry = 4;
-        document.setFlowMeta(1, flow_meta);
-        const int total_tools = document.totalToolCount();
-        const int first_edges = document.flowEdgeCount(0);
+        document.setFlowMeta(0, flow_meta);
+        const int before_flow_count = document.flowCount();
+        const int created_index = document.createFlow("Self-check Process");
+        const bool flow_created = created_index == before_flow_count && document.flowCount() == before_flow_count + 1
+            && document.flowNodeCount(created_index) == 0;
+        const bool flow_deleted = document.deleteFlow(created_index) && document.flowCount() == before_flow_count;
+        document.setCurrentFlow(0);
         const QByteArray data = document.serialize();
 
         StudioDocument restored;
+        restored.loadToolboxPlugins(plugin_dir);
         const bool loaded = restored.load(data);
-        int restored_edges = 0;
-        for(auto* tool : restored.tools()){
-            restored_edges += static_cast<int>(tool->collectSinkLinkages().size());
-        }
-        const auto* locate = restored.findTool("n2");
-        const int locate_x = locate != nullptr ? locate->propertyInt("ui.x").value_or(-1) : -1;
-        const std::string locate_name = locate != nullptr ? locate->nameCopy() : std::string();
-
-        // 引脚级连接：输出可扇出到新的输入，断开后边数复原。
-        const int edge_count_before_pin_test = restored.flowEdgeCount(0);
-        const bool pin_connected = restored.connectPins("n3", "out", "n6", "data");
-        const bool pin_connect_ok = pin_connected && restored.flowEdgeCount(0) == edge_count_before_pin_test + 1;
-        restored.disconnectPins("n6", "data");
-        const bool pin_disconnect_ok = restored.flowEdgeCount(0) == edge_count_before_pin_test;
-
-        // 多流程：新增 / 删除一个流程，切回索引 0 后确认节点仍可访问；新建流程保持空。
-        const int before_flow_count = restored.flowCount();
-        const int created_index = restored.createFlow("Self-check Process");
-        const bool flow_index_ok = created_index == before_flow_count && restored.flowCount() == before_flow_count + 1;
-        const bool flow_created = flow_index_ok && restored.flowNodeCount(created_index) == 0;
-        const bool flow_deleted = restored.deleteFlow(created_index) && restored.flowCount() == before_flow_count;
-        restored.setCurrentFlow(0);
+        const int restored_edges = restored.flowEdgeCount(0);
+        const auto* restored_source = restored.findTool(source_iid);
+        const int source_x = restored_source != nullptr ? restored_source->propertyInt("ui.x").value_or(-1) : -1;
+        const std::string source_name = restored_source != nullptr ? restored_source->nameCopy() : std::string();
+        const bool restored_run_ok = loaded && restored.runFrame();
+        restored.disconnectPins(check_iid, "Condition");
+        const bool pin_disconnect_ok = loaded && restored.flowEdgeCount(0) == 0;
+        const bool pin_reconnect_ok = loaded
+            && restored.connectPins(source_iid, "CurrentIndex", check_iid, "Condition")
+            && restored.flowEdgeCount(0) == 1;
 
         // 启动空流程的保存/打开往返：不应凭空生成工具节点。
         StudioDocument blank;
@@ -144,22 +159,15 @@ namespace
         const bool blank_roundtrip = startup_blank && blank.flowCount() == 1 && blank.tools().empty()
             && blank_restored.load(blank_data) && blank_restored.flowCount() == 1 && blank_restored.tools().empty();
 
-        const bool frame_pass = frame_ok && frame.valid && frame.frame == 1285 && tool_count == 6;
-        const bool data_pass = !data.isEmpty() && loaded && restored.tools().size() == 6;
-        const bool edge_pass = restored_edges == 7 && locate_x == 190 && locate_name == "LOCATE_01";
-        const bool flow_names_ok = flow_two_name == "Appearance Inspection · v1.0" && restored.flowName(1) == "Appearance Inspection · v1.0";
-        const bool flow_counts_ok = flow_count == 3 && flow_two_nodes == 4 && restored.flowCount() == 3 && restored.flowNodeCount(0) == 6;
-        const bool meta_name_ok = restored.schemeMeta().name == "Self-check Scheme";
-        const bool meta_flow_stats_ok = total_tools == 14 && first_edges == 7;
-        const bool meta_stats_ok = restored.flowMeta(1).retry == 4 && meta_flow_stats_ok && restored.flowEdgeCount(1) == 4;
-        const bool meta_ok = meta_name_ok && meta_stats_ok;
-        const bool flows_pass = flow_names_ok && flow_counts_ok && meta_ok;
-        const bool document_pass = frame_pass && data_pass && edge_pass && flows_pass && flow_created && flow_deleted;
-        const bool pass = document_pass && pin_connect_ok && pin_disconnect_ok && blank_roundtrip;
-        std::fprintf(stderr, "[selftest] frame=%d ok=%d tools=%d flows=%d(%s:%d) bytes=%d loaded=%d edges=%d name=%s x=%d flow_crud=%d blank=%d -> %s\n",
-            frame.frame, frame.ok ? 1 : 0, tool_count, flow_count, flow_two_name.c_str(), flow_two_nodes,
-            static_cast<int>(data.size()), loaded ? 1 : 0, restored_edges, locate_name.c_str(), locate_x,
+        const bool data_pass = !data.isEmpty() && loaded && restored.tools().size() == 2;
+        const bool edge_pass = restored_edges == 1 && source_x == 120 && source_name == "IMAGE_SOURCE_01";
+        const bool meta_ok = restored.schemeMeta().name == "Self-check Scheme" && restored.flowMeta(0).retry == 4;
+        const bool pass = tools_added && frame_ok && pin_connect_ok && data_pass && edge_pass && restored_run_ok
+            && pin_disconnect_ok && pin_reconnect_ok && flow_created && flow_deleted && meta_ok && blank_roundtrip;
+        std::fprintf(stderr, "[selftest] frame=%d tools=%d loaded=%d edges=%d name=%s x=%d flow_crud=%d blank=%d -> %s\n",
+            frame_ok ? 1 : 0, tool_count, loaded ? 1 : 0, restored_edges, source_name.c_str(), source_x,
             (flow_created && flow_deleted) ? 1 : 0, blank_roundtrip ? 1 : 0, pass ? "PASS" : "FAIL");
+        QDir(temp_dir).removeRecursively();
         return pass ? 0 : 1;
     }
 
@@ -292,6 +300,12 @@ namespace
                 options.flow_menu = true;
             }else if(arg == "--scheme"){
                 options.scheme_view = true;
+            }else if(arg == "--ui-editor"){
+                options.ui_editor = true;
+            }else if(arg == "--lang" && i + 1 < args.size()){
+                options.language = args.at(i + 1);
+            }else if(arg.startsWith("--lang=")){
+                options.language = arg.mid(7);
             }else if(arg == "--param-tab" && i + 1 < args.size()){
                 options.param_tab = args.at(i + 1).toInt();
             }else if(arg == "--key" && i + 1 < args.size()){
@@ -328,36 +342,36 @@ int main(int argc, char* argv[])
     }
     QApplication app(argc, argv);
 
-    // 默认加载中文翻译：源码保留英文源文（tr()/qsTr()），界面显示中文。
-    QTranslator translator;
-    const bool zh_loaded = translator.load(QStringLiteral(":/i18n/agv_studio_zh_CN.qm"));
-    if(zh_loaded){
-        QCoreApplication::installTranslator(&translator);
-    }
-    std::fprintf(stderr, "[i18n] zh_CN loaded=%d\n", zh_loaded ? 1 : 0);
+    const CommandLine options = ParseCommandLine(app.arguments());
+    const bool zh_active = options.language != QStringLiteral("en") && options.language != QStringLiteral("en_US");
 
-    // 工具箱各工具插件与共享控件的独立中文翻译（:/i18n/<name>_zh_CN.qm），与 Studio 语言保持一致。
-    std::vector<std::unique_ptr<QTranslator>> toolbox_translators;
+    // 默认加载中文翻译：源码保留英文源文（tr()/qsTr()），界面显示中文。
+    // 全部翻译器集中持有，运行时切换语言时统一装卸，实现 QML 界面即时中英切换。
+    std::vector<std::unique_ptr<QTranslator>> zh_translators;
     const QStringList qm_name_filter = {QStringLiteral("*_zh_CN.qm")};
-    const QStringList toolbox_qm_files = QDir(QStringLiteral(":/i18n")).entryList(qm_name_filter, QDir::Files, QDir::Name);
-    for(const QString& qm_file : toolbox_qm_files){
-        if(qm_file == QStringLiteral("agv_studio_zh_CN.qm")){
-            continue;
+    const QStringList qm_files = QDir(QStringLiteral(":/i18n")).entryList(qm_name_filter, QDir::Files, QDir::Name);
+    for(const QString& qm_file : qm_files){
+        auto translator = std::make_unique<QTranslator>();
+        const bool loaded = translator->load(QStringLiteral(":/i18n/") + qm_file);
+        std::fprintf(stderr, "[i18n] %s loaded=%d\n", qm_file.toUtf8().constData(), loaded ? 1 : 0);
+        if(loaded){
+            zh_translators.push_back(std::move(translator));
         }
-        auto tool_translator = std::make_unique<QTranslator>();
-        const bool toolbox_loaded = tool_translator->load(QStringLiteral(":/i18n/") + qm_file);
-        if(toolbox_loaded){
-            QCoreApplication::installTranslator(tool_translator.get());
-            toolbox_translators.push_back(std::move(tool_translator));
-        }
-        std::fprintf(stderr, "[i18n] %s loaded=%d\n", qm_file.toUtf8().constData(), toolbox_loaded ? 1 : 0);
     }
+    bool zh_installed = false;
+    auto applyZhTranslators = [&zh_translators, &zh_installed](bool active){
+        if(active == zh_installed) return;
+        for(const auto& translator : zh_translators){
+            if(active) QCoreApplication::installTranslator(translator.get());
+            else QCoreApplication::removeTranslator(translator.get());
+        }
+        zh_installed = active;
+    };
+    applyZhTranslators(zh_active);
 
     QGuiApplication::setApplicationName("AGV Studio");
     QGuiApplication::setOrganizationName("AgileVision");
     qInstallMessageHandler(StudioMessageHandler);
-
-    const CommandLine options = ParseCommandLine(app.arguments());
     if(options.self_test){
         return RunSelfTest();
     }
@@ -382,6 +396,7 @@ int main(int argc, char* argv[])
     context->setContextProperty("studio", &controller);
     context->setContextProperty("startLight", options.light_theme);
     context->setContextProperty("startFullPanel", options.full_panel);
+    context->setContextProperty("startUiEditor", options.ui_editor);
     context->setContextProperty("startVerdictCollapsed", options.collapse_verdict);
     context->setContextProperty("startCanvasZoom", options.canvas_zoom);
     context->setContextProperty("startPanMode", options.pan_mode);
@@ -391,7 +406,17 @@ int main(int argc, char* argv[])
     if(shell.quickWidget()->status() == QQuickWidget::Error){
         return -1;
     }
-    controller.setLanguage(zh_loaded ? QStringLiteral("zh_CN") : QStringLiteral("en"));
+    controller.setLanguage(zh_active ? QStringLiteral("zh_CN") : QStringLiteral("en"));
+    // 界面语言切换：装卸中文翻译器并触发 QML 绑定重新求值，保持默认中文、可即时切英文。
+    QObject::connect(&controller, &agv::studio::StudioController::uiLanguageChangeRequested, &app,
+        [&](const QString& locale){
+            applyZhTranslators(locale == QStringLiteral("zh_CN"));
+            controller.confirmUiLanguage(locale);
+            if(QQmlEngine* engine = shell.quickWidget()->rootContext()->engine()){
+                engine->retranslate();
+            }
+            std::fprintf(stderr, "[i18n] switch to %s\n", locale.toUtf8().constData());
+        });
     shell.resize(1520, 900);
     shell.show();
 
@@ -402,6 +427,9 @@ int main(int argc, char* argv[])
 
     if(options.scheme_view){
         controller.switchFlow(-1);
+    }
+    if(options.ui_editor){
+        controller.setUiMode(QStringLiteral("ui"));
     }
     if(options.flow_index >= 0){
         controller.switchFlow(options.flow_index);

@@ -15,6 +15,7 @@
 #include "make_text_panel_controller.h"
 #include "make_text_tool_contract.h"
 #include "make_text_tool_panel.h"
+#include "tool_view_model.h"
 
 namespace agv::toolbox::make_text {
 
@@ -27,8 +28,8 @@ namespace agv::toolbox::make_text {
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
-        QQuickItem* createQuickPanel(agv::core::Tool* tool, QQuickItem* parent) override;
+        QWidget* createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent) override;
+        QQuickItem* createQuickPanel(agv::toolbox::ToolViewModel* view_model, QQuickItem* parent) override;
     };
 
     QString MakeTextToolGuiPlugin::toolClsId() const
@@ -41,25 +42,27 @@ namespace agv::toolbox::make_text {
         return QString::fromUtf8(kDisplayName);
     }
 
-    QWidget* MakeTextToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
+    QWidget* MakeTextToolGuiPlugin::createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         auto* panel = new MakeTextToolPanel(parent);
-        panel->bindTool(tool);
+        agv::toolbox::BindToolPropertyPanel(*panel, view_model);
         return panel;
     }
 
-    QQuickItem* MakeTextToolGuiPlugin::createQuickPanel(agv::core::Tool* tool, QQuickItem* parent)
+    QQuickItem* MakeTextToolGuiPlugin::createQuickPanel(agv::toolbox::ToolViewModel* view_model, QQuickItem* parent)
     {
         QQmlEngine* engine = parent != nullptr ? qmlEngine(parent) : nullptr;
         if(engine == nullptr){
+            delete view_model;
             return nullptr;
         }
         QQmlComponent component(engine, QUrl(QStringLiteral("qrc:/agv_toolbox/make_text/MakeTextToolPanel.qml")));
         if(component.isError()){
             qWarning("MakeTextToolPanel.qml load failed: %s", qPrintable(component.errorString()));
+            delete view_model;
             return nullptr;
         }
-        auto* controller = new MakeTextPanelController(tool);
+        auto* controller = new MakeTextPanelController(view_model);
         QQuickItem* item = qobject_cast<QQuickItem*>(component.createWithInitialProperties(
             {{QStringLiteral("toolController"), QVariant::fromValue(static_cast<QObject*>(controller))}}));
         if(item == nullptr){

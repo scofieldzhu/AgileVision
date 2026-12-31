@@ -33,6 +33,8 @@ foreach(qml_file IN LISTS studio_qml_files)
     set_source_files_properties(${qml_file} PROPERTIES QT_RESOURCE_ALIAS ${qml_alias})
 endforeach()
 # Theme 与基础控件已上移到 AgvUiKit；本模块只保留业务组件。
+# 用户界面编辑的样式令牌单例，供全部界面编辑 QML 组件共享。
+set_source_files_properties(qml/UiEditorStyle.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
 qt_add_executable(agv_studio
     main.cpp
@@ -40,12 +42,6 @@ qt_add_executable(agv_studio
     studio_controller.h
     studio_document.cpp
     studio_document.h
-    studio_pins.cpp
-    studio_pins.h
-    studio_schema.cpp
-    studio_schema.h
-    studio_tool.cpp
-    studio_tool.h
     agv_tool_plugin_manager.cpp
     agv_tool_plugin_manager.h
     studio_shell.cpp
@@ -93,6 +89,7 @@ endif()
 target_include_directories(agv_studio PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/source/agv_toolbox/interfaces"
+    "${CMAKE_SOURCE_DIR}/source/agv_toolbox/viewmodel"
 )
 target_link_libraries(agv_studio PRIVATE
     Qt6::Quick

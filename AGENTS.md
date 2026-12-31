@@ -54,6 +54,8 @@
 
 `source/agv_toolbox/` 是工具插件工程（`source/` 下的 sibling，非 agile_vision 子目录）：每个工具 = 一个逻辑插件（`.agvt`）+ 一个 GUI 插件（Qt），命名空间 `agv::toolbox::<tool>`，由 `AGV_BUILD_TOOLBOX` 控制，详见其 README。
 
+`source/agv_uikit/` 是 Studio 与 Toolbox 共用的 UI 展示层（AgvUiKit QML 控件 + `include/agv_uikit/*.h` 纯展示模型），只依赖 Qt，**禁止依赖 `agile_vision/core`**；界面开发统一遵循 [`docs/02-architecture/ui-mvvm-convention.md`](docs/02-architecture/ui-mvvm-convention.md) 的 MVVM 约定。
+
 辅助目录：`tools/`（规范检查/修复脚本，见第 7 节）、`docs/`（知识库）、`cmake/`（包配置模板）、`build/` `install/`（产物，已 gitignore）。
 
 ---
@@ -92,6 +94,16 @@ Engine（独立实例，使用方持有）── commit / startLoop ──> Proc
 - `agv_add_module(name [extra_srcs...])`：统一 GLOB 源文件、建 SHARED 库、链接公共配置、`DEBUG_POSTFIX _d`、安装目标与头文件。
 - 输出目录 `bin/$<CONFIG>`（兼容单/多配置）；安装前缀默认 `install`，可被 preset 的 `installDir` 覆盖；头文件安装到 `include/agile_vision/<module>`，与源码 include 路径一致。
 - 消费者：`find_package(AgileVision CONFIG REQUIRED)` → `target_link_libraries(t PRIVATE AgileVision::agile_vision.core)`（导出 `basic/core`；agv_toolbox 插件运行时加载，不参与包导出）。
+
+### 4.4 UI 分层与 MVVM 约定
+
+AgileStudio、AgvToolbox 面板与 AgvUiKit 统一按 MVVM 分层（权威文档：[`docs/02-architecture/ui-mvvm-convention.md`](docs/02-architecture/ui-mvvm-convention.md)）：
+
+- **View（QML）**：只绑定 ViewModel 的 `Q_PROPERTY` / `Q_INVOKABLE` / 信号与纯 Qt 数据，不接触 `agv::core`；`.qml`、`source/agv_uikit/`、`agv_toolbox/interfaces/` 与 `agv_toolbox/tools/*/gui/` 禁止出现 `agile_vision/core`、`agv::core`（`style_check.py` 的 `UI_CORE_COUPLING` 规则拦截）。
+- **UI 展示工具层（`source/agv_uikit`）**：共享控件与无状态展示模型（如 `include/agv_uikit/source_pin_tree.h` 的 `SourcePinTreeSnapshot` / `BuildSourcePinTree` / `ParseSourcePinReference`），只依赖 Qt。
+- **ViewModel 层**：Studio 根视图模型 `StudioController`（QML 注入 `studio`），Toolbox 面板视图模型 `<Tool>PanelController`（QML 注入 `toolController`）；向 QML 只暴露纯 Qt 类型属性/命令。面板控制器只依赖 `interfaces/tool_view_model.h` 的 `ToolViewModel`（纯 Qt 抽象），不含 core 头。
+- **适配器层（`source/agv_toolbox/viewmodel/`）**：领域对象 ↔ ViewModel/UI 快照的映射（`core_tool_view_model.h` 的 `CoreToolViewModel`、`core_source_pin_adapter.h`、`tool_property_adapter.h`），只被宿主/ViewModel 包含，不得进入 QML、`agv_uikit`、`interfaces/` 或 GUI 插件。宿主 `StudioDocument` 用 `CoreToolViewModel` 把 `core::Tool*` 包装为 `ToolViewModel` 后交给 `ToolGuiPlugin::createQuickPanel` / `ToolQmlPanel::createQuickPanel`（传入即转移所有权；插件不链接 `agile_vision.core`）。
+- **QWidget 兜底面板**：`ToolPropertyPanel` 只接收 `ToolPropertyFieldView` 字段快照与写回回调，经 `BindToolPropertyPanel(panel, view_model)` 通过 `ToolViewModel` 读写。
 
 ---
 
@@ -160,7 +172,9 @@ python tools/style_check.py source/agile_vision
 | `style_fix_braces.py` | 批量修复控制流大括号（§8.2），从后往前插入 | `python tools/style_fix_braces.py [根目录]` |
 | `ci/run_ci.ps1` | 一键 CI：配置→构建→ctest→规范门禁（本地与 Actions 共用） | `powershell -File tools/ci/run_ci.ps1 -VcpkgRoot E:/Code/vcpkg` |
 
-`style_check.py` 主要规则 ID（以脚本实现为准）：`TAB`、`LONG`、`PRAGMA_ONCE`、`HEADER_USING_NS`、`NS_INDENT`、`SPACE_KW`、`NO_BRACE`/`BRACE_NEXT_LINE`/`BRACE_SAME_LINE`/`INLINE_NO_BRACE`、`MULTI_STMT`、`ELSE_SEPARATE`/`ELSE_IF_SEPARATE`、`COMMA_FIRST`、`OP_EOL`、`TERNARY_BREAK`、`LOG_CHINESE`、`PLATFORM_MACRO`、`TYPEDEF`、`ENUM_MEMBER`、`CONSTEXPR_NAME`。
+`style_check.py` 主要规则 ID（以脚本实现为准）：`TAB`、`LONG`、`PRAGMA_ONCE`、`HEADER_USING_NS`、`NS_INDENT`、`SPACE_KW`、`NO_BRACE`/`BRACE_NEXT_LINE`/`BRACE_SAME_LINE`/`INLINE_NO_BRACE`、`MULTI_STMT`、`ELSE_SEPARATE`/`ELSE_IF_SEPARATE`、`COMMA_FIRST`、`OP_EOL`、`TERNARY_BREAK`、`LOG_CHINESE`、`PLATFORM_MACRO`、`TYPEDEF`、`ENUM_MEMBER`、`CONSTEXPR_NAME`、`UI_CORE_COUPLING`。
+
+界面改动另需分别跑 `python tools/style_check.py source/agv_uikit`、`python tools/style_check.py source/agv_toolbox` 与 `python tools/style_check.py source/agv_studio`；`UI_CORE_COUPLING` 对 `agv_uikit/` 与全部 `.qml` 生效。
 
 **门禁覆盖不全**：机械扫描不检查 guard 宏名、`§3.2` 包含顺序、MIT 头、命名（§6）、类结构、参数列表（§8.5）、内存（§9）、日志上下文（§12）等语义项；这些必须人工审查。提交前流程：跑检查器 → 用修复器整改 → **再跑一次检查器复核** → 人工审查语义项 → 构建/测试 → 中文提交信息。
 

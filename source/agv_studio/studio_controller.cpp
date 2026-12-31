@@ -27,8 +27,6 @@
  */
 
 #include "studio_controller.h"
-#include "studio_pins.h"
-#include "studio_tool.h"
 #include "agv_tool_plugin_manager.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
@@ -38,6 +36,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -60,27 +59,8 @@ namespace agv::studio {
         constexpr int kNodePinPad = 4;
         constexpr int kNodePinRowHeight = 18;
 
-        QVariantList ToStringList(const std::vector<std::string>& values)
-        {
-            QVariantList list;
-            for(const auto& value : values){
-                list.append(QString::fromStdString(value));
-            }
-            return list;
-        }
-
         QString PinLabel(const Tool& tool, const QString& key, bool input)
         {
-            const auto* studio_tool = dynamic_cast<const StudioTool*>(&tool);
-            if(studio_tool != nullptr){
-                const StudioToolPins& pins = PinsFor(studio_tool->kind());
-                const auto& defs = input ? pins.inputs : pins.outputs;
-                for(const auto& def : defs){
-                    if(key == QString::fromUtf8(def.key)){
-                        return QString::fromUtf8(def.label);
-                    }
-                }
-            }
             const agv::core::PinDirection direction = input ? agv::core::PinDirection::kIn : agv::core::PinDirection::kOut;
             for(const auto& pin : tool.pinMetadata()){
                 if(pin.direction == direction && key == QString::fromStdString(pin.key)){
@@ -88,6 +68,19 @@ namespace agv::studio {
                 }
             }
             return QString();
+        }
+
+        /// @brief 节点显示名：优先工具自定义标题 ui.title，其次插件元数据，最后工具实例名。
+        QString ToolDisplayName(const Tool& tool, const AgvToolPluginInfo* info)
+        {
+            const auto title = tool.propertyString("ui.title");
+            if(title.has_value() && !title->empty()){
+                return QString::fromStdString(*title);
+            }
+            if(info != nullptr){
+                return QString::fromStdString(info->display_name);
+            }
+            return QString::fromStdString(tool.nameCopy());
         }
 
         /// @brief 把框架数据类型转为画布显示名称，与连接兼容校验保持同一真值源。
@@ -102,17 +95,6 @@ namespace agv::studio {
                 case agv::core::DataType::kBytes: return QStringLiteral("Bytes");
                 default: return QStringLiteral("Unknown");
             }
-        }
-
-        /// @brief 按方向与引脚键取真实数据类型名，用于画布引脚选中提示。
-        QString PinDataTypeName(const Tool& tool, const std::string& key, agv::core::PinDirection direction)
-        {
-            for(const auto& pin : tool.pinMetadata()){
-                if(pin.direction == direction && pin.key == key){
-                    return DataTypeName(pin.data_type);
-                }
-            }
-            return QStringLiteral("Unknown");
         }
 
         QString EdgeId(const Tool& from, const QString& from_pin, const Tool& to, const QString& to_pin)
@@ -203,7 +185,7 @@ namespace agv::studio {
     bool StudioController::pluginPanelAvailable() const
     {
         agv::core::Tool* tool = selectedToolPtr();
-        if(tool == nullptr || dynamic_cast<StudioTool*>(tool) != nullptr){
+        if(tool == nullptr){
             return false;
         }
         return document_.findPluginByClsid(tool->getClsGuid()) != nullptr;
@@ -215,10 +197,24 @@ namespace agv::studio {
         emit toolboxChanged();
     }
 
+    void StudioController::toggleUiLanguage()
+    {
+        const QString next = ui_language_ == QStringLiteral("zh_CN")
+            ? QStringLiteral("en") : QStringLiteral("zh_CN");
+        emit uiLanguageChangeRequested(next);
+    }
+
+    void StudioController::confirmUiLanguage(const QString& locale)
+    {
+        ui_language_ = locale;
+        emit uiLanguageChanged();
+        setLanguage(locale);
+    }
+
     QQuickItem* StudioController::createSelectedPluginQuickPanel(QQuickItem* parent)
     {
         agv::core::Tool* tool = selectedToolPtr();
-        if(tool == nullptr || dynamic_cast<StudioTool*>(tool) != nullptr){
+        if(tool == nullptr){
             return nullptr;
         }
         const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
@@ -231,7 +227,7 @@ namespace agv::studio {
     bool StudioController::pluginPanelHasOwnHeader() const
     {
         agv::core::Tool* tool = selectedToolPtr();
-        if(tool == nullptr || dynamic_cast<StudioTool*>(tool) != nullptr){
+        if(tool == nullptr){
             return false;
         }
         const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
@@ -244,7 +240,7 @@ namespace agv::studio {
     QWidget* StudioController::createSelectedPluginPanel(QWidget* parent)
     {
         agv::core::Tool* tool = selectedToolPtr();
-        if(tool == nullptr || dynamic_cast<StudioTool*>(tool) != nullptr){
+        if(tool == nullptr){
             return nullptr;
         }
         const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
@@ -260,26 +256,6 @@ namespace agv::studio {
             return nullptr;
         }
         return document_.findTool(selected_id_.toStdString());
-    }
-
-    StudioTool* StudioController::selectedStudioTool() const
-    {
-        return dynamic_cast<StudioTool*>(selectedToolPtr());
-    }
-
-    const ToolSchema* StudioController::selectedSchema() const
-    {
-        StudioTool* tool = selectedStudioTool();
-        return tool != nullptr ? FindSchema(tool->kind()) : nullptr;
-    }
-
-    QString StudioController::displayNameOf(const Tool& tool, const ToolSchema& schema) const
-    {
-        const auto title = tool.propertyString("ui.title");
-        if(title.has_value() && !title->empty()){
-            return QString::fromStdString(*title);
-        }
-        return QString::fromStdString(schema.display_name);
     }
 
     QVariantList StudioController::nodes() const
@@ -298,59 +274,6 @@ namespace agv::studio {
             }
         }
         for(const auto* tool : document_.tools()){
-            const auto* studio_tool = dynamic_cast<const StudioTool*>(tool);
-            if(studio_tool == nullptr){
-                continue;
-            }
-            const ToolSchema* schema = FindSchema(studio_tool->kind());
-            if(schema == nullptr){
-                continue;
-            }
-            const auto* const_tool = static_cast<const Tool*>(tool);
-            const StudioToolPins& pin_defs = PinsFor(schema->kind);
-            QVariantList inputs;
-            for(const auto& def : pin_defs.inputs){
-                QVariantMap pin;
-                const QString key = QString::fromUtf8(def.key);
-                pin["key"] = key;
-                pin["name"] = QString::fromUtf8(def.label);
-                pin["type"] = def.type == StudioPinType::kImage ? "image" : "data";
-                pin["dataType"] = PinDataTypeName(*const_tool, def.key, agv::core::PinDirection::kIn);
-                const SinkPin* sink = const_tool->getSinkPin(def.key);
-                pin["linked"] = sink != nullptr && sink->source() != nullptr;
-                inputs.append(pin);
-            }
-            QVariantList outputs;
-            for(const auto& def : pin_defs.outputs){
-                QVariantMap pin;
-                const QString key = QString::fromUtf8(def.key);
-                pin["key"] = key;
-                pin["name"] = QString::fromUtf8(def.label);
-                pin["type"] = def.type == StudioPinType::kImage ? "image" : "data";
-                pin["dataType"] = PinDataTypeName(*const_tool, def.key, agv::core::PinDirection::kOut);
-                pin["linked"] = linked_outputs.contains(QString::fromStdString(tool->iid()) + "|" + key);
-                outputs.append(pin);
-            }
-            QVariantMap node;
-            node["id"] = QString::fromStdString(tool->iid());
-            node["type"] = QString::fromStdString(schema->type_key);
-            node["name"] = displayNameOf(*tool, *schema);
-            node["sub"] = QString::fromStdString(tool->nameCopy());
-            node["x"] = tool->propertyInt("ui.x").value_or(0);
-            node["y"] = tool->propertyInt("ui.y").value_or(0);
-            node["inputsJson"] = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(inputs)).toJson(QJsonDocument::Compact));
-            node["outputsJson"] = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(outputs)).toJson(QJsonDocument::Compact));
-            const int pin_rows = std::max(1, std::max(static_cast<int>(inputs.size()), static_cast<int>(outputs.size())));
-            node["height"] = kNodeHeaderHeight + kNodePinPad * 2 + pin_rows * kNodePinRowHeight;
-            node["selected"] = QString::fromStdString(tool->iid()) == selected_id_;
-            node["error"] = schema->kind == ToolKind::kDefect;
-            list.append(node);
-        }
-        // 插件工具（非 StudioTool）：由 pinMetadata 生成节点与引脚
-        for(const auto* tool : document_.tools()){
-            if(dynamic_cast<const StudioTool*>(tool) != nullptr){
-                continue;
-            }
             const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
             if(info == nullptr){
                 continue;
@@ -376,10 +299,9 @@ namespace agv::studio {
                 }
             }
             QVariantMap node;
-            const auto title = tool->propertyString("ui.title");
             node["id"] = QString::fromStdString(tool->iid());
             node["type"] = QString::fromStdString(info->type_key);
-            node["name"] = (title.has_value() && !title->empty()) ? QString::fromStdString(*title) : QString::fromStdString(info->display_name);
+            node["name"] = ToolDisplayName(*tool, info);
             node["sub"] = QString::fromStdString(tool->nameCopy());
             node["x"] = tool->propertyInt("ui.x").value_or(0);
             node["y"] = tool->propertyInt("ui.y").value_or(0);
@@ -417,8 +339,7 @@ namespace agv::studio {
                 edge["toPin"] = to_pin;
                 edge["fromName"] = PinLabel(owner, from_pin, false);
                 edge["toName"] = PinLabel(*tool, to_pin, true);
-                const auto* owner_studio = dynamic_cast<const StudioTool*>(&owner);
-                edge["hot"] = owner_studio != nullptr && owner_studio->kind() == ToolKind::kDefect;
+                edge["hot"] = false;
                 edge["selected"] = id == selected_edge_;
                 list.append(edge);
             }
@@ -433,101 +354,44 @@ namespace agv::studio {
         if(tool == nullptr){
             return list;
         }
-        const ToolSchema* schema = selectedSchema();
-        if(schema == nullptr){
-            for(const auto& prop : tool->propertyMetadata()){
-                if(prop.key.rfind("ui.", 0) == 0){
-                    continue;
-                }
-                QVariantMap item;
-                item["key"] = QString::fromStdString(prop.key);
-                item["label"] = QString::fromStdString(prop.alias.empty() ? prop.key : prop.alias);
-                item["type"] = static_cast<int>(prop.data_type);
-                item["min"] = 0;
-                item["max"] = 1000000;
-                item["step"] = 1;
-                item["decimals"] = 0;
-                item["unit"] = QString();
-                item["options"] = QVariantList();
-                int editor = 2;
-                if(prop.editor_hint == agv::core::PropertyEditorHint::kFolderPicker){
-                    editor = 6;   // 文件夹选择
-                }else if(prop.editor_hint == agv::core::PropertyEditorHint::kExtensionMultiSelect){
-                    editor = 7;   // 后缀多选
-                }else if(prop.data_type == agv::core::DataType::kInt || prop.data_type == agv::core::DataType::kFloat){
-                    editor = 0;
-                }else if(prop.data_type == agv::core::DataType::kBool){
-                    editor = 3;
-                }
-                item["editor"] = editor;
-                switch(prop.data_type){
-                    case agv::core::DataType::kInt:
-                        item["value"] = tool->propertyInt(prop.key).value_or(0);
-                        break;
-                    case agv::core::DataType::kFloat:
-                        item["value"] = tool->propertyFloat(prop.key).value_or(0.0f);
-                        break;
-                    case agv::core::DataType::kBool:
-                        item["value"] = tool->propertyBool(prop.key).value_or(false);
-                        break;
-                    default:
-                        item["value"] = QString::fromStdString(tool->propertyString(prop.key).value_or(agv::String()));
-                        break;
-                }
-                list.append(item);
-            }
-            return list;
-        }
-        for(const auto& field : schema->fields){
-            if(field.tab != param_tab_){
+        for(const auto& prop : tool->propertyMetadata()){
+            if(prop.key.rfind("ui.", 0) == 0){
                 continue;
             }
             QVariantMap item;
-            item["key"] = QString::fromStdString(field.key);
-            item["label"] = QString::fromStdString(field.label);
-            item["editor"] = static_cast<int>(field.editor);
-            item["type"] = static_cast<int>(field.type);
-            item["min"] = field.min_value;
-            item["max"] = field.max_value;
-            item["step"] = field.step;
-            item["decimals"] = field.decimals;
-            item["unit"] = QString::fromStdString(field.unit);
-            item["options"] = ToStringList(field.options);
-            switch(field.editor){
-                case EditorKind::kRange:
-                    if(field.type == agv::core::DataType::kInt){
-                        item["value"] = tool->propertyInt(field.key).value_or(field.default_int);
-                    }else{
-                        item["value"] = tool->propertyFloat(field.key).value_or(static_cast<float>(field.default_float));
-                    }
+            item["key"] = QString::fromStdString(prop.key);
+            item["label"] = QString::fromStdString(prop.alias.empty() ? prop.key : prop.alias);
+            item["type"] = static_cast<int>(prop.data_type);
+            item["min"] = 0;
+            item["max"] = 1000000;
+            item["step"] = 1;
+            item["decimals"] = 0;
+            item["unit"] = QString();
+            item["options"] = QVariantList();
+            int editor = 2;
+            if(prop.editor_hint == agv::core::PropertyEditorHint::kFolderPicker){
+                editor = 6;   // 文件夹选择
+            }else if(prop.editor_hint == agv::core::PropertyEditorHint::kExtensionMultiSelect){
+                editor = 7;   // 后缀多选
+            }else if(prop.data_type == agv::core::DataType::kInt || prop.data_type == agv::core::DataType::kFloat){
+                editor = 0;
+            }else if(prop.data_type == agv::core::DataType::kBool){
+                editor = 3;
+            }
+            item["editor"] = editor;
+            switch(prop.data_type){
+                case agv::core::DataType::kInt:
+                    item["value"] = tool->propertyInt(prop.key).value_or(0);
                     break;
-                case EditorKind::kSwitch:
-                    item["value"] = tool->propertyBool(field.key).value_or(field.default_bool);
+                case agv::core::DataType::kFloat:
+                    item["value"] = tool->propertyFloat(prop.key).value_or(0.0f);
                     break;
-                case EditorKind::kXywh:
-                {
-                    const agv::String base = field.key;
-                    QVariantMap roi;
-                    roi["x"] = tool->propertyInt(base + ".x").value_or(field.xywh[0]);
-                    roi["y"] = tool->propertyInt(base + ".y").value_or(field.xywh[1]);
-                    roi["w"] = tool->propertyInt(base + ".w").value_or(field.xywh[2]);
-                    roi["h"] = tool->propertyInt(base + ".h").value_or(field.xywh[3]);
-                    item["value"] = roi;
-                    item["valueX"] = roi["x"];
-                    item["valueY"] = roi["y"];
-                    item["valueW"] = roi["w"];
-                    item["valueH"] = roi["h"];
+                case agv::core::DataType::kBool:
+                    item["value"] = tool->propertyBool(prop.key).value_or(false);
                     break;
-                }
-                case EditorKind::kSelect:
-                case EditorKind::kText:
-                case EditorKind::kTemplate:
                 default:
-                {
-                    const auto value = tool->propertyString(field.key);
-                    item["value"] = value.has_value() ? QString::fromStdString(*value) : QString::fromStdString(field.default_string);
+                    item["value"] = QString::fromStdString(tool->propertyString(prop.key).value_or(agv::String()));
                     break;
-                }
             }
             list.append(item);
         }
@@ -560,18 +424,6 @@ namespace agv::studio {
         if(tool == nullptr){
             return list;
         }
-        const auto* studio_tool = dynamic_cast<const StudioTool*>(tool);
-        if(studio_tool != nullptr){
-            for(const auto& def : PinsFor(studio_tool->kind()).outputs){
-                QVariantMap item;
-                item["key"] = QString::fromUtf8(def.key);
-                item["name"] = QString::fromUtf8(def.label);
-                item["type"] = def.type == StudioPinType::kImage ? "image" : "data";
-                item["dataType"] = PinDataTypeName(*tool, def.key, agv::core::PinDirection::kOut);
-                list.append(item);
-            }
-            return list;
-        }
         for(const auto& pin : tool->pinMetadata()){
             if(pin.direction != agv::core::PinDirection::kOut || pin.key == Tool::kStatusPinKey){
                 continue;
@@ -594,20 +446,12 @@ namespace agv::studio {
             map["valid"] = false;
             return map;
         }
-        const ToolSchema* schema = selectedSchema();
+        const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
         map["valid"] = true;
         map["id"] = QString::fromStdString(tool->iid());
         map["sub"] = QString::fromStdString(tool->nameCopy());
-        if(schema != nullptr){
-            map["type"] = QString::fromStdString(schema->type_key);
-            map["name"] = displayNameOf(*tool, *schema);
-        }else{
-            const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
-            const auto title = tool->propertyString("ui.title");
-            map["type"] = info != nullptr ? QString::fromStdString(info->type_key) : QString();
-            map["name"] = (title.has_value() && !title->empty()) ? QString::fromStdString(*title)
-                : (info != nullptr ? QString::fromStdString(info->display_name) : QString::fromStdString(tool->nameCopy()));
-        }
+        map["type"] = info != nullptr ? QString::fromStdString(info->type_key) : QString();
+        map["name"] = ToolDisplayName(*tool, info);
         return map;
     }
 
@@ -906,33 +750,18 @@ namespace agv::studio {
             emit toastRequested(tr("Scheme view active. Select a process first"));
             return;
         }
-        agv::core::Tool* tool = nullptr;
-        QString display_name = title;
-        const ToolSchema* schema = FindSchemaByType(type.toStdString());
-        if(schema != nullptr){
-            tool = document_.addTool(*schema, x, y);
-            if(tool != nullptr && !title.isEmpty() && title.toStdString() != schema->display_name){
-                tool->setPropertyString("ui.title", title.toStdString());
-            }
-            if(tool != nullptr && !prefix.isEmpty()){
-                tool->setName(document_.uniqueName(prefix.toStdString()));
-            }
-            if(display_name.isEmpty()){
-                display_name = QString::fromStdString(schema->display_name);
-            }
-        }else{
-            const AgvToolPluginInfo* info = document_.findPluginByType(type.toStdString());
-            if(info == nullptr){
-                emit toastRequested(tr("Unknown tool type: %1").arg(type));
-                return;
-            }
-            tool = document_.addPluginTool(info->clsid, prefix.toStdString(), title.toStdString(), x, y);
-            if(display_name.isEmpty()){
-                display_name = QString::fromStdString(info->display_name);
-            }
+        const AgvToolPluginInfo* info = document_.findPluginByType(type.toStdString());
+        if(info == nullptr){
+            emit toastRequested(tr("Unknown tool type: %1").arg(type));
+            return;
         }
+        agv::core::Tool* tool = document_.addPluginTool(info->clsid, prefix.toStdString(), title.toStdString(), x, y);
         if(tool == nullptr){
             return;
+        }
+        QString display_name = title;
+        if(display_name.isEmpty()){
+            display_name = QString::fromStdString(info->display_name);
         }
         selected_id_ = QString::fromStdString(tool->iid());
         param_tab_ = 0;
@@ -944,16 +773,21 @@ namespace agv::studio {
 
     void StudioController::deleteSelected()
     {
-        if(scheme_view_ || document_.tools().size() <= 1){
-            emit toastRequested(tr("Keep at least one tool"));
+        if(scheme_view_){
+            emit toastRequested(tr("Scheme view active. Select a process first"));
             return;
         }
         agv::core::Tool* tool = selectedToolPtr();
-        const ToolSchema* schema = selectedSchema();
-        if(tool == nullptr || schema == nullptr){
+        if(tool == nullptr){
+            emit toastRequested(tr("Select a node first"));
             return;
         }
-        const QString removed = displayNameOf(*tool, *schema);
+        if(document_.tools().size() <= 1){
+            emit toastRequested(tr("Keep at least one tool"));
+            return;
+        }
+        const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
+        const QString removed = ToolDisplayName(*tool, info);
         document_.removeTool(selected_id_.toStdString());
         const auto remaining = document_.tools();
         selected_id_ = remaining.empty() ? QString() : QString::fromStdString(remaining.front()->iid());
@@ -1162,7 +996,7 @@ namespace agv::studio {
 
     void StudioController::setParamTab(int tab)
     {
-        const int clamped = std::clamp(tab, 0, 3);
+        const int clamped = std::clamp(tab, 0, 2);
         if(clamped == param_tab_){
             return;
         }
@@ -1177,60 +1011,23 @@ namespace agv::studio {
         if(tool == nullptr){
             return;
         }
-        const ToolSchema* schema = selectedSchema();
-        if(schema == nullptr){
-            const std::string prop_key = key.toStdString();
-            for(const auto& prop : tool->propertyMetadata()){
-                if(prop.key != prop_key){
-                    continue;
-                }
-                switch(prop.data_type){
-                    case agv::core::DataType::kInt:
-                        tool->setPropertyInt(prop_key, value.toInt());
-                        break;
-                    case agv::core::DataType::kFloat:
-                        tool->setPropertyFloat(prop_key, value.toFloat());
-                        break;
-                    case agv::core::DataType::kBool:
-                        tool->setPropertyBool(prop_key, value.toBool());
-                        break;
-                    default:
-                        tool->setPropertyString(prop_key, value.toString().toStdString());
-                        break;
-                }
-                markDirty();
-                return;
-            }
-            return;
-        }
-        const std::string field_key = key.toStdString();
-        for(const auto& field : schema->fields){
-            const bool exact = field_key == field.key;
-            const bool child = field_key.rfind(field.key + ".", 0) == 0;
-            if(!exact && !child){
+        const std::string prop_key = key.toStdString();
+        for(const auto& prop : tool->propertyMetadata()){
+            if(prop.key != prop_key){
                 continue;
             }
-            switch(field.editor){
-                case EditorKind::kRange:
-                    if(field.type == agv::core::DataType::kInt){
-                        tool->setPropertyInt(field.key, value.toInt());
-                    }else{
-                        tool->setPropertyFloat(field.key, value.toFloat());
-                    }
+            switch(prop.data_type){
+                case agv::core::DataType::kInt:
+                    tool->setPropertyInt(prop_key, value.toInt());
                     break;
-                case EditorKind::kSwitch:
-                    tool->setPropertyBool(field.key, value.toBool());
+                case agv::core::DataType::kFloat:
+                    tool->setPropertyFloat(prop_key, value.toFloat());
                     break;
-                case EditorKind::kXywh:
-                    if(child){
-                        tool->setPropertyInt(field_key, value.toInt());
-                    }
+                case agv::core::DataType::kBool:
+                    tool->setPropertyBool(prop_key, value.toBool());
                     break;
-                case EditorKind::kSelect:
-                case EditorKind::kText:
-                case EditorKind::kTemplate:
                 default:
-                    tool->setPropertyString(field.key, value.toString().toStdString());
+                    tool->setPropertyString(prop_key, value.toString().toStdString());
                     break;
             }
             markDirty();
@@ -1244,28 +1041,11 @@ namespace agv::studio {
         if(tool == nullptr){
             return;
         }
-        const ToolSchema* schema = selectedSchema();
-        if(schema == nullptr){
-            for(const auto& prop : tool->propertyMetadata()){
-                if(prop.key.rfind("ui.", 0) == 0){
-                    continue;
-                }
-                tool->resetProperty(prop.key);
+        for(const auto& prop : tool->propertyMetadata()){
+            if(prop.key.rfind("ui.", 0) == 0){
+                continue;
             }
-            markDirty();
-            emit paramsChanged();
-            emit toastRequested(tr("Parameters reset"));
-            return;
-        }
-        for(const auto& field : schema->fields){
-            if(field.editor == EditorKind::kXywh){
-                tool->resetProperty(field.key + ".x");
-                tool->resetProperty(field.key + ".y");
-                tool->resetProperty(field.key + ".w");
-                tool->resetProperty(field.key + ".h");
-            }else{
-                tool->resetProperty(field.key);
-            }
+            tool->resetProperty(prop.key);
         }
         markDirty();
         emit paramsChanged();
@@ -1278,8 +1058,8 @@ namespace agv::studio {
         if(tool == nullptr){
             return;
         }
-        const ToolSchema* schema = selectedSchema();
-        const QString name = schema != nullptr ? displayNameOf(*tool, *schema) : QString::fromStdString(tool->nameCopy());
+        const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
+        const QString name = ToolDisplayName(*tool, info);
         markDirty();
         emit toastRequested(tr("Parameters applied to %1").arg(name));
     }
@@ -1340,6 +1120,8 @@ namespace agv::studio {
         if(scheme_view_){
             return;
         }
+        QElapsedTimer timer;
+        timer.start();
         if(!document_.runFrame()){
             tick_timer_.stop();
             single_reset_timer_->stop();
@@ -1349,20 +1131,15 @@ namespace agv::studio {
             emit toastRequested(tr("Process failed. Check connections"));
             return;
         }
-        const FrameResult result = document_.lastFrame();
-        frame_no_ = result.frame;
-        last_ok_ = result.ok;
-        last_score_ = result.score;
-        last_x_ = result.x;
-        last_y_ = result.y;
-        last_defects_ = result.defects;
-        last_elapsed_ms_ = result.elapsed_ms;
+        ++frame_no_;
+        last_ok_ = true;
+        last_score_ = 0.0;
+        last_x_ = 0;
+        last_y_ = 0;
+        last_defects_ = 0;
+        last_elapsed_ms_ = static_cast<double>(timer.elapsed());
         frame_valid_ = true;
-        if(result.ok){
-            ++count_ok_;
-        }else{
-            ++count_ng_;
-        }
+        ++count_ok_;
         emit frameChanged();
         emit statsChanged();
         emit outputValuesChanged();
@@ -1496,6 +1273,8 @@ namespace agv::studio {
         emit flowsChanged();
         emit schemeChanged();
         emit flowMetaChanged();
+        emit uiControlsChanged();
+        emit uiScreenBgChanged();
     }
 
     void StudioController::markDirty()
@@ -1509,11 +1288,11 @@ namespace agv::studio {
 
     void StudioController::resetRunStats()
     {
-        last_score_ = 0.97;
-        last_x_ = 326;
-        last_y_ = 142;
-        last_defects_ = 1;
-        last_elapsed_ms_ = 23.4;
+        last_score_ = 0.0;
+        last_x_ = 0;
+        last_y_ = 0;
+        last_defects_ = 0;
+        last_elapsed_ms_ = 0.0;
     }
 
     void StudioController::setRunMode(const QString& mode)
@@ -1539,6 +1318,89 @@ namespace agv::studio {
     bool StudioController::canSwitchFlow() const
     {
         return run_mode_ == QStringLiteral("Ready");
+    }
+
+    // ---------- 用户界面编辑：代理文档中的运行画面控件模型 ----------
+    QVariantList StudioController::uiControls() const
+    {
+        return document_.uiControls();
+    }
+
+    QString StudioController::uiScreenBg() const
+    {
+        return document_.uiScreenBg();
+    }
+
+    void StudioController::setUiMode(const QString& mode)
+    {
+        const QString next = mode == QStringLiteral("ui") ? QStringLiteral("ui") : QStringLiteral("flow");
+        if(ui_mode_ == next){
+            return;
+        }
+        ui_mode_ = next;
+        emit uiModeChanged();
+    }
+
+    void StudioController::setUiScreenBg(const QString& color)
+    {
+        if(document_.uiScreenBg() == color){
+            return;
+        }
+        document_.setUiScreenBg(color);
+        markDirty();
+        emit uiScreenBgChanged();
+    }
+
+    QString StudioController::addUiControl(const QString& type, int x, int y, int w, int h)
+    {
+        const QString id = document_.addUiControl(type, x, y, w, h);
+        markDirty();
+        emit uiControlsChanged();
+        return id;
+    }
+
+    void StudioController::updateUiControlProperty(const QString& id, const QString& key, const QVariant& value)
+    {
+        document_.updateUiControlProperty(id, key, value);
+        markDirty();
+        emit uiControlsChanged();
+    }
+
+    void StudioController::updateUiControlGeometry(const QString& id, int x, int y, int w, int h)
+    {
+        document_.updateUiControlGeometry(id, x, y, w, h);
+        markDirty();
+        emit uiControlsChanged();
+    }
+
+    void StudioController::deleteUiControl(const QString& id)
+    {
+        document_.deleteUiControl(id);
+        markDirty();
+        emit uiControlsChanged();
+    }
+
+    void StudioController::bringUiControlToFront(const QString& id)
+    {
+        document_.bringUiControlToFront(id);
+        markDirty();
+        emit uiControlsChanged();
+    }
+
+    void StudioController::sendUiControlToBack(const QString& id)
+    {
+        document_.sendUiControlToBack(id);
+        markDirty();
+        emit uiControlsChanged();
+    }
+
+    void StudioController::resetUiScreen()
+    {
+        document_.resetUiScreen();
+        markDirty();
+        emit uiControlsChanged();
+        emit uiScreenBgChanged();
+        emit toastRequested(tr("User interface layout restored"));
     }
 
 }

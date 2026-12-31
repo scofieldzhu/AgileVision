@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AGV Studio 用户界面编辑 — 8 类控件设置对话框效果样式图（对应手册 2.4.1.1–2.4.1.8）。">
+<title>AGV Studio · 控件设置界面样式</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================
+   AGV Studio · Instrument UI v2 令牌（与 agv-ui-editor-preview.html 一致）
+   ========================================================== */
+:root{
+  color-scheme:dark;
+  --font-ui:'IBM Plex Sans','Microsoft YaHei UI','PingFang SC',sans-serif;
+  --font-display:'Space Grotesk','Microsoft YaHei UI',sans-serif;
+  --font-mono:'IBM Plex Mono','SFMono-Regular',Consolas,monospace;
+  --fs-2xs:10px; --fs-xs:11px; --fs-sm:12px; --fs-md:13px; --fs-lg:15px; --fs-xl:19px;
+  --r-sm:4px; --r-md:6px; --r-lg:10px; --r-pill:999px;
+  --t-fast:120ms; --t-base:220ms;
+  --bg-body:#060C11; --bg-app:#0B141A; --bg-panel:#101C24; --bg-subtle:#15242E;
+  --bg-canvas:#081219; --bg-input:#14232D;
+  --bg-hover:rgba(45,226,230,.08); --bg-selected:rgba(45,226,230,.14);
+  --fg-strong:#F2FBFC; --fg-base:#D5E7EB; --fg-muted:#96B3BC; --fg-faint:#65828C; --fg-on-primary:#042024;
+  --stroke-subtle:#1C2E38; --stroke-base:#29424E; --stroke-strong:#3B5B68; --stroke-focus:#2DE2E6;
+  --brand:#2DE2E6; --brand-hover:#63EDF0; --brand-tint:rgba(45,226,230,.12); --brand-ink:#8DEFF1;
+  --accent:#9B8CFF; --accent-tint:rgba(155,140,255,.14);
+  --success:#3EE6A8; --success-tint:rgba(62,230,168,.13);
+  --danger:#FF5C47; --danger-tint:rgba(255,92,71,.14);
+  --warning:#FFC25C; --warning-tint:rgba(255,194,92,.13);
+  --shadow-2:0 4px 14px rgba(0,0,0,.45); --shadow-4:0 28px 70px rgba(0,0,0,.65);
+  --focus-ring:0 0 0 3px rgba(45,226,230,.3);
+  --backdrop:rgba(4,10,14,.72);
+}
+[data-theme="light"]{
+  color-scheme:light;
+  --bg-body:#E6ECEF; --bg-app:#F2F6F7; --bg-panel:#FFFFFF; --bg-subtle:#EEF4F4;
+  --bg-canvas:#F6FAFA; --bg-input:#FFFFFF;
+  --bg-hover:rgba(10,120,128,.07); --bg-selected:rgba(10,120,128,.12);
+  --fg-strong:#0A1E26; --fg-base:#1D3943; --fg-muted:#56727C; --fg-faint:#8AA3AB; --fg-on-primary:#FFFFFF;
+  --stroke-subtle:#E2EAEB; --stroke-base:#CDDADC; --stroke-strong:#A9C0C5; --stroke-focus:#0E7C86;
+  --brand:#0E7C86; --brand-hover:#0A666F; --brand-tint:#E4F2F2; --brand-ink:#0A5D66;
+  --accent:#6554D9; --accent-tint:#EFEDFF;
+  --success:#127A54; --success-tint:#E6F4EE;
+  --danger:#C9301E; --danger-tint:#FCECE9;
+  --warning:#B87618; --warning-tint:#FDF3E3;
+  --shadow-2:0 3px 10px rgba(15,33,41,.08); --shadow-4:0 22px 56px rgba(15,33,41,.16);
+  --focus-ring:0 0 0 3px rgba(14,124,134,.22);
+  --backdrop:rgba(14,32,40,.36);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;background:var(--bg-body);color:var(--fg-base);font-family:var(--font-ui);font-size:var(--fs-md);
+  background-image:radial-gradient(1000px 420px at 50% -12%,rgba(45,226,230,.07),transparent 70%);
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--stroke-focus);outline-offset:2px;box-shadow:var(--focus-ring)}
+
+/* ---------- 顶部展示页工具条 ---------- */
+.sheet-head{
+  position:sticky;top:0;z-index:50;height:58px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;background:linear-gradient(180deg,var(--bg-subtle),var(--bg-panel));
+  border-bottom:2px solid var(--stroke-base);
+}
+.sheet-title{display:flex;align-items:center;gap:10px}
+.sheet-title .mark{width:22px;height:22px;border:2px solid var(--brand);border-radius:5px;background:var(--brand-tint);display:grid;place-items:center;color:var(--brand);font:700 11px var(--font-mono)}
+.sheet-title h1{font-size:var(--fs-lg);color:var(--fg-strong);font-weight:700}
+.sheet-title span{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);padding:3px 7px;border:1px solid var(--stroke-base);border-radius:var(--r-sm);letter-spacing:.05em}
+.sheet-actions{display:flex;align-items:center;gap:8px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;
+  border:2px solid var(--stroke-base);border-radius:var(--r-md);background:var(--bg-panel);
+  color:var(--fg-base);font-size:var(--fs-sm);font-weight:500;white-space:nowrap;transition:all var(--t-fast);
+}
+.btn:hover{border-color:var(--stroke-strong);color:var(--fg-strong);background:var(--bg-subtle)}
+.btn.on,.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--fg-on-primary);font-weight:600}
+.btn svg{width:14px;height:14px}
+
+/* ---------- 总览网格 ---------- */
+.gallery{padding:24px;display:grid;grid-template-columns:repeat(4,minmax(380px,1fr));gap:22px;max-width:1780px;margin:0 auto}
+.cell{display:flex;flex-direction:column;gap:9px;min-width:0}
+.cell-label{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:var(--fs-xs);color:var(--fg-muted)}
+.cell-label b{color:var(--fg-strong);font-family:var(--font-ui);font-size:var(--fs-sm);font-weight:600}
+.cell-label em{margin-left:auto;font-style:normal;color:var(--fg-faint);font-size:var(--fs-2xs)}
+.dialog-stage{
+  flex:1;min-height:340px;padding:18px 14px;border:1px solid var(--stroke-subtle);border-radius:var(--r-lg);
+  background:var(--bg-canvas);
+  background-image:radial-gradient(circle,var(--stroke-subtle) 1px,transparent 1px);
+  background-size:14px 14px;
+  display:flex;align-items:flex-start;justify-content:center;
+}
+
+/* ==========================================================
+   控件设置对话框（AgvStudio 模态样式）
+   ========================================================== */
+.dlg{
+  width:100%;max-width:406px;background:var(--bg-panel);border:2px solid var(--stroke-strong);
+  border-radius:var(--r-lg);box-shadow:var(--shadow-4);overflow:hidden;position:relative;
+}
+.dlg::before{
+  content:"";display:block;height:3px;
+  background:linear-gradient(90deg,var(--brand) 0%,var(--accent) 48%,transparent 88%);
+}
+.dlg-head{
+  height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 14px;
+  background:linear-gradient(180deg,var(--bg-subtle),var(--bg-panel));border-bottom:2px solid var(--stroke-base);
+}
+.dlg-title{display:flex;align-items:center;gap:8px;min-width:0}
+.dlg-title i{width:22px;height:22px;flex:0 0 22px;border-radius:var(--r-sm);border:1px solid var(--brand);
+  background:var(--brand-tint);color:var(--brand-ink);display:grid;place-items:center;
+  font:600 9px var(--font-mono);font-style:normal}
+.dlg-title h2{font-size:var(--fs-md);font-weight:600;color:var(--fg-strong);white-space:nowrap}
+.dlg-head-right{display:flex;align-items:center;gap:9px}
+.dlg-sec{font-family:var(--font-mono);font-size:9px;color:var(--fg-faint);letter-spacing:.05em;white-space:nowrap}
+.dlg-close{
+  width:24px;height:24px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg-muted);
+  display:grid;place-items:center;font-size:16px;line-height:1;
+}
+.dlg-close:hover{background:var(--danger-tint);color:var(--danger)}
+
+.dlg-body{padding:15px 16px 12px}
+.row{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:10px;margin-bottom:11px}
+.row>label{font-size:var(--fs-xs);color:var(--fg-muted);white-space:nowrap}
+.row .ctrl{min-width:0}
+.inp{
+  width:100%;height:30px;padding:0 9px;border:2px solid var(--stroke-base);border-radius:var(--r-md);
+  background:var(--bg-input);color:var(--fg-strong);font-size:var(--fs-sm);outline:none;transition:all var(--t-fast);
+}
+.inp:hover{border-color:var(--stroke-strong)}
+.inp:focus{border-color:var(--brand);box-shadow:var(--focus-ring)}
+.inp.mono{font-family:var(--font-mono);font-size:var(--fs-xs)}
+.inp:disabled{opacity:.62;cursor:not-allowed}
+select.inp{
+  appearance:none;padding-right:26px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--fg-muted) 50%),linear-gradient(135deg,var(--fg-muted) 50%,transparent 50%);
+  background-position:calc(100% - 14px) 12px,calc(100% - 9px) 12px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+}
+.color-row{display:flex;gap:5px;align-items:center}
+.color-swatch{width:34px;height:30px;flex:0 0 34px;border:2px solid var(--stroke-base);border-radius:var(--r-md);padding:2px;background:var(--bg-input);cursor:pointer}
+.color-swatch input{width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer}
+.color-row .inp{flex:1;min-width:0}
+.link-row{display:flex;gap:4px}
+.link-row .inp{flex:1;min-width:0}
+.mini{
+  height:30px;padding:0 8px;border:2px solid var(--stroke-base);border-radius:var(--r-md);
+  background:var(--bg-subtle);color:var(--fg-muted);font-size:var(--fs-xs);white-space:nowrap;
+}
+.mini:hover{border-color:var(--stroke-strong);color:var(--fg-strong)}
+.checks{padding:3px 0 2px 102px;display:flex;flex-direction:column;gap:9px}
+.check{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--fg-base);cursor:pointer}
+.check input{appearance:none;width:15px;height:15px;border:2px solid var(--stroke-strong);border-radius:3px;background:var(--bg-input);position:relative;cursor:pointer;flex:0 0 auto}
+.check input:checked{background:var(--brand);border-color:var(--brand)}
+.check input:checked::after{content:"";position:absolute;left:3px;top:0;width:4px;height:8px;border:solid var(--fg-on-primary);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.align-seg{display:flex;border:2px solid var(--stroke-base);border-radius:var(--r-md);overflow:hidden;background:var(--bg-input)}
+.align-seg button{flex:1;height:28px;border:0;border-right:1px solid var(--stroke-base);background:transparent;color:var(--fg-muted);font-size:var(--fs-xs)}
+.align-seg button:last-child{border-right:0}
+.align-seg button.on{background:var(--brand-tint);color:var(--brand-ink);font-weight:600}
+.range-row{display:flex;align-items:center;gap:6px}
+.range-row .inp{flex:1;min-width:0}
+.range-row .sep{font-size:var(--fs-xs);color:var(--fg-faint)}
+.dlg-foot{
+  height:54px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 16px;
+  border-top:2px solid var(--stroke-base);background:var(--bg-subtle);
+}
+.dlg-foot .btn{min-width:84px}
+.dlg-foot .btn.secondary{background:var(--bg-panel)}
+.dlg-foot .hint{margin-right:auto;font-family:var(--font-mono);font-size:9px;color:var(--fg-faint)}
+.toast{
+  position:fixed;right:24px;bottom:24px;z-index:200;padding:10px 15px;border-radius:var(--r-md);
+  background:var(--bg-panel);border:2px solid var(--brand);box-shadow:var(--shadow-2);
+  font-size:var(--fs-sm);color:var(--fg-strong);opacity:0;transform:translateY(8px);pointer-events:none;transition:all var(--t-base);
+}
+.toast.show{opacity:1;transform:translateY(0)}
+@media (max-width:1600px){.gallery{grid-template-columns:repeat(2,minmax(380px,1fr))}}
+</style>
+</head>
+<body>
+
+<header class="sheet-head">
+  <div class="sheet-title">
+    <span class="mark">UI</span>
+    <h1>控件设置界面样式</h1>
+    <span>AGV STUDIO · 2.4.1.1 — 2.4.1.8</span>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn on" id="gridBtn" onclick="setView('grid')">总览 8 项</button>
+    <button class="btn" id="focusBtn" onclick="setView('focus')">上下文预览</button>
+    <button class="btn" onclick="toggleTheme()">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.2 10.4A5.8 5.8 0 0 1 5.6 2.8a5.8 5.8 0 1 0 7.6 7.6z"/></svg>
+      深 / 浅主题
+    </button>
+  </div>
+</header>
+
+<main class="gallery" id="gallery"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* 8 类控件设置表单定义：字段严格对应 CKVisionBuilder 手册 2.4.1.1 - 2.4.1.8 */
+const DIALOGS = [
+  {
+    key:'image', title:'图像设置', sec:'IMAGE · 2.4.1.1', icon:'IM',
+    fields:[
+      {label:'显示图像', type:'select', value:'Task1.采集图像', opts:['Task1.采集图像','Task2.模板图像','Task3.定位图像']},
+      {label:'颜色编码', type:'select', value:'灰度', opts:['灰度','伪彩色','热成像'], note:'仅对 8 位图像有效'},
+      {label:'背景颜色', type:'color', value:'#182A36'},
+      {label:'图形颜色', type:'color', value:'#3EE6A8'},
+      {type:'checks', items:[
+        {label:'显示水平中心线', checked:true},
+        {label:'显示垂直中心线', checked:true}
+      ]}
+    ]
+  },
+  {
+    key:'messageButton', title:'消息按钮设置', sec:'MESSAGE · 2.4.1.2', icon:'✉',
+    fields:[
+      {label:'显示文本', type:'text', value:'触发检测'},
+      {label:'提示文本', type:'text', value:''},
+      {label:'流程选择', type:'select', value:'Task1', opts:['Task1','Task2','Task3']},
+      {label:'消息索引', type:'number', value:'0'},
+      {label:'字体名称', type:'select', value:'黑体', opts:['黑体','Microsoft YaHei UI','Arial']},
+      {label:'字体大小', type:'number', value:'120'},
+      {label:'文本颜色', type:'color', value:'#0000FF'},
+      {label:'按钮颜色', type:'color', value:'#E8D2B5'},
+      {type:'checks', items:[
+        {label:'显示三维边框', checked:true},
+        {label:'运行时可用', checked:false},
+        {label:'对操作员隐藏', checked:false}
+      ]}
+    ]
+  },
+  {
+    key:'toolButton', title:'工具按钮设置', sec:'TOOL BTN · 2.4.1.3', icon:'TB',
+    fields:[
+      {label:'显示文本', type:'text', value:'工具按钮'},
+      {label:'流程选择', type:'select', value:'Task1', opts:['Task1','Task2','Task3']},
+      {label:'工具选择', type:'select', value:'<NULL>', opts:['<NULL>','LOCATE_01','MEASURE_03','LOGIC_01']},
+      {label:'字体名称', type:'select', value:'黑体', opts:['黑体','Microsoft YaHei UI','Arial']},
+      {label:'字体大小', type:'number', value:'120'},
+      {label:'文本颜色', type:'color', value:'#0000FF'},
+      {label:'按钮颜色', type:'color', value:'#B7CCE0'},
+      {type:'checks', items:[
+        {label:'显示三维边框', checked:true},
+        {label:'运行时可用', checked:false},
+        {label:'对操作员隐藏', checked:false}
+      ]}
+    ]
+  },
+  {
+    key:'numberText', title:'数值文本设置', sec:'NUMBER · 2.4.1.4', icon:'# ',
+    fields:[
+      {label:'显示文本', type:'text', value:'文本'},
+      {label:'格式文本', type:'text', value:'内外圆心距：%f', note:'%d / %f / %s'},
+      {label:'数据链接', type:'link', value:'Task1.点到点-距离'},
+      {label:'水平对齐', type:'align', value:'left', opts:[['left','Left'],['center','Center'],['right','Right']]},
+      {label:'垂直对齐', type:'align', value:'center', opts:[['top','Top'],['center','Center'],['bottom','Bottom']]},
+      {label:'字体名称', type:'select', value:'黑体', opts:['黑体','Microsoft YaHei UI','Arial']},
+      {label:'字体大小', type:'number', value:'120'},
+      {label:'文本颜色', type:'color', value:'#0000FF'},
+      {label:'边框颜色', type:'color', value:'#000000'},
+      {type:'checks', items:[{label:'显示边框', checked:true}]}
+    ]
+  },
+  {
+    key:'statusText', title:'状态文本设置', sec:'STATUS · 2.4.1.5', icon:'OK',
+    fields:[
+      {label:'OK 文本', type:'text', value:'OK'},
+      {label:'NG 文本', type:'text', value:'NG'},
+      {label:'状态链接', type:'link', value:'Task1.点到点-状态'},
+      {label:'水平对齐', type:'align', value:'center', opts:[['left','Left'],['center','Center'],['right','Right']]},
+      {label:'垂直对齐', type:'align', value:'center', opts:[['top','Top'],['center','Center'],['bottom','Bottom']]},
+      {label:'字体名称', type:'select', value:'黑体', opts:['黑体','Microsoft YaHei UI','Arial']},
+      {label:'字体大小', type:'number', value:'300'},
+      {label:'OK 颜色', type:'color', value:'#00E000'},
+      {label:'NG 颜色', type:'color', value:'#FF2020'}
+    ]
+  },
+  {
+    key:'group', title:'分组设置', sec:'GROUP · 2.4.1.6', icon:'GP',
+    fields:[
+      {label:'显示文本', type:'text', value:'定位'},
+      {label:'显示位置', type:'select', value:'左上角（固定）', opts:['左上角（固定）'], disabled:true},
+      {label:'字体名称', type:'select', value:'黑体', opts:['黑体','Microsoft YaHei UI','Arial']},
+      {label:'字体大小', type:'number', value:'120'},
+      {label:'文本颜色', type:'color', value:'#0000FF'},
+      {label:'背景颜色', type:'color', value:'#0D4C8B'},
+      {type:'checks', items:[{label:'填充背景模式', checked:false}]}
+    ]
+  },
+  {
+    key:'image3d', title:'3D 显示设置', sec:'3D SURFACE · 2.4.1.7', icon:'3D', compact:true,
+    fields:[
+      {label:'显示表面', type:'select', value:'<NULL>', opts:['<NULL>','Surface_01','Surface_02']},
+      {label:'高度范围', type:'range', from:'0.000', to:'65535.000'},
+      {type:'checks', items:[{label:'显示坐标轴', checked:false}]}
+    ]
+  },
+  {
+    key:'startButton', title:'启动按钮设置', sec:'START · 2.4.1.8', icon:'▶',
+    fields:[
+      {label:'启动文本', type:'text', value:'运行'},
+      {label:'停止文本', type:'text', value:'停止'},
+      {label:'字体名称', type:'select', value:'Microsoft YaHei UI', opts:['Microsoft YaHei UI','黑体','Arial']},
+      {label:'字体大小', type:'number', value:'120'},
+      {label:'文本颜色', type:'color', value:'#FF2020'},
+      {label:'默认颜色', type:'color', value:'#D9EFC0'},
+      {label:'运行颜色', type:'color', value:'#F7D58B'},
+      {type:'checks', items:[{label:'显示三维边框', checked:true}]}
+    ]
+  }
+];
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function hex(v){ return /^#[0-9a-fA-F]{6}$/.test(v) ? v : '#2DE2E6'; }
+
+function renderField(f){
+  if(f.type === 'checks'){
+    return `<div class="checks">${f.items.map(i=>`<label class="check"><input type="checkbox" ${i.checked?'checked':''}>${i.label}</label>`).join('')}</div>`;
+  }
+  let ctrl = '';
+  if(f.type === 'text' || f.type === 'number'){
+    ctrl = `<input class="inp${f.type==='number'?' mono':''}" ${f.type==='number'?'type="number"':''} value="${esc(f.value)}" ${f.disabled?'disabled':''}>`;
+  } else if(f.type === 'select'){
+    ctrl = `<select class="inp" ${f.disabled?'disabled':''}>${f.opts.map(o=>`<option${o===f.value?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  } else if(f.type === 'color'){
+    ctrl = `<div class="color-row"><div class="color-swatch"><input type="color" value="${hex(f.value)}" oninput="this.parentElement.nextElementSibling.value=this.value.toUpperCase()"></div><input class="inp mono" value="${esc(f.value)}"></div>`;
+  } else if(f.type === 'link'){
+    ctrl = `<div class="link-row"><input class="inp mono" value="${esc(f.value)}"><button class="mini" onclick="toast('打开数据链接选择器（原型示意）')">···</button><button class="mini" onclick="this.previousElementSibling.previousElementSibling.value=''">del</button></div>`;
+  } else if(f.type === 'align'){
+    ctrl = `<div class="align-seg">${f.opts.map(o=>`<button class="${o[0]===f.value?'on':''}" onclick="pickAlign(this)">${o[1]}</button>`).join('')}</div>`;
+  } else if(f.type === 'range'){
+    ctrl = `<div class="range-row"><input class="inp mono" value="${esc(f.from)}"><span class="sep">到</span><input class="inp mono" value="${esc(f.to)}"><button class="mini" onclick="toast('恢复默认高度范围（原型示意）')">默认</button></div>`;
+  }
+  return `<div class="row"><label>${f.label}</label><div class="ctrl">${ctrl}${f.note?`<div style="font:9px var(--font-mono);color:var(--fg-faint);margin-top:4px">${f.note}</div>`:''}</div></div>`;
+}
+function pickAlign(btn){
+  [...btn.parentElement.children].forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+function dialogHtml(d){
+  return `<div class="dlg" data-type="${d.key}">
+    <div class="dlg-head">
+      <div class="dlg-title"><i>${d.icon}</i><h2>${d.title}</h2></div>
+      <div class="dlg-head-right"><span class="dlg-sec">${d.sec}</span><button class="dlg-close" title="关闭" onclick="toast('取消设置')">×</button></div>
+    </div>
+    <div class="dlg-body">${d.fields.map(renderField).join('')}</div>
+    <div class="dlg-foot">
+      <span class="hint">双击画板控件打开</span>
+      <button class="btn secondary" onclick="toast('已取消（原型示意）')">取消</button>
+      <button class="btn primary" onclick="toast('${d.title}已保存（原型示意）')">确定</button>
+    </div>
+  </div>`;
+}
+function render(){
+  const g = document.getElementById('gallery');
+  g.classList.toggle('focus', viewMode === 'focus');
+  g.innerHTML = DIALOGS.map(d=>`<div class="cell">
+      <div class="cell-label"><b>${d.title}</b><span>${d.sec.split('·')[0].trim()}</span><em>2.4.1.${DIALOGS.indexOf(d)+1}</em></div>
+      <div class="dialog-stage">${dialogHtml(d)}</div>
+    </div>`).join('');
+  document.getElementById('gridBtn').classList.toggle('on', viewMode==='grid');
+  document.getElementById('focusBtn').classList.toggle('on', viewMode==='focus');
+}
+let viewMode = 'grid';
+function setView(m){ viewMode = m; render(); }
+function toggleTheme(){
+  const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+}
+let tt;
+function toast(msg){
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+render();
+if(location.hash.includes('light'))
+    document.documentElement.setAttribute('data-theme','light');
+</script>
+</body>
+</html>

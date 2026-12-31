@@ -10,71 +10,82 @@
 
 #include "logic_operator_panel_controller.h"
 #include <algorithm>
-#include <optional>
 #include <QDebug>
 #include <QVariantMap>
-#include "agile_vision/core/process.h"
-#include "agile_vision/core/tool.h"
 #include "logic_operator_tool_contract.h"
-#include "source_pin_tree.h"
+#include "agv_uikit/source_pin_tree.h"
+#include "tool_view_model.h"
 
 namespace agv::toolbox::logic_operator {
 
     namespace
     {
-        /// @brief 第 index 行某族输入引脚（Bool 或 Int）只读视图；工具为空或越界返回 nullptr。
-        const agv::core::SinkPin* RowPin(const agv::core::Tool* tool, const char* const* pin_keys, int index)
+        agv::uikit::SourcePinTypeFilter LogicSourceFilter()
         {
-            if(tool == nullptr || index < 0 || index >= kMaxDataCount){
-                return nullptr;
+            agv::uikit::SourcePinTypeFilter filter;
+            filter.allow_bool = true;
+            filter.allow_int = true;
+            filter.allow_float = false;
+            filter.allow_string = false;
+            return filter;
+        }
+
+        /// @brief 第 index 行某族输入引脚（Bool 或 Int）的绑定来源引用；未绑定或越界返回空串。
+        QString RowSourceReference(const agv::toolbox::ToolViewModel* view_model, const char* const* pin_keys, int index)
+        {
+            if(view_model == nullptr || index < 0 || index >= kMaxDataCount){
+                return QString();
             }
-            return tool->getSinkPin(pin_keys[index]);
+            return view_model->sinkSourceReference(QString::fromLatin1(pin_keys[index]));
         }
 
-        bool IsBound(const agv::core::SinkPin* pin)
+        /// @brief 第 index 行某族输入引脚是否已绑定上游。
+        bool IsRowBound(const agv::toolbox::ToolViewModel* view_model, const char* const* pin_keys, int index)
         {
-            return pin != nullptr && pin->source() != nullptr;
-        }
-
-        QString BoundText(const agv::core::SinkPin* pin)
-        {
-            const agv::core::Tool* owner = pin->source()->owner();
-            const QString owner_name = owner != nullptr ? QString::fromStdString(owner->nameCopy()) : QString();
-            return owner_name + QLatin1Char('.') + QString::fromStdString(pin->sourceKey());
+            if(view_model == nullptr || index < 0 || index >= kMaxDataCount){
+                return false;
+            }
+            return view_model->isSourceConnected(QString::fromLatin1(pin_keys[index]));
         }
     }
 
-    LogicOperatorPanelController::LogicOperatorPanelController(agv::core::Tool* tool, QObject* parent)
-        : QObject(parent), tool_(tool)
+    LogicOperatorPanelController::LogicOperatorPanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent)
+        : QObject(parent), view_model_(view_model)
     {
+        if(view_model_ != nullptr){
+            view_model_->setParent(this);
+        }
     }
 
     QString LogicOperatorPanelController::operation() const
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return QString::fromLatin1(kOpAnd);
         }
-        return QString::fromStdString(tool_->propertyString(kOperation).value_or(agv::String(kOpAnd)));
+        const QVariant value = view_model_->propertyValue(kOperation);
+        if(!value.isValid() || value.toString().isEmpty()){
+            return QString::fromLatin1(kOpAnd);
+        }
+        return value.toString();
     }
 
     void LogicOperatorPanelController::setOperation(const QString& value)
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
-        const std::string operation_id = value.toStdString();
-        if(operation_id == tool_->propertyString(kOperation).value_or(agv::String(kOpAnd))){
+        if(value == operation()){
             return;
         }
         // 校验交给工具属性校验器：非法运算类型写入失败，界面保持原值。
-        if(!tool_->setPropertyString(kOperation, operation_id)){
+        if(!view_model_->setPropertyValue(kOperation, value)){
             return;
         }
         // 行数与运算类型对齐：NOT 只保留 1 行；其余至少 2 行。
-        if(operation_id == kOpNot){
+        if(value == QLatin1String(kOpNot)){
             trimRows(1);
         }else if(rowCount() < kMinDataCount){
-            tool_->setPropertyInt(kDataCount, kMinDataCount);
+            view_model_->setPropertyValue(kDataCount, kMinDataCount);
         }
         invalidatePreview();
         emit operationChanged();
@@ -103,13 +114,12 @@ namespace agv::toolbox::logic_operator {
 
     QVariantList LogicOperatorPanelController::sourceTree() const
     {
-        agv::toolbox::SourcePinTypeFilter filter;
-        filter.allow_bool = true;
-        filter.allow_int = true;
-        filter.allow_float = false;
-        filter.allow_string = false;
-        // 数据源树由公共接口生成：流程 → 同流程其他工具 → Bool/Int SourcePin。
-        QVariantList tree = agv::toolbox::BuildSourcePinTree(tool_, filter);
+        // 数据源树由纯 UI 层构建：ViewModel 先把领域工具投影为快照，再按 Bool/Int 过滤。
+        if(view_model_ == nullptr){
+            return QVariantList();
+        }
+        const agv::uikit::SourcePinTreeSnapshot snapshot = view_model_->captureSourceTree();
+        QVariantList tree = agv::uikit::BuildSourcePinTree(snapshot, LogicSourceFilter());
         // 在叶子节点上标注推荐语义：Bool 判定结果推荐，Int 状态/数值谨慎引用。
         for(QVariant& root_variant : tree){
             QVariantMap root_node = root_variant.toMap();
@@ -141,7 +151,7 @@ namespace agv::toolbox::logic_operator {
 
     bool LogicOperatorPanelController::continuous() const
     {
-        return tool_ != nullptr && tool_->propertyBool(kContinuous).value_or(false);
+        return view_model_ != nullptr && view_model_->propertyValue(kContinuous).toBool();
     }
 
     bool LogicOperatorPanelController::hasRun() const
@@ -171,7 +181,7 @@ namespace agv::toolbox::logic_operator {
 
     void LogicOperatorPanelController::bindData(int index, const QString& key)
     {
-        if(tool_ == nullptr || index < 0 || index >= rowCount()){
+        if(view_model_ == nullptr || index < 0 || index >= rowCount()){
             return;
         }
         if(key.isEmpty()){
@@ -180,57 +190,34 @@ namespace agv::toolbox::logic_operator {
             notifyDataChanged();
             return;
         }
-        // 候选格式为 "工具名.引脚名"：工具名可含点，取最后一个点分隔。
-        const int split = key.lastIndexOf(QLatin1Char('.'));
-        if(split <= 0 || split + 1 >= key.size()){
-            qWarning("Logic tool panel: invalid candidate %s", qPrintable(key));
+        // 候选格式为 "工具名.引脚名"：由 ViewModel 校验解析并判定 Bool/Int 类型。
+        agv::toolbox::ToolSourcePinRef resolved;
+        if(!view_model_->resolveSourcePin(key, LogicSourceFilter(), &resolved)){
+            qWarning("Logic tool panel: cannot resolve bool/int output %s", qPrintable(key));
             return;
         }
-        const QString owner_name = key.left(split);
-        const QString pin_key = key.mid(split + 1);
-        agv::core::Process* process = tool_->hostProcess();
-        if(process == nullptr){
-            qWarning("Logic tool panel: tool is not attached to a process");
-            return;
-        }
-        agv::core::Tool* owner = process->findTool(owner_name.toStdString(), false);
-        if(owner == nullptr || owner == tool_){
-            qWarning("Logic tool panel: no sibling tool named %s", qPrintable(owner_name));
-            return;
-        }
-        const agv::core::Tool* const_owner = owner;
-        const agv::core::SourcePin* source_pin = const_owner->getSourcePin(pin_key.toStdString());
-        if(source_pin == nullptr){
-            qWarning("Logic tool panel: no output pin %s on tool %s", qPrintable(pin_key), qPrintable(owner_name));
-            return;
-        }
-        const agv::core::DataType data_type = source_pin->spec().data_type;
-        if(data_type != agv::core::DataType::kBool && data_type != agv::core::DataType::kInt){
-            qWarning("Logic tool panel: %s is neither a bool nor an int output", qPrintable(key));
-            return;
-        }
-        const bool is_bool = data_type == agv::core::DataType::kBool;
-        const agv::core::PinKey target_key = is_bool ? kDataPinKeys[index] : kValuePinKeys[index];
-        const agv::core::PinKey other_key = is_bool ? kValuePinKeys[index] : kDataPinKeys[index];
+        const bool is_bool = resolved.type == agv::uikit::SourcePinValueType::kBool;
+        const QString target_key = QString::fromLatin1(is_bool ? kDataPinKeys[index] : kValuePinKeys[index]);
+        const QString other_key = QString::fromLatin1(is_bool ? kValuePinKeys[index] : kDataPinKeys[index]);
         // 先连新引脚、成功后再断开另一族：连接被拒绝时原有绑定保持不动。
-        if(!tool_->connect(target_key, const_cast<agv::core::SourcePin*>(source_pin))){
+        if(!view_model_->connectSource(target_key, key)){
             return;
         }
-        tool_->connect(other_key, nullptr);
+        view_model_->disconnectSource(other_key);
         invalidatePreview();
         notifyDataChanged();
     }
 
     void LogicOperatorPanelController::addData()
     {
-        if(tool_ == nullptr || operation() == QLatin1String(kOpNot)){
+        if(view_model_ == nullptr || operation() == QLatin1String(kOpNot)){
             return;
         }
         const int count = rowCount();
         if(count >= kMaxDataCount){
             return;
         }
-        if(tool_->setPropertyInt(kDataCount, count + 1)){
+        if(view_model_->setPropertyValue(kDataCount, count + 1)){
             invalidatePreview();
             notifyDataChanged();
         }
@@ -238,7 +225,7 @@ namespace agv::toolbox::logic_operator {
 
     void LogicOperatorPanelController::removeData(int index)
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
         const int count = rowCount();
@@ -251,7 +238,7 @@ namespace agv::toolbox::logic_operator {
             moveRowBinding(i + 1, i);
         }
         clearRow(count - 1);
-        if(tool_->setPropertyInt(kDataCount, count - 1)){
+        if(view_model_->setPropertyValue(kDataCount, count - 1)){
             invalidatePreview();
             notifyDataChanged();
         }
@@ -259,13 +246,13 @@ namespace agv::toolbox::logic_operator {
 
     void LogicOperatorPanelController::runOnce()
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
         // 试运行直接走逻辑插件的真实实现，结果从输出引脚回读，避免面板另写一套算法。
-        const bool ran = tool_->run();
+        const bool ran = view_model_->run();
         if(!ran){
-            qWarning("Logic tool panel: tool run() returned false, tool iid=%s", tool_->iid().c_str());
+            qWarning("Logic tool panel: tool run() returned false, tool iid=%s", qPrintable(view_model_->toolIid()));
             has_run_ = false;
             result_ok_ = false;
             module_status_ = 0;
@@ -294,15 +281,15 @@ namespace agv::toolbox::logic_operator {
 
     void LogicOperatorPanelController::reset()
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
         for(int i = 0; i < kMaxDataCount; ++i){
             clearRow(i);
         }
-        tool_->setPropertyString(kOperation, kOpAnd);
-        tool_->setPropertyInt(kDataCount, kDefaultDataCount);
-        tool_->setPropertyBool(kContinuous, false);
+        view_model_->setPropertyValue(kOperation, QString::fromLatin1(kOpAnd));
+        view_model_->setPropertyValue(kDataCount, kDefaultDataCount);
+        view_model_->setPropertyValue(kContinuous, false);
         invalidatePreview();
         emit operationChanged();
         emit continuousChanged();
@@ -311,85 +298,95 @@ namespace agv::toolbox::logic_operator {
 
     void LogicOperatorPanelController::setContinuous(bool value)
     {
-        if(tool_ == nullptr || continuous() == value){
+        if(view_model_ == nullptr || continuous() == value){
             return;
         }
-        if(tool_->setPropertyBool(kContinuous, value)){
+        if(view_model_->setPropertyValue(kContinuous, value)){
             emit continuousChanged();
         }
     }
 
     int LogicOperatorPanelController::rowCount() const
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return 0;
         }
-        const int count = tool_->propertyInt(kDataCount).value_or(kDefaultDataCount);
+        const QVariant value = view_model_->propertyValue(kDataCount);
+        const int count = value.isValid() ? value.toInt() : kDefaultDataCount;
         return std::clamp(count, 1, kMaxDataCount);
     }
 
     QString LogicOperatorPanelController::rowBinding(int index) const
     {
-        const agv::core::SinkPin* bool_pin = RowPin(tool_, kDataPinKeys, index);
-        const agv::core::SinkPin* int_pin = RowPin(tool_, kValuePinKeys, index);
-        if(IsBound(bool_pin)){
-            return BoundText(bool_pin);
+        if(view_model_ == nullptr){
+            return QString();
         }
-        if(IsBound(int_pin)){
-            return BoundText(int_pin);
+        if(IsRowBound(view_model_, kDataPinKeys, index)){
+            return RowSourceReference(view_model_, kDataPinKeys, index);
+        }
+        if(IsRowBound(view_model_, kValuePinKeys, index)){
+            return RowSourceReference(view_model_, kValuePinKeys, index);
         }
         return QString();
     }
 
     QString LogicOperatorPanelController::rowValueText(int index) const
     {
-        const agv::core::SinkPin* bool_pin = RowPin(tool_, kDataPinKeys, index);
-        if(IsBound(bool_pin)){
-            const std::optional<bool> bool_value = bool_pin->dataBuffer().getBoolValue(0);
-            if(!bool_value.has_value()){
-                return QStringLiteral("--");
+        if(view_model_ == nullptr){
+            return agv::uikit::SourcePinEmptyValueText();
+        }
+        if(IsRowBound(view_model_, kDataPinKeys, index)){
+            const QVariant value = view_model_->sinkPinValue(QString::fromLatin1(kDataPinKeys[index]));
+            if(!value.isValid()){
+                return agv::uikit::SourcePinEmptyValueText();
             }
-            return bool_value.value() ? QStringLiteral("1") : QStringLiteral("0");
+            return value.toBool() ? QStringLiteral("1") : QStringLiteral("0");
         }
-        const agv::core::SinkPin* int_pin = RowPin(tool_, kValuePinKeys, index);
-        if(IsBound(int_pin)){
-            const std::optional<int> int_value = int_pin->dataBuffer().getIntValue(0);
-            return int_value.has_value() ? QString::number(int_value.value()) : QStringLiteral("--");
+        if(IsRowBound(view_model_, kValuePinKeys, index)){
+            const QVariant value = view_model_->sinkPinValue(QString::fromLatin1(kValuePinKeys[index]));
+            return value.isValid() ? QString::number(value.toInt()) : agv::uikit::SourcePinEmptyValueText();
         }
-        return QStringLiteral("--");
+        return agv::uikit::SourcePinEmptyValueText();
     }
 
     void LogicOperatorPanelController::clearRow(int index)
     {
-        if(tool_ == nullptr || index < 0 || index >= kMaxDataCount){
+        if(view_model_ == nullptr || index < 0 || index >= kMaxDataCount){
             return;
         }
-        tool_->connect(kDataPinKeys[index], nullptr);
-        tool_->connect(kValuePinKeys[index], nullptr);
+        view_model_->disconnectSource(QString::fromLatin1(kDataPinKeys[index]));
+        view_model_->disconnectSource(QString::fromLatin1(kValuePinKeys[index]));
     }
 
     void LogicOperatorPanelController::moveRowBinding(int from, int to)
     {
-        if(tool_ == nullptr || from < 0 || to < 0 || from >= kMaxDataCount || to >= kMaxDataCount || from == to){
+        if(view_model_ == nullptr || from < 0 || to < 0 || from >= kMaxDataCount || to >= kMaxDataCount || from == to){
             return;
         }
-        const agv::core::Tool* tool = constToolView();
-        const agv::core::SinkPin* bool_pin = tool->getSinkPin(kDataPinKeys[from]);
-        agv::core::SourcePin* bool_source = bool_pin != nullptr ? bool_pin->source() : nullptr;
-        const agv::core::SinkPin* int_pin = tool->getSinkPin(kValuePinKeys[from]);
-        agv::core::SourcePin* int_source = int_pin != nullptr ? int_pin->source() : nullptr;
-        tool_->connect(kDataPinKeys[to], bool_source);
-        tool_->connect(kValuePinKeys[to], int_source);
+        const QString bool_reference = view_model_->sinkSourceReference(QString::fromLatin1(kDataPinKeys[from]));
+        const QString int_reference = view_model_->sinkSourceReference(QString::fromLatin1(kValuePinKeys[from]));
+        const QString bool_target = QString::fromLatin1(kDataPinKeys[to]);
+        const QString int_target = QString::fromLatin1(kValuePinKeys[to]);
+        if(bool_reference.isEmpty()){
+            view_model_->disconnectSource(bool_target);
+        }else{
+            view_model_->connectSource(bool_target, bool_reference);
+        }
+        if(int_reference.isEmpty()){
+            view_model_->disconnectSource(int_target);
+        }else{
+            view_model_->connectSource(int_target, int_reference);
+        }
     }
 
     void LogicOperatorPanelController::trimRows(int target_count)
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
         const int current = rowCount();
         const int clamped = std::clamp(target_count, 1, kMaxDataCount);
-        if(!tool_->setPropertyInt(kDataCount, clamped)){
+        if(!view_model_->setPropertyValue(kDataCount, clamped)){
             return;
         }
         for(int i = clamped; i < current; ++i){
@@ -399,17 +396,10 @@ namespace agv::toolbox::logic_operator {
 
     void LogicOperatorPanelController::refreshResult()
     {
-        const agv::core::Tool* tool = constToolView();
-        const agv::core::SourcePin* result_pin = tool != nullptr ? tool->getSourcePin(kResult) : nullptr;
-        const std::optional<bool> result_value = result_pin != nullptr ? result_pin->dataBuffer().getBoolValue(0) : std::nullopt;
-        result_ok_ = result_value.value_or(false);
+        result_ok_ = view_model_ != nullptr && view_model_->sourcePinValue(QString::fromLatin1(kResult)).toBool();
         result_bool_ = result_ok_ ? 1 : 0;
-        const agv::core::SourcePin* status_pin = tool != nullptr ? tool->getSourcePin(kModuleStatus) : nullptr;
-        const std::optional<int> status_value = status_pin != nullptr ? status_pin->dataBuffer().getIntValue(0) : std::nullopt;
-        module_status_ = status_value.value_or(0);
-        const agv::core::SourcePin* string_pin = tool != nullptr ? tool->getSourcePin(kResultString) : nullptr;
-        const agv::String text = string_pin != nullptr ? string_pin->dataBuffer().getStringValueCopy(0).value_or(agv::String()) : agv::String();
-        result_string_ = QString::fromStdString(text);
+        module_status_ = view_model_ != nullptr ? view_model_->sourcePinValue(QString::fromLatin1(kModuleStatus)).toInt() : 0;
+        result_string_ = view_model_ != nullptr ? view_model_->sourcePinValue(QString::fromLatin1(kResultString)).toString() : QString();
     }
 
     void LogicOperatorPanelController::invalidatePreview()

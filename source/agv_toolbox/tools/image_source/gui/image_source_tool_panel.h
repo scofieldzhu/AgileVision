@@ -30,27 +30,27 @@
 
 #include <QWidget>
 
-namespace agv::core {
-    class Tool;
-}
-
 class QLineEdit;
 
 namespace agv::toolbox::image_source {
 
-    /// @brief ImageSourceTool 的配置面板：选择图像文件夹与格式，直接读写逻辑工具属性。
+    class ImageSourcePanelController;
+
+    /// @brief ImageSourceTool 的 QWidget 兜底面板（纯视图）：只绑定 ImageSourcePanelController
+    /// 暴露的 folder / format 属性与信号，不直接接触 agv::core。
     class ImageSourceToolPanel final : public QWidget
     {
         Q_OBJECT
     public:
         explicit ImageSourceToolPanel(QWidget* parent = nullptr);
-        void bindTool(agv::core::Tool* tool);
+        /// @brief 绑定面板 ViewModel；controller 生命周期由调用方保证（随 panel 父子关系释放）。
+        void bindController(ImageSourcePanelController* controller);
 
     private:
-        void refreshFromTool();
+        void refreshFromController();
         void browseFolder();
 
-        agv::core::Tool* tool_ = nullptr;
+        ImageSourcePanelController* controller_ = nullptr;
         QLineEdit* folder_edit_ = nullptr;
         QLineEdit* format_edit_ = nullptr;
     };

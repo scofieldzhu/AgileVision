@@ -40,7 +40,7 @@ namespace agv::toolbox::loop_process {
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
+        QWidget* createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent) override;
     };
 
     QString LoopProcessToolGuiPlugin::toolClsId() const
@@ -53,10 +53,10 @@ namespace agv::toolbox::loop_process {
         return QString::fromLatin1(kDisplayName);
     }
 
-    QWidget* LoopProcessToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
+    QWidget* LoopProcessToolGuiPlugin::createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         auto* panel = new LoopProcessToolPanel(parent);
-        panel->bindTool(tool);
+        agv::toolbox::BindToolPropertyPanel(*panel, view_model);
         return panel;
     }
 

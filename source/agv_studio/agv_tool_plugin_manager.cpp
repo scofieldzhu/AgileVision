@@ -35,6 +35,7 @@
 #include <filesystem>
 #include "agile_vision/core/tool_factory.h"
 #include "agv_tool_gui_interface.h"
+#include "tool_view_model.h"
 
 namespace agv::studio {
 
@@ -243,27 +244,29 @@ namespace agv::studio {
         }
     }
 
-    QQuickItem* AgvToolPluginManager::createQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent)
+    QQuickItem* AgvToolPluginManager::createQuickPanel(const QString& clsid, agv::toolbox::ToolViewModel* view_model, QQuickItem* parent)
     {
         const std::string key = clsid.toStdString();
         for(auto& entry : entries_){
             if(entry.info.clsid == key && entry.loader != nullptr){
                 if(auto* qml_plugin = qobject_cast<agv::toolbox::ToolQmlPanel*>(entry.loader->instance())){
-                    return qml_plugin->createQuickPanel(tool, parent);
+                    return qml_plugin->createQuickPanel(view_model, parent);
                 }
             }
         }
+        delete view_model;
         return nullptr;
     }
 
-    QWidget* AgvToolPluginManager::createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent)
+    QWidget* AgvToolPluginManager::createPanel(const QString& clsid, agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         const std::string key = clsid.toStdString();
         for(auto& entry : entries_){
             if(entry.info.clsid == key && entry.plugin != nullptr){
-                return entry.plugin->createPanel(tool, parent);
+                return entry.plugin->createPanel(view_model, parent);
             }
         }
+        delete view_model;
         return nullptr;
     }
 

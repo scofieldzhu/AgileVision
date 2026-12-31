@@ -40,7 +40,7 @@ namespace agv::toolbox::string_branch {
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
+        QWidget* createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent) override;
     };
 
     QString StringBranchToolGuiPlugin::toolClsId() const
@@ -53,10 +53,10 @@ namespace agv::toolbox::string_branch {
         return QString::fromLatin1(kDisplayName);
     }
 
-    QWidget* StringBranchToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
+    QWidget* StringBranchToolGuiPlugin::createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         auto* panel = new StringBranchToolPanel(parent);
-        panel->bindTool(tool);
+        agv::toolbox::BindToolPropertyPanel(*panel, view_model);
         return panel;
     }
 

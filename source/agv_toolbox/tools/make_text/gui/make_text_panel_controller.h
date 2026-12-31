@@ -16,8 +16,8 @@
 #include <QStringList>
 #include <QVariantList>
 
-namespace agv::core {
-    class Tool;
+namespace agv::toolbox {
+    class ToolViewModel;
 }
 
 namespace agv::toolbox::make_text {
@@ -51,7 +51,7 @@ namespace agv::toolbox::make_text {
         bool hasRun() const;
         bool resultOk() const;
         QString resultText() const;
-        explicit MakeTextPanelController(agv::core::Tool* tool, QObject* parent = nullptr);
+        explicit MakeTextPanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent = nullptr);
 
     signals:
         void formatTextChanged();
@@ -96,7 +96,7 @@ namespace agv::toolbox::make_text {
         void invalidatePreview();
         void notifyDataChanged();
 
-        agv::core::Tool* tool_ = nullptr;
+        agv::toolbox::ToolViewModel* view_model_ = nullptr;
         bool has_run_ = false;
         bool result_ok_ = false;
         QString result_text_;

@@ -15,6 +15,8 @@ Item {
     signal runOnceClicked()
     signal toggleLoopClicked()
     signal themeToggled()
+    // bodyMode 属性自带 bodyModeChanged 通知信号，此处不重复声明。
+    property string bodyMode: "flow"
 
     readonly property var fileItems: [
         { label: qsTr("New Project"), shortcut: "Ctrl+N", action: "new" },
@@ -228,6 +230,79 @@ Item {
         }
     }
 
+    // Body 工作区模式切换：流程编辑 ↔ 界面编辑（二者互斥）。
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        Rectangle {
+            width: 252
+            height: 36
+            radius: 8
+            color: Theme.bgInput
+            border.width: 2
+            border.color: Theme.strokeBase
+            Row {
+                anchors.fill: parent
+                anchors.margins: 3
+                spacing: 3
+                Text {
+                    width: 42
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "BODY"
+                    color: Theme.fgFaint
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.fs2xs
+                    font.letterSpacing: 0.6
+                }
+                Item {
+                    width: 98
+                    height: 28
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.rMd
+                        color: bar.bodyMode === "flow" ? Theme.brand : "transparent"
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("Flow Edit")
+                        color: bar.bodyMode === "flow" ? Theme.fgOnPrimary : Theme.fgMuted
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fsSm
+                        font.weight: bar.bodyMode === "flow" ? Font.DemiBold : Font.Medium
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: bar.bodyMode = "flow"
+                    }
+                }
+                Item {
+                    width: 98
+                    height: 28
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.rMd
+                        color: bar.bodyMode === "ui" ? Theme.brand : "transparent"
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("UI Edit")
+                        color: bar.bodyMode === "ui" ? Theme.fgOnPrimary : Theme.fgMuted
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fsSm
+                        font.weight: bar.bodyMode === "ui" ? Font.DemiBold : Font.Medium
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: bar.bodyMode = "ui"
+                    }
+                }
+            }
+        }
+    }
+
     Row {
         anchors.right: parent.right
         anchors.rightMargin: 18
@@ -286,6 +361,44 @@ Item {
             text: qsTr("Save")
             iconName: "save"
             onClicked: bar.saveRequested()
+        }
+        Rectangle { width: 2; height: 22; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
+        // 语言切换：默认中文，可即时切换至英文源文，便于多语言界面验证。
+        Rectangle {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 62
+            height: 28
+            radius: Theme.rMd
+            color: Theme.bgInput
+            border.width: 2
+            border.color: Theme.strokeBase
+            Text {
+                x: 6
+                width: 24
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: "中"
+                color: studio.uiLanguage === "zh_CN" ? Theme.brand : Theme.fgMuted
+                font.family: Theme.fontUi
+                font.pixelSize: Theme.fsXs
+                font.weight: studio.uiLanguage === "zh_CN" ? Font.DemiBold : Font.Medium
+            }
+            Text {
+                x: 32
+                width: 24
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: "EN"
+                color: studio.uiLanguage === "zh_CN" ? Theme.fgMuted : Theme.brand
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.fs2xs
+                font.weight: studio.uiLanguage === "zh_CN" ? Font.Medium : Font.DemiBold
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: studio.toggleUiLanguage()
+            }
         }
         Rectangle { width: 2; height: 22; color: Theme.strokeBase; anchors.verticalCenter: parent.verticalCenter }
         Text {

@@ -79,7 +79,7 @@
             ],
             "options": {
                 "env": {
-                    "PATH": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                    "Path": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:Path}"
                 }
             },
             "group": {

@@ -6,7 +6,7 @@ import AgvUiKit 1.0
 Item {
     id: node
     property string nodeId: ""
-    property string nodeType: "capture"
+    property string nodeType: ""
     property string nodeName: ""
     property string nodeSub: ""
     property var inputs: []

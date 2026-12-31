@@ -15,6 +15,7 @@
 #include "logic_operator_panel_controller.h"
 #include "logic_operator_tool_contract.h"
 #include "logic_operator_tool_panel.h"
+#include "tool_view_model.h"
 
 namespace agv::toolbox::logic_operator {
 
@@ -27,8 +28,8 @@ namespace agv::toolbox::logic_operator {
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
-        QQuickItem* createQuickPanel(agv::core::Tool* tool, QQuickItem* parent) override;
+        QWidget* createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent) override;
+        QQuickItem* createQuickPanel(agv::toolbox::ToolViewModel* view_model, QQuickItem* parent) override;
     };
 
     QString LogicOperatorToolGuiPlugin::toolClsId() const
@@ -41,25 +42,27 @@ namespace agv::toolbox::logic_operator {
         return QString::fromUtf8(kDisplayName);
     }
 
-    QWidget* LogicOperatorToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
+    QWidget* LogicOperatorToolGuiPlugin::createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         auto* panel = new LogicOperatorToolPanel(parent);
-        panel->bindTool(tool);
+        agv::toolbox::BindToolPropertyPanel(*panel, view_model);
         return panel;
     }
 
-    QQuickItem* LogicOperatorToolGuiPlugin::createQuickPanel(agv::core::Tool* tool, QQuickItem* parent)
+    QQuickItem* LogicOperatorToolGuiPlugin::createQuickPanel(agv::toolbox::ToolViewModel* view_model, QQuickItem* parent)
     {
         QQmlEngine* engine = parent != nullptr ? qmlEngine(parent) : nullptr;
         if(engine == nullptr){
+            delete view_model;
             return nullptr;
         }
         QQmlComponent component(engine, QUrl(QStringLiteral("qrc:/agv_toolbox/logic_operator/LogicOperatorToolPanel.qml")));
         if(component.isError()){
             qWarning("LogicOperatorToolPanel.qml load failed: %s", qPrintable(component.errorString()));
+            delete view_model;
             return nullptr;
         }
-        auto* controller = new LogicOperatorPanelController(tool);
+        auto* controller = new LogicOperatorPanelController(view_model);
         QQuickItem* item = qobject_cast<QQuickItem*>(component.createWithInitialProperties(
             {{QStringLiteral("toolController"), QVariant::fromValue(static_cast<QObject*>(controller))}}));
         if(item == nullptr){

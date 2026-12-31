@@ -14,19 +14,8 @@ PanelFrame {
     signal toolDragFinished(real sceneX, real sceneY)
     signal toolDragCanceled()
 
-    readonly property var fallbackLibrary: [
-        { group: qsTr("Capture"), type: "capture", name: qsTr("Image Capture"), prefix: "CAPTURE" },
-        { group: qsTr("Locate & Match"), type: "locate", name: qsTr("Template Matching"), prefix: "LOCATE" },
-        { group: qsTr("Locate & Match"), type: "locate", name: qsTr("Feature Locate"), prefix: "FEATURE" },
-        { group: qsTr("Detection & Measurement"), type: "measure", name: qsTr("Dimension Measurement"), prefix: "MEASURE" },
-        { group: qsTr("Detection & Measurement"), type: "defect", name: qsTr("Defect Detection"), prefix: "DEFECT" },
-        { group: qsTr("Detection & Measurement"), type: "ocr", name: qsTr("Character Recognition"), prefix: "OCR" },
-        { group: qsTr("Logic & Output"), type: "logic", name: qsTr("Logic Judgment"), prefix: "LOGIC" },
-        { group: qsTr("Logic & Output"), type: "output", name: qsTr("Result Output"), prefix: "OUTPUT" }
-    ]
-
-    // 工具箱数据来自 agv_toolbox 的 GUI 插件（tool.json）；插件缺失时回退内置示例。
-    readonly property var library: studio.toolbox.length > 0 ? studio.toolbox : fallbackLibrary
+    // 工具箱数据完全来自 agv_toolbox 的 GUI 插件（tool.json）。
+    readonly property var library: studio.toolbox
 
     readonly property var visibleGroups: {
         var query = panel.searchText.trim().toLowerCase()

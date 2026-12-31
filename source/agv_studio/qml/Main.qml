@@ -12,6 +12,7 @@ Item {
 
     property bool toolsCollapsed: false
     property bool propsCollapsed: false
+    property bool uiEditorMode: startUiEditor
     property bool verdictCollapsed: startVerdictCollapsed
     property string fullPanel: ""
     property var dragTool: ({})
@@ -43,6 +44,19 @@ Item {
         onTriggered: window.exitFullscreen()
     }
 
+    function setBodyMode(mode) {
+        window.uiEditorMode = mode === "ui"
+        studio.setUiMode(mode)
+    }
+
+    function controlTypeById(id) {
+        for(var i = 0; i < studio.uiControls.length; ++i){
+            if(studio.uiControls[i].id === id)
+                return studio.uiControls[i].type
+        }
+        return "image"
+    }
+
     function saveProjectAction() {
         if(studio.projectPath.length > 0)
             studio.saveProject(studio.projectPath)
@@ -51,31 +65,23 @@ Item {
     }
 
     function toggleFullscreen(name) {
-        if(name === "image"){
-            studio.setParamTab(3)
-            name = "imageTab"
-        }
+        if(name !== "canvas")
+            return
         if(fullPanel === name){
             exitFullscreen()
             return
         }
-        if(name === "imageTab" && (!studio.selectedTool.valid || studio.paramTab !== 3))
-            return
         exitFullscreen()
-        var target = name === "canvas" ? flow : (name === "imageTab" ? props.imageTab : imageDock)
-        target.fullscreen = true
-        target.parent = fullLayer
+        flow.fullscreen = true
+        flow.parent = fullLayer
         fullPanel = name
     }
 
     function exitFullscreen() {
         if(fullPanel === "")
             return
-        var name = fullPanel
-        var target = name === "canvas" ? flow : (name === "imageTab" ? props.imageTab : imageDock)
-        var host = name === "canvas" ? flowHost : (name === "imageTab" ? props.imageHost : imageHost)
-        target.fullscreen = false
-        target.parent = host
+        flow.fullscreen = false
+        flow.parent = flowHost
         fullPanel = ""
     }
 
@@ -128,16 +134,25 @@ Item {
             onCloseRequested: window.closeRequested()
             onExitRequested: Qt.quit()
             onThemeToggled: Theme.dark = !Theme.dark
+            bodyMode: window.uiEditorMode ? "ui" : "flow"
+            onBodyModeChanged: window.setBodyMode(appBar.bodyMode)
         }
 
-        RowLayout {
-            id: mainGrid
+        // Body 容器：流程编辑（三栏）与用户界面编辑面板互斥显示。
+        Item {
+            id: bodyHost
             anchors.top: appBar.bottom
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: statusBar.top
             anchors.bottomMargin: 4
-            spacing: 8
+
+            RowLayout {
+                id: mainGrid
+                anchors.fill: parent
+                visible: !window.uiEditorMode
+                enabled: visible
+                spacing: 8
 
             ToolboxPanel {
                 id: toolbox
@@ -199,10 +214,23 @@ Item {
                 collapsedWidth: 38
                 collapsed: window.propsCollapsed
                 onCollapseClicked: window.propsCollapsed = !window.propsCollapsed
-                onImageFullscreenRequested: window.toggleFullscreen("imageTab")
-                onImageExitRequested: {
-                    if(window.fullPanel === "imageTab")
-                        window.exitFullscreen()
+            }
+            }
+
+            UiEditorPanel {
+                id: uiEditor
+                anchors.fill: parent
+                visible: window.uiEditorMode
+                enabled: visible
+                active: visible
+                textEditing: window.textEditing
+                onExitRequested: window.setBodyMode("flow")
+                onNotifyRequested: studio.notify(text)
+                onSettingsRequested: function(id, values) {
+                    settingsDialog.controlId = id
+                    settingsDialog.controlType = window.controlTypeById(id)
+                    settingsDialog.values = values
+                    settingsDialog.open = true
                 }
             }
         }
@@ -215,20 +243,6 @@ Item {
             height: 0
             visible: false
             spacing: 8
-
-            Item {
-                id: imageHost
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
-                ImageViewDock {
-                    id: imageDock
-                    width: parent.width
-                    height: parent.height
-                    fullscreen: window.fullPanel === "image"
-                    onFullscreenToggled: window.toggleFullscreen("image")
-                }
-            }
 
             VerdictDock {
                 id: verdictDock
@@ -297,7 +311,7 @@ Item {
                 AgvIcon {
                     width: 16
                     height: 16
-                    name: window.dragTool.type !== undefined ? window.dragTool.type : "capture"
+                    name: window.dragTool.type !== undefined ? window.dragTool.type : ""
                     color: Theme.brand
                 }
                 Text {
@@ -308,6 +322,15 @@ Item {
                     font.weight: Font.DemiBold
                 }
             }
+        }
+
+        UiSettingsDialog {
+            id: settingsDialog
+            onAccepted: function(id, values) {
+                uiEditor.applySettings(id, values)
+                settingsDialog.open = false
+            }
+            onRejected: settingsDialog.open = false
         }
 
         ToastBanner {
@@ -323,8 +346,10 @@ Item {
     Connections {
         target: studio
         function onToastRequested(text) { toast.show(text) }
+        function onUiModeChanged() { window.uiEditorMode = studio.uiMode === "ui" }
     }
 
+    Shortcut { sequence: "Ctrl+U"; onActivated: window.setBodyMode(window.uiEditorMode ? "flow" : "ui") }
     Shortcut { sequence: "Ctrl+B"; onActivated: window.toolsCollapsed = !window.toolsCollapsed }
     Shortcut { sequence: "Ctrl+I"; onActivated: window.propsCollapsed = !window.propsCollapsed }
     Shortcut { sequence: "Ctrl+N"; onActivated: studio.newProject() }

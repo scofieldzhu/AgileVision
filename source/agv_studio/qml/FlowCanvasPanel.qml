@@ -86,15 +86,6 @@ Rectangle {
         return null
     }
 
-    function nodeHeightFor(type) {
-        var counts = {
-            capture: [0, 1], locate: [1, 1], measure: [1, 1], defect: [1, 1],
-            ocr: [1, 1], logic: [3, 1], output: [2, 0]
-        }
-        var pair = counts[type] !== undefined ? counts[type] : [1, 1]
-        return Theme.pinNodeHeight(Math.max(1, Math.max(pair[0], pair[1])))
-    }
-
     function pinsOf(node, dir) {
         if(node === null || node === undefined)
             return []
@@ -336,7 +327,7 @@ Rectangle {
         if(stagePoint.x < 0 || stagePoint.y < 0 || stagePoint.x > stage.width || stagePoint.y > stage.height)
             return false
         var p = canvas.mapFromItem(null, sceneX, sceneY)
-        var h = nodeHeightFor(info.type)
+        var h = Theme.pinNodeHeight(1)
         var x = Math.max(0, Math.min(worldW - Theme.nodeWidth, p.x - Theme.nodeWidth / 2))
         var y = Math.max(0, Math.min(worldH - h, p.y - h / 2))
         addTool(info.type, info.name, info.prefix, x, y)

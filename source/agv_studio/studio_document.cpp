@@ -27,7 +27,7 @@
  */
 
 #include "studio_document.h"
-#include "studio_tool.h"
+#include "core_tool_view_model.h"
 #include "agile_vision/core/engine.h"
 #include "agile_vision/core/execution_scope.h"
 #include "agile_vision/core/process.h"
@@ -40,6 +40,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QVariantMap>
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
@@ -57,154 +58,20 @@ namespace agv::studio {
             return QDate::currentDate().toString(Qt::ISODate).toStdString();
         }
 
-        struct SeedNode
-        {
-            ToolKind kind;
-            const char* iid;
-            const char* name;
-            int x;
-            int y;
-        };
-
-        struct SeedLink
-        {
-            int from;
-            const char* from_pin;
-            int to;
-            const char* to_pin;
-        };
-
-        const SeedNode kConnectorNodes[] = {
-            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 112},
-            {ToolKind::kLocate, "n2", "LOCATE_01", 190, 36},
-            {ToolKind::kMeasure, "n3", "MEASURE_01", 190, 136},
-            {ToolKind::kDefect, "n4", "DEFECT_01", 190, 236},
-            {ToolKind::kLogic, "n5", "LOGIC_01", 380, 100},
-            {ToolKind::kOutput, "n6", "OUTPUT_01", 578, 112},
-        };
-        const SeedLink kConnectorLinks[] = {
-            {0, "out", 1, "img"},
-            {0, "out", 2, "img"},
-            {0, "out", 3, "img"},
-            {1, "out", 4, "a"},
-            {2, "out", 4, "b"},
-            {3, "out", 4, "c"},
-            {4, "out", 5, "trig"},
-        };
-
-        const SeedNode kAppearanceNodes[] = {
-            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 112},
-            {ToolKind::kLocate, "n2", "LOCATE_01", 190, 112},
-            {ToolKind::kDefect, "n3", "DEFECT_01", 364, 112},
-            {ToolKind::kOutput, "n4", "OUTPUT_01", 538, 112},
-        };
-        const SeedLink kAppearanceLinks[] = {
-            {0, "out", 1, "img"},
-            {0, "out", 2, "img"},
-            {1, "out", 3, "trig"},
-            {2, "out", 3, "data"},
-        };
-
-        const SeedNode kDimensionNodes[] = {
-            {ToolKind::kCapture, "n1", "CAPTURE_01", 16, 112},
-            {ToolKind::kLocate, "n2", "LOCATE_01", 190, 112},
-            {ToolKind::kMeasure, "n3", "MEASURE_01", 364, 112},
-            {ToolKind::kOutput, "n4", "OUTPUT_01", 538, 112},
-        };
-        const SeedLink kDimensionLinks[] = {
-            {0, "out", 1, "img"},
-            {0, "out", 2, "img"},
-            {1, "out", 3, "trig"},
-            {2, "out", 3, "data"},
-        };
-
         int ClampInt(int value, int low, int high)
         {
             return value < low ? low : (value > high ? high : value);
         }
     }
 
-    void FrameSimulator::beginFrame()
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        result_.frame = ++frame_counter_;
-        result_.valid = true;
-        result_.ok = true;
-        result_.score = 0.0;
-        result_.x = 320;
-        result_.y = 142;
-        result_.defects = 0;
-        result_.width = 12.04;
-        result_.elapsed_ms = 23.4;
-    }
-
-    void FrameSimulator::finishFrame()
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        result_.elapsed_ms = 22.0 + nextUnit() * 3.0;
-    }
-
-    double FrameSimulator::nextUnit()
-    {
-        std::uniform_real_distribution<double> dist(0.0, 1.0);
-        return dist(rng_);
-    }
-
-    void FrameSimulator::onLocate()
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        result_.score = 0.93 + nextUnit() * 0.06;
-        result_.x = 320 + static_cast<int>(nextUnit() * 13.0);
-        result_.y = 138 + static_cast<int>(nextUnit() * 9.0);
-    }
-
-    void FrameSimulator::onMeasure()
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        result_.width = 11.9 + nextUnit() * 0.3;
-    }
-
-    void FrameSimulator::onDefect()
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        result_.defects = nextUnit() < 0.12 ? 1 : 0;
-    }
-
-    void FrameSimulator::onLogic()
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        result_.ok = (result_.score >= 0.85) && (result_.defects == 0);
-    }
-
-    FrameResult FrameSimulator::result() const
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return result_;
-    }
-
     StudioDocument::StudioDocument()
     {
-        initializeFactory();
         buildBlankProject();
     }
 
     StudioDocument::~StudioDocument()
     {
         clear();
-    }
-
-    void StudioDocument::initializeFactory()
-    {
-        for(const auto& schema : ToolSchemas()){
-            const ToolKind kind = schema.kind;
-            factory_.registerCreator(schema.clsid, [this, kind](const std::string& iid){
-                return agv::core::MakeTool<StudioTool>(kind, iid, &simulator_);
-            });
-            agv::core::ToolMeta metadata;
-            metadata.clsid = schema.clsid;
-            metadata.name = schema.display_name;
-            factory_.registerMetadata(schema.clsid, std::move(metadata));
-        }
     }
 
     void StudioDocument::clear()
@@ -215,6 +82,7 @@ namespace agv::studio {
         current_flow_ = 0;
         flow_seed_ = 0;
         iid_seed_ = 0;
+        resetUiScreen();
     }
 
     agv::core::Process* StudioDocument::appendFlow(const std::string& name)
@@ -232,57 +100,6 @@ namespace agv::studio {
         flow_meta_[iid] = FlowMeta{};
         current_flow_ = flowCount() - 1;
         return flow.get();
-    }
-
-    void StudioDocument::buildDemoProject()
-    {
-        clear();
-        SchemeMeta scheme;
-        scheme.created = TodayText();
-        scheme_meta_ = scheme;
-
-        auto seed_flow = [this](const SeedNode* nodes, size_t count){
-            for(size_t i = 0; i < count; ++i){
-                const SeedNode& node = nodes[i];
-                const ToolSchema* schema = FindSchema(node.kind);
-                if(schema == nullptr){
-                    continue;
-                }
-                auto tool = createTool(*schema, node.iid, node.x, node.y);
-                if(tool != nullptr){
-                    tool->setName(node.name);
-                }
-            }
-        };
-        auto link_flow = [this](const SeedLink* links, size_t count){
-            for(size_t i = 0; i < count; ++i){
-                connectByIndexPins(links[i].from, links[i].from_pin, links[i].to, links[i].to_pin);
-            }
-        };
-
-        appendFlow("Connector Inspection · v1.2");
-        seed_flow(kConnectorNodes, std::size(kConnectorNodes));
-        link_flow(kConnectorLinks, std::size(kConnectorLinks));
-        {
-            FlowMeta meta = flowMeta(current_flow_);
-            meta.version = "v1.2";
-            setFlowMeta(current_flow_, meta);
-        }
-
-        appendFlow("Appearance Inspection · v1.0");
-        seed_flow(kAppearanceNodes, std::size(kAppearanceNodes));
-        link_flow(kAppearanceLinks, std::size(kAppearanceLinks));
-
-        appendFlow("Dimension Recheck · v0.9");
-        seed_flow(kDimensionNodes, std::size(kDimensionNodes));
-        link_flow(kDimensionLinks, std::size(kDimensionLinks));
-        {
-            FlowMeta meta = flowMeta(current_flow_);
-            meta.version = "v0.9";
-            setFlowMeta(current_flow_, meta);
-        }
-
-        current_flow_ = 0;
     }
 
     void StudioDocument::buildBlankProject()
@@ -415,6 +232,247 @@ namespace agv::studio {
         scheme_meta_.created = TodayText();
     }
 
+    // ---------- 用户界面编辑：运行画面控件模型（对应手册 2.4 示例布局） ----------
+    QVariantMap StudioDocument::makeUiControl(const QString& id, const QString& type, int x, int y, int w, int h, int z,
+        const QVariantMap& prop) const
+    {
+        QVariantMap control;
+        control["id"] = id;
+        control["type"] = type;
+        control["x"] = x;
+        control["y"] = y;
+        control["w"] = w;
+        control["h"] = h;
+        control["z"] = z;
+        control["prop"] = prop;
+        return control;
+    }
+
+    QVariantMap StudioDocument::defaultUiProps(const QString& type) const
+    {
+        QVariantMap prop;
+        if(type == QStringLiteral("image")){
+            prop["source"] = QStringLiteral("Task1.采集图像");
+            prop["encoding"] = QStringLiteral("灰度");
+            prop["bg"] = QStringLiteral("#182A36");
+            prop["graphic"] = QStringLiteral("#3EE6A8");
+            prop["hLine"] = true;
+            prop["vLine"] = true;
+        }else if(type == QStringLiteral("image3d")){
+            prop["surface"] = QStringLiteral("<NULL>");
+            prop["rangeFrom"] = QStringLiteral("0.000");
+            prop["rangeTo"] = QStringLiteral("65535.000");
+            prop["axis"] = false;
+        }else if(type == QStringLiteral("startButton")){
+            prop["startText"] = QStringLiteral("运行");
+            prop["stopText"] = QStringLiteral("停止");
+            prop["font"] = QStringLiteral("Microsoft YaHei UI");
+            prop["size"] = 22;
+            prop["textColor"] = QStringLiteral("#FF2020");
+            prop["defaultColor"] = QStringLiteral("#D9EFC0");
+            prop["runColor"] = QStringLiteral("#F7D58B");
+            prop["bevel"] = true;
+        }else if(type == QStringLiteral("messageButton")){
+            prop["text"] = QStringLiteral("触发检测");
+            prop["tip"] = QString();
+            prop["flow"] = QStringLiteral("Task1");
+            prop["msgIndex"] = 0;
+            prop["font"] = QStringLiteral("黑体");
+            prop["size"] = 22;
+            prop["textColor"] = QStringLiteral("#0000FF");
+            prop["defaultColor"] = QStringLiteral("#E8D2B5");
+            prop["bevel"] = true;
+            prop["runtime"] = false;
+            prop["hideOperator"] = false;
+        }else if(type == QStringLiteral("toolButton")){
+            prop["text"] = QStringLiteral("工具按钮");
+            prop["flow"] = QStringLiteral("Task1");
+            prop["tool"] = QStringLiteral("<NULL>");
+            prop["font"] = QStringLiteral("黑体");
+            prop["size"] = 22;
+            prop["textColor"] = QStringLiteral("#0000FF");
+            prop["defaultColor"] = QStringLiteral("#B7CCE0");
+            prop["bevel"] = true;
+            prop["runtime"] = false;
+            prop["hideOperator"] = false;
+        }else if(type == QStringLiteral("numberText")){
+            prop["text"] = QStringLiteral("文本");
+            prop["format"] = QStringLiteral("%f");
+            prop["link"] = QString();
+            prop["hAlign"] = QStringLiteral("left");
+            prop["vAlign"] = QStringLiteral("center");
+            prop["font"] = QStringLiteral("Microsoft YaHei UI");
+            prop["size"] = 20;
+            prop["color"] = QStringLiteral("#0000FF");
+            prop["borderColor"] = QStringLiteral("#2B6BC9");
+            prop["showBorder"] = false;
+        }else if(type == QStringLiteral("statusText")){
+            prop["okText"] = QStringLiteral("OK");
+            prop["ngText"] = QStringLiteral("NG");
+            prop["link"] = QString();
+            prop["hAlign"] = QStringLiteral("center");
+            prop["vAlign"] = QStringLiteral("center");
+            prop["font"] = QStringLiteral("Microsoft YaHei UI");
+            prop["size"] = 36;
+            prop["okColor"] = QStringLiteral("#00E000");
+            prop["ngColor"] = QStringLiteral("#FF2020");
+        }else if(type == QStringLiteral("group")){
+            prop["text"] = QStringLiteral("分组");
+            prop["font"] = QStringLiteral("Microsoft YaHei UI");
+            prop["size"] = 20;
+            prop["color"] = QStringLiteral("#FF2020");
+            prop["bg"] = QStringLiteral("#0D4C8B");
+            prop["fillBg"] = false;
+        }
+        return prop;
+    }
+
+    int StudioDocument::nextUiZ() const
+    {
+        int max_z = 1;
+        for(const QVariant& entry : ui_controls_){
+            const QVariant z = entry.toMap().value("z");
+            max_z = std::max(max_z, z.isValid() ? z.toInt() : 2);
+        }
+        return max_z + 1;
+    }
+
+    void StudioDocument::setUiScreenBg(const QString& color)
+    {
+        ui_screen_bg_ = color;
+    }
+
+    void StudioDocument::resetUiScreen()
+    {
+        ui_screen_bg_ = QStringLiteral("#F3F5F6");
+        ui_controls_.clear();
+        QVariantMap bar_prop = defaultUiProps(QStringLiteral("group"));
+        bar_prop["text"] = QString();
+        bar_prop["bar"] = true;
+        ui_controls_.append(makeUiControl(QStringLiteral("BAR_TOP"), QStringLiteral("group"), 14, 14, 862, 10, 2, bar_prop));
+
+        ui_controls_.append(makeUiControl(QStringLiteral("IMAGE_01"), QStringLiteral("image"), 28, 32, 520, 424, 3,
+            defaultUiProps(QStringLiteral("image"))));
+
+        QVariantMap status_prop = defaultUiProps(QStringLiteral("statusText"));
+        status_prop["link"] = QStringLiteral("Task1.点到点-状态");
+        status_prop["size"] = 56;
+        status_prop["okColor"] = QStringLiteral("#00D000");
+        ui_controls_.append(makeUiControl(QStringLiteral("STATUS_01"), QStringLiteral("statusText"), 580, 32, 180, 100, 4, status_prop));
+
+        QVariantMap num_prop = defaultUiProps(QStringLiteral("numberText"));
+        num_prop["text"] = QStringLiteral("内外圆心距：0.135");
+        num_prop["format"] = QStringLiteral("内外圆心距：%f");
+        num_prop["link"] = QStringLiteral("Task1.点到点-距离");
+        num_prop["size"] = 22;
+        num_prop["showBorder"] = true;
+        ui_controls_.append(makeUiControl(QStringLiteral("NUM_01"), QStringLiteral("numberText"), 580, 144, 296, 56, 4, num_prop));
+
+        QVariantMap group_prop = defaultUiProps(QStringLiteral("group"));
+        group_prop["text"] = QStringLiteral("定位");
+        group_prop["size"] = 30;
+        group_prop["color"] = QStringLiteral("#FF2A2A");
+        group_prop["bg"] = QStringLiteral("#D6E9F8");
+        ui_controls_.append(makeUiControl(QStringLiteral("GROUP_01"), QStringLiteral("group"), 580, 212, 296, 56, 4, group_prop));
+
+        ui_controls_.append(makeUiControl(QStringLiteral("BTN_RUN"), QStringLiteral("startButton"), 618, 290, 220, 56, 4,
+            defaultUiProps(QStringLiteral("startButton"))));
+        ui_controls_.append(makeUiControl(QStringLiteral("BAR_BOTTOM"), QStringLiteral("group"), 14, 512, 862, 10, 2, bar_prop));
+    }
+
+    QString StudioDocument::addUiControl(const QString& type, int x, int y, int w, int h)
+    {
+        int seed = ui_controls_.size() + 1;
+        QString id;
+        for(;;){
+            id = QStringLiteral("CTRL_%1").arg(seed, 2, 10, QLatin1Char('0'));
+            bool exists = false;
+            for(const QVariant& entry : ui_controls_){
+                if(entry.toMap().value("id").toString() == id){
+                    exists = true;
+                    break;
+                }
+            }
+            if(!exists){
+                break;
+            }
+            ++seed;
+        }
+        ui_controls_.append(makeUiControl(id, type, x, y, w, h, nextUiZ(), defaultUiProps(type)));
+        return id;
+    }
+
+    void StudioDocument::updateUiControlProperty(const QString& id, const QString& key, const QVariant& value)
+    {
+        for(QVariant& entry : ui_controls_){
+            QVariantMap control = entry.toMap();
+            if(control.value("id").toString() != id){
+                continue;
+            }
+            QVariantMap prop = control.value("prop").toMap();
+            prop[key] = value;
+            control["prop"] = prop;
+            entry = control;
+            return;
+        }
+    }
+
+    void StudioDocument::updateUiControlGeometry(const QString& id, int x, int y, int w, int h)
+    {
+        for(QVariant& entry : ui_controls_){
+            QVariantMap control = entry.toMap();
+            if(control.value("id").toString() != id){
+                continue;
+            }
+            control["x"] = x;
+            control["y"] = y;
+            control["w"] = w;
+            control["h"] = h;
+            entry = control;
+            return;
+        }
+    }
+
+    void StudioDocument::deleteUiControl(const QString& id)
+    {
+        for(int i = 0; i < ui_controls_.size(); ++i){
+            if(ui_controls_.at(i).toMap().value("id").toString() == id){
+                ui_controls_.removeAt(i);
+                return;
+            }
+        }
+    }
+
+    void StudioDocument::bringUiControlToFront(const QString& id)
+    {
+        const int target_z = nextUiZ();
+        for(QVariant& entry : ui_controls_){
+            QVariantMap control = entry.toMap();
+            if(control.value("id").toString() == id){
+                control["z"] = target_z;
+                entry = control;
+                return;
+            }
+        }
+    }
+
+    void StudioDocument::sendUiControlToBack(const QString& id)
+    {
+        int min_z = 100;
+        for(const QVariant& entry : ui_controls_){
+            const QVariant z = entry.toMap().value("z");
+            min_z = std::min(min_z, z.isValid() ? z.toInt() : 2);
+        }
+        for(QVariant& entry : ui_controls_){
+            QVariantMap control = entry.toMap();
+            if(control.value("id").toString() == id){
+                control["z"] = min_z - 1;
+                entry = control;
+                return;
+            }
+        }
+    }
+
     FlowMeta StudioDocument::flowMeta(int index) const
     {
         agv::core::Process* flow = processAt(index);
@@ -510,37 +568,6 @@ namespace agv::studio {
         }
     }
 
-    agv::core::Tool* StudioDocument::createTool(const ToolSchema& schema, const std::string& iid, int x, int y)
-    {
-        agv::core::Process* current = process();
-        if(current == nullptr){
-            return nullptr;
-        }
-        auto tool = std::make_unique<StudioTool>(schema.kind, iid, &simulator_);
-        tool->setPropertyInt("ui.x", ClampInt(x, 0, kMaxWorld));
-        tool->setPropertyInt("ui.y", ClampInt(y, 0, kMaxWorld));
-        tool->setPropertyString("ui.title", agv::String());
-        tool->setName(uniqueName(schema.sub_prefix));
-        auto* raw = tool.get();
-        current->appendTool(std::move(tool));
-        return raw;
-    }
-
-    agv::core::Tool* StudioDocument::addTool(const ToolSchema& schema, int x, int y)
-    {
-        if(process() == nullptr){
-            return nullptr;
-        }
-        std::string iid;
-        ++iid_seed_;
-        iid = "t" + std::to_string(iid_seed_);
-        while(findTool(iid) != nullptr){
-            ++iid_seed_;
-            iid = "t" + std::to_string(iid_seed_);
-        }
-        return createTool(schema, iid, x, y);
-    }
-
     void StudioDocument::removeTool(const std::string& iid)
     {
         agv::core::Process* current = process();
@@ -623,22 +650,12 @@ namespace agv::studio {
         }
     }
 
-    void StudioDocument::connectByIndexPins(int from_index, const std::string& from_pin, int to_index, const std::string& to_pin)
-    {
-        const auto list = tools();
-        if(from_index < 0 || to_index < 0 || from_index >= static_cast<int>(list.size()) || to_index >= static_cast<int>(list.size())){
-            return;
-        }
-        connectPins(list[from_index]->iid(), from_pin, list[to_index]->iid(), to_pin);
-    }
-
     bool StudioDocument::runFrame()
     {
         agv::core::Process* current = process();
         if(current == nullptr){
             return false;
         }
-        simulator_.beginFrame();
         agv::core::ExecutionScope scope;
         scope.abort = std::make_shared<agv::core::AbortToken>();
         // 试运行由调用方自行 commit + wait：core 不再提供同步执行入口。
@@ -648,13 +665,7 @@ namespace agv::studio {
             agv::core::WorkResult result;
             ok = engine_.getResult(work_id, &result) && result.success;
         }
-        simulator_.finishFrame();
         return ok;
-    }
-
-    FrameResult StudioDocument::lastFrame() const
-    {
-        return simulator_.result();
     }
 
     QByteArray StudioDocument::serialize() const
@@ -687,9 +698,13 @@ namespace agv::studio {
             flow_object["timeout"] = meta.timeout;
             flows_array.append(flow_object);
         }
+        QJsonObject ui_object;
+        ui_object["bg"] = ui_screen_bg_;
+        ui_object["controls"] = QJsonArray::fromVariantList(ui_controls_);
         QJsonObject root;
         root["scheme"] = scheme_object;
         root["flows"] = flows_array;
+        root["uiScreen"] = ui_object;
         const QByteArray json = QJsonDocument(root).toJson(QJsonDocument::Compact);
 
         const agv::ByteBuffer buffer = project_root_.serializeToBytes();
@@ -739,6 +754,7 @@ namespace agv::studio {
         }
 
         resetSchemeMeta();
+        resetUiScreen();
         flow_meta_.clear();
         if(!json.isEmpty()){
             const QJsonObject root = QJsonDocument::fromJson(json).object();
@@ -771,6 +787,13 @@ namespace agv::studio {
                 meta.retry = flow_object.value("retry").toInt(2);
                 meta.timeout = flow_object.value("timeout").toBool(true);
                 flow_meta_[iid] = meta;
+            }
+            const QJsonObject ui_object = root.value("uiScreen").toObject();
+            if(ui_object.contains("bg")){
+                ui_screen_bg_ = ui_object.value("bg").toString(ui_screen_bg_);
+            }
+            if(ui_object.contains("controls")){
+                ui_controls_ = ui_object.value("controls").toArray().toVariantList();
             }
         }
         ensureFlowMeta();
@@ -810,12 +833,15 @@ namespace agv::studio {
 
     QQuickItem* StudioDocument::createPluginQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent)
     {
-        return toolbox_.createQuickPanel(clsid, tool, parent);
+        // 宿主在 ViewModel 边界把领域工具包装为 ToolViewModel；插件只接收 ViewModel，不接触 core。
+        auto* view_model = new agv::toolbox::CoreToolViewModel(tool);
+        return toolbox_.createQuickPanel(clsid, view_model, parent);
     }
 
     QWidget* StudioDocument::createPluginPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent)
     {
-        return toolbox_.createPanel(clsid, tool, parent);
+        auto* view_model = new agv::toolbox::CoreToolViewModel(tool);
+        return toolbox_.createPanel(clsid, view_model, parent);
     }
 
     agv::core::Tool* StudioDocument::addPluginTool(const std::string& clsid, const std::string& prefix, const std::string& title, int x, int y)

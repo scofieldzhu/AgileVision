@@ -9,47 +9,50 @@
  */
 #include "image_source_panel_controller.h"
 #include "image_source_tool_contract.h"
-#include "agile_vision/core/tool.h"
+#include "tool_view_model.h"
 
 namespace agv::toolbox::image_source {
 
-    ImageSourcePanelController::ImageSourcePanelController(agv::core::Tool* tool, QObject* parent)
-        : QObject(parent), tool_(tool)
+    ImageSourcePanelController::ImageSourcePanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent)
+        : QObject(parent), view_model_(view_model)
     {
+        if(view_model_ != nullptr){
+            view_model_->setParent(this);
+        }
     }
 
     QString ImageSourcePanelController::folder() const
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return QString();
         }
-        return QString::fromStdString(tool_->propertyString(kFolder).value_or(std::string()));
+        return view_model_->propertyValue(kFolder).toString();
     }
 
     void ImageSourcePanelController::setFolder(const QString& value)
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
-        if(tool_->setPropertyString(kFolder, value.toStdString())){
+        if(view_model_->setPropertyValue(kFolder, value)){
             emit folderChanged();
         }
     }
 
     QString ImageSourcePanelController::format() const
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return QString();
         }
-        return QString::fromStdString(tool_->propertyString(kFormat).value_or(std::string()));
+        return view_model_->propertyValue(kFormat).toString();
     }
 
     void ImageSourcePanelController::setFormat(const QString& value)
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
-        if(tool_->setPropertyString(kFormat, value.toStdString())){
+        if(view_model_->setPropertyValue(kFormat, value)){
             emit formatChanged();
         }
     }

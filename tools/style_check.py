@@ -489,11 +489,57 @@ def variable_declarations(lines):
 
 
 # ---------------------------------------------------------------------------
+# UI 展示层依赖门禁：agv_uikit 与 QML 禁止引用领域层（见 docs/02-architecture/ui-mvvm-convention.md）
+# ---------------------------------------------------------------------------
+_CORE_COUPLING_RE = re.compile(r'\bagile_vision/core\b|\bagv::core\b')
+_CORE_INCLUDE_RE = re.compile(r'#\s*include\s*[<"]agile_vision/core[/>"]')
+
+
+def is_ui_only_layer_path(path: str) -> bool:
+    """判断文件是否属于只允许依赖 Qt 的 UI 层。
+
+    覆盖范围：
+      - 所有 QML 文件；
+      - agv_uikit 子树（共享控件与纯 UI 展示模型）；
+      - agv_toolbox/interfaces 与 agv_toolbox/tools/*/gui（GUI 插件、面板与面板 ViewModel）；
+      - agv_studio/qml。
+    领域适配器允许放在 agv_toolbox/viewmodel/，不在此限制内。
+    """
+    if not path:
+        return False
+    normalized = '/' + path.replace('\\', '/').lower().lstrip('/')
+    if normalized.endswith('.qml') or '/agv_uikit/' in normalized:
+        return True
+    if '/agv_toolbox/interfaces/' in normalized:
+        return True
+    if '/agv_toolbox/tools/' in normalized and '/gui/' in normalized:
+        return True
+    return False
+
+
+def ui_core_coupling_issues(lines, path):
+    """返回 UI 展示层中出现的领域层引用 [(line_no, rule, detail)]。"""
+    if not is_ui_only_layer_path(path):
+        return []
+    issues = []
+    for n, raw in enumerate(lines, 1):
+        line = raw.rstrip('\n\r')
+        stripped = line.lstrip()
+        if stripped.startswith(('//', '*', '/*')):
+            continue
+        code = line.split('//')[0]
+        if _CORE_INCLUDE_RE.search(code) or _CORE_COUPLING_RE.search(code):
+            issues.append((n, 'UI_CORE_COUPLING',
+                           'UI 展示层禁止依赖 agile_vision/core 或 agv::core（见 docs/02-architecture/ui-mvvm-convention.md）'))
+    return issues
+
+
+# ---------------------------------------------------------------------------
 # 检查规则（规则 ID 保持稳定，供改写器复用）
 # ---------------------------------------------------------------------------
 def check_lines(lines, path=''):
     """返回 [(line_no, rule, detail)]。line_no 为 1-based。供检查器与改写器共用。"""
-    issues = []
+    issues = ui_core_coupling_issues(lines, path)
     is_qml = path.endswith(QML_EXT)
     if is_qml:
         # QML 只跑通用规则 + §1 中文字符串；C++ 专属规则不适用

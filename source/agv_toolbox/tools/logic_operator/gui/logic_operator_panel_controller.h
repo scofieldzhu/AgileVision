@@ -16,8 +16,8 @@
 #include <QStringList>
 #include <QVariantList>
 
-namespace agv::core {
-    class Tool;
+namespace agv::toolbox {
+    class ToolViewModel;
 }
 
 namespace agv::toolbox::logic_operator {
@@ -50,7 +50,7 @@ namespace agv::toolbox::logic_operator {
         int moduleStatus() const;
         int resultBool() const;
         QString resultString() const;
-        explicit LogicOperatorPanelController(agv::core::Tool* tool, QObject* parent = nullptr);
+        explicit LogicOperatorPanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent = nullptr);
 
     signals:
         void operationChanged();
@@ -78,8 +78,6 @@ namespace agv::toolbox::logic_operator {
         void setContinuous(bool value);
 
     private:
-        /// @brief 只读视图：对非 const Tool* 直接调用 getSourcePin/getSinkPin 会命中 protected 的非 const 重载。
-        const agv::core::Tool* constToolView() const { return tool_; }
         int rowCount() const;
         QString rowBinding(int index) const;
         QString rowValueText(int index) const;
@@ -91,7 +89,7 @@ namespace agv::toolbox::logic_operator {
         void invalidatePreview();
         void notifyDataChanged();
 
-        agv::core::Tool* tool_ = nullptr;
+        agv::toolbox::ToolViewModel* view_model_ = nullptr;
         bool has_run_ = false;
         bool result_ok_ = false;
         int module_status_ = 0;

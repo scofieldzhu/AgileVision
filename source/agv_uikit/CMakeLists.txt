@@ -43,3 +43,6 @@ target_link_libraries(agv_uikit PUBLIC
     Qt6::QuickControls2
     Qt6::QuickLayouts
 )
+
+# 纯 UI 展示层 C++ 头文件（例如 source_pin_tree.h）：只允许依赖 Qt，禁止包含 agile_vision/core。
+target_include_directories(agv_uikit INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")

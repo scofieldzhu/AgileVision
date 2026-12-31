@@ -9,12 +9,10 @@
  */
 
 #include "make_text_panel_controller.h"
-#include "agile_vision/core/process.h"
-#include "agile_vision/core/tool.h"
 #include "make_text_tool_contract.h"
-#include "source_pin_tree.h"
+#include "agv_uikit/source_pin_tree.h"
+#include "tool_view_model.h"
 #include <algorithm>
-#include <optional>
 #include <QDebug>
 #include <QVariantMap>
 
@@ -24,34 +22,30 @@ namespace agv::toolbox::make_text {
     {
         const char* const kFamilyTypes[] = {"BOOL", "INT", "FLOAT", "STRING"};
 
-        int FamilyIndexOf(agv::core::DataType type)
+        int FamilyIndexOf(agv::uikit::SourcePinValueType type)
         {
             switch(type){
-                case agv::core::DataType::kBool: return 0;
-                case agv::core::DataType::kInt: return 1;
-                case agv::core::DataType::kFloat: return 2;
-                case agv::core::DataType::kString: return 3;
+                case agv::uikit::SourcePinValueType::kBool: return 0;
+                case agv::uikit::SourcePinValueType::kInt: return 1;
+                case agv::uikit::SourcePinValueType::kFloat: return 2;
+                case agv::uikit::SourcePinValueType::kString: return 3;
                 default: return -1;
             }
         }
 
-        struct ResolvedSource
+        /// @brief 把上游引脚的当前值格式化为面板展示文本；无值显示 "--"。
+        QString FormatPinValue(const QVariant& value)
         {
-            const agv::core::SourcePin* pin = nullptr;
-            int family = -1;
-        };
-
-        /// @brief 解析 "工具名.引脚名" 引用并补充各自的输入族索引；支持 Bool/Int/Float/String 全部四类。
-        ResolvedSource ResolveReference(const agv::core::Tool* self, const QString& key)
-        {
-            ResolvedSource resolved;
-            const agv::core::SourcePin* source = agv::toolbox::ResolveSourcePinReference(self, key, agv::toolbox::SourcePinTypeFilter{});
-            if(source == nullptr){
-                return resolved;
+            if(!value.isValid()){
+                return agv::uikit::SourcePinEmptyValueText();
             }
-            resolved.pin = source;
-            resolved.family = FamilyIndexOf(source->spec().data_type);
-            return resolved;
+            switch(value.typeId()){
+                case QMetaType::Bool: return value.toBool() ? QStringLiteral("1") : QStringLiteral("0");
+                case QMetaType::Int: return QString::number(value.toInt());
+                case QMetaType::Double: return QString::number(value.toDouble(), 'g', 6);
+                case QMetaType::QString: return value.toString();
+                default: return agv::uikit::SourcePinEmptyValueText();
+            }
         }
 
         /// @brief 行格式符校验，与逻辑插件保持同一判定：%d / %f / %s / %.1f..%.6f。
@@ -109,28 +103,31 @@ namespace agv::toolbox::make_text {
         }
     }
 
-    MakeTextPanelController::MakeTextPanelController(agv::core::Tool* tool, QObject* parent)
-        : QObject(parent), tool_(tool)
+    MakeTextPanelController::MakeTextPanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent)
+        : QObject(parent), view_model_(view_model)
     {
+        if(view_model_ != nullptr){
+            view_model_->setParent(this);
+        }
     }
 
     QString MakeTextPanelController::formatText() const
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return QString::fromLatin1(kDefaultFormatText);
         }
-        return QString::fromStdString(tool_->propertyString(kFormatText).value_or(agv::String(kDefaultFormatText)));
+        const QVariant value = view_model_->propertyValue(kFormatText);
+        return value.isValid() ? value.toString() : QString::fromLatin1(kDefaultFormatText);
     }
 
     void MakeTextPanelController::setFormatText(const QString& value)
     {
-        if(tool_ == nullptr || formatText() == value){
+        if(view_model_ == nullptr || formatText() == value){
             return;
         }
-        if(tool_->setPropertyString(kFormatText, value.toStdString())){
-            invalidatePreview();
-        }else{
-            qWarning("MakeText tool panel: cannot update FormatText while tool is running, tool iid=%s", tool_->iid().c_str());
+        if(!view_model_->setPropertyValue(kFormatText, value)){
+            qWarning("MakeText tool panel: cannot update FormatText while tool is running, tool iid=%s",
+                qPrintable(view_model_->toolIid()));
         }
         // 无论写入成功与否都通知界面回读属性真值，避免输入框与工具实际配置脱节。
         emit formatTextChanged();
@@ -151,8 +148,8 @@ namespace agv::toolbox::make_text {
         QStringList formats;
         const int count = rowCount();
         for(int i = 0; i < count; ++i){
-            const std::optional<agv::String> value = tool_->propertyString(kRowFormats, static_cast<size_t>(i));
-            formats.append(QString::fromStdString(value.value_or(agv::String(kFormatInt))));
+            const QVariant value = view_model_->propertyValue(kRowFormats, i);
+            formats.append(value.isValid() ? value.toString() : QString::fromLatin1(kFormatInt));
         }
         return formats;
     }
@@ -169,8 +166,11 @@ namespace agv::toolbox::make_text {
 
     QVariantList MakeTextPanelController::sourceTree() const
     {
-        // 数据源树由公共接口生成：流程 → 同流程其他工具 → 符合条件的 SourcePin（四类标量全部允许）。
-        return agv::toolbox::BuildSourcePinTree(tool_, agv::toolbox::SourcePinTypeFilter{});
+        // 数据源树由纯 UI 层构建：ViewModel 先把领域工具投影为快照，再按四类标量类型过滤。
+        if(view_model_ == nullptr){
+            return QVariantList();
+        }
+        return agv::uikit::BuildSourcePinTree(view_model_->captureSourceTree(), agv::uikit::SourcePinTypeFilter{});
     }
 
     void MakeTextPanelController::refreshSourceTree()
@@ -186,7 +186,7 @@ namespace agv::toolbox::make_text {
 
     bool MakeTextPanelController::writeLog() const
     {
-        return tool_ != nullptr && tool_->propertyBool(kWriteLog).value_or(false);
+        return view_model_ != nullptr && view_model_->propertyValue(kWriteLog).toBool();
     }
 
     bool MakeTextPanelController::hasRun() const
@@ -206,26 +206,31 @@ namespace agv::toolbox::make_text {
 
     void MakeTextPanelController::bindData(int index, const QString& key)
     {
-        if(tool_ == nullptr || index < 0 || index >= rowCount()){
+        if(view_model_ == nullptr || index < 0 || index >= rowCount()){
             return;
         }
         if(key.isEmpty()){
-            if(tool_->setPropertyString(kRowData, agv::String(), static_cast<size_t>(index))){
+            if(view_model_->setPropertyValue(kRowData, QString(), index)){
                 invalidatePreview();
                 notifyDataChanged();
             }
             return;
         }
-        const ResolvedSource resolved = ResolveReference(tool_, key);
-        if(resolved.pin == nullptr){
+        agv::toolbox::ToolSourcePinRef resolved;
+        if(!view_model_->resolveSourcePin(key, agv::uikit::SourcePinTypeFilter{}, &resolved)){
             qWarning("MakeText tool panel: cannot resolve upstream output %s", qPrintable(key));
             return;
         }
-        if(!tool_->setPropertyString(kRowData, key.toStdString(), static_cast<size_t>(index))){
+        const int family = FamilyIndexOf(resolved.type);
+        if(family < 0){
+            qWarning("MakeText tool panel: unsupported upstream output type %s", qPrintable(key));
             return;
         }
-        const QString type = QString::fromLatin1(kFamilyTypes[resolved.family]);
-        tool_->setPropertyString(kRowFormats, defaultFormatForType(type).toStdString(), static_cast<size_t>(index));
+        if(!view_model_->setPropertyValue(kRowData, key, index)){
+            return;
+        }
+        const QString type = QString::fromLatin1(kFamilyTypes[family]);
+        view_model_->setPropertyValue(kRowFormats, defaultFormatForType(type), index);
         invalidatePreview();
         notifyDataChanged();
         emit dataFormatsChanged();
@@ -233,14 +238,14 @@ namespace agv::toolbox::make_text {
 
     void MakeTextPanelController::setDataFormat(int index, const QString& format)
     {
-        if(tool_ == nullptr || index < 0 || index >= rowCount()){
+        if(view_model_ == nullptr || index < 0 || index >= rowCount()){
             return;
         }
         if(!IsValidRowFormat(format)){
             qWarning("MakeText tool panel: unsupported row format %s", qPrintable(format));
             return;
         }
-        if(tool_->setPropertyString(kRowFormats, format.toStdString(), static_cast<size_t>(index))){
+        if(view_model_->setPropertyValue(kRowFormats, format, index)){
             invalidatePreview();
             emit dataFormatsChanged();
         }
@@ -248,7 +253,7 @@ namespace agv::toolbox::make_text {
 
     void MakeTextPanelController::addData()
     {
-        if(tool_ == nullptr || rowCount() >= kMaxDataCount){
+        if(view_model_ == nullptr || rowCount() >= kMaxDataCount){
             return;
         }
         QStringList data;
@@ -266,7 +271,7 @@ namespace agv::toolbox::make_text {
     void MakeTextPanelController::removeData(int index)
     {
         const int count = rowCount();
-        if(tool_ == nullptr || count <= kMinDataCount || index < 0 || index >= count){
+        if(view_model_ == nullptr || count <= kMinDataCount || index < 0 || index >= count){
             return;
         }
         QStringList data;
@@ -283,7 +288,7 @@ namespace agv::toolbox::make_text {
 
     void MakeTextPanelController::moveDataUp(int index)
     {
-        if(tool_ == nullptr || index <= 0 || index >= rowCount()){
+        if(view_model_ == nullptr || index <= 0 || index >= rowCount()){
             return;
         }
         QStringList data;
@@ -301,7 +306,7 @@ namespace agv::toolbox::make_text {
     void MakeTextPanelController::moveDataDown(int index)
     {
         const int count = rowCount();
-        if(tool_ == nullptr || index < 0 || index + 1 >= count){
+        if(view_model_ == nullptr || index < 0 || index + 1 >= count){
             return;
         }
         QStringList data;
@@ -318,23 +323,23 @@ namespace agv::toolbox::make_text {
 
     void MakeTextPanelController::setWriteLog(bool value)
     {
-        if(tool_ == nullptr || writeLog() == value){
+        if(view_model_ == nullptr || writeLog() == value){
             return;
         }
-        if(tool_->setPropertyBool(kWriteLog, value)){
+        if(view_model_->setPropertyValue(kWriteLog, value)){
             emit writeLogChanged();
         }
     }
 
     void MakeTextPanelController::runOnce()
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
         // 试运行直接走逻辑插件的真实实现，结果从输出引脚回读，避免面板另写一套算法。
-        const bool ran = tool_->run();
+        const bool ran = view_model_->run();
         if(!ran){
-            qWarning("MakeText tool panel: tool run() returned false, tool iid=%s", tool_->iid().c_str());
+            qWarning("MakeText tool panel: tool run() returned false, tool iid=%s", qPrintable(view_model_->toolIid()));
             has_run_ = false;
             result_ok_ = false;
             result_text_.clear();
@@ -360,11 +365,11 @@ namespace agv::toolbox::make_text {
 
     void MakeTextPanelController::reset()
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return;
         }
-        tool_->setPropertyString(kFormatText, kDefaultFormatText);
-        tool_->setPropertyBool(kWriteLog, false);
+        view_model_->setPropertyValue(kFormatText, QString::fromLatin1(kDefaultFormatText));
+        view_model_->setPropertyValue(kWriteLog, false);
         QStringList data;
         QStringList formats;
         for(int i = 0; i < kDefaultDataCount; ++i){
@@ -381,33 +386,33 @@ namespace agv::toolbox::make_text {
 
     int MakeTextPanelController::rowCount() const
     {
-        if(tool_ == nullptr){
+        if(view_model_ == nullptr){
             return 0;
         }
-        const int count = static_cast<int>(tool_->propertySize(kRowData));
+        const int count = view_model_->propertySize(kRowData);
         return std::clamp(count, kMinDataCount, kMaxDataCount);
     }
 
     QString MakeTextPanelController::rowBinding(int index) const
     {
-        if(tool_ == nullptr || index < 0){
+        if(view_model_ == nullptr || index < 0){
             return QString();
         }
-        const std::optional<agv::String> value = tool_->propertyString(kRowData, static_cast<size_t>(index));
-        return value.has_value() ? QString::fromStdString(value.value()) : QString();
+        const QVariant value = view_model_->propertyValue(kRowData, index);
+        return value.isValid() ? value.toString() : QString();
     }
 
     QString MakeTextPanelController::rowValueText(int index) const
     {
         const QString binding = rowBinding(index);
         if(binding.isEmpty()){
-            return QStringLiteral("--");
+            return agv::uikit::SourcePinEmptyValueText();
         }
-        const ResolvedSource resolved = ResolveReference(tool_, binding);
-        if(resolved.pin == nullptr){
-            return QStringLiteral("--");
+        agv::toolbox::ToolSourcePinRef resolved;
+        if(view_model_ == nullptr || !view_model_->resolveSourcePin(binding, agv::uikit::SourcePinTypeFilter{}, &resolved)){
+            return agv::uikit::SourcePinEmptyValueText();
         }
-        return agv::toolbox::SourcePinValueText(resolved.pin);
+        return FormatPinValue(resolved.value);
     }
 
     QString MakeTextPanelController::defaultFormatForType(const QString& type) const
@@ -426,14 +431,14 @@ namespace agv::toolbox::make_text {
         const int count = rowCount();
         for(int i = 0; i < count; ++i){
             data->append(rowBinding(i));
-            const std::optional<agv::String> value = tool_->propertyString(kRowFormats, static_cast<size_t>(i));
-            formats->append(QString::fromStdString(value.value_or(agv::String(kFormatInt))));
+            const QVariant value = view_model_->propertyValue(kRowFormats, i);
+            formats->append(value.isValid() ? value.toString() : QString::fromLatin1(kFormatInt));
         }
     }
 
     bool MakeTextPanelController::applyRows(const QStringList& data, const QStringList& formats)
     {
-        if(tool_ == nullptr || data.size() != formats.size()){
+        if(view_model_ == nullptr || data.size() != formats.size()){
             return false;
         }
         const int count = data.size();
@@ -445,40 +450,24 @@ namespace agv::toolbox::make_text {
                 return false;
             }
         }
-        const size_t row_count = static_cast<size_t>(count);
-        if(!tool_->resizeProperty(kRowIndexes, row_count) || !tool_->resizeProperty(kRowData, row_count)
-            || !tool_->resizeProperty(kRowFormats, row_count)){
+        if(!view_model_->resizeProperty(kRowIndexes, count) || !view_model_->resizeProperty(kRowData, count)
+            || !view_model_->resizeProperty(kRowFormats, count)){
             return false;
         }
         for(int i = 0; i < count; ++i){
-            tool_->setPropertyInt(kRowIndexes, i + 1, static_cast<size_t>(i));
+            view_model_->setPropertyValue(kRowIndexes, i + 1, i);
         }
-        agv::MultiStrings data_links;
-        agv::MultiStrings row_formats;
-        data_links.reserve(row_count);
-        row_formats.reserve(row_count);
-        for(const QString& item : data){
-            data_links.push_back(item.toStdString());
-        }
-        for(const QString& item : formats){
-            row_formats.push_back(item.toStdString());
-        }
-        if(!tool_->setPropertyStrings(kRowData, data_links)){
+        if(!view_model_->setPropertyValue(kRowData, data)){
             return false;
         }
-        return tool_->setPropertyStrings(kRowFormats, row_formats);
+        return view_model_->setPropertyValue(kRowFormats, formats);
     }
 
     void MakeTextPanelController::refreshResult()
     {
-        const agv::core::Tool* const_tool = tool_;
-        const agv::core::SourcePin* text_pin = const_tool != nullptr ? const_tool->getSourcePin(kText) : nullptr;
-        std::optional<agv::String> text;
-        if(text_pin != nullptr){
-            text = text_pin->dataBuffer().getStringValueCopy(0);
-        }
-        result_ok_ = text.has_value();
-        result_text_ = result_ok_ ? QString::fromStdString(text.value()) : QString();
+        const QVariant text = view_model_ != nullptr ? view_model_->sourcePinValue(kText) : QVariant();
+        result_ok_ = text.isValid();
+        result_text_ = result_ok_ ? text.toString() : QString();
     }
 
     void MakeTextPanelController::invalidatePreview()

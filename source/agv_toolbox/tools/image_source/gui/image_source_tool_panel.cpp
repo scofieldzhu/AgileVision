@@ -26,16 +26,13 @@
  *   SOFTWARE.
  */
 #include "image_source_tool_panel.h"
+#include "image_source_panel_controller.h"
 #include <QFileDialog>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
-#include "agile_vision/core/tool.h"
-#include "image_source_tool_contract.h"
-
-using agv::core::Tool;
 
 namespace agv::toolbox::image_source {
 
@@ -66,32 +63,35 @@ namespace agv::toolbox::image_source {
 
         connect(browse, &QPushButton::clicked, this, &ImageSourceToolPanel::browseFolder);
         connect(folder_edit_, &QLineEdit::editingFinished, this, [this](){
-            if(tool_ != nullptr){
-                tool_->setPropertyString(kFolder, folder_edit_->text().toStdString());
+            if(controller_ != nullptr){
+                controller_->setFolder(folder_edit_->text());
             }
         });
         connect(format_edit_, &QLineEdit::editingFinished, this, [this](){
-            if(tool_ != nullptr){
-                tool_->setPropertyString(kFormat, format_edit_->text().toStdString());
+            if(controller_ != nullptr){
+                controller_->setFormat(format_edit_->text());
             }
         });
     }
 
-    void ImageSourceToolPanel::bindTool(Tool* tool)
+    void ImageSourceToolPanel::bindController(ImageSourcePanelController* controller)
     {
-        tool_ = tool;
-        refreshFromTool();
-    }
-
-    void ImageSourceToolPanel::refreshFromTool()
-    {
-        if(tool_ == nullptr){
+        controller_ = controller;
+        if(controller_ == nullptr){
             return;
         }
-        const auto folder = tool_->propertyString(kFolder);
-        folder_edit_->setText(folder.has_value() ? QString::fromStdString(*folder) : QString());
-        const auto format = tool_->propertyString(kFormat);
-        format_edit_->setText(format.has_value() ? QString::fromStdString(*format) : QString());
+        connect(controller_, &ImageSourcePanelController::folderChanged, this, &ImageSourceToolPanel::refreshFromController);
+        connect(controller_, &ImageSourcePanelController::formatChanged, this, &ImageSourceToolPanel::refreshFromController);
+        refreshFromController();
+    }
+
+    void ImageSourceToolPanel::refreshFromController()
+    {
+        if(controller_ == nullptr){
+            return;
+        }
+        folder_edit_->setText(controller_->folder());
+        format_edit_->setText(controller_->format());
     }
 
     void ImageSourceToolPanel::browseFolder()
@@ -100,10 +100,10 @@ namespace agv::toolbox::image_source {
         if(dir.isEmpty()){
             return;
         }
-        folder_edit_->setText(dir);
-        if(tool_ != nullptr){
-            tool_->setPropertyString(kFolder, dir.toStdString());
+        if(controller_ != nullptr){
+            controller_->setFolder(dir);
         }
+        folder_edit_->setText(dir);
     }
 
 }

@@ -5,7 +5,9 @@ import QtQuick.Layouts
 
 // AgvSourcePicker：通用「数据源选择」弹层控件（流程 → 工具 → SourcePin 三级树）。
 //
-// 传入的树由 source_pin_tree.h 的 BuildSourcePinTree() 生成，或调用方自行构造同构节点：
+// 只消费纯 UI 树数据，不依赖任何领域对象：树由 agv_uikit/source_pin_tree.h 的
+// BuildSourcePinTree(snapshot, filter) 生成（snapshot 由各面板 ViewModel 适配器填充），
+// 或调用方自行构造同构节点：
 //   { id: 唯一字符串, label: 显示名, kind: "process" | "tool" | "pin",
 //     key: "工具名.引脚名"（仅 pin）, type: "BOOL/INT/FLOAT/STRING", value: "当前值",
 //     badge: 可选徽标文本, tone: "warning"（可选徽标色调）, children: [子节点] }

@@ -10,8 +10,8 @@
             "cwd": "${workspaceFolder}",
             "environment": [
                 {
-                    "name": "PATH",
-                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                    "name": "Path",
+                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:Path}"
                 }
             ],
             "stopAtEntry": false,
@@ -27,8 +27,8 @@
             "cwd": "${workspaceFolder}",
             "environment": [
                 {
-                    "name": "PATH",
-                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                    "name": "Path",
+                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:Path}"
                 }
             ],
             "stopAtEntry": false,
@@ -46,8 +46,8 @@
             "cwd": "${workspaceFolder}",
             "environment": [
                 {
-                    "name": "PATH",
-                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:PATH}"
+                    "name": "Path",
+                    "value": "D:/Qt68/6.8.3/msvc2022_64/bin;${env:Path}"
                 }
             ],
             "stopAtEntry": false,

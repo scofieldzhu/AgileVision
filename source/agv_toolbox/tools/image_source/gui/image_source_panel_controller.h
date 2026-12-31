@@ -13,13 +13,14 @@
 #include <QObject>
 #include <QString>
 
-namespace agv::core {
-    class Tool;
+namespace agv::toolbox {
+    class ToolViewModel;
 }
 
 namespace agv::toolbox::image_source {
 
-    /// @brief ImageSourceTool 的 QML 面板控制器：把工具属性映射为 QML 可读写属性。
+    /// @brief ImageSourceTool 的面板 ViewModel：把 ToolViewModel 属性映射为 QML 可读写属性。
+    /// view_model 所有权转移给控制器（挂为子对象）。
     class ImageSourcePanelController : public QObject
     {
         Q_OBJECT
@@ -31,14 +32,14 @@ namespace agv::toolbox::image_source {
         QString format() const;
         void setFormat(const QString& value);
 
-        explicit ImageSourcePanelController(agv::core::Tool* tool, QObject* parent = nullptr);
+        explicit ImageSourcePanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent = nullptr);
 
     signals:
         void folderChanged();
         void formatChanged();
 
     private:
-        agv::core::Tool* tool_ = nullptr;
+        agv::toolbox::ToolViewModel* view_model_ = nullptr;
     };
 
 }

@@ -13,6 +13,7 @@
 | 架构 | [数据类型模型设计决策](02-architecture/data-type-design.md) | `DataType` 的取舍：不加 double、新增 bool、保留 kUnk 哨兵（实施后回退）、移除 subtype（UI hint 改为 PropertyEditorHint）、图像格式归属 ImageData |
 | 架构 | [执行引擎与调度](02-architecture/execution-and-scheduling.md) | 运行入口、线程池、同步/异步、取消与等待 |
 | 架构 | [数据流与引脚连接](02-architecture/dataflow-and-pins.md) | DataSpec/DataBuffer、三类 Pin、连接协议、类型兼容 |
+| 架构 | [UI MVVM 架构与交互约定](02-architecture/ui-mvvm-convention.md) | Studio / Toolbox / AgvUiKit 的 MVVM 分层、依赖规则、树/选择控件交互契约与 `source_pin_tree` 解耦案例 |
 | 架构 | [序列化体系](02-architecture/serialization.md) | 自定义二进制协议、Proxy 框架、持久化边界 |
 | 模块 | [basic](03-modules/basic.md) | 字节/字符串类型、日志、时间、并发、图结构 |
 | 模块 | [graphics](03-modules/graphics.md) | 绘制图元（Point/Line/Rect/Circle/PointSet/Text/Roi/Color）+ 序列化代理 |

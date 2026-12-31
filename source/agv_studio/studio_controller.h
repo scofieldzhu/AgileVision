@@ -46,8 +46,6 @@ class QQuickItem;
 
 namespace agv::studio {
 
-    class StudioTool;
-
     /// @brief QML 侧的文档门面：把 AGV 的 Process/Tool 拓扑投影成节点、连线与参数，
     /// 并把画布编辑动作翻译回框架 API。界面不直接持有任何 core 对象。
     class StudioController final : public QObject
@@ -80,6 +78,12 @@ namespace agv::studio {
         Q_PROPERTY(QVariantList toolbox READ toolbox NOTIFY toolboxChanged)
         Q_PROPERTY(bool pluginPanelAvailable READ pluginPanelAvailable NOTIFY selectedChanged)
         Q_PROPERTY(bool pluginPanelHasOwnHeader READ pluginPanelHasOwnHeader NOTIFY selectedChanged)
+        Q_PROPERTY(QVariantList uiControls READ uiControls NOTIFY uiControlsChanged)
+        Q_PROPERTY(QString uiScreenBg READ uiScreenBg NOTIFY uiScreenBgChanged)
+        /// @brief Body 工作区模式：flow（流程编辑）/ ui（界面编辑），二者互斥。
+        Q_PROPERTY(QString uiMode READ uiMode NOTIFY uiModeChanged)
+        /// @brief 界面语言：zh_CN（默认中文）/ en（英文源文）。
+        Q_PROPERTY(QString uiLanguage READ uiLanguage NOTIFY uiLanguageChanged)
 
     public:
         explicit StudioController(QObject* parent = nullptr);
@@ -107,10 +111,13 @@ namespace agv::studio {
         QString projectName() const{ return project_name_; }
         QString projectPath() const{ return project_path_; }
         QVariantList toolbox() const;
-        /// @brief 当前选中的工具是否有 GUI 插件面板（插件工具且已注册）。
+        /// @brief 当前选中的工具是否有 GUI 插件面板（已注册的插件工具）。
         bool pluginPanelAvailable() const;
         /// @brief 当前插件面板是否自带标题栏（QML 面板）。
         bool pluginPanelHasOwnHeader() const;
+        QVariantList uiControls() const;
+        QString uiScreenBg() const;
+        QString uiMode() const{ return ui_mode_; }
 
         Q_INVOKABLE void selectNode(const QString& id);
         Q_INVOKABLE void selectEdge(const QString& id);
@@ -120,12 +127,18 @@ namespace agv::studio {
         Q_INVOKABLE void moveNode(const QString& id, int x, int y);
         Q_INVOKABLE void addTool(const QString& type, const QString& title, const QString& prefix, int x, int y);
         Q_INVOKABLE void loadToolbox();
-        /// @brief 为当前选中的插件工具创建 GUI 面板（非插件工具返回 nullptr）。
+        /// @brief 为当前选中的插件工具创建 GUI 面板（未注册插件返回 nullptr）。
         QWidget* createSelectedPluginPanel(QWidget* parent);
         /// @brief 为当前选中的插件工具创建 QML 面板（未实现 ToolQmlPanel 时返回 nullptr）。
         QQuickItem* createSelectedPluginQuickPanel(QQuickItem* parent);
         /// @brief 通知工具箱插件切换界面语言（locale 如 "zh_CN"）。
         Q_INVOKABLE void setLanguage(const QString& locale);
+        /// @brief 当前界面语言（zh_CN / en）。
+        QString uiLanguage() const{ return ui_language_; }
+        /// @brief 在中文与英文之间切换整个 Studio 界面语言。
+        Q_INVOKABLE void toggleUiLanguage();
+        /// @brief 由宿主在翻译器装卸完成后确认语言状态并通知工具箱插件。
+        void confirmUiLanguage(const QString& locale);
         Q_INVOKABLE void deleteSelected();
         Q_INVOKABLE void autoLayout(int columns);
         Q_INVOKABLE void switchFlow(int index);
@@ -152,6 +165,15 @@ namespace agv::studio {
         Q_INVOKABLE bool openProject(const QString& path);
         Q_INVOKABLE QVariantMap nodeById(const QString& id) const;
         Q_INVOKABLE void notify(const QString& text);
+        Q_INVOKABLE void setUiMode(const QString& mode);
+        Q_INVOKABLE void setUiScreenBg(const QString& color);
+        Q_INVOKABLE QString addUiControl(const QString& type, int x, int y, int w, int h);
+        Q_INVOKABLE void updateUiControlProperty(const QString& id, const QString& key, const QVariant& value);
+        Q_INVOKABLE void updateUiControlGeometry(const QString& id, int x, int y, int w, int h);
+        Q_INVOKABLE void deleteUiControl(const QString& id);
+        Q_INVOKABLE void bringUiControlToFront(const QString& id);
+        Q_INVOKABLE void sendUiControlToBack(const QString& id);
+        Q_INVOKABLE void resetUiScreen();
 
     signals:
         void nodesChanged();
@@ -173,15 +195,18 @@ namespace agv::studio {
         void dirtyChanged();
         void projectChanged();
         void toastRequested(const QString& text);
+        void uiControlsChanged();
+        void uiScreenBgChanged();
+        void uiModeChanged();
+        void uiLanguageChanged();
+        /// @brief 请求宿主装卸 QTranslator 并重新翻译 QML 绑定。
+        void uiLanguageChangeRequested(const QString& locale);
 
     private slots:
         void advanceFrame();
 
     private:
         agv::core::Tool* selectedToolPtr() const;
-        const ToolSchema* selectedSchema() const;
-        StudioTool* selectedStudioTool() const;
-        QString displayNameOf(const agv::core::Tool& tool, const ToolSchema& schema) const;
         void markDirty();
         void emitDocumentChanged();
         void resetRunStats();
@@ -211,6 +236,8 @@ namespace agv::studio {
         bool frame_valid_ = true;
         QTimer tick_timer_;
         QTimer* single_reset_timer_ = nullptr;
+        QString ui_mode_{QStringLiteral("flow")};
+        QString ui_language_{QStringLiteral("zh_CN")};
     };
 
 }

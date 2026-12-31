@@ -47,6 +47,7 @@ namespace agv::core {
 namespace agv::toolbox {
     class ToolGuiPlugin;
     class ToolQmlPanel;
+    class ToolViewModel;
 }
 
 namespace agv::studio {
@@ -98,12 +99,12 @@ namespace agv::studio {
         /// @brief 按显示名查找工具信息。
         const AgvToolPluginInfo* findByName(const QString& name) const;
 
-        /// @brief 创建指定工具的 GUI 面板（tool 可为空）。
-        /// 返回的面板由调用方拥有。插件 DLL 设置了 PreventUnloadHint 常驻进程，
-        /// 因此面板可安全晚于管理器销毁。
-        QWidget* createPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent = nullptr);
-        /// @brief 为指定工具创建 QML 面板（插件未实现 ToolQmlPanel 时返回 nullptr）。
-        QQuickItem* createQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent);
+        /// @brief 用 ViewModel 创建指定工具的 GUI 面板；返回的面板由调用方拥有。
+        /// view_model 所有权随调用转移：无论是否成功创建面板，本函数返回后都由管理器或插件接管并负责释放。
+        /// 插件 DLL 设置了 PreventUnloadHint 常驻进程，因此面板可安全晚于管理器销毁。
+        QWidget* createPanel(const QString& clsid, agv::toolbox::ToolViewModel* view_model, QWidget* parent = nullptr);
+        /// @brief 用 ViewModel 创建 QML 面板（插件未实现 ToolQmlPanel 时返回 nullptr）；view_model 所有权同 createPanel。
+        QQuickItem* createQuickPanel(const QString& clsid, agv::toolbox::ToolViewModel* view_model, QQuickItem* parent);
         /// @brief 通知所有插件切换界面语言（locale 如 "zh_CN"）。
         void setLanguage(const QString& locale);
         /// @brief 该插件是否提供 QML 面板（自带标题栏）。

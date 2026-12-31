@@ -8,14 +8,8 @@ PanelFrame {
     readonly property bool schemeMode: studio.currentFlow < 0
     readonly property bool toolMode: !schemeMode && studio.selectedTool.valid
     readonly property bool flowMode: !schemeMode && !toolMode
-    readonly property bool imageTool: toolMode && ["capture", "locate", "measure", "defect", "ocr"].indexOf(studio.selectedTool.type) >= 0
-    readonly property var commonTabs: [qsTr("Basic"), qsTr("Advanced"), qsTr("Communication")]
-    readonly property var tabs: imageTool ? commonTabs.concat(qsTr("Image")) : commonTabs
-    property alias imageTab: imageTabItem
-    property alias imageHost: imageTabHost
+    readonly property var tabs: [qsTr("Basic"), qsTr("Advanced"), qsTr("Communication")]
     readonly property bool pluginMode: studio.pluginPanelAvailable
-    signal imageFullscreenRequested()
-    signal imageExitRequested()
 
     title: schemeMode ? qsTr("Scheme · Properties") : (toolMode ? qsTr(studio.selectedTool.name) + qsTr(" · Parameters") : qsTr("Process · Properties"))
     sideText: schemeMode ? "SCHEME" : (toolMode ? studio.selectedTool.sub : studio.flowMeta.id)
@@ -90,7 +84,7 @@ PanelFrame {
         Flickable {
             id: toolBody
             anchors.fill: parent
-            visible: panel.toolMode && studio.paramTab < 3 && !panel.pluginMode
+            visible: panel.toolMode && !panel.pluginMode
             contentWidth: width
             contentHeight: bodyColumn.height + 36
             clip: true
@@ -158,20 +152,6 @@ PanelFrame {
                         onClicked: studio.resetParams()
                     }
                 }
-            }
-        }
-
-        Item {
-            id: imageTabHost
-            anchors.fill: parent
-            visible: panel.toolMode && studio.paramTab === 3 && !panel.pluginMode
-
-            ToolImageTab {
-                id: imageTabItem
-                anchors.fill: parent
-                visible: panel.toolMode && studio.paramTab === 3 && !panel.pluginMode
-                onFullscreenRequested: panel.imageFullscreenRequested()
-                onExitFullscreenRequested: panel.imageExitRequested()
             }
         }
 

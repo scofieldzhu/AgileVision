@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="AGV Studio 用户界面编辑面板高保真交互原型，对应 CKVisionBuilder 手册 2.4 章节。">
+<title>AGV Studio · 用户界面编辑（原型）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================
+   AGV Studio · Instrument UI v2 — 共享令牌（与 agv-studio-impact.html 一致）
+   ========================================================== */
+:root{
+  color-scheme:dark;
+  --font-ui:'IBM Plex Sans','Microsoft YaHei UI','PingFang SC',sans-serif;
+  --font-display:'Space Grotesk','Microsoft YaHei UI',sans-serif;
+  --font-mono:'IBM Plex Mono','SFMono-Regular',Consolas,monospace;
+  --fs-2xs:10px; --fs-xs:11px; --fs-sm:12px; --fs-md:13px; --fs-lg:15px; --fs-xl:19px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:4px; --r-md:6px; --r-lg:10px; --r-pill:999px;
+  --t-fast:120ms; --t-base:220ms; --ease:cubic-bezier(.2,.7,.2,1);
+
+  --bg-body:#060C11; --bg-app:#0B141A; --bg-panel:#101C24; --bg-subtle:#15242E;
+  --bg-canvas:#081219; --bg-input:#14232D;
+  --bg-hover:rgba(45,226,230,.08); --bg-selected:rgba(45,226,230,.14);
+  --fg-strong:#F2FBFC; --fg-base:#D5E7EB; --fg-muted:#96B3BC; --fg-faint:#65828C;
+  --fg-on-primary:#042024;
+  --stroke-subtle:#1C2E38; --stroke-base:#29424E; --stroke-strong:#3B5B68; --stroke-focus:#2DE2E6;
+  --brand:#2DE2E6; --brand-hover:#63EDF0; --brand-tint:rgba(45,226,230,.12); --brand-ink:#8DEFF1;
+  --accent:#9B8CFF; --accent-tint:rgba(155,140,255,.14);
+  --success:#3EE6A8; --success-tint:rgba(62,230,168,.13);
+  --danger:#FF5C47; --danger-tint:rgba(255,92,71,.14);
+  --warning:#FFC25C; --warning-tint:rgba(255,194,92,.13);
+  --viewport:#040A0E; --viewport-grid:#13252E;
+  --shadow-2:0 4px 14px rgba(0,0,0,.45); --shadow-3:0 12px 32px rgba(0,0,0,.55);
+  --focus-ring:0 0 0 3px rgba(45,226,230,.3);
+  --backdrop:rgba(4,10,14,.72);
+}
+[data-theme="light"]{
+  color-scheme:light;
+  --bg-body:#E6ECEF; --bg-app:#F2F6F7; --bg-panel:#FFFFFF; --bg-subtle:#EEF4F4;
+  --bg-canvas:#F6FAFA; --bg-input:#FFFFFF;
+  --bg-hover:rgba(10,120,128,.07); --bg-selected:rgba(10,120,128,.12);
+  --fg-strong:#0A1E26; --fg-base:#1D3943; --fg-muted:#56727C; --fg-faint:#8AA3AB;
+  --fg-on-primary:#FFFFFF;
+  --stroke-subtle:#E2EAEB; --stroke-base:#CDDADC; --stroke-strong:#A9C0C5; --stroke-focus:#0E7C86;
+  --brand:#0E7C86; --brand-hover:#0A666F; --brand-tint:#E4F2F2; --brand-ink:#0A5D66;
+  --accent:#6554D9; --accent-tint:#EFEDFF;
+  --success:#127A54; --success-tint:#E6F4EE;
+  --danger:#C9301E; --danger-tint:#FCECE9;
+  --warning:#B87618; --warning-tint:#FDF3E3;
+  --viewport:#0D171B; --viewport-grid:#1B2C33;
+  --shadow-2:0 3px 10px rgba(15,33,41,.08); --shadow-3:0 10px 26px rgba(15,33,41,.12);
+  --focus-ring:0 0 0 3px rgba(14,124,134,.22);
+  --backdrop:rgba(14,32,40,.36);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  min-height:100vh;background:var(--bg-body);color:var(--fg-base);
+  font-family:var(--font-ui);font-size:var(--fs-md);line-height:1.45;
+  display:flex;align-items:center;justify-content:center;padding:16px;
+  background-image:radial-gradient(1000px 420px at 50% -12%,rgba(45,226,230,.07),transparent 70%);
+}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--stroke-focus);outline-offset:2px;box-shadow:var(--focus-ring)}
+
+/* ==========================================================
+   外层应用舱：8px 外边距、12px 圆角、2px 强描边
+   ========================================================== */
+.stage{width:min(1480px,100%);min-width:1120px}
+.app{
+  position:relative;background:var(--bg-app);border:2px solid var(--stroke-strong);
+  border-radius:12px;overflow:hidden;box-shadow:var(--shadow-3);
+}
+.app::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(60% 40% at 50% -10%,rgba(45,226,230,.10),transparent 70%);
+}
+.app>*{position:relative;z-index:1}
+
+/* ---------- 顶部应用栏（60px，常驻） ---------- */
+.appbar{
+  height:60px;display:flex;align-items:center;gap:0;padding:0 18px;
+  background:linear-gradient(180deg,var(--bg-subtle),var(--bg-panel) 72%);
+  border-bottom:2px solid var(--stroke-base);position:relative;
+}
+.appbar::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:4px;
+  background:linear-gradient(90deg,var(--brand) 0%,var(--accent) 46%,transparent 82%);
+}
+.brand{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.brand-mark{
+  width:25px;height:25px;border-radius:6px;border:2px solid var(--brand);
+  background:var(--brand-tint);display:grid;place-items:center;
+  box-shadow:0 0 14px rgba(45,226,230,.25);
+}
+.brand-name{
+  font-family:var(--font-display);font-size:var(--fs-lg);font-weight:700;
+  color:var(--fg-strong);letter-spacing:-.01em;white-space:nowrap;
+}
+.menu{display:flex;align-items:center;gap:2px;margin-left:10px;flex:0 0 auto}
+.menu-item{
+  padding:6px 9px;border:0;border-radius:var(--r-sm);background:transparent;
+  color:var(--fg-muted);font-size:var(--fs-sm);transition:all var(--t-fast);
+}
+.menu-item:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.breadcrumb{
+  display:flex;align-items:center;gap:8px;margin-left:14px;padding-left:14px;
+  border-left:2px solid var(--stroke-base);min-width:0;
+}
+.crumb-pill{
+  padding:3px 8px;border-radius:var(--r-sm);background:var(--brand-tint);
+  border:1px solid var(--brand);color:var(--brand-ink);
+  font-family:var(--font-mono);font-size:var(--fs-2xs);font-weight:600;letter-spacing:.04em;
+  white-space:nowrap;
+}
+.crumb-text{font-size:var(--fs-sm);color:var(--fg-muted);white-space:nowrap}
+.crumb-ver{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint)}
+
+/* 模式互斥切换：流程编辑 ↔ 界面编辑 */
+.mode-switch{
+  margin-left:auto;display:flex;align-items:center;gap:3px;padding:3px;
+  background:var(--bg-input);border:2px solid var(--stroke-base);border-radius:8px;
+}
+.mode-switch .mode-label{
+  font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);
+  padding:0 8px 0 6px;letter-spacing:.06em;white-space:nowrap;
+}
+.mode-btn{
+  display:flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:0;
+  border-radius:var(--r-md);background:transparent;color:var(--fg-muted);
+  font-size:var(--fs-sm);font-weight:500;white-space:nowrap;transition:all var(--t-fast);
+}
+.mode-btn:hover{color:var(--fg-strong);background:var(--bg-hover)}
+.mode-btn.active{
+  background:var(--brand);color:var(--fg-on-primary);font-weight:600;
+  box-shadow:0 0 14px rgba(45,226,230,.22);
+}
+.mode-btn svg{width:14px;height:14px;flex:0 0 auto}
+.appbar-sep{width:2px;height:22px;background:var(--stroke-base);margin:0 8px;flex:0 0 auto}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:32px;padding:0 12px;border:2px solid var(--stroke-base);border-radius:var(--r-md);
+  background:var(--bg-panel);color:var(--fg-base);font-size:var(--fs-sm);font-weight:500;
+  white-space:nowrap;transition:all var(--t-fast);
+}
+.btn:hover{border-color:var(--stroke-strong);color:var(--fg-strong);background:var(--bg-subtle)}
+.btn svg{width:14px;height:14px;flex:0 0 auto}
+.btn.primary{
+  background:var(--brand);border-color:var(--brand);color:var(--fg-on-primary);font-weight:600;
+}
+.btn.primary:hover{background:var(--brand-hover);border-color:var(--brand-hover)}
+.btn.accent{
+  background:var(--accent-tint);border-color:var(--accent);color:var(--brand-ink);
+}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--fg-muted);padding:0 8px}
+.btn.ghost:hover{background:var(--bg-hover);border-color:transparent;color:var(--fg-strong)}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn.danger:hover{background:var(--danger-tint)}
+.btn.icon-only{width:32px;padding:0}
+.btn.sm{min-height:26px;padding:0 9px;font-size:var(--fs-xs);border-width:1px}
+.btn:disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
+.appearance{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.appearance span{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint)}
+
+/* ---------- Body：互斥容器 ---------- */
+.body{height:calc(100vh - 130px);min-height:650px;padding:8px;display:flex;flex-direction:column}
+.body>*{min-height:0}
+.view{display:none;flex:1;min-height:0}
+.view.active{display:flex}
+.view-flow{gap:8px;align-items:stretch}
+
+/* ---------- 流程编辑模式（现状三栏，用于演示互斥） ---------- */
+.flow-side{
+  flex:0 0 180px;border:2px solid var(--stroke-base);border-radius:6px;
+  background:var(--bg-panel);display:flex;flex-direction:column;overflow:hidden;
+}
+.flow-main{
+  flex:1;border:2px solid var(--stroke-base);border-radius:6px;
+  background:var(--bg-canvas);display:flex;flex-direction:column;overflow:hidden;
+}
+.flow-props{
+  flex:0 0 270px;border:2px solid var(--stroke-base);border-radius:6px;
+  background:var(--bg-panel);display:flex;flex-direction:column;overflow:hidden;
+}
+.panel-head{
+  height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 12px;background:linear-gradient(180deg,var(--bg-subtle),var(--bg-panel));
+  border-bottom:2px solid var(--stroke-base);
+}
+.panel-title{font-size:var(--fs-sm);font-weight:600;color:var(--fg-strong)}
+.panel-side{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);letter-spacing:.06em}
+.flow-search{margin:10px;height:32px;padding:0 10px;border:2px solid var(--stroke-base);border-radius:6px;background:var(--bg-input);color:var(--fg-muted);font-size:var(--fs-sm)}
+.flow-group{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);padding:10px 12px 4px;letter-spacing:.08em}
+.flow-tool{display:flex;align-items:center;gap:9px;height:34px;padding:0 12px;color:var(--fg-base);font-size:var(--fs-sm)}
+.flow-tool i{width:14px;height:14px;border:2px solid var(--brand);border-radius:3px;display:inline-block}
+.flow-tool em{margin-left:auto;font-style:normal;color:var(--fg-faint)}
+.flow-toolbar{height:42px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:2px solid var(--stroke-base);background:var(--bg-subtle);font-size:var(--fs-xs);color:var(--fg-muted)}
+.chip{padding:4px 8px;border:2px solid var(--stroke-base);border-radius:var(--r-sm);color:var(--fg-muted);white-space:nowrap}
+.chip.on{border-color:var(--brand);background:var(--brand-tint);color:var(--brand-ink)}
+.flow-stage{
+  flex:1;margin:10px;border:2px solid var(--stroke-base);border-radius:6px;position:relative;
+  background-color:var(--bg-canvas);
+  background-image:linear-gradient(var(--viewport-grid) 1px,transparent 1px),linear-gradient(90deg,var(--viewport-grid) 1px,transparent 1px);
+  background-size:24px 24px;overflow:hidden;
+}
+.flow-node{
+  position:absolute;width:132px;background:var(--bg-panel);border:2px solid var(--stroke-strong);
+  border-radius:6px;box-shadow:var(--shadow-2);font-size:var(--fs-xs);
+}
+.flow-node.sel{border-color:var(--warning);box-shadow:0 0 0 1px rgba(255,194,92,.4),var(--shadow-2)}
+.flow-node .nh{height:30px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--stroke-base);color:var(--fg-strong);font-weight:600}
+.flow-node .nh b{width:8px;height:8px;border-radius:2px;background:var(--brand)}
+.flow-node.sel .nh b{background:var(--warning)}
+.flow-node .nb{padding:6px 8px;color:var(--fg-faint);font-family:var(--font-mono);font-size:var(--fs-2xs)}
+.flow-node .pin{width:7px;height:7px;border-radius:50%;background:var(--brand);position:absolute;top:38px}
+.flow-node .pin.l{left:-5px}.flow-node .pin.r{right:-5px}
+.flow-empty-hint{position:absolute;left:16px;bottom:14px;font-size:var(--fs-xs);color:var(--fg-faint)}
+.flow-prop-body{padding:14px;font-size:var(--fs-sm);color:var(--fg-muted)}
+.flow-field{margin-bottom:14px}
+.flow-field label{display:block;font-size:var(--fs-xs);color:var(--fg-muted);margin-bottom:5px}
+.flow-field div{height:30px;padding:0 9px;border:2px solid var(--stroke-base);border-radius:6px;background:var(--bg-input);color:var(--fg-base);display:flex;align-items:center;font-family:var(--font-mono);font-size:var(--fs-xs)}
+.flow-muted-note{margin:16px 14px;padding:10px;border:1px dashed var(--stroke-strong);border-radius:6px;color:var(--fg-faint);font-size:var(--fs-xs);line-height:1.6}
+
+/* ==========================================================
+   用户界面编辑面板（互斥模式主体）
+   ========================================================== */
+.ui-editor{
+  flex:1;min-height:0;display:flex;flex-direction:column;
+  border:2px solid var(--stroke-base);border-radius:8px;background:var(--bg-panel);overflow:hidden;
+}
+/* 1. 面板标题栏 42px */
+.ue-head{
+  height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 12px 0 14px;background:linear-gradient(180deg,var(--bg-subtle),var(--bg-panel));
+  border-bottom:2px solid var(--stroke-base);
+}
+.ue-head-left{display:flex;align-items:center;gap:10px;min-width:0}
+.ue-head-left .dot{width:8px;height:8px;border-radius:2px;background:var(--brand);box-shadow:0 0 10px var(--brand)}
+.ue-title{font-size:var(--fs-md);font-weight:600;color:var(--fg-strong)}
+.ue-sub{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);letter-spacing:.06em;padding:2px 7px;border:1px solid var(--stroke-base);border-radius:var(--r-sm)}
+.ue-head-right{display:flex;align-items:center;gap:7px}
+.ue-head-right .tip{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);margin-right:6px}
+
+/* 2. 控件工具栏 50px */
+.ue-toolbar{
+  height:50px;flex:0 0 50px;display:flex;align-items:center;gap:5px;padding:0 12px;
+  background:var(--bg-subtle);border-bottom:2px solid var(--stroke-base);overflow-x:auto;
+}
+.tb-divider{width:2px;height:24px;background:var(--stroke-base);margin:0 5px;flex:0 0 2px}
+.tb-btn{
+  position:relative;height:34px;min-width:34px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:2px solid var(--stroke-base);border-radius:var(--r-md);background:var(--bg-panel);
+  color:var(--fg-base);font-size:var(--fs-xs);font-weight:500;white-space:nowrap;transition:all var(--t-fast);
+}
+.tb-btn:hover{border-color:var(--stroke-strong);color:var(--fg-strong);background:var(--bg-hover)}
+.tb-btn.active{border-color:var(--brand);background:var(--brand-tint);color:var(--brand-ink);box-shadow:var(--glow-soft,0 0 0 1px rgba(45,226,230,.25))}
+.tb-btn svg{width:16px;height:16px;flex:0 0 auto}
+.tb-btn .swatch{width:15px;height:15px;border-radius:3px;border:1px solid rgba(255,255,255,.25);background:#F3F5F6}
+.tb-btn.icon{padding:0;width:34px}
+.tb-btn:disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+.tb-spacer{flex:1;min-width:8px}
+.tb-zoom{display:flex;align-items:center;gap:2px;font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-muted)}
+.tb-zoom .val{min-width:40px;text-align:center;padding:4px 5px;border:1px solid var(--stroke-base);border-radius:var(--r-sm);background:var(--bg-input);color:var(--fg-base)}
+
+/* 3. 主体：编辑区域 + 属性检查器 */
+.ue-main{flex:1;min-height:0;display:flex}
+.ue-canvas-wrap{
+  flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg-canvas);
+  border-right:2px solid var(--stroke-base);position:relative;
+}
+/* 编辑区顶部提示条 */
+.canvas-bar{
+  height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;
+  border-bottom:1px solid var(--stroke-subtle);background:var(--bg-panel);
+  font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);
+}
+.canvas-bar .status-hint{display:flex;align-items:center;gap:7px;color:var(--fg-muted)}
+.canvas-bar .status-hint b{color:var(--brand-ink);font-weight:600}
+.canvas-bar .rulers{display:flex;align-items:center;gap:10px}
+
+/* 画板舞台 */
+.stage-wrap{
+  flex:1;min-height:0;overflow:auto;display:flex;align-items:flex-start;justify-content:center;
+  padding:26px 28px;position:relative;
+  background-image:radial-gradient(circle,var(--stroke-base) 1px,transparent 1px);
+  background-size:18px 18px;
+}
+.screen{
+  position:relative;width:900px;height:536px;flex:0 0 auto;
+  background:#F3F5F6;border:2px solid var(--stroke-strong);border-radius:4px;
+  box-shadow:0 18px 46px rgba(0,0,0,.45),0 0 0 6px rgba(45,226,230,.04);
+  overflow:hidden;user-select:none;
+}
+.screen.drawing{cursor:crosshair}
+.screen.light-bg{background:#F3F5F6}
+.screen.dark-bg{background:#0B1820}
+.screen::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(circle,rgba(80,100,110,.22) 1px,transparent 1px);
+  background-size:16px 16px;opacity:.55;
+}
+.screen.dark-bg::after{background-image:radial-gradient(circle,rgba(150,190,200,.18) 1px,transparent 1px)}
+.ruler-top,.ruler-left{
+  position:absolute;pointer-events:none;font-family:var(--font-mono);font-size:9px;color:var(--fg-faint);
+}
+.ruler-top{top:6px;left:12px;display:flex;gap:44px}
+.ruler-left{left:6px;top:56px;display:flex;flex-direction:column;gap:48px}
+
+/* 画板内控件：编辑态可见虚线外框，选中态青色实线 + 8 手柄 */
+.ctrl{position:absolute;cursor:move;transition:box-shadow var(--t-fast)}
+.ctrl:hover{outline:1px dashed rgba(45,226,230,.75);outline-offset:1px}
+.ctrl.selected{outline:2px solid var(--brand);outline-offset:0;box-shadow:0 0 0 3px var(--brand-tint);z-index:20}
+.ctrl .handle{
+  display:none;position:absolute;width:8px;height:8px;background:var(--bg-panel);
+  border:2px solid var(--brand);border-radius:2px;z-index:30;
+}
+.ctrl.selected .handle{display:block}
+.ctrl .handle.nw{left:-5px;top:-5px;cursor:nwse-resize}
+.ctrl .handle.n {left:calc(50% - 4px);top:-5px;cursor:ns-resize}
+.ctrl .handle.ne{right:-5px;top:-5px;cursor:nesw-resize}
+.ctrl .handle.e {right:-5px;top:calc(50% - 4px);cursor:ew-resize}
+.ctrl .handle.se{right:-5px;bottom:-5px;cursor:nwse-resize}
+.ctrl .handle.s {left:calc(50% - 4px);bottom:-5px;cursor:ns-resize}
+.ctrl .handle.sw{left:-5px;bottom:-5px;cursor:nesw-resize}
+.ctrl .handle.w {left:-5px;top:calc(50% - 4px);cursor:ew-resize}
+.ctrl .tag{
+  display:none;position:absolute;left:-2px;top:-24px;height:20px;padding:0 7px;
+  border-radius:3px 3px 0 0;background:var(--brand);color:var(--fg-on-primary);
+  font-family:var(--font-mono);font-size:10px;font-weight:600;white-space:nowrap;z-index:30;
+}
+.ctrl.selected .tag{display:flex;align-items:center;gap:6px}
+
+/* 控件内容样式 */
+.c-image{background:#1B2E3B;overflow:hidden}
+.c-image svg{display:block;width:100%;height:100%}
+.c-group{
+  display:flex;align-items:flex-start;padding:8px 10px;overflow:hidden;
+  border:1px solid rgba(13,76,139,.65);background:rgba(13,76,139,.05);
+}
+.c-group .g-label{
+  font-family:var(--font-ui);font-weight:700;line-height:1.1;white-space:nowrap;
+}
+.c-group.bar{border:0;background:#0D4C8B;padding:0}
+.c-status,.c-number{
+  display:flex;padding:6px 10px;overflow:hidden;white-space:nowrap;font-weight:600;
+}
+.c-button{
+  display:flex;align-items:center;justify-content:center;font-weight:700;white-space:nowrap;
+  border:2px solid #6E8A52;box-shadow:inset 1px 1px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(0,0,0,.18);
+}
+.c-image3d{
+  background:linear-gradient(145deg,#12212D,#0A141C);color:#8DEFF1;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;
+  font-family:var(--font-mono);font-size:11px;border:1px solid #2E5364;
+}
+.c-image3d svg{width:70%;height:70%}
+
+/* 绘制幽灵框 */
+.draw-ghost{
+  display:none;position:absolute;border:2px dashed var(--brand);background:var(--brand-tint);
+  pointer-events:none;z-index:40;font-family:var(--font-mono);font-size:10px;color:var(--brand-ink);
+  padding:2px 5px;
+}
+.draw-ghost.on{display:block}
+
+/* 编辑区底部信息条 */
+.canvas-foot{
+  height:30px;flex:0 0 30px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;
+  background:var(--bg-panel);border-top:1px solid var(--stroke-subtle);
+  font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-faint);
+}
+.canvas-foot b{color:var(--fg-muted);font-weight:500}
+
+/* 4. 右侧属性检查器 326px */
+.ue-inspector{
+  flex:0 0 326px;display:flex;flex-direction:column;background:var(--bg-panel);min-height:0;
+}
+.insp-head{
+  height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;
+  background:var(--bg-subtle);border-bottom:2px solid var(--stroke-base);
+}
+.insp-title{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);font-weight:600;color:var(--fg-strong)}
+.insp-title i{width:14px;height:14px;border-radius:3px;background:var(--brand-tint);border:1px solid var(--brand);display:inline-grid;place-items:center;font-style:normal;font-size:9px;color:var(--brand-ink);font-family:var(--font-mono)}
+.insp-form{flex:1;overflow-y:auto;padding:14px 14px 10px}
+.insp-form::-webkit-scrollbar{width:7px}
+.insp-form::-webkit-scrollbar-thumb{background:var(--stroke-strong);border-radius:4px}
+.field{margin-bottom:14px}
+.field>label{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-xs);color:var(--fg-muted);margin-bottom:5px}
+.field>label span{font-family:var(--font-mono);font-size:9px;color:var(--fg-faint)}
+.inp{
+  width:100%;height:32px;padding:0 9px;border:2px solid var(--stroke-base);border-radius:var(--r-md);
+  background:var(--bg-input);color:var(--fg-strong);font-size:var(--fs-sm);outline:none;transition:all var(--t-fast);
+}
+.inp:hover{border-color:var(--stroke-strong)}
+.inp:focus{border-color:var(--brand);box-shadow:var(--focus-ring)}
+.inp.mono{font-family:var(--font-mono);font-size:var(--fs-xs)}
+select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--fg-muted) 50%),linear-gradient(135deg,var(--fg-muted) 50%,transparent 50%);background-position:calc(100% - 14px) 13px,calc(100% - 9px) 13px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:26px}
+.with-btn{display:flex;gap:5px}
+.with-btn .inp{flex:1;min-width:0}
+.with-btn .btn{flex:0 0 auto;padding:0 8px}
+.color-row{display:flex;align-items:center;gap:7px}
+.color-swatch{width:34px;height:32px;flex:0 0 34px;border:2px solid var(--stroke-base);border-radius:var(--r-md);padding:2px;background:var(--bg-input);cursor:pointer}
+.color-swatch input{width:100%;height:100%;border:0;padding:0;background:none;cursor:pointer}
+.color-row .inp{flex:1;font-family:var(--font-mono);font-size:var(--fs-xs)}
+.seg{display:flex;border:2px solid var(--stroke-base);border-radius:var(--r-md);overflow:hidden;background:var(--bg-input)}
+.seg button{flex:1;height:28px;border:0;border-right:1px solid var(--stroke-base);background:transparent;color:var(--fg-muted);font-size:var(--fs-xs)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--brand-tint);color:var(--brand-ink);font-weight:600}
+.check{display:flex;align-items:center;gap:8px;font-size:var(--fs-xs);color:var(--fg-base);cursor:pointer;margin-bottom:10px}
+.check input{appearance:none;width:16px;height:16px;border:2px solid var(--stroke-strong);border-radius:3px;background:var(--bg-input);position:relative;cursor:pointer;flex:0 0 auto}
+.check input:checked{background:var(--brand);border-color:var(--brand)}
+.check input:checked::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid var(--fg-on-primary);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.check.disabled{opacity:.5;cursor:not-allowed}
+.insp-divider{height:2px;background:var(--stroke-base);margin:14px 0}
+.insp-meta{
+  display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:9px 10px;
+  border:1px solid var(--stroke-subtle);border-radius:var(--r-md);background:var(--bg-subtle);
+  font-family:var(--font-mono);font-size:10px;color:var(--fg-faint);
+}
+.insp-meta b{color:var(--fg-base);font-weight:500}
+.geo-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.geo-item{display:flex;align-items:center;gap:6px;height:30px;padding:0 7px;border:2px solid var(--stroke-base);border-radius:var(--r-md);background:var(--bg-input)}
+.geo-item span{font-family:var(--font-mono);font-size:10px;color:var(--fg-faint)}
+.geo-item input{width:100%;min-width:0;border:0;background:transparent;color:var(--fg-strong);font-family:var(--font-mono);font-size:var(--fs-xs);outline:none}
+.layer-list{display:flex;flex-direction:column;gap:3px}
+.layer-row{display:flex;align-items:center;gap:7px;height:27px;padding:0 8px;border-radius:var(--r-sm);border:1px solid transparent;color:var(--fg-muted);font-family:var(--font-mono);font-size:10px;cursor:pointer}
+.layer-row:hover{background:var(--bg-hover);color:var(--fg-strong)}
+.layer-row.on{background:var(--brand-tint);border-color:var(--brand);color:var(--brand-ink)}
+.layer-row i{width:6px;height:6px;border-radius:2px;background:var(--brand);flex:0 0 auto}
+.layer-row em{margin-left:auto;font-style:normal;color:var(--fg-faint)}
+.insp-foot{
+  flex:0 0 auto;display:flex;gap:8px;padding:12px 14px;border-top:2px solid var(--stroke-base);
+  background:var(--bg-subtle);
+}
+.insp-foot .btn{flex:1}
+.insp-empty{padding:28px 16px;text-align:center;color:var(--fg-faint);font-size:var(--fs-sm);line-height:1.7}
+.insp-empty svg{width:34px;height:34px;margin-bottom:10px;opacity:.6}
+
+/* ---------- 底部状态条（34px，常驻） ---------- */
+.statusbar{
+  height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;
+  background:linear-gradient(180deg,var(--bg-panel),var(--bg-subtle));border-top:2px solid var(--stroke-base);
+  font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--fg-muted);
+}
+.status-left,.status-right{display:flex;align-items:center;gap:14px}
+.s-dot{width:6px;height:6px;border-radius:50%;background:var(--success);display:inline-block;margin-right:6px}
+.s-sep{width:2px;height:12px;background:var(--stroke-base)}
+.ok-dot,.ng-dot,.plc-dot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:5px}
+.ok-dot{background:var(--success)}.ng-dot{background:var(--danger)}.plc-dot{background:var(--brand)}
+
+/* Toast */
+.toast{
+  position:absolute;right:20px;bottom:46px;z-index:99;padding:9px 14px;border-radius:var(--r-md);
+  background:var(--bg-panel);border:2px solid var(--brand);box-shadow:var(--shadow-2);
+  font-size:var(--fs-sm);color:var(--fg-strong);opacity:0;transform:translateY(8px);pointer-events:none;
+  transition:all var(--t-base);
+}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* ---------- 控件设置模态对话框（手册 2.4.1.1–2.4.1.8） ---------- */
+.modal-overlay{
+  display:none;position:absolute;inset:0;z-index:120;align-items:center;justify-content:center;
+  background:var(--backdrop,rgba(4,10,14,.72));backdrop-filter:blur(2px);
+}
+.modal-overlay.on{display:flex}
+.m-dlg{
+  width:430px;max-height:calc(100% - 40px);display:flex;flex-direction:column;
+  background:var(--bg-panel);border:2px solid var(--stroke-strong);border-radius:10px;
+  box-shadow:var(--shadow-3);overflow:hidden;
+}
+.m-dlg::before{content:"";display:block;height:3px;background:linear-gradient(90deg,var(--brand) 0%,var(--accent) 48%,transparent 88%)}
+.m-head{height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 14px;background:linear-gradient(180deg,var(--bg-subtle),var(--bg-panel));border-bottom:2px solid var(--stroke-base)}
+.m-title{display:flex;align-items:center;gap:8px}
+.m-title i{width:22px;height:22px;border-radius:var(--r-sm);border:1px solid var(--brand);background:var(--brand-tint);color:var(--brand-ink);display:grid;place-items:center;font:600 9px var(--font-mono);font-style:normal}
+.m-title h2{font-size:var(--fs-md);font-weight:600;color:var(--fg-strong)}
+.m-head-right{display:flex;align-items:center;gap:8px}
+.m-sec{font-family:var(--font-mono);font-size:9px;color:var(--fg-faint)}
+.m-close{width:24px;height:24px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--fg-muted);font-size:16px;line-height:1}
+.m-close:hover{background:var(--danger-tint);color:var(--danger)}
+.m-body{flex:1;overflow-y:auto;padding:15px 16px 10px}
+.m-row{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:10px;margin-bottom:11px}
+.m-row>label{font-size:var(--fs-xs);color:var(--fg-muted);white-space:nowrap}
+.m-row .inp{height:30px}
+.m-checks{padding:2px 0 2px 102px;display:flex;flex-direction:column;gap:9px}
+.m-foot{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 16px;border-top:2px solid var(--stroke-base);background:var(--bg-subtle)}
+.m-foot .hint{margin-right:auto;font-family:var(--font-mono);font-size:9px;color:var(--fg-faint)}
+.m-foot .btn{min-width:84px}
+.m-seg button.on{background:var(--brand-tint);color:var(--brand-ink);font-weight:600}
+</style>
+</head>
+<body>
+<div class="stage">
+<div class="app" id="app">
+
+  <!-- ==================== 常驻应用栏 ==================== -->
+  <header class="appbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M2 13V3l6 5V3l6 5v5" stroke="var(--brand)" stroke-width="1.8" stroke-linejoin="round"/><circle cx="13" cy="3" r="1.6" fill="var(--accent)"/></svg>
+      </div>
+      <span class="brand-name">AGV Studio</span>
+    </div>
+    <nav class="menu">
+      <button class="menu-item">文件</button><button class="menu-item">编辑</button>
+      <button class="menu-item">视图</button><button class="menu-item">设置</button>
+      <button class="menu-item">帮助</button>
+    </nav>
+    <div class="breadcrumb">
+      <span class="crumb-pill">UI EDITOR</span>
+      <span class="crumb-text">齿轮圆心距检测</span>
+      <span class="crumb-ver">v1.2</span>
+    </div>
+
+    <div class="mode-switch" role="tablist" aria-label="工作区模式">
+      <span class="mode-label">BODY</span>
+      <button class="mode-btn" id="modeFlow" role="tab" aria-selected="false" onclick="setMode('flow')">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><rect x="9.5" y="10" width="5" height="4" rx="1" stroke="currentColor" stroke-width="1.4"/><path d="M4 6v4a2 2 0 0 0 2 2h3.5" stroke="currentColor" stroke-width="1.4"/></svg>
+        流程编辑
+      </button>
+      <button class="mode-btn active" id="modeUi" role="tab" aria-selected="true" onclick="setMode('ui')">
+        <svg viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2" width="13" height="12" rx="1.5" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 5.2h13M5 5.2V14" stroke="currentColor" stroke-width="1.3"/><rect x="7" y="7.4" width="5.5" height="2.4" rx=".5" fill="currentColor" opacity=".8"/></svg>
+        界面编辑
+      </button>
+    </div>
+
+    <div class="appbar-sep"></div>
+    <button class="btn primary" onclick="toast('单次执行触发（原型示意）')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5 13 8l-9 5.5z"/></svg>运行
+    </button>
+    <button class="btn" onclick="toast('停止运行（原型示意）')">
+      <svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>停止
+    </button>
+    <button class="btn" onclick="toast('工程已保存（原型示意）')">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2.5 2.5h9l2 2v9h-11z"/><path d="M5 2.5v4h5v-4M5 13.5v-4h6v4"/></svg>保存
+    </button>
+    <div class="appbar-sep"></div>
+    <div class="appearance">
+      <span>外观</span>
+      <button class="btn icon-only ghost" id="themeBtn" title="切换深/浅主题" onclick="toggleTheme()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M13.2 10.4A5.8 5.8 0 0 1 5.6 2.8a5.8 5.8 0 1 0 7.6 7.6z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== Body：两种模式互斥显示 ==================== -->
+  <div class="body">
+
+    <!-- 模式 A：流程编辑（现状三栏） -->
+    <section class="view view-flow" id="viewFlow" aria-label="流程编辑工作区">
+      <aside class="flow-side">
+        <div class="panel-head"><span class="panel-title">工具箱</span><span class="panel-side">DRAG TO CANVAS</span></div>
+        <div class="flow-search">搜索工具</div>
+        <div class="flow-group">CAPTURE</div>
+        <div class="flow-tool"><i></i>图像采集<em>8</em></div>
+        <div class="flow-group">LOCATE &amp; MATCH</div>
+        <div class="flow-tool"><i></i>模板匹配<em>8</em></div>
+        <div class="flow-tool"><i></i>特征定位<em>8</em></div>
+        <div class="flow-group">DETECTION</div>
+        <div class="flow-tool"><i></i>尺寸测量<em>8</em></div>
+        <div class="flow-tool"><i></i>缺陷检测<em>8</em></div>
+        <div class="flow-group">LOGIC &amp; OUTPUT</div>
+        <div class="flow-tool"><i></i>逻辑判断<em>8</em></div>
+        <div class="flow-tool"><i></i>结果输出<em>8</em></div>
+      </aside>
+      <div class="flow-main">
+        <div class="flow-toolbar">
+          <span class="chip on">流程 FLOW</span><span class="chip">齿轮圆心距检测 · v1.2</span>
+          <span style="margin-left:auto;color:var(--fg-faint)">EDIT MODE</span>
+        </div>
+        <div class="flow-stage">
+          <div class="flow-node" style="left:10%;top:28%"><div class="nh"><b></b>图像采集</div><div class="nb">CAPTURE_01 · 图像</div><span class="pin r"></span></div>
+          <div class="flow-node sel" style="left:34%;top:18%"><div class="nh"><b></b>模板匹配</div><div class="nb">LOCATE_01 · 定位</div><span class="pin l"></span><span class="pin r"></span></div>
+          <div class="flow-node" style="left:34%;top:52%"><div class="nh"><b></b>尺寸测量</div><div class="nb">MEASURE_03 · 测量</div><span class="pin l"></span><span class="pin r"></span></div>
+          <div class="flow-node" style="left:60%;top:34%"><div class="nh"><b></b>逻辑判断</div><div class="nb">LOGIC_01 · 判定</div><span class="pin l"></span><span class="pin r"></span></div>
+          <div class="flow-node" style="left:82%;top:34%"><div class="nh"><b></b>结果输出</div><div class="nb">OUTPUT_01</div><span class="pin l"></span></div>
+          <div class="flow-empty-hint">流程编辑视图与界面编辑视图互斥显示 · 点击右上角「界面编辑」切换</div>
+        </div>
+      </div>
+      <aside class="flow-props">
+        <div class="panel-head"><span class="panel-title">模板匹配 · 参数</span><span class="panel-side">LOCATE_01</span></div>
+        <div style="height:36px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--stroke-base);font-size:var(--fs-xs);color:var(--fg-muted)"><span style="color:var(--brand-ink);font-weight:600;border-bottom:2px solid var(--brand);height:36px;display:flex;align-items:center">基本</span><span>高级</span><span>通信</span><span>图像</span></div>
+        <div class="flow-prop-body">
+          <div class="flow-field"><label>模板图像</label><div>ref_connector.png</div></div>
+          <div class="flow-field"><label>匹配阈值</label><div>0.85</div></div>
+          <div class="flow-field"><label>最小得分</label><div>0.80</div></div>
+          <div class="flow-field"><label>搜索区域（像素）</label><div>X 120 · Y 80 · W 400 · H 240</div></div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 模式 B：用户界面编辑（新增，占满 Body） -->
+    <section class="view active" id="viewUi" aria-label="用户界面编辑工作区">
+      <div class="ui-editor">
+
+        <!-- 1. 面板标题栏 -->
+        <div class="ue-head">
+          <div class="ue-head-left">
+            <span class="dot"></span>
+            <span class="ue-title">用户界面编辑</span>
+            <span class="ue-sub">RUN SCREEN EDITOR</span>
+          </div>
+          <div class="ue-head-right">
+            <span class="tip">设置 → 界面设置 · Ctrl+U 切换</span>
+            <button class="btn sm" onclick="toast('已取消编辑，返回流程视图（原型示意）')">取消</button>
+            <button class="btn sm primary" onclick="toast('用户界面配置已确认并应用（原型示意）')">确定</button>
+          </div>
+        </div>
+
+        <!-- 2. 控件工具栏（顺序对应手册 2.4.1） -->
+        <div class="ue-toolbar" role="toolbar" aria-label="界面控件工具栏">
+          <button class="tb-btn" id="bgBtn" onclick="toggleScreenBg()" title="设置运行界面背景颜色">
+            <span class="swatch" id="bgSwatch"></span>背景色
+          </button>
+          <span class="tb-divider"></span>
+          <button class="tb-btn" data-add="image" onclick="startDraw('image')" title="添加图像控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="2.5" width="13" height="11" rx="1.2"/><circle cx="5.5" cy="6" r="1.2"/><path d="m2.5 12 3.6-3.4 2.4 2.2 2.2-1.8 2.8 3"/></svg>图像
+          </button>
+          <button class="tb-btn" data-add="image3d" onclick="startDraw('image3d')" title="添加 3D 图像控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m8 1.5 6 3.2v6.6L8 14.5l-6-3.2V4.7z"/><path d="m2 4.7 6 3.2 6-3.2M8 7.9v6.6"/></svg>3D 图像
+          </button>
+          <button class="tb-btn" data-add="startButton" onclick="startDraw('startButton')" title="添加启动按钮控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M6.5 6.5 9.8 8 6.5 9.5z" fill="currentColor" stroke="none"/></svg>启动按钮
+          </button>
+          <button class="tb-btn" data-add="messageButton" onclick="startDraw('messageButton')" title="添加消息按钮控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 3.5h13v8h-7L4 14v-2.5h-2.5z"/><path d="M4.5 7.5h7"/></svg>消息按钮
+          </button>
+          <button class="tb-btn" data-add="toolButton" onclick="startDraw('toolButton')" title="添加工具按钮控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="13" height="10" rx="1.5"/><circle cx="5" cy="8" r="1.5"/><path d="M8.5 6.5h4M8.5 9.5h3"/></svg>工具按钮
+          </button>
+          <button class="tb-btn" data-add="numberText" onclick="startDraw('numberText')" title="添加数值文本控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="13" height="10" rx="1.2"/><path d="M4.5 6.5h2v3h-2zM9 6.5h2.5M9 9.5h2.5"/></svg>数值文本
+          </button>
+          <button class="tb-btn" data-add="statusText" onclick="startDraw('statusText')" title="添加状态文本控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="13" height="10" rx="1.2"/><path d="m4.5 8.2 2 2 4-4.4"/></svg>状态文本
+          </button>
+          <button class="tb-btn" data-add="group" onclick="startDraw('group')" title="添加分组标签控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 1.5"><rect x="1.5" y="3" width="13" height="10" rx="1"/><path d="M1.5 6h4" stroke-dasharray="none"/></svg>分组标签
+          </button>
+          <span class="tb-divider"></span>
+          <button class="tb-btn icon" id="zTop" onclick="zOrder('top')" title="置于最顶层">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m3 7 5-4.5L13 7"/><path d="M2.5 11.5h11"/></svg>
+          </button>
+          <button class="tb-btn icon" id="zBottom" onclick="zOrder('bottom')" title="置于最低层">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m3 9 5 4.5L13 9"/><path d="M2.5 4.5h11"/></svg>
+          </button>
+          <button class="tb-btn icon" id="delBtn" onclick="deleteSelected()" title="删除当前选择的控件">
+            <svg viewBox="0 0 16 16" fill="none" stroke="var(--danger)" stroke-width="1.6"><path d="M3.5 4.5h9M6 4.5V3h4v1.5M4.8 4.5l.6 8.5h5.2l.6-8.5M6.8 7v3.5M9.2 7v3.5"/></svg>
+          </button>
+          <span class="tb-spacer"></span>
+          <div class="tb-zoom"><span>缩放</span><span class="val" id="zoomVal">100%</span></div>
+          <button class="tb-btn sm" style="height:30px" onclick="toast('已适应编辑区域（原型示意）')">适应</button>
+          <button class="tb-btn sm" style="height:30px" id="openDlgBtn" onclick="openSettings(selectedId)" title="打开所选控件的设置对话框（双击控件同效）">控件设置</button>
+        </div>
+
+        <!-- 3. 编辑区域 + 属性检查器 -->
+        <div class="ue-main">
+          <div class="ue-canvas-wrap">
+            <div class="canvas-bar">
+              <div class="status-hint" id="canvasHint"><span class="dot-mini" style="width:6px;height:6px;border-radius:50%;background:var(--brand);display:inline-block"></span><b>编辑模式</b> · 单击选中 / 拖动移动 / 双击设置属性 / 右键取消绘制</div>
+              <div class="rulers"><span>画面 900 × 536</span><span>网格 16 px</span><span>图层 5</span></div>
+            </div>
+
+            <div class="stage-wrap" id="stageWrap">
+              <div class="ruler-top"><span>0</span><span>200</span><span>400</span><span>600</span><span>800</span></div>
+              <div class="ruler-left"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span></div>
+              <div class="screen light-bg" id="screen" oncontextmenu="cancelDraw(event)" onmousedown="screenMouseDown(event)">
+                <!-- 控件由脚本渲染 -->
+                <div class="draw-ghost" id="drawGhost"></div>
+              </div>
+            </div>
+
+            <div class="canvas-foot">
+              <div id="footSel">选中：<b>IMAGE_01 · 图像控件</b> &nbsp; X 28 &nbsp; Y 32 &nbsp; W 520 &nbsp; H 424</div>
+              <div>Ctrl + 拖动复制 &nbsp;·&nbsp; Delete 删除 &nbsp;·&nbsp; ↑↓←→ 微调</div>
+            </div>
+          </div>
+
+          <!-- 属性检查器 -->
+          <aside class="ue-inspector" aria-label="控件属性检查器">
+            <div class="insp-head">
+              <div class="insp-title"><i id="inspIcon">IM</i><span id="inspTitle">图像设置</span></div>
+              <span class="panel-side" id="inspSide">IMAGE</span>
+            </div>
+            <div class="insp-form" id="inspForm"></div>
+            <div class="insp-foot">
+              <button class="btn primary" onclick="toast('控件属性已应用到运行画面（原型示意）')">应用</button>
+              <button class="btn" onclick="toast('控件属性已重置（原型示意）')">重置</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 常驻状态条 ==================== -->
+  <footer class="statusbar">
+    <div class="status-left">
+      <span><i class="s-dot"></i><span id="modeStatus">就绪 · 界面编辑</span></span>
+      <span class="s-sep"></span>
+      <span id="statCtrl">控件 5 个</span>
+      <span class="s-sep"></span>
+      <span>帧 1,284</span><span>42 fps</span>
+    </div>
+    <div class="status-right">
+      <span><i class="ok-dot"></i>OK 1,256</span>
+      <span><i class="ng-dot"></i>NG 28</span>
+      <span class="s-sep"></span>
+      <span><i class="plc-dot"></i>PLC 已连接</span>
+      <span id="clock">22:30:35</span>
+    </div>
+  </footer>
+
+  <div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeSettings()">
+    <div class="m-dlg" id="modalDlg"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+</div>
+
+<script>
+/* ==========================================================
+   示例运行画面：1:1 还原手册 2.4 截图中的控件组合与视觉关系
+   ========================================================== */
+const SVG_PART = `
+<svg viewBox="0 0 520 424" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <radialGradient id="metal" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2B3B46"/><stop offset="68%" stop-color="#16242E"/><stop offset="100%" stop-color="#0C161D"/>
+    </radialGradient>
+  </defs>
+  <rect width="520" height="424" fill="#182A36"/>
+  <!-- 齿轮外轮廓 -->
+  <g transform="translate(235,212)">
+    <path d="M0,-152 L13,-152 L18,-136 L33,-129 L48,-138 L58,-129 L50,-113 L58,-98 L76,-94 L85,-106 L98,-100 L94,-82 L108,-69 L126,-72 L131,-56 L116,-44 L116,-26 L133,-17 L130,0 L133,17 L116,26 L116,44 L131,56 L126,72 L108,69 L94,82 L98,100 L85,106 L76,94 L58,98 L50,113 L58,129 L48,138 L33,129 L18,136 L13,152 L-13,152 L-18,136 L-33,129 L-48,138 L-58,129 L-50,113 L-58,98 L-76,94 L-85,106 L-98,100 L-94,82 L-108,69 L-126,72 L-131,56 L-116,44 L-116,26 L-133,17 L-130,0 L-133,-17 L-116,-26 L-116,-44 L-131,-56 L-126,-72 L-108,-69 L-94,-82 L-98,-100 L-85,-106 L-76,-94 L-58,-98 L-50,-113 L-58,-129 L-48,-138 L-33,-129 L-18,-136 L-13,-152 Z"
+          fill="url(#metal)" stroke="#3FC2C8" stroke-width="1.2"/>
+    <circle r="118" fill="none" stroke="#3EE6A8" stroke-width="1.4" opacity=".9"/>
+    <circle r="86" fill="#101D26" stroke="#3EE6A8" stroke-width="1.4"/>
+    <circle r="52" fill="#1A2D38" stroke="#3EE6A8" stroke-width="1.6"/>
+    <circle r="16" fill="none" stroke="#2DE2E6" stroke-width="1.2"/>
+    <!-- 十字中心线 -->
+    <path d="M-150,0 H150 M0,-150 V150" stroke="#3EE6A8" stroke-width=".9" stroke-dasharray="6 4"/>
+    <!-- 绿色检测框 -->
+    <rect x="-60" y="-60" width="120" height="120" fill="none" stroke="#3EE6A8" stroke-width="1.4"/>
+    <!-- 蓝色尺寸标注 -->
+    <path d="M60,-40 H152 M152,-52 V52 M60,40 H152" stroke="#66B3FF" stroke-width="1" fill="none"/>
+    <path d="M146,-40 l6,-4 v8 z M146,40 l6,-4 v8 z" fill="#66B3FF"/>
+  </g>
+  <text x="12" y="20" fill="#8DEFF1" font-family="IBM Plex Mono,Consolas" font-size="10">CAM_01 · LIVE</text>
+  <text x="430" y="410" fill="#65828C" font-family="IBM Plex Mono,Consolas" font-size="9">640×480</text>
+</svg>`;
+
+const DEFAULT_CONTROLS = [
+  { id:'BAR_TOP', type:'group', name:'顶部装饰条', x:14, y:14, w:862, h:10,
+    prop:{ text:'', font:'Microsoft YaHei UI', size:12, color:'#FFFFFF', bg:'#0D4C8B', bar:true } },
+  { id:'IMAGE_01', type:'image', name:'图像控件', x:28, y:32, w:520, h:424,
+    prop:{ source:'Task1.采集图像', encoding:'灰度', bg:'#182A36', graphic:'#3EE6A8', hLine:true, vLine:true } },
+  { id:'STATUS_01', type:'statusText', name:'状态文本', x:580, y:32, w:180, h:100,
+    prop:{ okText:'OK', ngText:'NG', link:'Task1.点到点-状态', hAlign:'center', vAlign:'center', font:'Microsoft YaHei UI', size:56, okColor:'#00D000', ngColor:'#FF3B30' } },
+  { id:'NUM_01', type:'numberText', name:'数值文本', x:580, y:144, w:296, h:56,
+    prop:{ text:'内外圆心距：0.135', format:'内外圆心距：%f', link:'Task1.点到点-距离', hAlign:'left', vAlign:'center', font:'Microsoft YaHei UI', size:22, color:'#0000FF', borderColor:'#2B6BC9', showBorder:true } },
+  { id:'GROUP_01', type:'group', name:'分组标签', x:580, y:212, w:296, h:56,
+    prop:{ text:'定位', font:'Microsoft YaHei UI', size:30, color:'#FF2A2A', bg:'#D6E9F8' } },
+  { id:'BTN_RUN', type:'startButton', name:'启动按钮', x:618, y:290, w:220, h:56,
+    prop:{ startText:'运行', stopText:'停止', font:'Microsoft YaHei UI', size:22, textColor:'#FF2A2A', defaultColor:'#D9EFC0', runColor:'#F7D58B', bevel:true } },
+  { id:'BAR_BOTTOM', type:'group', name:'底部装饰条', x:14, y:512, w:862, h:10,
+    prop:{ text:'', font:'Microsoft YaHei UI', size:12, color:'#FFFFFF', bg:'#0D4C8B', bar:true } }
+];
+
+const TYPE_META = {
+  image:        { title:'图像设置',     tag:'IMAGE',  icon:'IM' },
+  image3d:      { title:'3D 图像设置',  tag:'3D',     icon:'3D' },
+  startButton:  { title:'启动按钮设置', tag:'START',  icon:'▶'  },
+  messageButton:{ title:'消息按钮设置', tag:'MESSAGE',icon:'✉'  },
+  toolButton:   { title:'工具按钮设置', tag:'TOOL',   icon:'TB' },
+  numberText:   { title:'数值文本设置', tag:'NUMBER', icon:'# ' },
+  statusText:   { title:'状态文本设置', tag:'STATUS', icon:'OK' },
+  group:        { title:'分组设置',     tag:'GROUP',  icon:'GP' }
+};
+
+let controls = JSON.parse(JSON.stringify(DEFAULT_CONTROLS));
+let selectedId = 'IMAGE_01';
+let drawType = null;
+let screenBg = 'light';
+let zCounter = 10;
+
+const screen = document.getElementById('screen');
+const ghost = document.getElementById('drawGhost');
+const inspForm = document.getElementById('inspForm');
+
+/* ---------- 控件渲染 ---------- */
+function renderControls(){
+  const ghostNode = ghost;
+  [...screen.querySelectorAll('.ctrl')].forEach(n=>n.remove());
+  controls.forEach(c=>{
+    const el = document.createElement('div');
+    el.className = 'ctrl' + (c.id === selectedId ? ' selected' : '');
+    el.dataset.id = c.id;
+    el.style.cssText = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;z-index:${c.z || 2}`;
+    const p = c.prop;
+    if(c.type === 'image'){
+      el.classList.add('c-image');
+      el.style.background = p.bg;
+      el.innerHTML = SVG_PART;
+    } else if(c.type === 'image3d'){
+      el.classList.add('c-image3d');
+      el.innerHTML = `<svg viewBox="0 0 80 70" fill="none"><path d="M40 6 72 22 40 38 8 22z" stroke="currentColor" stroke-width="1.5"/><path d="M8 22v26l32 16 32-16V22M40 38v26" stroke="currentColor" stroke-width="1.5"/></svg><span>${escapeHtml(p.surface || 'Surface_01')}</span>`;
+    } else if(c.type === 'group'){
+      el.classList.add('c-group');
+      if(p.bar){ el.classList.add('bar'); el.style.background = p.bg; }
+      else {
+        el.style.borderColor = p.bg;
+        el.style.background = hexToRgba(p.bg, .06);
+        el.innerHTML = `<span class="g-label" style="font-family:'${p.font}';font-size:${p.size}px;color:${p.color}">${escapeHtml(p.text)}</span>`;
+      }
+    } else if(c.type === 'statusText'){
+      el.classList.add('c-status');
+      el.style.cssText += `align-items:${alignCss(p.vAlign)};justify-content:${alignCss(p.hAlign)};font-family:'${p.font}';font-size:${p.size}px;color:${p.okColor};background:${hexToRgba(p.okColor,.09)}`;
+      el.textContent = p.okText;
+    } else if(c.type === 'numberText'){
+      el.classList.add('c-number');
+      el.style.cssText += `align-items:${alignCss(p.vAlign)};justify-content:${alignCss(p.hAlign)};font-family:'${p.font}';font-size:${p.size}px;color:${p.color};background:rgba(214,233,248,.55);${p.showBorder ? 'border:'+p.borderColor+' 1px solid;' : ''}`;
+      el.textContent = p.text;
+    } else if(c.type === 'startButton' || c.type === 'messageButton' || c.type === 'toolButton'){
+      el.classList.add('c-button');
+      el.style.cssText += `font-family:'${p.font}';font-size:${p.size}px;color:${p.textColor};background:${p.defaultColor || p.bg || '#D9EFC0'};border-style:${p.bevel ? 'solid' : 'none'}`;
+      el.textContent = p.startText || p.text || '按钮';
+    }
+    ['nw','n','ne','e','se','s','sw','w'].forEach(k=>{
+      const h = document.createElement('span'); h.className = 'handle '+k; el.appendChild(h);
+    });
+    const tag = document.createElement('span'); tag.className = 'tag';
+    tag.textContent = `${c.id} · ${c.w}×${c.h}`; el.appendChild(tag);
+    el.addEventListener('mousedown', e=>selectControl(e, c.id));
+    el.addEventListener('dblclick', e=>{ e.stopPropagation(); openSettings(c.id); });
+    screen.insertBefore(el, ghostNode);
+  });
+  updateFoot();
+  updateToolbarState();
+}
+
+function alignCss(v){
+  return ({left:'flex-start',center:'center',right:'flex-end',top:'flex-start',bottom:'flex-end'})[v] || 'center';
+}
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function hexToRgba(hex, a){
+  const h = hex.replace('#',''); if(h.length!==6) return 'transparent';
+  return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
+}
+
+/* ---------- 属性检查器表单（字段严格对应手册 2.4.1.1 ~ 2.4.1.8） ---------- */
+function field(label, html, note){ return `<div class="field"><label>${label}${note?`<span>${note}</span>`:''}</label>${html}</div>`; }
+function textInput(key, val, mono){ return `<input class="inp${mono?' mono':''}" data-key="${key}" value="${escapeHtml(val)}" oninput="editProp('${key}',this.value)">`; }
+function selectInput(key, val, opts){
+  return `<select class="inp" data-key="${key}" onchange="editProp('${key}',this.value)">${opts.map(o=>`<option${o===val?' selected':''}>${o}</option>`).join('')}</select>`;
+}
+function colorInput(key, val){
+  return `<div class="color-row"><div class="color-swatch"><input type="color" data-key="${key}" value="${normalizeHex(val)}" oninput="editProp('${key}',this.value);this.nextElementSibling.value=this.value"></div>${textInput(key, val, true)}</div>`;
+}
+function linkInput(key, val){
+  return `<div class="with-btn">${textInput(key, val, true)}<button class="btn sm" onclick="toast('打开数据链接选择器（原型示意）')">···</button><button class="btn sm" onclick="editProp('${key}','')">del</button></div>`;
+}
+function checkInput(key, val, label, disabled){
+  return `<label class="check${disabled?' disabled':''}"><input type="checkbox" data-key="${key}" ${val?'checked':''} ${disabled?'disabled':''} onchange="editProp('${key}',this.checked)">${label}</label>`;
+}
+function alignInput(hKey, vKey, h, v){
+  return `<div class="field"><label>水平 / 垂直对齐</label><div style="display:flex;gap:6px"><div class="seg" style="flex:1">${['left','center','right'].map(o=>`<button class="${h===o?'on':''}" onclick="setAlign('${hKey}','${o}')">${{left:'左',center:'居中',right:'右'}[o]}</button>`).join('')}</div><div class="seg" style="flex:1">${['top','center','bottom'].map(o=>`<button class="${v===o?'on':''}" onclick="setAlign('${vKey}','${o}')">${{top:'上',center:'居中',bottom:'下'}[o]}</button>`).join('')}</div></div></div>`;
+}
+function normalizeHex(v){ return /^#[0-9a-fA-F]{6}$/.test(v) ? v : '#2DE2E6'; }
+const FONTS = ['Microsoft YaHei UI','黑体','Arial','Consolas','IBM Plex Sans'];
+
+function renderInspector(){
+  const c = controls.find(x=>x.id===selectedId);
+  const meta = document.getElementById('inspIcon');
+  const title = document.getElementById('inspTitle');
+  const side = document.getElementById('inspSide');
+  if(!c){ meta.textContent='—'; title.textContent='画布属性'; side.textContent='CANVAS';
+    inspForm.innerHTML = `<div class="insp-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M2.5 8.5h19M8 8.5V20"/></svg><div>未选中控件</div><div style="font-size:11px;margin-top:6px">在编辑区域单击控件以编辑参数，<br>或从工具栏拖拽绘制新控件。</div></div>
+    ${field('运行界面背景颜色', colorInput('canvasBg', screenBg==='light'?'#F3F5F6':'#0B1820'))}
+    <div class="insp-divider"></div><div class="insp-meta"><span>画板尺寸 <b>900 × 536</b></span><span>网格 <b>16 px</b></span><span>控件数 <b>${controls.length}</b></span><span>模式 <b>编辑态</b></span></div>`;
+    return;
+  }
+  const m = TYPE_META[c.type], p = c.prop;
+  meta.textContent = m.icon; title.textContent = m.title; side.textContent = m.tag;
+  let html = '';
+  if(c.type === 'image'){
+    html += field('显示图像', selectInput('source', p.source, ['Task1.采集图像','Task2.模板图像','Task3.定位图像']));
+    html += field('颜色编码', selectInput('encoding', p.encoding, ['灰度','伪彩色','热成像']), '8 位有效');
+    html += field('背景颜色', colorInput('bg', p.bg));
+    html += field('图形颜色', colorInput('graphic', p.graphic));
+    html += checkInput('hLine', p.hLine, '显示水平中心线');
+    html += checkInput('vLine', p.vLine, '显示垂直中心线');
+  } else if(c.type === 'image3d'){
+    html += field('显示表面', selectInput('surface', p.surface, ['Surface_01','Surface_02']));
+    html += field('高度范围', '<div class="with-btn"><input class="inp mono" value="0.00 ~ 2.50"><button class="btn sm">···</button></div>');
+    html += checkInput('axis', p.axis, '显示坐标轴');
+  } else if(c.type === 'startButton'){
+    html += field('启动文本', textInput('startText', p.startText));
+    html += field('停止文本', textInput('stopText', p.stopText));
+    html += field('字体名称', selectInput('font', p.font, FONTS));
+    html += field('字体大小', `<input class="inp mono" type="number" data-key="size" value="${p.size}" oninput="editProp('size',Number(this.value)||12)">`, 'px');
+    html += field('文本颜色', colorInput('textColor', p.textColor));
+    html += field('默认颜色', colorInput('defaultColor', p.defaultColor));
+    html += field('运行颜色', colorInput('runColor', p.runColor));
+    html += checkInput('bevel', p.bevel, '显示三维边框');
+  } else if(c.type === 'messageButton'){
+    html += field('显示文本', textInput('text', p.text));
+    html += field('提示文本', textInput('tip', p.tip || ''));
+    html += field('流程选择', selectInput('flow', p.flow || 'Task1', ['Task1','Task2','Task3']));
+    html += field('消息索引', `<input class="inp mono" type="number" data-key="msgIndex" value="${p.msgIndex || 0}" oninput="editProp('msgIndex',this.value)">`);
+    html += field('字体名称', selectInput('font', p.font || '黑体', FONTS));
+    html += field('字体大小', `<input class="inp mono" type="number" data-key="size" value="${p.size || 24}" oninput="editProp('size',Number(this.value)||12)">`, 'px');
+    html += field('文本颜色', colorInput('textColor', p.textColor || '#0000FF'));
+    html += field('按钮颜色', colorInput('defaultColor', p.defaultColor || '#E8D2B5'));
+    html += checkInput('bevel', p.bevel !== false, '显示三维边框');
+    html += checkInput('runtime', p.runtime, '运行时可用');
+    html += checkInput('hideOperator', p.hideOperator, '对操作员隐藏');
+  } else if(c.type === 'toolButton'){
+    html += field('显示文本', textInput('text', p.text));
+    html += field('流程选择', selectInput('flow', p.flow || 'Task1', ['Task1','Task2','Task3']));
+    html += field('工具选择', selectInput('tool', p.tool || 'LOCATE_01', ['LOCATE_01','MEASURE_03','LOGIC_01']));
+    html += field('字体名称', selectInput('font', p.font || '黑体', FONTS));
+    html += field('字体大小', `<input class="inp mono" type="number" data-key="size" value="${p.size || 24}" oninput="editProp('size',Number(this.value)||12)">`, 'px');
+    html += field('文本颜色', colorInput('textColor', p.textColor || '#0000FF'));
+    html += field('按钮颜色', colorInput('defaultColor', p.defaultColor || '#E8D2B5'));
+    html += checkInput('bevel', p.bevel !== false, '显示三维边框');
+    html += checkInput('hideOperator', p.hideOperator, '对操作员隐藏');
+  } else if(c.type === 'numberText'){
+    html += field('显示文本', textInput('text', p.text));
+    html += field('格式文本', textInput('format', p.format), '%d / %f / %s');
+    html += field('数据链接', linkInput('link', p.link));
+    html += alignInput('hAlign','vAlign', p.hAlign, p.vAlign);
+    html += field('字体名称', selectInput('font', p.font, FONTS));
+    html += field('字体大小', `<input class="inp mono" type="number" data-key="size" value="${p.size}" oninput="editProp('size',Number(this.value)||12)">`, 'px');
+    html += field('文本颜色', colorInput('color', p.color));
+    html += field('边框颜色', colorInput('borderColor', p.borderColor));
+    html += checkInput('showBorder', p.showBorder, '显示边框');
+  } else if(c.type === 'statusText'){
+    html += field('OK 文本', textInput('okText', p.okText));
+    html += field('NG 文本', textInput('ngText', p.ngText));
+    html += field('状态链接', linkInput('link', p.link));
+    html += alignInput('hAlign','vAlign', p.hAlign, p.vAlign);
+    html += field('字体名称', selectInput('font', p.font, FONTS));
+    html += field('字体大小', `<input class="inp mono" type="number" data-key="size" value="${p.size}" oninput="editProp('size',Number(this.value)||12)">`, 'px');
+    html += field('OK 颜色', colorInput('okColor', p.okColor));
+    html += field('NG 颜色', colorInput('ngColor', p.ngColor));
+  } else if(c.type === 'group'){
+    html += field('显示文本', textInput('text', p.text));
+    html += field('显示位置', '<input class="inp mono" value="左上角（固定）" disabled>', '不可设置');
+    html += field('字体名称', selectInput('font', p.font, FONTS));
+    html += field('字体大小', `<input class="inp mono" type="number" data-key="size" value="${p.size}" oninput="editProp('size',Number(this.value)||12)">`, 'px');
+    html += field('文本颜色', colorInput('color', p.color));
+    html += field('背景颜色', colorInput('bg', p.bg));
+  }
+  html += `<div class="insp-divider"></div>
+    <div class="field"><label>位置与尺寸<span>px</span></label><div class="geo-grid">
+      ${['x','y','w','h'].map((k,i)=>`<div class="geo-item"><span>${['X','Y','W','H'][i]}</span><input type="number" value="${c[k]}" oninput="editGeo('${k}',this.value)"></div>`).join('')}
+    </div></div>
+    <div class="insp-divider"></div>
+    <div class="field"><label>控件层级<span>${controls.length} 项</span></label><div class="layer-list">
+      ${[...controls].sort((a,b)=>(b.z||2)-(a.z||2)).map(x=>`<div class="layer-row${x.id===selectedId?' on':''}" onclick="selectById('${x.id}')"><i></i>${x.id} · ${TYPE_META[x.type].tag}<em>z${x.z||2}</em></div>`).join('')}
+    </div></div>`;
+  inspForm.innerHTML = html;
+}
+
+function editGeo(key, val){
+  const c = controls.find(x=>x.id===selectedId); if(!c) return;
+  c[key] = Math.max(0, Number(val) || 0);
+  renderControls();
+}
+function selectById(id){ selectedId = id; renderControls(); renderInspector(); }
+
+function editProp(key, val){
+  const c = controls.find(x=>x.id===selectedId); if(!c) return;
+  if(key === 'canvasBg'){ screenBg = val==='#F3F5F6' ? 'light' : 'dark'; screen.classList.toggle('light-bg',screenBg==='light'); screen.classList.toggle('dark-bg',screenBg==='dark'); document.getElementById('bgSwatch').style.background = val; return; }
+  c.prop[key] = val;
+  renderControls();
+}
+function setAlign(key, val){ editProp(key, val); renderInspector(); }
+
+/* ---------- 选择 / 绘制 / 层级 / 删除 ---------- */
+function selectControl(e, id){
+  e.stopPropagation();
+  if(drawType) return;
+  selectedId = id;
+  renderControls(); renderInspector();
+}
+screen.addEventListener('click', e=>{ if(e.target===screen && !drawType){ selectedId=null; renderControls(); renderInspector(); } });
+
+function startDraw(type){
+  drawType = type;
+  document.querySelectorAll('[data-add]').forEach(b=>b.classList.toggle('active', b.dataset.add===type));
+  screen.classList.add('drawing');
+  document.getElementById('canvasHint').innerHTML = `<b>绘制 ${TYPE_META[type].title}</b> · 在编辑区域按住左键拖拽绘制控件，右键或 Esc 取消`;
+  toast('十字光标已激活：在画板上拖拽绘制控件');
+}
+function cancelDraw(e){
+  if(!drawType) return;
+  if(e) e.preventDefault();
+  drawType = null; ghost.classList.remove('on'); screen.classList.remove('drawing');
+  document.querySelectorAll('[data-add]').forEach(b=>b.classList.remove('active'));
+  document.getElementById('canvasHint').innerHTML = `<b>编辑模式</b> · 单击选中 / 拖动移动 / 双击设置属性 / 右键取消绘制`;
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') cancelDraw(); });
+
+function screenMouseDown(e){
+  if(!drawType || e.button!==0) return;
+  const r = screen.getBoundingClientRect();
+  const sx = Math.round(e.clientX - r.left), sy = Math.round(e.clientY - r.top);
+  ghost.classList.add('on');
+  const onMove = ev=>{
+    const mx = Math.max(0, Math.min(900, Math.round(ev.clientX - r.left)));
+    const my = Math.max(0, Math.min(536, Math.round(ev.clientY - r.top)));
+    const x = Math.min(sx,mx), y = Math.min(sy,my), w = Math.abs(mx-sx), h = Math.abs(my-sy);
+    ghost.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+    ghost.textContent = `${w} × ${h}`;
+  };
+  const onUp = ev=>{
+    window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp);
+    const mx = Math.max(0, Math.min(900, Math.round(ev.clientX - r.left)));
+    const my = Math.max(0, Math.min(536, Math.round(ev.clientY - r.top)));
+    const x = Math.min(sx,mx), y = Math.min(sy,my), w = Math.max(60,Math.abs(mx-sx)), h = Math.max(32,Math.abs(my-sy));
+    ghost.classList.remove('on');
+    const type = drawType; cancelDraw();
+    const id = 'CTRL_' + String(controls.length+1).padStart(2,'0');
+    controls.push({ id, type, name:TYPE_META[type].title, x, y, w, h, z:++zCounter,
+      prop: defaultProps(type) });
+    selectedId = id; renderControls(); renderInspector();
+    toast(`已添加 ${TYPE_META[type].title}（${id}）`);
+  };
+  window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp);
+}
+function defaultProps(type){
+  switch(type){
+    case 'image': return {source:'Task1.采集图像',encoding:'灰度',bg:'#182A36',graphic:'#3EE6A8',hLine:true,vLine:true};
+    case 'image3d': return {surface:'Surface_01',axis:true};
+    case 'startButton': return {startText:'运行',stopText:'停止',font:'Microsoft YaHei UI',size:22,textColor:'#FF2A2A',defaultColor:'#D9EFC0',runColor:'#F7D58B',bevel:true};
+    case 'messageButton': return {text:'触发检测',tip:'',flow:'Task1',msgIndex:0,font:'黑体',size:22,textColor:'#0000FF',defaultColor:'#E8D2B5',bevel:true,runtime:false,hideOperator:false};
+    case 'toolButton': return {text:'参数设置',flow:'Task1',tool:'LOCATE_01',font:'黑体',size:22,textColor:'#0000FF',defaultColor:'#E8D2B5',bevel:true,hideOperator:false};
+    case 'numberText': return {text:'文本',format:'%f',link:'',hAlign:'left',vAlign:'center',font:'Microsoft YaHei UI',size:20,color:'#0000FF',borderColor:'#2B6BC9',showBorder:false};
+    case 'statusText': return {okText:'OK',ngText:'NG',link:'',hAlign:'center',vAlign:'center',font:'Microsoft YaHei UI',size:36,okColor:'#00D000',ngColor:'#FF3B30'};
+    case 'group': return {text:'分组名称',font:'Microsoft YaHei UI',size:20,color:'#FF2A2A',bg:'#0D4C8B'};
+  }
+}
+function zOrder(dir){
+  const c = controls.find(x=>x.id===selectedId); if(!c){ toast('请先选中一个控件'); return; }
+  const zs = controls.map(x=>x.z || 2);
+  c.z = dir==='top' ? Math.max(...zs)+1 : Math.min(...zs)-1;
+  renderControls(); renderInspector();
+  toast(dir==='top' ? '控件已置于最顶层' : '控件已置于最低层');
+}
+function deleteSelected(){
+  const idx = controls.findIndex(x=>x.id===selectedId);
+  if(idx<0){ toast('请先选中一个控件'); return; }
+  const id = controls[idx].id;
+  controls.splice(idx,1); selectedId = null;
+  renderControls(); renderInspector();
+  toast(`已删除控件 ${id}`);
+}
+function updateFoot(){
+  const c = controls.find(x=>x.id===selectedId);
+  document.getElementById('footSel').innerHTML = c
+    ? `选中：<b>${c.id} · ${c.name}</b> &nbsp; X ${c.x} &nbsp; Y ${c.y} &nbsp; W ${c.w} &nbsp; H ${c.h}`
+    : '选中：<b>无</b> &nbsp; 单击编辑区域中的控件进行编辑';
+  document.getElementById('statCtrl').textContent = `控件 ${controls.length} 个`;
+  document.querySelector('.rulers').textContent = '';
+  document.querySelector('.rulers').innerHTML = `<span>画面 900 × 536</span><span>网格 16 px</span><span>图层 ${controls.length}</span>`;
+}
+function updateToolbarState(){
+  document.getElementById('zTop').disabled = !selectedId;
+  document.getElementById('zBottom').disabled = !selectedId;
+  document.getElementById('delBtn').disabled = !selectedId;
+  document.getElementById('openDlgBtn').disabled = !selectedId;
+}
+
+/* ==========================================================
+   控件设置对话框（双击控件打开，字段对应手册 2.4.1.1 - 2.4.1.8）
+   ========================================================== */
+const SETTING_SCHEMA = {
+  image: { title:'图像设置', sec:'IMAGE · 2.4.1.1', icon:'IM', rows:[
+    {k:'source',label:'显示图像',type:'select',opts:['Task1.采集图像','Task2.模板图像','Task3.定位图像'],def:'Task1.采集图像'},
+    {k:'encoding',label:'颜色编码',type:'select',opts:['灰度','伪彩色','热成像'],def:'灰度',note:'仅对 8 位图像有效'},
+    {k:'bg',label:'背景颜色',type:'color',def:'#182A36'},
+    {k:'graphic',label:'图形颜色',type:'color',def:'#3EE6A8'},
+    {type:'checks',items:[{k:'hLine',label:'显示水平中心线',def:true},{k:'vLine',label:'显示垂直中心线',def:true}]}
+  ]},
+  image3d: { title:'3D 显示设置', sec:'3D SURFACE · 2.4.1.7', icon:'3D', rows:[
+    {k:'surface',label:'显示表面',type:'select',opts:['<NULL>','Surface_01','Surface_02'],def:'<NULL>'},
+    {type:'range',label:'高度范围',def:['0.000','65535.000']},
+    {type:'checks',items:[{k:'axis',label:'显示坐标轴',def:false}]}
+  ]},
+  startButton: { title:'启动按钮设置', sec:'START · 2.4.1.8', icon:'▶', rows:[
+    {k:'startText',label:'启动文本',type:'text',def:'运行'},
+    {k:'stopText',label:'停止文本',type:'text',def:'停止'},
+    {k:'font',label:'字体名称',type:'select',opts:FONTS,def:'Microsoft YaHei UI'},
+    {k:'size',label:'字体大小',type:'number',def:120},
+    {k:'textColor',label:'文本颜色',type:'color',def:'#FF2020'},
+    {k:'defaultColor',label:'默认颜色',type:'color',def:'#D9EFC0'},
+    {k:'runColor',label:'运行颜色',type:'color',def:'#F7D58B'},
+    {type:'checks',items:[{k:'bevel',label:'显示三维边框',def:true}]}
+  ]},
+  messageButton: { title:'消息按钮设置', sec:'MESSAGE · 2.4.1.2', icon:'✉', rows:[
+    {k:'text',label:'显示文本',type:'text',def:'触发检测'},
+    {k:'tip',label:'提示文本',type:'text',def:''},
+    {k:'flow',label:'流程选择',type:'select',opts:['Task1','Task2','Task3'],def:'Task1'},
+    {k:'msgIndex',label:'消息索引',type:'number',def:0},
+    {k:'font',label:'字体名称',type:'select',opts:FONTS,def:'黑体'},
+    {k:'size',label:'字体大小',type:'number',def:120},
+    {k:'textColor',label:'文本颜色',type:'color',def:'#0000FF'},
+    {k:'defaultColor',label:'按钮颜色',type:'color',def:'#E8D2B5'},
+    {type:'checks',items:[{k:'bevel',label:'显示三维边框',def:true},{k:'runtime',label:'运行时可用',def:false},{k:'hideOperator',label:'对操作员隐藏',def:false}]}
+  ]},
+  toolButton: { title:'工具按钮设置', sec:'TOOL BTN · 2.4.1.3', icon:'TB', rows:[
+    {k:'text',label:'显示文本',type:'text',def:'工具按钮'},
+    {k:'flow',label:'流程选择',type:'select',opts:['Task1','Task2','Task3'],def:'Task1'},
+    {k:'tool',label:'工具选择',type:'select',opts:['<NULL>','LOCATE_01','MEASURE_03','LOGIC_01'],def:'<NULL>'},
+    {k:'font',label:'字体名称',type:'select',opts:FONTS,def:'黑体'},
+    {k:'size',label:'字体大小',type:'number',def:120},
+    {k:'textColor',label:'文本颜色',type:'color',def:'#0000FF'},
+    {k:'defaultColor',label:'按钮颜色',type:'color',def:'#B7CCE0'},
+    {type:'checks',items:[{k:'bevel',label:'显示三维边框',def:true},{k:'runtime',label:'运行时可用',def:false},{k:'hideOperator',label:'对操作员隐藏',def:false}]}
+  ]},
+  numberText: { title:'数值文本设置', sec:'NUMBER · 2.4.1.4', icon:'# ', rows:[
+    {k:'text',label:'显示文本',type:'text',def:'文本'},
+    {k:'format',label:'格式文本',type:'text',def:'%f',note:'%d / %f / %s'},
+    {k:'link',label:'数据链接',type:'link',def:''},
+    {type:'align',label:'水平 / 垂直对齐',def:['left','center']},
+    {k:'font',label:'字体名称',type:'select',opts:FONTS,def:'黑体'},
+    {k:'size',label:'字体大小',type:'number',def:120},
+    {k:'color',label:'文本颜色',type:'color',def:'#0000FF'},
+    {k:'borderColor',label:'边框颜色',type:'color',def:'#000000'},
+    {type:'checks',items:[{k:'showBorder',label:'显示边框',def:true}]}
+  ]},
+  statusText: { title:'状态文本设置', sec:'STATUS · 2.4.1.5', icon:'OK', rows:[
+    {k:'okText',label:'OK 文本',type:'text',def:'OK'},
+    {k:'ngText',label:'NG 文本',type:'text',def:'NG'},
+    {k:'link',label:'状态链接',type:'link',def:''},
+    {type:'align',label:'水平 / 垂直对齐',def:['center','center']},
+    {k:'font',label:'字体名称',type:'select',opts:FONTS,def:'黑体'},
+    {k:'size',label:'字体大小',type:'number',def:300},
+    {k:'okColor',label:'OK 颜色',type:'color',def:'#00E000'},
+    {k:'ngColor',label:'NG 颜色',type:'color',def:'#FF2020'}
+  ]},
+  group: { title:'分组设置', sec:'GROUP · 2.4.1.6', icon:'GP', rows:[
+    {k:'text',label:'显示文本',type:'text',def:'定位'},
+    {type:'fixed',label:'显示位置',def:'左上角（固定）'},
+    {k:'font',label:'字体名称',type:'select',opts:FONTS,def:'黑体'},
+    {k:'size',label:'字体大小',type:'number',def:120},
+    {k:'color',label:'文本颜色',type:'color',def:'#0000FF'},
+    {k:'bg',label:'背景颜色',type:'color',def:'#0D4C8B'},
+    {type:'checks',items:[{k:'fillBg',label:'填充背景模式',def:false}]}
+  ]}
+};
+let modalTargetId = null;
+function mField(r, p){
+  if(r.type === 'checks'){
+    return `<div class="m-checks">${r.items.map(i=>`<label class="check"><input type="checkbox" data-mk="${i.k}" ${(p[i.k]!==undefined?p[i.k]:i.def)?'checked':''}>${i.label}</label>`).join('')}</div>`;
+  }
+  if(r.type === 'fixed'){
+    return `<div class="m-row"><label>${r.label}</label><input class="inp" value="${r.def}" disabled></div>`;
+  }
+  let ctrl = '';
+  const val = p[r.k] !== undefined ? p[r.k] : r.def;
+  if(r.type === 'text' || r.type === 'number'){
+    ctrl = `<input class="inp${r.type==='number'?' mono':''}" data-mk="${r.k}" ${r.type==='number'?'type="number"':''} value="${escapeHtml(val)}">`;
+  } else if(r.type === 'select'){
+    ctrl = `<select class="inp" data-mk="${r.k}">${r.opts.map(o=>`<option${o===val?' selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+  } else if(r.type === 'color'){
+    const hx = normalizeHex(val);
+    ctrl = `<div class="color-row"><div class="color-swatch"><input type="color" data-mk="${r.k}" value="${hx}" oninput="this.parentElement.nextElementSibling.value=this.value.toUpperCase()"></div><input class="inp mono" data-mk="${r.k}" value="${escapeHtml(val)}"></div>`;
+  } else if(r.type === 'link'){
+    ctrl = `<div class="with-btn"><input class="inp mono" data-mk="${r.k}" value="${escapeHtml(val)}"><button class="btn sm" onclick="toast('打开数据链接选择器（原型示意）')">···</button><button class="btn sm" onclick="this.previousElementSibling.previousElementSibling.value=''">del</button></div>`;
+  } else if(r.type === 'align'){
+    const [hv,vv] = Array.isArray(val) ? val : r.def;
+    ctrl = `<div style="display:flex;gap:6px">
+      <div class="seg m-seg" data-mk="hAlign" data-value="${hv}">${[['left','左'],['center','居中'],['right','右']].map(o=>`<button class="${hv===o[0]?'on':''}" onclick="mAlign(this,'${o[0]}')">${o[1]}</button>`).join('')}</div>
+      <div class="seg m-seg" data-mk="vAlign" data-value="${vv}">${[['top','上'],['center','居中'],['bottom','下']].map(o=>`<button class="${vv===o[0]?'on':''}" onclick="mAlign(this,'${o[0]}')">${o[1]}</button>`).join('')}</div></div>`;
+  } else if(r.type === 'range'){
+    ctrl = `<div style="display:flex;gap:5px"><input class="inp mono" value="${r.def[0]}"><span style="font-size:11px;color:var(--fg-faint);display:flex;align-items:center">到</span><input class="inp mono" value="${r.def[1]}"><button class="btn sm" onclick="toast('恢复默认高度范围（原型示意）')">默认</button></div>`;
+  }
+  return `<div class="m-row"><label>${r.label}</label><div style="min-width:0">${ctrl}${r.note?`<div style="font:9px var(--font-mono);color:var(--fg-faint);margin-top:3px">${r.note}</div>`:''}</div></div>`;
+}
+function mAlign(btn, val){
+  const seg = btn.parentElement; seg.dataset.value = val;
+  [...seg.children].forEach(b=>b.classList.remove('on')); btn.classList.add('on');
+}
+function openSettings(id){
+  const c = controls.find(x=>x.id===id); if(!c) return;
+  modalTargetId = id;
+  const s = SETTING_SCHEMA[c.type] || SETTING_SCHEMA.numberText;
+  document.getElementById('modalDlg').innerHTML = `
+    <div class="m-head"><div class="m-title"><i>${s.icon}</i><h2>${s.title}</h2></div>
+      <div class="m-head-right"><span class="m-sec">${s.sec}</span><button class="m-close" onclick="closeSettings()" title="关闭">×</button></div></div>
+    <div class="m-body">${s.rows.map(r=>mField(r,c.prop)).join('')}</div>
+    <div class="m-foot"><span class="hint">双击画板控件可打开此对话框</span>
+      <button class="btn" onclick="closeSettings()">取消</button>
+      <button class="btn primary" onclick="saveSettings()">确定</button></div>`;
+  document.getElementById('modalOverlay').classList.add('on');
+}
+function closeSettings(){ document.getElementById('modalOverlay').classList.remove('on'); modalTargetId = null; }
+function saveSettings(){
+  const c = controls.find(x=>x.id===modalTargetId); if(!c) return;
+  const dlg = document.getElementById('modalDlg');
+  dlg.querySelectorAll('[data-mk]').forEach(el=>{
+    const k = el.dataset.mk;
+    if(el.type === 'checkbox') c.prop[k] = el.checked;
+    else if(el.classList.contains('m-seg')) c.prop[k] = el.dataset.value;
+    else if(el.type === 'number') c.prop[k] = Number(el.value) || 12;
+    else c.prop[k] = el.value;
+  });
+  closeSettings(); renderControls(); renderInspector();
+  toast(`「${SETTING_SCHEMA[c.type].title}」已保存并应用到 ${c.id}`);
+}
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ if(document.getElementById('modalOverlay').classList.contains('on')) closeSettings(); else cancelDraw(); } });
+
+/* ---------- 模式互斥切换 / 主题 / 背景色 / Toast ---------- */
+function setMode(mode){
+  const isUi = mode === 'ui';
+  document.getElementById('viewUi').classList.toggle('active', isUi);
+  document.getElementById('viewFlow').classList.toggle('active', !isUi);
+  document.getElementById('modeUi').classList.toggle('active', isUi);
+  document.getElementById('modeFlow').classList.toggle('active', !isUi);
+  document.getElementById('modeUi').setAttribute('aria-selected', isUi);
+  document.getElementById('modeFlow').setAttribute('aria-selected', !isUi);
+  document.getElementById('modeStatus').textContent = isUi ? '就绪 · 界面编辑' : '就绪 · 流程编辑';
+  document.querySelector('.crumb-pill').textContent = isUi ? 'UI EDITOR' : 'PROCESS FLOW';
+  cancelDraw();
+}
+function toggleTheme(){
+  const app = document.getElementById('app');
+  const next = app.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  app.setAttribute('data-theme', next);
+  document.documentElement.setAttribute('data-theme', next);
+  toast(next === 'light' ? '已切换至浅色主题' : '已切换至深色主题');
+}
+function toggleScreenBg(){
+  screenBg = screenBg === 'light' ? 'dark' : 'light';
+  screen.classList.toggle('light-bg', screenBg==='light');
+  screen.classList.toggle('dark-bg', screenBg==='dark');
+  document.getElementById('bgSwatch').style.background = screenBg==='light' ? '#F3F5F6' : '#0B1820';
+  renderInspector();
+  toast('运行界面背景色已切换');
+}
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+function tickClock(){
+  const d = new Date();
+  document.getElementById('clock').textContent = [d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+}
+tickClock(); setInterval(tickClock,1000);
+renderControls(); renderInspector();
+if(location.hash.includes('flow'))
+    setMode('flow');
+if(location.hash.includes('light')){
+    document.getElementById('app').setAttribute('data-theme','light');
+    document.documentElement.setAttribute('data-theme','light');
+}
+const dm = location.hash.match(/dialog=([a-zA-Z0-9]+)/);
+if(dm){
+    const target = controls.find(x=>x.type===dm[1]) || controls[0];
+    selectedId = target.id; renderControls(); renderInspector(); openSettings(target.id);
+}
+</script>
+</body>
+</html>

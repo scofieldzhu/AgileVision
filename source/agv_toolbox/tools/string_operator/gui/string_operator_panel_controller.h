@@ -14,8 +14,8 @@
 #include <QString>
 #include <QVariantList>
 
-namespace agv::core {
-    class Tool;
+namespace agv::toolbox {
+    class ToolViewModel;
 }
 
 namespace agv::toolbox::string_operator {
@@ -74,7 +74,7 @@ namespace agv::toolbox::string_operator {
         bool success() const;
         QString errorMessage() const;
         bool hasRun() const;
-        explicit StringOperatorPanelController(agv::core::Tool* tool, QObject* parent = nullptr);
+        explicit StringOperatorPanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent = nullptr);
 
     signals:
         void operationChanged();
@@ -103,13 +103,11 @@ namespace agv::toolbox::string_operator {
         void unbindUpstream();
 
     private:
-        /// @brief 只读视图：对非 const Tool* 直接调用 getSourcePin/getSinkPin 会命中 protected 的非 const 重载。
-        const agv::core::Tool* constToolView() const{ return tool_; }
         void refreshLastRun();
         /// @brief 配置变更后让上一次试运行的结果过期，避免面板继续展示「旧的成功」。
         void invalidatePreview();
 
-        agv::core::Tool* tool_ = nullptr;
+        agv::toolbox::ToolViewModel* view_model_ = nullptr;
         QString result_;
         QString error_message_;
         bool success_ = false;

@@ -40,7 +40,7 @@ namespace agv::toolbox::sync_exec {
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
+        QWidget* createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent) override;
     };
 
     QString SyncExecToolGuiPlugin::toolClsId() const
@@ -53,10 +53,10 @@ namespace agv::toolbox::sync_exec {
         return QString::fromLatin1(kDisplayName);
     }
 
-    QWidget* SyncExecToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
+    QWidget* SyncExecToolGuiPlugin::createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         auto* panel = new SyncExecToolPanel(parent);
-        panel->bindTool(tool);
+        agv::toolbox::BindToolPropertyPanel(*panel, view_model);
         return panel;
     }
 

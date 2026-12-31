@@ -40,7 +40,7 @@ namespace agv::toolbox::condition_branch {
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
+        QWidget* createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent) override;
     };
 
     QString ConditionBranchToolGuiPlugin::toolClsId() const
@@ -53,10 +53,10 @@ namespace agv::toolbox::condition_branch {
         return QString::fromLatin1(kDisplayName);
     }
 
-    QWidget* ConditionBranchToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
+    QWidget* ConditionBranchToolGuiPlugin::createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         auto* panel = new ConditionBranchToolPanel(parent);
-        panel->bindTool(tool);
+        agv::toolbox::BindToolPropertyPanel(*panel, view_model);
         return panel;
     }
 

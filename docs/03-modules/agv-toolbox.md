@@ -20,8 +20,11 @@ source/agv_toolbox/
 │   └── agv_toolbox_gui_plugin.cmake     # GUI 插件通用模板（Qt 插件）
 ├── interfaces/
 │   ├── agv_tool_gui_interface.h      # 共享 GUI 接口 ToolGuiPlugin 与统一 IID
-│   ├── source_pin_tree.h             # 共享数据源树构建/引用解析（头文件）
-│   └── tool_property_panel.h         # 共享 QWidget 属性面板基类
+│   └── tool_property_panel.h         # 共享 QWidget 属性面板（纯视图，只消费字段快照）
+├── viewmodel/
+│   ├── core_tool_view_model.h        # 领域适配实现：core::Tool → ToolViewModel
+│   ├── core_source_pin_adapter.h     # ViewModel 适配器：core 工具/流程 → UI 数据源树快照与引用解析
+│   └── tool_property_adapter.h       # ViewModel 适配器：Tool 属性 → 属性面板字段快照
 ├── i18n/                             # 每个工具插件独立中文翻译 <tool>_zh_CN.ts
 └── tools/<tool>/
     ├── logic/   # <tool>_contract.h / <tool>_export.h / <tool>.h/.cpp / plugin_entry.cpp
@@ -70,8 +73,15 @@ source/agv_toolbox/
 宿主按当前语言选择文本（精确 locale → 语言主码 → `en` → 首个值），旧的纯字符串写法兼容。
 `AgvToolPluginManager::setLanguage(locale)` 会刷新插件信息与 `toVariantList()` 的对应字段。
 
-`ToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)` 把逻辑工具实例交给界面插件，
-面板可直接读写 Tool 的属性（如 ImageSourceTool 的 Folder/Format）。
+`ToolGuiPlugin::createPanel(ToolViewModel* view_model, QWidget* parent)` /
+`ToolQmlPanel::createQuickPanel(ToolViewModel* view_model, QQuickItem* parent)` 是插件工厂边界（View 层）：
+宿主 `StudioDocument` 先用 `viewmodel/core_tool_view_model.h` 的 `CoreToolViewModel` 把 `core::Tool*`
+包装为纯 Qt 的 `ToolViewModel`（`interfaces/tool_view_model.h`），再连同所有权交给 GUI 插件；
+插件用 `view_model` 构造面板控制器（`*_panel_controller.*`，只依赖 `ToolViewModel`）并绑定到 QML 面板
+或 QWidget 兜底面板（例如 ImageSourceTool 的 `ImageSourcePanelController` 暴露 `folder`/`format` 属性，
+QWidget 面板只订阅 `folderChanged`/`formatChanged` 并回写属性）。GUI 插件、面板控制器、QML 与 `interfaces/`
+均不包含 `agile_vision/core`，GUI 插件也不链接 `agile_vision.core`；`ToolViewModel` 所有权随调用转移，
+返回 nullptr 时由插件或管理器释放。
 
 ### 图像源工具（ImageSourceTool）
 
@@ -97,18 +107,23 @@ GUI 插件 `tool.json` 的 `typeKey` 为 `logic_operator`（`logic` 已是 Studi
 解析同过程上游工具 `SourcePin`，读取其当前值并按 `RowFormats[i]` 转换写入 `Text`。行列表不一致、占位符数量不符、
 链接为空/悬空或上游无数值时执行失败且不覆盖旧结果；`WriteLog=true` 时经 `AGV_LOG_INFO` 写日志。
 GUI 面板 `MakeTextToolPanel.qml` 提供格式文本、数据列表（添加/删除/上移/下移、双击更改数据链接、格式下拉）、写日志与生成结果预览；
-数据链接通过共享 `AgvSourcePicker` 树状选择（数据源树来自 `interfaces/source_pin_tree.h` 的 `BuildSourcePinTree`，只列同流程其他工具的 SourcePin），
+数据链接通过共享 `AgvSourcePicker` 树状选择（ViewModel 经 `viewmodel/core_source_pin_adapter.h` 的 `CaptureSourcePinTree` 投影，由 `agv_uikit/include/agv_uikit/source_pin_tree.h` 的 `BuildSourcePinTree` 构建，只列同流程其他工具的 SourcePin），
 控制器维护三张行属性列表，绑定只写 `RowData` 并按上游类型写默认 `RowFormats`。
 `agv_toolbox_test` 的 `TestToolboxMakeTextEndToEnd` 覆盖无 `SinkPin` 元数据、行属性列表默认值与校验、运行期引用解析与上游值刷新、
 行格式独立生效、四类型格式化、精度与 `%%` 转义、空/悬空链接失败不覆盖旧结果与拓扑帧往返。
 
 ## 通用数据源选择器
 
-工具面板涉及「选择上游工具输出」时统一复用：
+工具面板涉及「选择上游工具输出」时统一复用（分层与交互约定见 [`docs/02-architecture/ui-mvvm-convention.md`](../02-architecture/ui-mvvm-convention.md)）：
 
-- `interfaces/source_pin_tree.h`：`BuildSourcePinTree(self, filter)` 生成「流程 → 其他工具 → SourcePin」树
+- `source/agv_uikit/include/agv_uikit/source_pin_tree.h`（纯 UI 展示层，仅依赖 Qt）：定义
+  `SourcePinTreeSnapshot` / `SourcePinItem` / `SourcePinToolItem` / `SourcePinValueType` / `SourcePinTypeFilter`；
+  `BuildSourcePinTree(snapshot, filter)` 生成「流程 → 其他工具 → SourcePin」树
   （节点 `id/label/kind/key/type/value/children`），`SourcePinTypeFilter` 过滤 Bool/Int/Float/String，
-  自动排除自身、`Status` 引脚、非输出引脚；`ResolveSourcePinReference()` 解析 `"工具名.引脚名"` 并校验类型。
+  `ParseSourcePinReference()` 解析 `"工具名.引脚名"`；**不包含任何 `agile_vision/core` 头**。
+- `source/agv_toolbox/viewmodel/core_source_pin_adapter.h`（ViewModel 适配层）：`CaptureSourcePinTree(self)` 把
+  `agv::core::Tool` 所在流程的其他工具非 `Status` 输出引脚投影为快照（自动排除自身与输入引脚），
+  `SourcePinValueText()` 读取当前值文本，`ResolveSourcePinReference(self, key, filter)` 解析引用并校验类型。
 - `source/agv_uikit/qml/AgvSourcePicker.qml`（`AgvUiKit` 的 `AgvSourcePicker`）：树状弹层，支持搜索、
   展开/折叠、叶子回传 `key`、当前项高亮、可选 `badge`/`tone` 徽标与 `allowClear` 清除。
 - 已接入：MakeText（四类标量）、LogicOperator（Bool/Int，带推荐/谨慎徽标）、StringOperator（仅 String）。

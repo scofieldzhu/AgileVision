@@ -33,6 +33,7 @@ python tools/style_check.py [源码根目录，默认 source/agile_vision]
 | `ENUM_MEMBER` | §7 | `enum class` 成员缺少 `k` 前缀 |
 | `CONSTEXPR_NAME` | §6.1 | 编译期常量未以 `k` 开头 |
 | `ELSE_SEPARATE` | §8.2 | `else` 独占一行（应与 `}` 同行） |
+| `UI_CORE_COUPLING` | MVVM 约定 | `agv_uikit/`、任意 `.qml`、`agv_toolbox/interfaces/`、`agv_toolbox/tools/*/gui/`（UI 层）引用 `agile_vision/core` / `agv::core`（见 `docs/02-architecture/ui-mvvm-convention.md`） |
 
 ### 关键机制
 

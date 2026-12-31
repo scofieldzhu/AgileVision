@@ -31,15 +31,14 @@
 
 #include <map>
 #include <memory>
-#include <mutex>
-#include <random>
 #include <string>
 #include <vector>
 #include <QByteArray>
+#include <QVariantList>
+#include <QString>
 #include "agile_vision/core/engine.h"
 #include "agile_vision/core/process.h"
 #include "agile_vision/core/tool_factory.h"
-#include "studio_schema.h"
 #include "agv_tool_plugin_manager.h"
 
 class QWidget;
@@ -77,44 +76,8 @@ namespace agv::studio {
         bool auto_save = true;
     };
 
-    /// @brief 一帧演示结果；由工具沿拓扑序写入，UI 只读。
-    struct FrameResult
-    {
-        int frame = 0;
-        bool ok = true;
-        double score = 0.0;
-        int x = 0;
-        int y = 0;
-        int defects = 0;
-        double width = 12.04;
-        double elapsed_ms = 23.4;
-        bool valid = false;
-    };
-
-    /// @brief 串联一帧内各工具产出的共享账本：capture 起帧、locate/measure/defect 填值、
-    /// logic 汇总判定、output 收尾。真实视觉项目里这些值来自算法与设备，这里用确定性随机模拟。
-    class FrameSimulator
-    {
-    public:
-        void beginFrame();
-        void finishFrame();
-        void onLocate();
-        void onMeasure();
-        void onDefect();
-        void onLogic();
-        FrameResult result() const;
-
-    private:
-        double nextUnit();
-
-        mutable std::mutex mutex_;
-        FrameResult result_;
-        int frame_counter_ = 1284;
-        std::mt19937 rng_{20261205u};
-    };
-
     /// @brief 工作台文档：拥有一个工程根 Process（其子过程即画布上的“流程”）与一个独立 Engine。
-    /// 节点是 Process 里的 Tool，连线是 SinkPin 绑定；保存/打开走根 Process 的拓扑序列化。
+    /// 节点是插件工厂创建的 Tool，连线是 SinkPin 绑定；保存/打开走根 Process 的拓扑序列化。
     class StudioDocument
     {
     public:
@@ -123,8 +86,6 @@ namespace agv::studio {
         StudioDocument(const StudioDocument&) = delete;
         StudioDocument& operator=(const StudioDocument&) = delete;
 
-        /// @brief 构建演示工程（多条示例流程与节点），仅用于自检与回归，不作为启动默认工程。
-        void buildDemoProject();
         /// @brief 构建空工程：仅保留一条空流程，不预置任何工具与连线。
         void buildBlankProject();
         void clear();
@@ -147,12 +108,22 @@ namespace agv::studio {
         void setFlowMeta(int index, const FlowMeta& meta);
         void resetFlowMeta(int index);
 
+        // ---- 用户界面编辑（运行画面控件模型，随工程 JSON 元数据头保存） ----
+        QVariantList uiControls() const{ return ui_controls_; }
+        QString uiScreenBg() const{ return ui_screen_bg_; }
+        void setUiScreenBg(const QString& color);
+        void resetUiScreen();
+        QString addUiControl(const QString& type, int x, int y, int w, int h);
+        void updateUiControlProperty(const QString& id, const QString& key, const QVariant& value);
+        void updateUiControlGeometry(const QString& id, int x, int y, int w, int h);
+        void deleteUiControl(const QString& id);
+        void bringUiControlToFront(const QString& id);
+        void sendUiControlToBack(const QString& id);
+
         agv::core::Process* currentProcess() const;
         agv::core::Process* process() const;
         std::vector<agv::core::Tool*> tools() const;
         agv::core::Tool* findTool(const std::string& iid) const;
-        agv::core::Tool* createTool(const ToolSchema& schema, const std::string& iid, int x, int y);
-        agv::core::Tool* addTool(const ToolSchema& schema, int x, int y);
         void removeTool(const std::string& iid);
         bool connectTools(const std::string& from_id, const std::string& to_id);
         bool connectPins(const std::string& from_id, const std::string& from_pin,
@@ -160,7 +131,6 @@ namespace agv::studio {
         void disconnectPins(const std::string& to_id, const std::string& to_pin);
         void disconnectTools(const std::string& from_id, const std::string& to_id);
         bool runFrame();
-        FrameResult lastFrame() const;
         QByteArray serialize() const;
         bool load(const QByteArray& data);
         std::string uniqueName(const std::string& prefix) const;
@@ -181,13 +151,14 @@ namespace agv::studio {
         bool pluginHasQmlPanel(const QString& clsid) const;
 
     private:
-        void initializeFactory();
-        void connectByIndexPins(int from_index, const std::string& from_pin, int to_index, const std::string& to_pin);
         agv::core::Process* processAt(int index) const;
         agv::core::Process* appendFlow(const std::string& name);
         void ensureFlowMeta();
+        QVariantMap makeUiControl(const QString& id, const QString& type, int x, int y, int w, int h, int z,
+            const QVariantMap& prop) const;
+        QVariantMap defaultUiProps(const QString& type) const;
+        int nextUiZ() const;
 
-        FrameSimulator simulator_;
         agv::core::ToolFactory factory_;
         AgvToolPluginManager toolbox_;
         agv::core::Engine engine_{2};
@@ -197,6 +168,8 @@ namespace agv::studio {
         int current_flow_ = 0;
         int flow_seed_ = 0;
         int iid_seed_ = 0;
+        QVariantList ui_controls_;
+        QString ui_screen_bg_{QStringLiteral("#F3F5F6")};
     };
 
 }

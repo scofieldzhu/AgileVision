@@ -11,8 +11,13 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/agv_toolbox_logic_plugin.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/agv_toolbox_gui_plugin.cmake")
 
 # 共享 GUI 接口（纯头文件 INTERFACE 目标），供所有 GUI 插件引用。
+# interfaces/：GUI 插件边界与纯 UI 视图（不依赖 core）；
+# viewmodel/：面板 ViewModel 层的领域适配器（允许包含 agile_vision/core）。
 add_library(agv_toolbox_interfaces INTERFACE)
-target_include_directories(agv_toolbox_interfaces INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/interfaces")
+target_include_directories(agv_toolbox_interfaces INTERFACE
+    "${CMAKE_CURRENT_SOURCE_DIR}/interfaces"
+    "${CMAKE_CURRENT_SOURCE_DIR}/viewmodel"
+)
 
 find_package(Qt6 6.8 QUIET COMPONENTS Widgets Quick QuickControls2 QuickLayouts)
 

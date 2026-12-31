@@ -29,6 +29,7 @@
 #include "image_source_panel_controller.h"
 #include "image_source_tool_contract.h"
 #include "agv_tool_gui_interface.h"
+#include "tool_view_model.h"
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -44,8 +45,8 @@ namespace agv::toolbox::image_source {
     public:
         QString toolClsId() const override;
         QString displayName() const override;
-        QWidget* createPanel(agv::core::Tool* tool, QWidget* parent) override;
-        QQuickItem* createQuickPanel(agv::core::Tool* tool, QQuickItem* parent) override;
+        QWidget* createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent) override;
+        QQuickItem* createQuickPanel(agv::toolbox::ToolViewModel* view_model, QQuickItem* parent) override;
     };
 
     QString ImageSourceToolGuiPlugin::toolClsId() const
@@ -58,25 +59,28 @@ namespace agv::toolbox::image_source {
         return QString::fromUtf8(kDisplayName);
     }
 
-    QWidget* ImageSourceToolGuiPlugin::createPanel(agv::core::Tool* tool, QWidget* parent)
+    QWidget* ImageSourceToolGuiPlugin::createPanel(agv::toolbox::ToolViewModel* view_model, QWidget* parent)
     {
         auto* panel = new ImageSourceToolPanel(parent);
-        panel->bindTool(tool);
+        auto* controller = new ImageSourcePanelController(view_model, panel);
+        panel->bindController(controller);
         return panel;
     }
 
-    QQuickItem* ImageSourceToolGuiPlugin::createQuickPanel(agv::core::Tool* tool, QQuickItem* parent)
+    QQuickItem* ImageSourceToolGuiPlugin::createQuickPanel(agv::toolbox::ToolViewModel* view_model, QQuickItem* parent)
     {
         QQmlEngine* engine = parent != nullptr ? qmlEngine(parent) : nullptr;
         if(engine == nullptr){
+            delete view_model;
             return nullptr;
         }
         QQmlComponent component(engine, QUrl(QStringLiteral("qrc:/agv_toolbox/image_source/ImageSourceToolPanel.qml")));
         if(component.isError()){
             qWarning("ImageSourceToolPanel.qml load failed: %s", qPrintable(component.errorString()));
+            delete view_model;
             return nullptr;
         }
-        auto* controller = new ImageSourcePanelController(tool);
+        auto* controller = new ImageSourcePanelController(view_model);
         QQuickItem* item = qobject_cast<QQuickItem*>(component.createWithInitialProperties(
             {{QStringLiteral("toolController"), QVariant::fromValue(static_cast<QObject*>(controller))}}));
         if(item == nullptr){
