@@ -164,7 +164,7 @@ QtObject {
         ]
         case "numberText": return [
             { key: "text", label: qsTr("Display Text"), kind: "text", def: qsTr("Text") },
-            { key: "format", label: qsTr("Format Text"), kind: "text", def: "%f", note: "%d / %f / %s" },
+            { key: "format", label: qsTr("Format Text"), kind: "text", def: "%f", note: "%d / %f / %s", preview: "numberTextFormat" },
             { key: "link", label: qsTr("Data Link"), kind: "link", def: "" },
             { key: "hAlign", label: qsTr("Horizontal / Vertical"), kind: "align", def: "left", defTo: "center" },
             { key: "font", label: qsTr("Font Name"), kind: "select", opts: fontNames, def: "黑体" },

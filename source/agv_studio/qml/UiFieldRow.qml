@@ -17,9 +17,30 @@ Item {
     height: {
         if(row.kind === "checks")
             return (row.items ? row.items.length : 0) * 24 + 12
+        let h = UiEditorStyle.fieldRowHeight + 11
         if(row.note !== undefined)
-            return UiEditorStyle.fieldRowHeight + 18
-        return UiEditorStyle.fieldRowHeight + 11
+            h += 7
+        if(row.preview !== undefined)
+            h += 15
+        return h
+    }
+
+    // 字段预览：如数值文本的「格式文本」即时展示格式化后的示例/当前值结果。
+    readonly property string previewFormatted: {
+        if(root.row.preview !== "numberTextFormat")
+            return ""
+        const format = root.currentValue !== undefined ? String(root.currentValue) : ""
+        const link = root.values["link"] !== undefined ? String(root.values["link"]) : ""
+        if(format.length === 0 || typeof studio === "undefined")
+            return ""
+        return String(studio.previewUiNumberTextFormat(format, link))
+    }
+    readonly property string previewText: {
+        if(root.row.preview === undefined)
+            return ""
+        if(root.previewFormatted.length === 0)
+            return qsTr("No valid placeholder → raw value")
+        return qsTr("Preview: %1").arg(root.previewFormatted)
     }
 
     Text {
@@ -50,10 +71,16 @@ Item {
             ? String(root.currentValue !== undefined ? root.currentValue : "")
             : (root.currentValue !== undefined ? String(root.currentValue) : "")
         onTextEdited: {
+            if(root.row.kind === "link")
+                return
             if(root.row.kind === "number")
                 root.valueChanged(root.row.key, Number(value))
             else
                 root.valueChanged(root.row.key, value)
+        }
+        onEditingFinished: {
+            if(root.row.kind === "link")
+                root.valueChanged(root.row.key, textField.text)
         }
     }
 
@@ -319,6 +346,7 @@ Item {
 
     // 辅助说明（如「仅对 8 位图像有效」）
     Text {
+        id: noteText
         x: root.labelW + root.gap
         anchors.top: textField.bottom
         anchors.topMargin: 3
@@ -327,5 +355,20 @@ Item {
         color: Theme.fgFaint
         font.family: Theme.fontMono
         font.pixelSize: 9
+    }
+
+    // 字段预览行：格式文本等字段的即时效果预览
+    Text {
+        id: previewLine
+        x: root.labelW + root.gap
+        anchors.top: noteText.visible ? noteText.bottom : textField.bottom
+        anchors.topMargin: 2
+        width: parent.width - root.labelW - root.gap
+        visible: root.row.preview !== undefined
+        text: root.previewText
+        color: root.previewFormatted.length > 0 ? Theme.brandInk : Theme.fgFaint
+        font.family: Theme.fontUi
+        font.pixelSize: 9
+        elide: Text.ElideRight
     }
 }

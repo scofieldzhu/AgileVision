@@ -13,6 +13,8 @@ Item {
     property var liveValues: ({})
     signal accepted(string id, var values)
     signal rejected()
+    /// @brief 请求打开数据链接选择器（由宿主弹出，选择结果经 setField("link", ...) 写回实时值）。
+    signal browseRequested(string key)
 
     readonly property var meta: UiEditorStyle.controlMeta(controlType)
     readonly property var fieldRows: UiEditorStyle.fieldRows(controlType)
@@ -23,7 +25,7 @@ Item {
             if(row.kind === "checks")
                 h += (row.items ? row.items.length : 0) * 24 + 16
             else
-                h += UiEditorStyle.fieldRowHeight + 11 + (row.note !== undefined ? 18 : 0)
+                h += UiEditorStyle.fieldRowHeight + 11 + (row.note !== undefined ? 18 : 0) + (row.preview !== undefined ? 15 : 0)
         }
         return h + 22
     }
@@ -187,10 +189,7 @@ Item {
                         row: modelData
                         values: dialog.liveValues
                         onValueChanged: function(key, value) { dialog.setField(key, value) }
-                        onBrowseRequested: {
-                            dialog.setField(key, dialog.liveValues[key] !== undefined ? dialog.liveValues[key] : "")
-                            studio.notify(qsTr("Data link picker is not wired yet"))
-                        }
+                        onBrowseRequested: dialog.browseRequested(key)
                     }
                 }
             }

@@ -9,6 +9,8 @@ Rectangle {
     border.width: 0
 
     property var controls: []
+    property var runtimeValues: ({})
+    property bool editable: true
     property string selectedId: ""
     property string drawType: ""
     property color screenColor: UiEditorStyle.screenLightBg
@@ -37,6 +39,7 @@ Rectangle {
         anchors.top: parent.top
         width: parent.width
         height: UiEditorStyle.canvasBarHeight
+        visible: canvas.editable
         color: Theme.bgPanel
         border.width: 0
         Rectangle {
@@ -105,10 +108,10 @@ Rectangle {
     // ---------- 点阵舞台 ----------
     Flickable {
         id: stage
-        anchors.top: canvasBar.bottom
+        anchors.top: canvas.editable ? canvasBar.bottom : parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: canvasFoot.top
+        anchors.bottom: canvas.editable ? canvasFoot.top : parent.bottom
         contentWidth: Math.max(width, frame.width + 56)
         contentHeight: Math.max(height, frame.height + 52)
         boundsBehavior: Flickable.StopAtBounds
@@ -121,6 +124,7 @@ Rectangle {
         }
         Canvas {
             anchors.fill: parent
+            visible: canvas.editable
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
@@ -141,6 +145,7 @@ Rectangle {
             x: frame.x + 12
             y: frame.y + 6
             spacing: 44
+            visible: canvas.editable
             Repeater {
                 model: ["0", "200", "400", "600", "800"]
                 Text {
@@ -155,6 +160,7 @@ Rectangle {
             x: frame.x + 6
             y: frame.y + 56
             spacing: 48
+            visible: canvas.editable
             Repeater {
                 model: ["0", "100", "200", "300", "400", "500"]
                 Text {
@@ -189,6 +195,7 @@ Rectangle {
                 // 画板内点阵
                 Canvas {
                     anchors.fill: parent
+                    visible: canvas.editable
                     onPaint: {
                         const ctx = getContext("2d")
                         ctx.reset()
@@ -208,8 +215,10 @@ Rectangle {
                     model: canvas.controls
                     UiControlItem {
                         control: modelData
-                        selected: canvas.selectedId === modelData.id
-                        drawing: canvas.drawType.length > 0
+                        runtimeValue: canvas.editable ? undefined : canvas.runtimeValues[modelData.id]
+                        editable: canvas.editable
+                        selected: canvas.editable && canvas.selectedId === modelData.id
+                        drawing: canvas.editable && canvas.drawType.length > 0
                         onClicked: function(id) { canvas.selectRequested(id) }
                         onDoubleClicked: function(id) { canvas.settingsRequested(id) }
                         onMoveFinished: function(id, x, y) { canvas.moveFinished(id, x, y) }
@@ -240,6 +249,7 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     z: -5
+                    enabled: canvas.editable
                     onClicked: function(mouse) {
                         if(canvas.drawType.length === 0 && mouse.button === Qt.LeftButton)
                             canvas.selectRequested("")
@@ -251,8 +261,9 @@ Rectangle {
                     id: screenMouse
                     anchors.fill: parent
                     z: 70
+                    enabled: canvas.editable
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    cursorShape: canvas.drawType.length > 0 ? Qt.CrossCursor : Qt.ArrowCursor
+                    cursorShape: canvas.editable && canvas.drawType.length > 0 ? Qt.CrossCursor : Qt.ArrowCursor
                     property point origin
                     onPressed: function(mouse) {
                         if(mouse.button === Qt.RightButton){
@@ -313,6 +324,7 @@ Rectangle {
         anchors.bottom: parent.bottom
         width: parent.width
         height: UiEditorStyle.canvasFootHeight
+        visible: canvas.editable
         color: Theme.bgPanel
         readonly property var sel: canvas.selectedControl
         Rectangle {

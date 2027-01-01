@@ -79,6 +79,8 @@ namespace agv::studio {
         Q_PROPERTY(bool pluginPanelAvailable READ pluginPanelAvailable NOTIFY selectedChanged)
         Q_PROPERTY(bool pluginPanelHasOwnHeader READ pluginPanelHasOwnHeader NOTIFY selectedChanged)
         Q_PROPERTY(QVariantList uiControls READ uiControls NOTIFY uiControlsChanged)
+        /// @brief 运行画面实时数据：键为控件 ID，值按控件类型给出绑定数据的展示结果（numberText.text / statusText.ok）。
+        Q_PROPERTY(QVariantMap uiRuntimeValues READ uiRuntimeValues NOTIFY uiRuntimeValuesChanged)
         Q_PROPERTY(QString uiScreenBg READ uiScreenBg NOTIFY uiScreenBgChanged)
         /// @brief Body 工作区模式：flow（流程编辑）/ ui（界面编辑），二者互斥。
         Q_PROPERTY(QString uiMode READ uiMode NOTIFY uiModeChanged)
@@ -116,6 +118,7 @@ namespace agv::studio {
         /// @brief 当前插件面板是否自带标题栏（QML 面板）。
         bool pluginPanelHasOwnHeader() const;
         QVariantList uiControls() const;
+        QVariantMap uiRuntimeValues() const{ return ui_runtime_values_; }
         QString uiScreenBg() const;
         QString uiMode() const{ return ui_mode_; }
 
@@ -174,6 +177,12 @@ namespace agv::studio {
         Q_INVOKABLE void bringUiControlToFront(const QString& id);
         Q_INVOKABLE void sendUiControlToBack(const QString& id);
         Q_INVOKABLE void resetUiScreen();
+        /// @brief 当前流程可选数据源树（纯 UI 节点）：按控件类型与格式文本过滤可链接的标量输出引脚。
+        Q_INVOKABLE QVariantList uiDataLinkTree(const QString& controlType, const QString& formatText) const;
+        /// @brief 校验并写回控件数据链接；空引用表示清除链接。失败时回读模型并返回 false。
+        Q_INVOKABLE bool bindUiControlLink(const QString& controlId, const QString& reference);
+        /// @brief 数值文本「格式文本」预览：链接引脚有值时按真实值格式化，否则按占位符类型用示例值；无有效占位符返回空串。
+        Q_INVOKABLE QString previewUiNumberTextFormat(const QString& formatText, const QString& link) const;
 
     signals:
         void nodesChanged();
@@ -196,6 +205,7 @@ namespace agv::studio {
         void projectChanged();
         void toastRequested(const QString& text);
         void uiControlsChanged();
+        void uiRuntimeValuesChanged();
         void uiScreenBgChanged();
         void uiModeChanged();
         void uiLanguageChanged();
@@ -212,6 +222,8 @@ namespace agv::studio {
         void resetRunStats();
         void setRunMode(const QString& mode);
         bool canSwitchFlow() const;
+        /// @brief 读取控件数据链接指向的 SourcePin 当前值，重建实时展示数据；值变化时发出 uiRuntimeValuesChanged。
+        void refreshUiRuntimeValues();
 
         StudioDocument document_;
         bool scheme_view_ = false;
@@ -238,6 +250,7 @@ namespace agv::studio {
         QTimer* single_reset_timer_ = nullptr;
         QString ui_mode_{QStringLiteral("flow")};
         QString ui_language_{QStringLiteral("zh_CN")};
+        QVariantMap ui_runtime_values_;
     };
 
 }

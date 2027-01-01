@@ -6,6 +6,9 @@ import AgvUiKit 1.0
 Item {
     id: item
     property var control: ({})
+    /// @brief 运行态展示数据（来自 StudioController.uiRuntimeValues）：显示模式携带绑定数据，编辑模式为空。
+    property var runtimeValue: undefined
+    property bool editable: true
     property bool selected: false
     property bool drawing: false
     signal clicked(string id)
@@ -21,6 +24,12 @@ Item {
 
     readonly property var props: control.prop !== undefined ? control.prop : ({})
     readonly property string controlId: control.id !== undefined ? String(control.id) : ""
+    readonly property var liveValue: runtimeValue !== undefined && runtimeValue !== null ? runtimeValue : ({})
+    readonly property bool liveStatusAvailable: liveValue.ok !== undefined
+    readonly property bool liveStatusOk: liveValue.ok === true
+    readonly property color statusColor: (liveStatusAvailable && !liveStatusOk)
+        ? UiEditorStyle.parseColor(strValue("ngColor", "#FF2020"), Theme.danger)
+        : UiEditorStyle.parseColor(strValue("okColor", "#00E000"), Theme.success)
     function propValue(key, fallback) {
         return props[key] !== undefined ? props[key] : fallback
     }
@@ -180,12 +189,14 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: control.type === "statusText"
-        color: Theme.alpha(UiEditorStyle.parseColor(strValue("okColor", "#00E000"), Theme.success), 0.09)
+        color: Theme.alpha(item.statusColor, 0.09)
         Text {
             anchors.fill: parent
             anchors.margins: 4
-            text: strValue("okText", "OK")
-            color: UiEditorStyle.parseColor(strValue("okColor", "#00E000"), Theme.success)
+            text: item.liveStatusAvailable
+                ? (item.liveStatusOk ? strValue("okText", "OK") : strValue("ngText", "NG"))
+                : strValue("okText", "OK")
+            color: item.statusColor
             font.family: strValue("font", Theme.fontUi)
             font.pixelSize: Math.max(10, Number(propValue("size", 56)) * 0.55)
             font.weight: Font.Bold
@@ -205,7 +216,7 @@ Item {
         Text {
             anchors.fill: parent
             anchors.margins: 4
-            text: strValue("text", "")
+            text: item.liveValue.text !== undefined ? String(item.liveValue.text) : strValue("text", "")
             color: UiEditorStyle.parseColor(strValue("color", "#0000FF"), Theme.brandInk)
             font.family: strValue("font", Theme.fontUi)
             font.pixelSize: Math.max(10, Number(propValue("size", 22)) * 0.55)
@@ -330,8 +341,8 @@ Item {
     MouseArea {
         id: moveArea
         anchors.fill: parent
-        hoverEnabled: !item.drawing
-        enabled: !item.drawing
+        hoverEnabled: item.editable && !item.drawing
+        enabled: item.editable && !item.drawing
         z: 20
         property point pressPos
         property point originPos

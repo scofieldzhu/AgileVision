@@ -13,11 +13,17 @@ Rectangle {
 
     property bool active: false
     property bool textEditing: false
+    /// @brief 编辑 / 显示 互斥模式：显示态隐藏工具栏与属性栏，画板进入只读预览。
+    property bool editMode: true
     property string selectedId: ""
     property string drawType: ""
     property real zoom: 1.0
     property color screenColor: UiEditorStyle.parseColor(studio.uiScreenBg, UiEditorStyle.screenLightBg)
     property var controlList: studio.uiControls
+    /// @brief 数据链接选择器状态：目标模式（inspector / dialog）、控件 ID 与纯 UI 数据源树。
+    property string linkTargetMode: ""
+    property string linkTargetControlId: ""
+    property var linkTree: []
     readonly property var selectedControl: {
         for(let i = 0; i < controlList.length; ++i){
             if(controlList[i].id === selectedId)
@@ -26,16 +32,59 @@ Rectangle {
         return ({})
     }
 
-    signal exitRequested()
     signal settingsRequested(string id, var values)
     signal notifyRequested(string text)
+    /// @brief 控件设置对话框内的数据链接选择结果（由宿主写回对话框实时值，确认后才落库）。
+    signal dialogLinkPicked(string id, string key)
 
     function applySettings(id, values) {
-        for(const key in values)
+        let previousLink = ""
+        for(let i = 0; i < panel.controlList.length; ++i){
+            if(panel.controlList[i].id === id){
+                const prop = panel.controlList[i].prop
+                previousLink = prop !== undefined && prop.link !== undefined ? String(prop.link) : ""
+                break
+            }
+        }
+        // 先写入除链接以外的属性（含格式文本），使数据链接按更新后的格式重新校验。
+        for(const key in values){
+            if(key === "link")
+                continue
             studio.updateUiControlProperty(id, key, values[key])
+        }
+        if(values.link !== undefined){
+            const nextLink = String(values.link)
+            if(nextLink.length > 0 && nextLink === previousLink){
+                // 链接未变化：格式变化后仍兼容则保留；已被格式校验清除时不重复绑定旧链接。
+            }else if(!studio.bindUiControlLink(id, nextLink)){
+                return false
+            }
+        }
         panel.notifyRequested(qsTr("Control settings applied"))
+        return true
+    }
+    function openLinkPicker(mode, id, controlType, formatText, currentKey) {
+        panel.linkTargetMode = mode
+        panel.linkTargetControlId = id
+        panel.linkTree = studio.uiDataLinkTree(controlType, formatText !== undefined ? String(formatText) : "")
+        const pickerX = mode === "dialog" ? Math.max(16, (panel.width - 404) / 2) : Math.max(16, panel.width - 420)
+        const pickerY = mode === "dialog" ? 120 : UiEditorStyle.headHeight + 64
+        linkPicker.openFor(pickerX, pickerY, currentKey !== undefined ? String(currentKey) : "")
+    }
+    function openLinkPickerForDialog(id, controlType, formatText, currentKey) {
+        panel.openLinkPicker("dialog", id, controlType, formatText, currentKey)
+    }
+    function applyLinkPick(key) {
+        if(panel.linkTargetMode === "dialog"){
+            panel.dialogLinkPicked(panel.linkTargetControlId, key)
+            return
+        }
+        if(panel.linkTargetControlId.length === 0)
+            return
+        studio.bindUiControlLink(panel.linkTargetControlId, key)
     }
     function openSettingsForSelection() {
+        if(!editMode) return
         if(selectedId.length === 0) return
         const ctrl = selectedControl
         if(ctrl.id === undefined) return
@@ -45,9 +94,18 @@ Rectangle {
             props[key] = src[key]
         panel.settingsRequested(selectedId, props)
     }
+    onEditModeChanged: {
+        if(editMode)
+            return
+        // 切入显示态：放弃绘制、选中与数据源选择，避免残留编辑态叠加层。
+        drawType = ""
+        selectedId = ""
+        linkPicker.close()
+    }
 
     // ---------- 面板标题栏 42px ----------
     Rectangle {
+        id: header
         anchors.top: parent.top
         width: parent.width
         height: UiEditorStyle.headHeight
@@ -93,28 +151,64 @@ Rectangle {
                 }
             }
         }
-        Row {
+        // 编辑 / 显示 互斥显示切换。
+        Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 7
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Settings → UI Editor  ·  Ctrl+U")
-                color: Theme.fgFaint
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.fs2xs
-            }
-            AppButton {
-                text: qsTr("Cancel")
-                onClicked: panel.exitRequested()
-            }
-            AppButton {
-                text: qsTr("OK")
-                variant: "primary"
-                onClicked: {
-                    panel.notifyRequested(qsTr("User interface layout saved"))
-                    panel.exitRequested()
+            width: 148
+            height: 30
+            radius: Theme.rMd
+            color: Theme.bgInput
+            border.width: 2
+            border.color: Theme.strokeBase
+            Row {
+                anchors.fill: parent
+                anchors.margins: 2
+                spacing: 2
+                Item {
+                    width: (parent.width - 2) / 2
+                    height: parent.height
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.rMd
+                        color: panel.editMode ? Theme.brand : "transparent"
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("Edit")
+                        color: panel.editMode ? Theme.fgOnPrimary : Theme.fgMuted
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fsXs
+                        font.weight: panel.editMode ? Font.DemiBold : Font.Medium
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.editMode = true
+                    }
+                }
+                Item {
+                    width: (parent.width - 2) / 2
+                    height: parent.height
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.rMd
+                        color: panel.editMode ? "transparent" : Theme.brand
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: qsTr("Display")
+                        color: panel.editMode ? Theme.fgMuted : Theme.fgOnPrimary
+                        font.family: Theme.fontUi
+                        font.pixelSize: Theme.fsXs
+                        font.weight: panel.editMode ? Font.Medium : Font.DemiBold
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panel.editMode = false
+                    }
                 }
             }
         }
@@ -126,6 +220,8 @@ Rectangle {
         anchors.top: parent.top
         anchors.topMargin: UiEditorStyle.headHeight
         width: parent.width
+        visible: panel.editMode
+        enabled: visible
         drawType: panel.drawType
         zoom: panel.zoom
         hasSelection: panel.selectedId.length > 0
@@ -150,7 +246,7 @@ Rectangle {
 
     // ---------- 主体：编辑区 + 属性检查器 ----------
     Item {
-        anchors.top: toolbar.bottom
+        anchors.top: panel.editMode ? toolbar.bottom : header.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -160,7 +256,9 @@ Rectangle {
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.bottom: parent.bottom
-            width: parent.width - UiEditorStyle.inspectorWidth
+            width: parent.width - (panel.editMode ? UiEditorStyle.inspectorWidth : 0)
+            editable: panel.editMode
+            runtimeValues: studio.uiRuntimeValues
             controls: panel.controlList
             selectedId: panel.selectedId
             drawType: panel.drawType
@@ -200,10 +298,18 @@ Rectangle {
             anchors.top: parent.top
             anchors.right: parent.right
             anchors.bottom: parent.bottom
+            visible: panel.editMode
+            enabled: visible
             control: panel.selectedControl
             controls: panel.controlList
             screenColor: panel.screenColor
-            onValueChanged: function(id, key, value) { studio.updateUiControlProperty(id, key, value) }
+            onValueChanged: function(id, key, value) {
+                if(key === "link"){
+                    studio.bindUiControlLink(id, value !== undefined ? String(value) : "")
+                    return
+                }
+                studio.updateUiControlProperty(id, key, value)
+            }
             onGeometryChanged: function(id, key, value) {
                 const c = canvas.findControl(id)
                 if(c === null) return
@@ -220,18 +326,38 @@ Rectangle {
                 studio.resetUiScreen()
                 panel.selectedId = ""
             }
-            onBrowseRequested: panel.notifyRequested(qsTr("Data link picker is not wired yet"))
+            onBrowseRequested: function(key) {
+                if(key !== "link")
+                    return
+                const c = panel.selectedControl
+                if(c.id === undefined)
+                    return
+                const props = c.prop !== undefined ? c.prop : ({})
+                const current = props.link !== undefined ? String(props.link) : ""
+                const formatText = props.format !== undefined ? String(props.format) : ""
+                panel.openLinkPicker("inspector", panel.selectedId, String(c.type), formatText, current)
+            }
+        }
+
+        AgvSourcePicker {
+            id: linkPicker
+            parent: panel
+            tree: panel.linkTree
+            pickerTitle: qsTr("Select data source")
+            allowClear: true
+            onPicked: function(key) { panel.applyLinkPick(key) }
+            onCleared: { panel.applyLinkPick("") }
         }
     }
 
     Shortcut {
         sequence: "Escape"
-        enabled: panel.active && panel.drawType.length > 0
+        enabled: panel.active && panel.editMode && panel.drawType.length > 0
         onActivated: panel.drawType = ""
     }
     Shortcut {
         sequence: "Delete"
-        enabled: panel.active && panel.selectedId.length > 0 && !panel.textEditing
+        enabled: panel.active && panel.editMode && panel.selectedId.length > 0 && !panel.textEditing
         onActivated: {
             studio.deleteUiControl(panel.selectedId)
             panel.selectedId = ""

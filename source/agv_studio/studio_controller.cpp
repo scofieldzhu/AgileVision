@@ -28,6 +28,8 @@
 
 #include "studio_controller.h"
 #include "agv_tool_plugin_manager.h"
+#include "agv_uikit/source_pin_tree.h"
+#include "core_source_pin_adapter.h"
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"
@@ -54,6 +56,234 @@ namespace agv::studio {
     namespace
     {
         constexpr int kMaxWorld = 8192;
+
+        /// @brief 格式文本中的首个有效占位符：起止下标（含 % 与转换符）及转换符。
+        struct NumberTextConversion
+        {
+            int begin = -1;
+            int end = -1;
+            QChar code;
+        };
+
+        /// @brief 解析格式文本中首个有效占位符（%d/%f/%s 等）；"%%" 视为转义并跳过，无有效占位符时返回 false。
+        bool FindNumberTextConversion(const QString& format_text, NumberTextConversion* conversion)
+        {
+            for(int i = 0; i < format_text.size(); ++i){
+                if(format_text.at(i) != QLatin1Char('%')){
+                    continue;
+                }
+                const int begin = i;
+                int next = i + 1;
+                if(next >= format_text.size()){
+                    break;
+                }
+                if(format_text.at(next) == QLatin1Char('%')){
+                    ++i;
+                    continue;
+                }
+                while(next < format_text.size() && QStringLiteral("-+ #0").contains(format_text.at(next))){
+                    ++next;
+                }
+                while(next < format_text.size() && format_text.at(next).isDigit()){
+                    ++next;
+                }
+                if(next < format_text.size() && format_text.at(next) == QLatin1Char('.')){
+                    ++next;
+                    while(next < format_text.size() && format_text.at(next).isDigit()){
+                        ++next;
+                    }
+                }
+                if(next >= format_text.size()){
+                    break;
+                }
+                const QChar conv = format_text.at(next);
+                if(QStringLiteral("diuoxXfFeEgGs").contains(conv)){
+                    if(conversion != nullptr){
+                        conversion->begin = begin;
+                        conversion->end = next + 1;
+                        conversion->code = conv;
+                    }
+                    return true;
+                }
+                i = next;
+            }
+            return false;
+        }
+
+        /// @brief 解析格式文本中首个有效占位符对应的数据类型（%d→INT、%f→FLOAT、%s→STRING）。
+        /// 识别失败返回 false，出参保持为“全部禁止”。
+        bool NumberTextFormatFilter(const QString& format_text, agv::uikit::SourcePinTypeFilter* filter)
+        {
+            NumberTextConversion conversion;
+            if(!FindNumberTextConversion(format_text, &conversion)){
+                return false;
+            }
+            if(QStringLiteral("diuoxX").contains(conversion.code)){
+                filter->allow_int = true;
+                return true;
+            }
+            if(QStringLiteral("fFeEgG").contains(conversion.code)){
+                filter->allow_float = true;
+                return true;
+            }
+            filter->allow_string = true;
+            return true;
+        }
+
+        /// @brief 读取标量引脚当前值文本；无可用值返回 false。
+        bool ReadSourcePinScalarText(const SourcePin& source, QString* text)
+        {
+            const agv::core::DataBufferSnapshot buffer = source.dataBuffer().snapshot();
+            switch(buffer.dataSpec().data_type){
+                case agv::core::DataType::kInt: {
+                    const auto value = buffer.getIntValue();
+                    if(!value.has_value()){
+                        return false;
+                    }
+                    *text = QString::number(*value);
+                    return true;
+                }
+                case agv::core::DataType::kFloat: {
+                    const auto value = buffer.getFloatValue();
+                    if(!value.has_value()){
+                        return false;
+                    }
+                    *text = QString::number(*value, 'g', 6);
+                    return true;
+                }
+                case agv::core::DataType::kBool: {
+                    const auto value = buffer.getBoolValue();
+                    if(!value.has_value()){
+                        return false;
+                    }
+                    *text = *value ? QStringLiteral("1") : QStringLiteral("0");
+                    return true;
+                }
+                case agv::core::DataType::kString: {
+                    const auto value = buffer.getStringValue();
+                    if(!value.has_value()){
+                        return false;
+                    }
+                    *text = QString::fromStdString(*value);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        /// @brief 去掉 printf 占位符里的长度修饰符（h/l/L/q/j/z/t），使转换符与实参类型一一对应。
+        QString StripLengthModifier(const QString& spec)
+        {
+            QString stripped;
+            for(const QChar ch : spec){
+                if(QStringLiteral("hlLqjzt").contains(ch)){
+                    continue;
+                }
+                stripped.append(ch);
+            }
+            return stripped;
+        }
+
+        /// @brief 按格式文本占位符格式化绑定值；格式无有效占位符或类型不匹配时回退原始值文本。
+        QString FormatNumberTextValue(const QString& format_text, const QString& raw_text, const SourcePin& source)
+        {
+            NumberTextConversion conversion;
+            if(!FindNumberTextConversion(format_text, &conversion)){
+                return raw_text;
+            }
+            const QByteArray spec = StripLengthModifier(format_text.mid(conversion.begin, conversion.end - conversion.begin)).toLatin1();
+            const bool integer_code = QStringLiteral("diuoxX").contains(conversion.code);
+            const bool float_code = QStringLiteral("fFeEgG").contains(conversion.code);
+            const agv::core::DataBufferSnapshot buffer = source.dataBuffer().snapshot();
+            const agv::core::DataType data_type = buffer.dataSpec().data_type;
+            QString formatted;
+            if(integer_code && data_type == agv::core::DataType::kInt){
+                const auto value = buffer.getIntValue();
+                if(!value.has_value()){
+                    return raw_text;
+                }
+                if(conversion.code == QLatin1Char('d') || conversion.code == QLatin1Char('i')){
+                    formatted = QString::asprintf(spec.constData(), static_cast<int>(*value));
+                }else{
+                    formatted = QString::asprintf(spec.constData(), static_cast<unsigned int>(*value));
+                }
+            }else if(float_code && (data_type == agv::core::DataType::kFloat || data_type == agv::core::DataType::kInt)){
+                double value = 0.0;
+                if(data_type == agv::core::DataType::kFloat){
+                    const auto v = buffer.getFloatValue();
+                    if(!v.has_value()){
+                        return raw_text;
+                    }
+                    value = static_cast<double>(*v);
+                }else{
+                    const auto v = buffer.getIntValue();
+                    if(!v.has_value()){
+                        return raw_text;
+                    }
+                    value = static_cast<double>(*v);
+                }
+                formatted = QString::asprintf(spec.constData(), value);
+            }else if(conversion.code == QLatin1Char('s')){
+                formatted = QString::asprintf(spec.constData(), raw_text.toUtf8().constData());
+            }else{
+                return raw_text;
+            }
+            return format_text.left(conversion.begin) + formatted + format_text.mid(conversion.end);
+        }
+
+        /// @brief 用示例值（整数 1234 / 浮点 12.34 / 字符串 abc）套用格式文本生成预览；无有效占位符返回空串。
+        QString FormatNumberTextSample(const QString& format_text)
+        {
+            NumberTextConversion conversion;
+            if(!FindNumberTextConversion(format_text, &conversion)){
+                return QString();
+            }
+            const QByteArray spec = StripLengthModifier(format_text.mid(conversion.begin, conversion.end - conversion.begin)).toLatin1();
+            QString formatted;
+            if(QStringLiteral("diuoxX").contains(conversion.code)){
+                if(conversion.code == QLatin1Char('d') || conversion.code == QLatin1Char('i')){
+                    formatted = QString::asprintf(spec.constData(), 1234);
+                }else{
+                    formatted = QString::asprintf(spec.constData(), 1234u);
+                }
+            }else if(QStringLiteral("fFeEgG").contains(conversion.code)){
+                formatted = QString::asprintf(spec.constData(), 12.34);
+            }else{
+                formatted = QString::asprintf(spec.constData(), "abc");
+            }
+            return format_text.left(conversion.begin) + formatted + format_text.mid(conversion.end);
+        }
+
+        /// @brief 用户界面数据链接允许的数据类型：数值文本按格式文本占位符决定（%d→INT、%f→FLOAT、%s→STRING，
+        /// 格式文本无有效占位符时回退为 INT/FLOAT），状态文本只接受 BOOL。
+        agv::uikit::SourcePinTypeFilter UiLinkTypeFilter(const QString& control_type, const QString& format_text)
+        {
+            agv::uikit::SourcePinTypeFilter filter;
+            filter.allow_bool = false;
+            filter.allow_int = false;
+            filter.allow_float = false;
+            filter.allow_string = false;
+            if(control_type == QStringLiteral("numberText")){
+                if(!NumberTextFormatFilter(format_text, &filter)){
+                    filter.allow_int = true;
+                    filter.allow_float = true;
+                }
+            }else if(control_type == QStringLiteral("statusText")){
+                filter.allow_bool = true;
+            }else{
+                filter.allow_bool = true;
+                filter.allow_int = true;
+                filter.allow_float = true;
+                filter.allow_string = true;
+            }
+            return filter;
+        }
+
+        bool UiControlSupportsDataLink(const QString& control_type)
+        {
+            return control_type == QStringLiteral("numberText") || control_type == QStringLiteral("statusText");
+        }
 
         constexpr int kNodeHeaderHeight = 36;
         constexpr int kNodePinPad = 4;
@@ -1126,7 +1356,8 @@ namespace agv::studio {
             tick_timer_.stop();
             single_reset_timer_->stop();
             setRunMode(QStringLiteral("Ready"));
-            // 失败的帧也可能已推进上游工具（如图像源），仍要刷新运行值。
+            // 失败的帧也可能已推进上游工具（如图像源），仍要刷新运行值与界面绑定数据。
+            refreshUiRuntimeValues();
             emit outputValuesChanged();
             emit toastRequested(tr("Process failed. Check connections"));
             return;
@@ -1140,6 +1371,7 @@ namespace agv::studio {
         last_elapsed_ms_ = static_cast<double>(timer.elapsed());
         frame_valid_ = true;
         ++count_ok_;
+        refreshUiRuntimeValues();
         emit frameChanged();
         emit statsChanged();
         emit outputValuesChanged();
@@ -1265,6 +1497,7 @@ namespace agv::studio {
 
     void StudioController::emitDocumentChanged()
     {
+        refreshUiRuntimeValues();
         emit nodesChanged();
         emit edgesChanged();
         emit selectedEdgeChanged();
@@ -1326,6 +1559,58 @@ namespace agv::studio {
         return document_.uiControls();
     }
 
+    void StudioController::refreshUiRuntimeValues()
+    {
+        QVariantMap values;
+        const agv::core::Process* process = document_.currentProcess();
+        if(process != nullptr){
+            for(const QVariant& entry : document_.uiControls()){
+                const QVariantMap control = entry.toMap();
+                const QString id = control.value("id").toString();
+                const QString type = control.value("type").toString();
+                const QVariantMap prop = control.value("prop").toMap();
+                const QString link = prop.value("link").toString().trimmed();
+                if(id.isEmpty() || link.isEmpty()){
+                    continue;
+                }
+                if(type == QStringLiteral("numberText")){
+                    const QString format_text = prop.value("format").toString();
+                    const agv::core::SourcePin* source = agv::toolbox::ResolveProcessSourcePinReference(process, link,
+                        UiLinkTypeFilter(type, format_text));
+                    if(source == nullptr){
+                        continue;
+                    }
+                    QString raw_text;
+                    if(!ReadSourcePinScalarText(*source, &raw_text)){
+                        continue;
+                    }
+                    QVariantMap value;
+                    value.insert(QStringLiteral("text"), FormatNumberTextValue(format_text, raw_text, *source));
+                    values.insert(id, value);
+                }else if(type == QStringLiteral("statusText")){
+                    const agv::core::SourcePin* source = agv::toolbox::ResolveProcessSourcePinReference(process, link,
+                        UiLinkTypeFilter(type, QString()));
+                    if(source == nullptr || source->spec().data_type != agv::core::DataType::kBool){
+                        continue;
+                    }
+                    const agv::core::DataBufferSnapshot buffer = source->dataBuffer().snapshot();
+                    const std::optional<bool> value = buffer.getBoolValue();
+                    if(!value.has_value()){
+                        continue;
+                    }
+                    QVariantMap status;
+                    status.insert(QStringLiteral("ok"), value.value());
+                    values.insert(id, status);
+                }
+            }
+        }
+        if(values == ui_runtime_values_){
+            return;
+        }
+        ui_runtime_values_ = values;
+        emit uiRuntimeValuesChanged();
+    }
+
     QString StudioController::uiScreenBg() const
     {
         return document_.uiScreenBg();
@@ -1355,6 +1640,7 @@ namespace agv::studio {
     {
         const QString id = document_.addUiControl(type, x, y, w, h);
         markDirty();
+        refreshUiRuntimeValues();
         emit uiControlsChanged();
         return id;
     }
@@ -1362,7 +1648,29 @@ namespace agv::studio {
     void StudioController::updateUiControlProperty(const QString& id, const QString& key, const QVariant& value)
     {
         document_.updateUiControlProperty(id, key, value);
+        if(key == QStringLiteral("format")){
+            // 格式文本决定数值文本数据链接允许的数据类型：格式变化后旧链接不再兼容时自动清除。
+            for(const QVariant& entry : document_.uiControls()){
+                const QVariantMap control = entry.toMap();
+                if(control.value("id").toString() != id){
+                    continue;
+                }
+                const QString control_type = control.value("type").toString();
+                const QVariantMap prop = control.value("prop").toMap();
+                const QString link = prop.value("link").toString();
+                if(control_type == QStringLiteral("numberText") && !link.isEmpty()){
+                    const agv::core::SourcePin* source = agv::toolbox::ResolveProcessSourcePinReference(document_.currentProcess(), link,
+                        UiLinkTypeFilter(control_type, prop.value("format").toString()));
+                    if(source == nullptr){
+                        document_.updateUiControlProperty(id, QStringLiteral("link"), QString());
+                        emit toastRequested(tr("Data link cleared: source type does not match format"));
+                    }
+                }
+                break;
+            }
+        }
         markDirty();
+        refreshUiRuntimeValues();
         emit uiControlsChanged();
     }
 
@@ -1377,6 +1685,7 @@ namespace agv::studio {
     {
         document_.deleteUiControl(id);
         markDirty();
+        refreshUiRuntimeValues();
         emit uiControlsChanged();
     }
 
@@ -1398,9 +1707,88 @@ namespace agv::studio {
     {
         document_.resetUiScreen();
         markDirty();
+        refreshUiRuntimeValues();
         emit uiControlsChanged();
         emit uiScreenBgChanged();
         emit toastRequested(tr("User interface layout restored"));
+    }
+
+    QVariantList StudioController::uiDataLinkTree(const QString& controlType, const QString& formatText) const
+    {
+        const agv::core::Process* process = document_.currentProcess();
+        if(process == nullptr){
+            return QVariantList();
+        }
+        const agv::uikit::SourcePinTreeSnapshot snapshot = agv::toolbox::CaptureProcessSourcePinTree(process);
+        return agv::uikit::BuildSourcePinTree(snapshot, UiLinkTypeFilter(controlType, formatText));
+    }
+
+    bool StudioController::bindUiControlLink(const QString& controlId, const QString& reference)
+    {
+        const QVariantList controls = document_.uiControls();
+        QVariantMap target;
+        bool found = false;
+        for(const QVariant& entry : controls){
+            QVariantMap control = entry.toMap();
+            if(control.value("id").toString() != controlId){
+                continue;
+            }
+            target = control;
+            found = true;
+            break;
+        }
+        if(!found){
+            emit toastRequested(tr("Control not found"));
+            return false;
+        }
+        const QString control_type = target.value("type").toString();
+        if(!UiControlSupportsDataLink(control_type)){
+            emit toastRequested(tr("This control does not support data links"));
+            return false;
+        }
+        const QString normalized = reference.trimmed();
+        const QVariantMap prop = target.value("prop").toMap();
+        const QString current_link = prop.value("link").toString();
+        if(normalized == current_link){
+            return true;
+        }
+        if(normalized.isEmpty()){
+            document_.updateUiControlProperty(controlId, QStringLiteral("link"), QString());
+            markDirty();
+            refreshUiRuntimeValues();
+            emit uiControlsChanged();
+            emit toastRequested(tr("Data link cleared"));
+            return true;
+        }
+        const agv::core::SourcePin* source = agv::toolbox::ResolveProcessSourcePinReference(document_.currentProcess(),
+            normalized, UiLinkTypeFilter(control_type, prop.value("format").toString()));
+        if(source == nullptr){
+            emit toastRequested(tr("Data link rejected: source not found or type mismatch"));
+            emit uiControlsChanged();
+            return false;
+        }
+        document_.updateUiControlProperty(controlId, QStringLiteral("link"), normalized);
+        markDirty();
+        refreshUiRuntimeValues();
+        emit uiControlsChanged();
+        emit toastRequested(tr("Data link updated: %1").arg(normalized));
+        return true;
+    }
+
+    QString StudioController::previewUiNumberTextFormat(const QString& formatText, const QString& link) const
+    {
+        const QString normalized = link.trimmed();
+        if(!normalized.isEmpty()){
+            const agv::core::SourcePin* source = agv::toolbox::ResolveProcessSourcePinReference(document_.currentProcess(), normalized,
+                UiLinkTypeFilter(QStringLiteral("numberText"), formatText));
+            if(source != nullptr){
+                QString raw_text;
+                if(ReadSourcePinScalarText(*source, &raw_text)){
+                    return FormatNumberTextValue(formatText, raw_text, *source);
+                }
+            }
+        }
+        return FormatNumberTextSample(formatText);
     }
 
 }

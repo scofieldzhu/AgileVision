@@ -63,15 +63,13 @@ namespace agv::toolbox {
         }
     }
 
-    /// @brief 把本工具所在流程的同流程其他工具输出引脚投影为纯 UI 数据源树快照。
-    /// 自动排除自身、框架 Status 引脚与非输出引脚；类型过滤与空工具裁剪由 UI 层的 BuildSourcePinTree 完成。
-    inline agv::uikit::SourcePinTreeSnapshot CaptureSourcePinTree(const agv::core::Tool* self)
+    /// @brief 把流程内工具的输出引脚投影为纯 UI 数据源树快照。
+    /// exclude 非空时排除该工具（工具面板传入自身）；自动排除框架 Status 引脚与非输出引脚。
+    /// 类型过滤与空工具裁剪由 UI 层的 BuildSourcePinTree 完成。
+    inline agv::uikit::SourcePinTreeSnapshot CaptureProcessSourcePinTree(const agv::core::Process* process,
+        const agv::core::Tool* exclude = nullptr)
     {
         agv::uikit::SourcePinTreeSnapshot snapshot;
-        if(self == nullptr){
-            return snapshot;
-        }
-        const agv::core::Process* process = self->hostProcess();
         if(process == nullptr){
             return snapshot;
         }
@@ -79,7 +77,7 @@ namespace agv::toolbox {
         const QString process_iid = QString::fromStdString(process->iid());
         snapshot.process_label = process_alias.isEmpty() ? process_iid : process_alias;
         for(agv::core::Tool* sibling : process->toolSnapshot()){
-            if(sibling == nullptr || sibling == self){
+            if(sibling == nullptr || sibling == exclude){
                 continue;
             }
             const agv::core::Tool* owner = sibling;
@@ -105,6 +103,42 @@ namespace agv::toolbox {
         return snapshot;
     }
 
+    /// @brief 把本工具所在流程的同流程其他工具输出引脚投影为纯 UI 数据源树快照。
+    inline agv::uikit::SourcePinTreeSnapshot CaptureSourcePinTree(const agv::core::Tool* self)
+    {
+        if(self == nullptr){
+            return agv::uikit::SourcePinTreeSnapshot{};
+        }
+        return CaptureProcessSourcePinTree(self->hostProcess(), self);
+    }
+
+    /// @brief 在流程内解析 "工具名.引脚名" 为 SourcePin（可排除指定工具）。
+    /// 引用非法、命中排除工具、引脚不存在、Status 引脚或数据类型不被 filter 允许时返回 nullptr。
+    inline const agv::core::SourcePin* ResolveProcessSourcePinReference(const agv::core::Process* process,
+        const QString& key, const agv::uikit::SourcePinTypeFilter& filter, const agv::core::Tool* exclude = nullptr)
+    {
+        if(process == nullptr){
+            return nullptr;
+        }
+        QString owner_name;
+        QString pin_key;
+        if(!agv::uikit::ParseSourcePinReference(key, &owner_name, &pin_key)){
+            return nullptr;
+        }
+        if(pin_key.toStdString() == agv::core::Tool::kStatusPinKey){
+            return nullptr;
+        }
+        const agv::core::Tool* owner = process->findTool(owner_name.toStdString(), false);
+        if(owner == nullptr || owner == exclude){
+            return nullptr;
+        }
+        const agv::core::SourcePin* source = owner->getSourcePin(pin_key.toStdString());
+        if(source == nullptr || !agv::uikit::IsSourceTypeAllowed(ToSourcePinValueType(source->spec().data_type), filter)){
+            return nullptr;
+        }
+        return source;
+    }
+
     /// @brief 解析 "工具名.引脚名" 为同流程其他工具的 SourcePin。
     /// 引用非法、指向自身、引脚不存在或数据类型不被 filter 允许时返回 nullptr。
     inline const agv::core::SourcePin* ResolveSourcePinReference(const agv::core::Tool* self, const QString& key,
@@ -113,24 +147,7 @@ namespace agv::toolbox {
         if(self == nullptr){
             return nullptr;
         }
-        QString owner_name;
-        QString pin_key;
-        if(!agv::uikit::ParseSourcePinReference(key, &owner_name, &pin_key)){
-            return nullptr;
-        }
-        const agv::core::Process* process = self->hostProcess();
-        if(process == nullptr){
-            return nullptr;
-        }
-        const agv::core::Tool* owner = process->findTool(owner_name.toStdString(), false);
-        if(owner == nullptr || owner == self){
-            return nullptr;
-        }
-        const agv::core::SourcePin* source = owner->getSourcePin(pin_key.toStdString());
-        if(source == nullptr || !agv::uikit::IsSourceTypeAllowed(ToSourcePinValueType(source->spec().data_type), filter)){
-            return nullptr;
-        }
-        return source;
+        return ResolveProcessSourcePinReference(self->hostProcess(), key, filter, self);
     }
 
 }

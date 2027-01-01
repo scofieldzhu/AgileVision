@@ -224,13 +224,16 @@ Item {
                 enabled: visible
                 active: visible
                 textEditing: window.textEditing
-                onExitRequested: window.setBodyMode("flow")
                 onNotifyRequested: studio.notify(text)
                 onSettingsRequested: function(id, values) {
                     settingsDialog.controlId = id
                     settingsDialog.controlType = window.controlTypeById(id)
                     settingsDialog.values = values
                     settingsDialog.open = true
+                }
+                onDialogLinkPicked: function(id, key) {
+                    if(settingsDialog.open && settingsDialog.controlId === id)
+                        settingsDialog.setField("link", key)
                 }
             }
         }
@@ -327,10 +330,19 @@ Item {
         UiSettingsDialog {
             id: settingsDialog
             onAccepted: function(id, values) {
-                uiEditor.applySettings(id, values)
-                settingsDialog.open = false
+                if(uiEditor.applySettings(id, values))
+                    settingsDialog.open = false
             }
             onRejected: settingsDialog.open = false
+            onBrowseRequested: function(key) {
+                if(key !== "link")
+                    return
+                const current = settingsDialog.liveValues[key] !== undefined
+                    ? String(settingsDialog.liveValues[key]) : ""
+                const formatText = settingsDialog.liveValues["format"] !== undefined
+                    ? String(settingsDialog.liveValues["format"]) : ""
+                uiEditor.openLinkPickerForDialog(settingsDialog.controlId, settingsDialog.controlType, formatText, current)
+            }
         }
 
         ToastBanner {

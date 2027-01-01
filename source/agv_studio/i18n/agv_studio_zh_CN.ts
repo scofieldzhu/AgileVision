@@ -769,19 +769,14 @@
         <translation>用户界面编辑</translation>
     </message>
     <message>
-        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="103"/>
-        <source>Settings → UI Editor  ·  Ctrl+U</source>
-        <translation>设置 → 界面设置 · Ctrl+U 切换</translation>
+        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="179"/>
+        <source>Edit</source>
+        <translation>编辑</translation>
     </message>
     <message>
-        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="109"/>
-        <source>Cancel</source>
-        <translation>取消</translation>
-    </message>
-    <message>
-        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="113"/>
-        <source>OK</source>
-        <translation>确定</translation>
+        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="201"/>
+        <source>Display</source>
+        <translation>显示</translation>
     </message>
     <message>
         <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="116"/>
@@ -790,9 +785,9 @@
         <translation>用户界面配置已保存</translation>
     </message>
     <message>
-        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="223"/>
-        <source>Data link picker is not wired yet</source>
-        <translation>数据链接选择器尚未接入</translation>
+        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiEditorPanel.qml" line="274"/>
+        <source>Select data source</source>
+        <translation>选择数据源</translation>
     </message>
 </context>
 <context>
@@ -1246,14 +1241,19 @@
         <source>Default</source>
         <translation>默认</translation>
     </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiFieldRow.qml" line="42"/>
+        <source>No valid placeholder → raw value</source>
+        <translation>无有效占位符，显示原始值</translation>
+    </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiFieldRow.qml" line="43"/>
+        <source>Preview: %1</source>
+        <translation>预览：%1</translation>
+    </message>
 </context>
 <context>
     <name>UiSettingsDialog</name>
-    <message>
-        <location filename="../../Code/AgileVision/source/agv_studio/qml/UiSettingsDialog.qml" line="192"/>
-        <source>Data link picker is not wired yet</source>
-        <translation>数据链接选择器尚未接入</translation>
-    </message>
     <message>
         <location filename="../../Code/AgileVision/source/agv_studio/qml/UiSettingsDialog.qml" line="214"/>
         <source>Double-click a control to open its settings</source>
@@ -1576,6 +1576,36 @@
         <location filename="../../Code/AgileVision/source/agv_studio/studio_controller.cpp" line="1640"/>
         <source>User interface layout restored</source>
         <translation>用户界面配置已恢复</translation>
+    </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/studio_controller.cpp" line="1648"/>
+        <source>Control not found</source>
+        <translation>未找到控件</translation>
+    </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/studio_controller.cpp" line="1653"/>
+        <source>This control does not support data links</source>
+        <translation>该控件不支持数据链接</translation>
+    </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/studio_controller.cpp" line="1665"/>
+        <source>Data link cleared</source>
+        <translation>数据链接已清除</translation>
+    </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/studio_controller.cpp" line="1665"/>
+        <source>Data link cleared: source type does not match format</source>
+        <translation>数据链接已清除：数据源类型与格式文本不匹配</translation>
+    </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/studio_controller.cpp" line="1672"/>
+        <source>Data link rejected: source not found or type mismatch</source>
+        <translation>数据链接无效：数据源不存在或类型不匹配</translation>
+    </message>
+    <message>
+        <location filename="../../Code/AgileVision/source/agv_studio/studio_controller.cpp" line="1678"/>
+        <source>Data link updated: %1</source>
+        <translation>数据链接已更新：%1</translation>
     </message>
 </context>
 </TS>
