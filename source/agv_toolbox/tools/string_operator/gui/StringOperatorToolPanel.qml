@@ -73,6 +73,13 @@ AgvPanel {
             anchors.right: parent.right
             spacing: Theme.sp3
 
+            // ---- 00 工具名称 ----
+            AgvToolNameRow {
+                width: parent.width
+                toolController: root.toolController
+                previewName: qsTr("String Operator")
+            }
+
             // ---- 01 输入来源 ----
             AgvLabel {
                 text: qsTr("INPUT SOURCE")

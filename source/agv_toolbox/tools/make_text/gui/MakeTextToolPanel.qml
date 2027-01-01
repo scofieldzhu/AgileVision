@@ -9,6 +9,7 @@ import AgvUiKit 1.0
 //
 // 开发者接入契约（toolController 为 QObject，属性与方法名如下）：
 //   read/write property string formatText          // 固定文本 + %d / %f / %s 占位符
+//   read/write property string toolName            // 工具实例名（UTF-8，可输入中文）
 //   readonly  property var    dataBindings         // QStringList：每行订阅的 "工具名.引脚名"，空串表示未绑定
 //   readonly  property var    dataFormats          // QStringList：每行的格式符（%d / %f / %.2f / %s）
 //   readonly  property var    dataValues           // QVariantList：与 dataBindings 等长的当前值文本
@@ -341,6 +342,13 @@ AgvPanel {
             anchors.left: parent.left
             anchors.right: parent.right
             spacing: Theme.sp3
+
+            // ---- 00 工具名称 ----
+            AgvToolNameRow {
+                width: parent.width
+                toolController: root.toolController
+                previewName: qsTr("MakeText")
+            }
 
             // ---- 01 格式文本 ----
             AgvLabel {

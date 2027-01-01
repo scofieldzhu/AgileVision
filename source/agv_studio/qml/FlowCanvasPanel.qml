@@ -893,7 +893,8 @@ Rectangle {
                             y: model.y
                             nodeId: model.id
                             nodeType: model.type
-                            nodeName: qsTr(model.name)
+                            nodeIcon: model.icon !== undefined ? model.icon : ""
+                            nodeName: model.name
                             nodeSub: model.sub
                             selected: model.id === panel.selectedId
                             panMode: panel.panMode

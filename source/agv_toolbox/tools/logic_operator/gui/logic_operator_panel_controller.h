@@ -29,6 +29,7 @@ namespace agv::toolbox::logic_operator {
     {
         Q_OBJECT
         Q_PROPERTY(QString operation READ operation WRITE setOperation NOTIFY operationChanged)
+        Q_PROPERTY(QString toolName READ toolName WRITE setToolName NOTIFY toolNameChanged)
         Q_PROPERTY(QStringList dataBindings READ dataBindings NOTIFY dataBindingsChanged)
         Q_PROPERTY(QVariantList sourceTree READ sourceTree NOTIFY sourceTreeChanged)
         Q_PROPERTY(QVariantList inputValues READ inputValues NOTIFY inputValuesChanged)
@@ -41,6 +42,8 @@ namespace agv::toolbox::logic_operator {
     public:
         QString operation() const;
         void setOperation(const QString& value);
+        QString toolName() const;
+        void setToolName(const QString& value);
         QStringList dataBindings() const;
         QVariantList sourceTree() const;
         QVariantList inputValues() const;
@@ -54,6 +57,7 @@ namespace agv::toolbox::logic_operator {
 
     signals:
         void operationChanged();
+        void toolNameChanged();
         void dataBindingsChanged();
         void sourceTreeChanged();
         void inputValuesChanged();

@@ -9,6 +9,7 @@
         "zh_CN": "系统工具"
     },
     "typeKey": "string_operator",
+    "icon": "text",
     "prefix": "STRING_OPERATOR",
     "description": {
         "en": "Apply one rule (trim / substring / split / replace / concat / case) to a string.",

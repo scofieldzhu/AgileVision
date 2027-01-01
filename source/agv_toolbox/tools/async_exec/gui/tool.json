@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "async_exec",
+    "icon": "play",
     "prefix": "ASYNC_EXEC",
     "description": {
         "en": "Submit a child process asynchronously.",

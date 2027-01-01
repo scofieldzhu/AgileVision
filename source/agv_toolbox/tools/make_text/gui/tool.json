@@ -9,6 +9,7 @@
         "zh_CN": "系统工具"
     },
     "typeKey": "make_text",
+    "icon": "text",
     "prefix": "MAKE_TEXT",
     "description": {
         "en": "Combine multiple upstream values into a formatted text string using %d / %f / %s.",

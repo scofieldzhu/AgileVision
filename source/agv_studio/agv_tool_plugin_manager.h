@@ -60,6 +60,8 @@ namespace agv::studio {
         std::string category;
         std::string type_key;
         std::string prefix;
+        /// @brief 工具功能图标名（AgvUiKit AgvIcon 图标表中的名称），来自 tool.json 的 icon，缺省按 typeKey 回退。
+        std::string icon;
         std::string description;
         std::string file_path;
         bool logic_loaded = false;

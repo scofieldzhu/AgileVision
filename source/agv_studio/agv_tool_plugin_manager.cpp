@@ -99,6 +99,42 @@ namespace agv::studio {
             RefreshLocalizedText(info.category_i18n, locale, info.category);
             RefreshLocalizedText(info.description_i18n, locale, info.description);
         }
+
+        /// @brief tool.json 未提供 icon 时按 typeKey 回退到 AgvIcon 图标名；未知类型返回通用图标。
+        std::string DefaultToolIcon(const std::string& type_key)
+        {
+            if(type_key == "image_source"){
+                return "cam";
+            }
+            if(type_key == "logic_operator"){
+                return "logic";
+            }
+            if(type_key == "condition_check"){
+                return "check";
+            }
+            if(type_key == "condition_branch" || type_key == "string_branch"){
+                return "branch";
+            }
+            if(type_key == "loop_process"){
+                return "loop";
+            }
+            if(type_key == "break_loop"){
+                return "stop";
+            }
+            if(type_key == "async_exec"){
+                return "play";
+            }
+            if(type_key == "sync_exec"){
+                return "refresh";
+            }
+            if(type_key == "wait_exec"){
+                return "pause";
+            }
+            if(type_key == "make_text" || type_key == "string_operator"){
+                return "text";
+            }
+            return "layers";
+        }
     }
 
     AgvToolPluginManager::AgvToolPluginManager() = default;
@@ -198,6 +234,10 @@ namespace agv::studio {
             info.description = ParseLocalizedText(tool_meta.value(QStringLiteral("description")), locale_,
                 info.description_i18n);
             info.file_path = file.absoluteFilePath().toStdString();
+            info.icon = tool_meta.value(QStringLiteral("icon")).toString().trimmed().toStdString();
+            if(info.icon.empty()){
+                info.icon = DefaultToolIcon(info.type_key);
+            }
             if(info.clsid.empty() || info.type_key.empty()){
                 continue;
             }
@@ -278,6 +318,7 @@ namespace agv::studio {
             map["group"] = QString::fromStdString(info.category);
             map["type"] = QString::fromStdString(info.type_key);
             map["name"] = QString::fromStdString(info.display_name);
+            map["icon"] = QString::fromStdString(info.icon);
             map["prefix"] = QString::fromStdString(info.prefix);
             map["description"] = QString::fromStdString(info.description);
             map["clsid"] = QString::fromStdString(info.clsid);

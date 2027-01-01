@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "loop_process",
+    "icon": "loop",
     "prefix": "LOOP_PROCESS",
     "description": {
         "en": "Repeat a child process up to max iterations.",

@@ -43,6 +43,10 @@ target_link_libraries(agv_uikit PUBLIC
     Qt6::QuickControls2
     Qt6::QuickLayouts
 )
+if(MSVC)
+    # Qt 6.8 头文件在 /W4 下存在 C4702（不可达代码）模板告警，只对本目标抑制该项。
+    target_compile_options(agv_uikit PRIVATE /wd4702)
+endif()
 
 # 纯 UI 展示层 C++ 头文件（例如 source_pin_tree.h）：只允许依赖 Qt，禁止包含 agile_vision/core。
 target_include_directories(agv_uikit INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")

@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "condition_branch",
+    "icon": "branch",
     "prefix": "CONDITION_BRANCH",
     "description": {
         "en": "Select one child process by branch index.",

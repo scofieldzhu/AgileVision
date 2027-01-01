@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "string_branch",
+    "icon": "branch",
     "prefix": "STRING_BRANCH",
     "description": {
         "en": "Trigger child processes by reference string.",

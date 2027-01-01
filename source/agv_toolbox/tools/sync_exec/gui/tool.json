@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "sync_exec",
+    "icon": "refresh",
     "prefix": "SYNC_EXEC",
     "description": {
         "en": "Run a child process synchronously (placeholder).",

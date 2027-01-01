@@ -834,13 +834,21 @@ namespace agv::studio {
     QQuickItem* StudioDocument::createPluginQuickPanel(const QString& clsid, agv::core::Tool* tool, QQuickItem* parent)
     {
         // 宿主在 ViewModel 边界把领域工具包装为 ToolViewModel；插件只接收 ViewModel，不接触 core。
-        auto* view_model = new agv::toolbox::CoreToolViewModel(tool);
+        auto* view_model = new agv::toolbox::CoreToolViewModel(tool, nullptr, [this](){
+            if(tool_name_changed_handler_){
+                tool_name_changed_handler_();
+            }
+        });
         return toolbox_.createQuickPanel(clsid, view_model, parent);
     }
 
     QWidget* StudioDocument::createPluginPanel(const QString& clsid, agv::core::Tool* tool, QWidget* parent)
     {
-        auto* view_model = new agv::toolbox::CoreToolViewModel(tool);
+        auto* view_model = new agv::toolbox::CoreToolViewModel(tool, nullptr, [this](){
+            if(tool_name_changed_handler_){
+                tool_name_changed_handler_();
+            }
+        });
         return toolbox_.createPanel(clsid, view_model, parent);
     }
 

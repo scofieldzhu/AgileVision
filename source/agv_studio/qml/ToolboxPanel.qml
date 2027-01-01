@@ -9,7 +9,7 @@ PanelFrame {
     property string searchText: ""
     property bool dragActive: false
     signal addRequested(string type, string name, string prefix, int x, int y)
-    signal toolDragStarted(string type, string name, string prefix, real sceneX, real sceneY)
+    signal toolDragStarted(string type, string name, string prefix, string icon, real sceneX, real sceneY)
     signal toolDragMoved(real sceneX, real sceneY)
     signal toolDragFinished(real sceneX, real sceneY)
     signal toolDragCanceled()
@@ -151,7 +151,8 @@ PanelFrame {
                                     width: 16
                                     height: 16
                                     y: (parent.height - height) / 2
-                                    name: toolItem.itemData.type
+                                    name: toolItem.itemData.icon !== undefined && toolItem.itemData.icon.length > 0
+                                        ? toolItem.itemData.icon : "layers"
                                     color: Theme.brand
                                 }
                                 Text {
@@ -195,7 +196,8 @@ PanelFrame {
                                         dragStarted = true
                                         toolItem.dragging = true
                                         toolItem.hovered = false
-                                        panel.toolDragStarted(toolItem.itemData.type, toolItem.itemData.name, toolItem.itemData.prefix, p.x, p.y)
+                                        panel.toolDragStarted(toolItem.itemData.type, toolItem.itemData.name,
+                                            toolItem.itemData.prefix, toolItem.itemData.icon, p.x, p.y)
                                     }
                                     if(dragStarted)
                                         panel.toolDragMoved(p.x, p.y)

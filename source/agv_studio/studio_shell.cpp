@@ -76,6 +76,12 @@ namespace agv::studio {
 
     void StudioShell::refreshPanel()
     {
+        const QString selected_id = controller_ != nullptr ? controller_->selectedId() : QString();
+        if(selected_id == panel_tool_id_){
+            updatePanelGeometry();
+            return;
+        }
+        panel_tool_id_ = selected_id;
         if(current_panel_ != nullptr){
             current_panel_->deleteLater();
             current_panel_ = nullptr;

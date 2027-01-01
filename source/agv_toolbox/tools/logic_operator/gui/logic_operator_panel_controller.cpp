@@ -57,6 +57,20 @@ namespace agv::toolbox::logic_operator {
         }
     }
 
+    QString LogicOperatorPanelController::toolName() const
+    {
+        return view_model_ != nullptr ? view_model_->toolName() : QString();
+    }
+
+    void LogicOperatorPanelController::setToolName(const QString& value)
+    {
+        if(view_model_ != nullptr){
+            view_model_->setToolName(value);
+        }
+        // 无论接受与否都通知界面回读真值，避免输入框与工具实例名脱节。
+        emit toolNameChanged();
+    }
+
     QString LogicOperatorPanelController::operation() const
     {
         if(view_model_ == nullptr){

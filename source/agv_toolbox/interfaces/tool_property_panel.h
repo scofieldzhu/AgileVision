@@ -13,6 +13,7 @@
 
 #include "tool_view_model.h"
 #include <QCheckBox>
+#include <QCoreApplication>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QLineEdit>
@@ -34,6 +35,7 @@ namespace agv::toolbox {
         Q_OBJECT
     public:
         using FieldChangedHandler = std::function<void(const QString&, const QVariant&)>;
+        using ToolNameChangedHandler = std::function<bool(const QString&)>;
 
         explicit ToolPropertyPanel(QWidget* parent = nullptr)
             : QWidget(parent)
@@ -48,9 +50,12 @@ namespace agv::toolbox {
             layout->addStretch();
         }
 
-        /// @brief 绑定字段快照与写回回调；调用方负责保证字段来源的生命周期长于面板。
-        void bindFields(const QList<ToolPropertyFieldView>& fields, FieldChangedHandler on_changed)
+        /// @brief 绑定工具名称编辑行与属性字段快照；两类回调负责写回，名称回调返回是否接受新名称。
+        void bind(const QString& tool_name, ToolNameChangedHandler on_name_changed,
+            const QList<ToolPropertyFieldView>& fields, FieldChangedHandler on_changed)
         {
+            tool_name_ = tool_name;
+            on_name_changed_ = std::move(on_name_changed);
             fields_ = fields;
             on_changed_ = std::move(on_changed);
             rebuild();
@@ -72,6 +77,20 @@ namespace agv::toolbox {
                     widget->deleteLater();
                 }
                 delete item;
+            }
+            if(on_name_changed_){
+                auto* name_editor = new QLineEdit(this);
+                name_editor->setText(tool_name_);
+                connect(name_editor, &QLineEdit::editingFinished, this, [this, name_editor](){
+                    const QString next_name = name_editor->text().trimmed();
+                    if(next_name.isEmpty() || next_name == tool_name_ || !on_name_changed_(next_name)){
+                        name_editor->setText(tool_name_);
+                        return;
+                    }
+                    tool_name_ = next_name;
+                    name_editor->setText(tool_name_);
+                });
+                form_->addRow(QCoreApplication::translate("ToolPropertyPanel", "Tool name"), name_editor);
             }
             for(const ToolPropertyFieldView& field : fields_){
                 switch(field.editor){
@@ -123,6 +142,8 @@ namespace agv::toolbox {
 
         QList<ToolPropertyFieldView> fields_;
         FieldChangedHandler on_changed_;
+        QString tool_name_;
+        ToolNameChangedHandler on_name_changed_;
         QFormLayout* form_ = nullptr;
     };
 
@@ -130,13 +151,21 @@ namespace agv::toolbox {
     inline void BindToolPropertyPanel(ToolPropertyPanel& panel, ToolViewModel* view_model)
     {
         if(view_model == nullptr){
-            panel.bindFields(QList<ToolPropertyFieldView>(), ToolPropertyPanel::FieldChangedHandler());
+            panel.bind(QString(), ToolPropertyPanel::ToolNameChangedHandler(), QList<ToolPropertyFieldView>(),
+                ToolPropertyPanel::FieldChangedHandler());
             return;
         }
         view_model->setParent(&panel);
-        panel.bindFields(view_model->propertyFields(), [view_model](const QString& key, const QVariant& value){
-            view_model->setPropertyField(key, value);
-        });
+        panel.bind(
+            view_model->toolName(),
+            [view_model](const QString& name){
+                return view_model->setToolName(name);
+            },
+            view_model->propertyFields(),
+            [view_model](const QString& key, const QVariant& value){
+                view_model->setPropertyField(key, value);
+            }
+        );
     }
 
 }

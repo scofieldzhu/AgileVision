@@ -41,6 +41,8 @@ AgvUiKit（纯 Qt 展示层） <──调用生成树快照── Adapter / View
   用 `view_model/core_tool_view_model.h` 的 `CoreToolViewModel` 把 `agv::core::Tool*` 包装为 `ToolViewModel`，
   再交给 `AgvToolPluginManager` 与 GUI 插件。**`ToolViewModel` 所有权随调用转移**：创建成功时挂在返回的
   面板/控制器对象树下，失败时由插件（或管理器无匹配时）负责释放。
+- 工具实例名同样只经 `ToolViewModel::toolName()/setToolName()` 读写（UTF-8 可中文；空名、同流程重名或执行中
+  拒绝并保持原名）。插件面板只调用该接口，改名成功后由宿主的名称变更回调同步画布与标题，插件不接触 core。
 - QWidget 兜底面板同样遵守 View/ViewModel 分离：`ToolPropertyPanel` 只接收
   `ToolPropertyFieldView` 字段快照与写回回调；`BindToolPropertyPanel(panel, view_model)`（`interfaces/tool_property_panel.h`）
   通过 `ToolViewModel::propertyFields()/setPropertyField()` 完成读取与写回，面板与插件不包含任何 core 头。

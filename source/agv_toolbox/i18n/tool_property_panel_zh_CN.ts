@@ -4,6 +4,10 @@
 <context>
     <name>ToolPropertyPanel</name>
     <message>
+        <source>Tool name</source>
+        <translation>工具名称</translation>
+    </message>
+    <message>
         <source>Image folder</source>
         <translation>图像文件夹</translation>
     </message>

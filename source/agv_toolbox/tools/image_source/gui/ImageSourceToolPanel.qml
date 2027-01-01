@@ -114,6 +114,13 @@ AgvPanel {
             anchors.right: parent.right
             spacing: Theme.sp3
 
+            // ---- 00 工具名称 ----
+            AgvToolNameRow {
+                width: parent.width
+                toolController: root.toolController
+                previewName: qsTr("Image Source")
+            }
+
             // ---- 01 目录与浏览 ----
             AgvLabel { text: qsTr("SOURCE FOLDER"); variant: "section" }
 

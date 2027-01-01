@@ -224,6 +224,8 @@ namespace agv::studio {
         bool canSwitchFlow() const;
         /// @brief 读取控件数据链接指向的 SourcePin 当前值，重建实时展示数据；值变化时发出 uiRuntimeValuesChanged。
         void refreshUiRuntimeValues();
+        /// @brief 插件面板修改工具实例名后的宿主同步：标记工程脏并刷新画布与属性面板标题。
+        void onToolRenamed();
 
         StudioDocument document_;
         bool scheme_view_ = false;

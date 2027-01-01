@@ -7,6 +7,7 @@ Item {
     id: node
     property string nodeId: ""
     property string nodeType: ""
+    property string nodeIcon: ""
     property string nodeName: ""
     property string nodeSub: ""
     property var inputs: []
@@ -128,7 +129,7 @@ Item {
                     anchors.centerIn: parent
                     width: 14
                     height: 14
-                    name: node.nodeType
+                    name: node.nodeIcon.length > 0 ? node.nodeIcon : "layers"
                     color: node.accentColor
                 }
             }
@@ -150,9 +151,8 @@ Item {
                     width: parent.width
                     text: node.nodeSub
                     color: Theme.fgMuted
-                    font.family: Theme.fontMono
+                    font.family: Theme.fontUi
                     font.pixelSize: 9
-                    font.letterSpacing: 0.5
                     elide: Text.ElideRight
                 }
             }

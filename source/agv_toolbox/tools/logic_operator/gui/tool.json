@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "logic_operator",
+    "icon": "logic",
     "prefix": "LOGIC_OPERATOR",
     "description": {
         "en": "Combine boolean verdicts with AND / OR / NOT / NAND / NOR.",

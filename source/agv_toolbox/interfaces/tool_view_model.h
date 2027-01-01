@@ -65,6 +65,9 @@ namespace agv::toolbox {
         /// @brief 工具实例标识（日志用）与实例名。
         virtual QString toolIid() const = 0;
         virtual QString toolName() const = 0;
+        /// @brief 修改工具实例名（写入 Tool::name；UTF-8 文本，可含中文）。
+        /// 空名、同流程重名或工具正在执行时拒绝并保持原名；成功返回 true。
+        virtual bool setToolName(const QString& name) = 0;
 
         /// @brief 读属性值：index >= 0 读取列表属性第 index 项；属性缺失或越界返回无效 QVariant。
         virtual QVariant propertyValue(const QString& key, int index = -1) const = 0;

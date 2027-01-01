@@ -18,9 +18,12 @@
 #include "studio_controller.h"
 #include "studio_document.h"
 #include "studio_shell.h"
+#include "core_tool_view_model.h"
 #include "agile_vision/core/tool.h"
 #include <QQuickWindow>
+#include <QWidget>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QMouseEvent>
 #include <QTimer>
 #include <QImage>
@@ -255,10 +258,64 @@ namespace
         const auto image = image_pin != nullptr ? image_pin->dataBuffer().getImageHandle() : std::nullopt;
         const bool image_ok = image.has_value() && image->image().planes[0].data != nullptr
             && image->image().width == 8 && image->image().height == 8;
-        const bool pass = run_ok && total == 1 && index == 0 && file_name.has_value() && *file_name == "img_0.png" && image_ok;
-        std::fprintf(stderr, "[toolbox-selftest] run=%d total=%d index=%d file=%s image_ok=%d -> %s\n",
+        // 工具名称编辑（ToolViewModel::setToolName）：UTF-8 中文生效，空名与同流程重名被拒绝。
+        int name_changed_count = 0;
+        agv::toolbox::CoreToolViewModel name_model(tool, nullptr, [&name_changed_count](){
+            ++name_changed_count;
+        });
+        const QString chinese_name = QString::fromUtf8("\xE5\x9B\xBE\xE5\x83\x8F\xE6\xBA\x90_\xE4\xB8\xAD\xE6\x96\x87");
+        const bool rename_ok = name_model.setToolName(chinese_name);
+        const bool chinese_ok = rename_ok && tool->nameCopy() == chinese_name.toStdString();
+        const bool empty_rejected = !name_model.setToolName(QStringLiteral("   "))
+            && tool->nameCopy() == chinese_name.toStdString();
+        agv::core::Tool* second_tool = document.addPluginTool("image-source-tool", "IMAGE_SOURCE", "", 400, 140);
+        const bool duplicate_rejected = second_tool != nullptr
+            && !name_model.setToolName(QString::fromStdString(second_tool->nameCopy()))
+            && tool->nameCopy() == chinese_name.toStdString();
+        // 插件 QWidget 属性面板的名称编辑行：编辑完成写回 Tool::name，宿主回调收到通知，拒绝时恢复原名。
+        agv::core::Tool* async_tool = document.addPluginTool("async-exec-tool", "ASYNC_EXEC", "", 520, 140);
+        bool rename_notified = false;
+        document.setToolNameChangedHandler([&rename_notified](){
+            rename_notified = true;
+        });
+        QWidget* plugin_panel = nullptr;
+        if(async_tool != nullptr){
+            plugin_panel = document.createPluginPanel(QStringLiteral("async-exec-tool"), async_tool, nullptr);
+        }
+        QLineEdit* name_edit = nullptr;
+        if(plugin_panel != nullptr){
+            for(QLineEdit* edit : plugin_panel->findChildren<QLineEdit*>()){
+                if(edit->text() == QString::fromStdString(async_tool->nameCopy())){
+                    name_edit = edit;
+                    break;
+                }
+            }
+        }
+        const QString panel_name = QString::fromUtf8("\xE5\xBC\x82\xE6\xAD\xA5\xE6\x89\xA7\xE8\xA1\x8C");
+        bool panel_rename_ok = false;
+        if(name_edit != nullptr){
+            name_edit->setText(panel_name);
+            QMetaObject::invokeMethod(name_edit, "editingFinished", Qt::DirectConnection);
+            panel_rename_ok = rename_notified && async_tool->nameCopy() == panel_name.toStdString()
+                && name_edit->text() == panel_name;
+        }
+        bool panel_reject_ok = false;
+        if(name_edit != nullptr){
+            name_edit->setText(chinese_name);
+            QMetaObject::invokeMethod(name_edit, "editingFinished", Qt::DirectConnection);
+            panel_reject_ok = async_tool->nameCopy() == panel_name.toStdString()
+                && name_edit->text() == panel_name;
+        }
+        if(plugin_panel != nullptr){
+            delete plugin_panel;
+        }
+        const bool name_ok = chinese_ok && empty_rejected && duplicate_rejected && name_changed_count == 1
+            && panel_rename_ok && panel_reject_ok;
+        const bool pass = run_ok && total == 1 && index == 0 && file_name.has_value() && *file_name == "img_0.png"
+            && image_ok && name_ok;
+        std::fprintf(stderr, "[toolbox-selftest] run=%d total=%d index=%d file=%s image_ok=%d name_ok=%d -> %s\n",
             run_ok ? 1 : 0, total, index, file_name.has_value() ? file_name->c_str() : "(null)", image_ok ? 1 : 0,
-            pass ? "PASS" : "FAIL");
+            name_ok ? 1 : 0, pass ? "PASS" : "FAIL");
         QDir(temp_dir).removeRecursively();
         return pass ? 0 : 1;
     }

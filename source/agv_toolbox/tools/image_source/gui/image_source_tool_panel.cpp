@@ -43,6 +43,12 @@ namespace agv::toolbox::image_source {
         layout->setContentsMargins(8, 8, 8, 8);
         layout->setSpacing(6);
 
+        auto* name_row = new QHBoxLayout();
+        name_row->addWidget(new QLabel(tr("Tool name"), this));
+        tool_name_edit_ = new QLineEdit(this);
+        name_row->addWidget(tool_name_edit_, 1);
+        layout->addLayout(name_row);
+
         auto* folder_row = new QHBoxLayout();
         folder_row->addWidget(new QLabel(QStringLiteral("Folder"), this));
         folder_edit_ = new QLineEdit(this);
@@ -62,6 +68,11 @@ namespace agv::toolbox::image_source {
         layout->addStretch();
 
         connect(browse, &QPushButton::clicked, this, &ImageSourceToolPanel::browseFolder);
+        connect(tool_name_edit_, &QLineEdit::editingFinished, this, [this](){
+            if(controller_ != nullptr){
+                controller_->setToolName(tool_name_edit_->text());
+            }
+        });
         connect(folder_edit_, &QLineEdit::editingFinished, this, [this](){
             if(controller_ != nullptr){
                 controller_->setFolder(folder_edit_->text());
@@ -80,6 +91,7 @@ namespace agv::toolbox::image_source {
         if(controller_ == nullptr){
             return;
         }
+        connect(controller_, &ImageSourcePanelController::toolNameChanged, this, &ImageSourceToolPanel::refreshFromController);
         connect(controller_, &ImageSourcePanelController::folderChanged, this, &ImageSourceToolPanel::refreshFromController);
         connect(controller_, &ImageSourcePanelController::formatChanged, this, &ImageSourceToolPanel::refreshFromController);
         refreshFromController();
@@ -90,6 +102,7 @@ namespace agv::toolbox::image_source {
         if(controller_ == nullptr){
             return;
         }
+        tool_name_edit_->setText(controller_->toolName());
         folder_edit_->setText(controller_->folder());
         format_edit_->setText(controller_->format());
     }

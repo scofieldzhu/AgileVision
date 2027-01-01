@@ -107,8 +107,12 @@ Studio 不内置任何演示工具，所有工具均来自 `agv_toolbox` 的插�
 | 参数面板 | Tool 属性反射（`propertyMetadata`）+ 插件 GUI/QML 面板 |
 | 工具目录 | `AgvToolPluginManager` 读取 `.agvt` 导出元数据（`tool.json` 描述 clsid/显示名/分类/typeKey） |
 
-节点显示名依次回退 `ui.title` → 插件 `displayName` → 工具实例名；参数面板对非插件属性走通用属性编辑，
-有 GUI 插件的工具则把宿主区域交给插件自绘面板（`PropertyPanel.bodyArea` 的 `pluginHost`）。
+节点卡片标题为工具实例名（`agv::core::Tool::name`），第二层为工具功能显示名（插件 `displayName`），
+左上角图标取自插件 `tool.json` 的 `icon`（未声明时按 `typeKey` 回退到 AgvIcon 图标表）；
+参数面板对非插件属性走通用属性编辑，有 GUI 插件的工具则把宿主区域交给插件自绘面板
+（`PropertyPanel.bodyArea` 的 `pluginHost`）。插件面板顶部统一提供工具名称编辑（`ToolViewModel::setToolName`
+写回 `Tool::name`，支持 UTF-8 中文）；改名成功后经 `StudioDocument::setToolNameChangedHandler` 刷新画布节点标题与
+属性面板标题，当前面板保持不重建以保留编辑现场。
 
 ### 界面分层（MVVM）
 

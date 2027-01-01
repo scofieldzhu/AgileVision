@@ -18,8 +18,11 @@
 #include "agile_vision/core/sink_pin.h"
 #include "agile_vision/core/source_pin.h"
 #include "agile_vision/core/tool.h"
+#include <QByteArray>
 #include <QStringList>
+#include <functional>
 #include <optional>
+#include <utility>
 
 namespace agv::toolbox {
 
@@ -69,8 +72,11 @@ namespace agv::toolbox {
     class CoreToolViewModel final : public ToolViewModel
     {
     public:
-        explicit CoreToolViewModel(agv::core::Tool* tool, QObject* parent = nullptr)
-            : ToolViewModel(parent), tool_(tool)
+        using ToolNameChangedHandler = std::function<void()>;
+
+        explicit CoreToolViewModel(agv::core::Tool* tool, QObject* parent = nullptr,
+            ToolNameChangedHandler on_name_changed = {})
+            : ToolViewModel(parent), tool_(tool), on_name_changed_(std::move(on_name_changed))
         {
         }
 
@@ -82,6 +88,31 @@ namespace agv::toolbox {
         QString toolName() const override
         {
             return tool_ != nullptr ? QString::fromStdString(tool_->nameCopy()) : QString();
+        }
+
+        bool setToolName(const QString& name) override
+        {
+            if(tool_ == nullptr){
+                return false;
+            }
+            const QString normalized = name.trimmed();
+            if(normalized.isEmpty()){
+                return false;
+            }
+            const QByteArray utf8 = normalized.toUtf8();
+            const std::string next_name(utf8.constData(), static_cast<size_t>(utf8.size()));
+            if(tool_->nameCopy() == next_name){
+                return true;
+            }
+            if(HasSiblingToolName(next_name)){
+                return false;
+            }
+            tool_->setName(next_name);
+            const bool accepted = tool_->nameCopy() == next_name;
+            if(accepted && on_name_changed_){
+                on_name_changed_();
+            }
+            return accepted;
         }
 
         QVariant propertyValue(const QString& key, int index = -1) const override
@@ -278,7 +309,23 @@ namespace agv::toolbox {
             return tool != nullptr ? tool->getSinkPin(sink_key.toStdString()) : nullptr;
         }
 
+        /// @brief 同流程内是否已有其他工具使用该名称（名称用于 "工具名.引脚名" 引用解析，不允许重名）。
+        bool HasSiblingToolName(const std::string& name) const
+        {
+            const agv::core::Process* process = tool_ != nullptr ? tool_->hostProcess() : nullptr;
+            if(process == nullptr){
+                return false;
+            }
+            for(const agv::core::Tool* sibling : process->toolSnapshot()){
+                if(sibling != nullptr && sibling != tool_ && sibling->nameCopy() == name){
+                    return true;
+                }
+            }
+            return false;
+        }
+
         agv::core::Tool* tool_ = nullptr;
+        ToolNameChangedHandler on_name_changed_;
     };
 
 }

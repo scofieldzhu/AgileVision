@@ -300,17 +300,30 @@ namespace agv::studio {
             return QString();
         }
 
-        /// @brief 节点显示名：优先工具自定义标题 ui.title，其次插件元数据，最后工具实例名。
-        QString ToolDisplayName(const Tool& tool, const AgvToolPluginInfo* info)
+        /// @brief 节点标题：工具实例名（agv::core::Tool::name），如 IMAGE_SOURCE_01。
+        QString ToolInstanceName(const Tool& tool)
         {
+            return QString::fromStdString(tool.nameCopy());
+        }
+
+        /// @brief 节点第二层显示文本：优先插件元数据 displayName，其次工具自定义标题 ui.title；均无返回空串。
+        QString ToolTypeDisplayName(const Tool& tool, const AgvToolPluginInfo* info)
+        {
+            if(info != nullptr && !info->display_name.empty()){
+                return QString::fromStdString(info->display_name);
+            }
             const auto title = tool.propertyString("ui.title");
             if(title.has_value() && !title->empty()){
                 return QString::fromStdString(*title);
             }
-            if(info != nullptr){
-                return QString::fromStdString(info->display_name);
-            }
-            return QString::fromStdString(tool.nameCopy());
+            return QString();
+        }
+
+        /// @brief 提示文案用的工具显示名：优先功能显示名，无则回退工具实例名。
+        QString ToolDisplayName(const Tool& tool, const AgvToolPluginInfo* info)
+        {
+            const QString type_name = ToolTypeDisplayName(tool, info);
+            return type_name.isEmpty() ? ToolInstanceName(tool) : type_name;
         }
 
         /// @brief 把框架数据类型转为画布显示名称，与连接兼容校验保持同一真值源。
@@ -392,6 +405,9 @@ namespace agv::studio {
             }
         });
         resetRunStats();
+        document_.setToolNameChangedHandler([this](){
+            onToolRenamed();
+        });
         loadToolbox();
     }
 
@@ -531,8 +547,9 @@ namespace agv::studio {
             QVariantMap node;
             node["id"] = QString::fromStdString(tool->iid());
             node["type"] = QString::fromStdString(info->type_key);
-            node["name"] = ToolDisplayName(*tool, info);
-            node["sub"] = QString::fromStdString(tool->nameCopy());
+            node["icon"] = QString::fromStdString(info->icon);
+            node["name"] = ToolInstanceName(*tool);
+            node["sub"] = ToolTypeDisplayName(*tool, info);
             node["x"] = tool->propertyInt("ui.x").value_or(0);
             node["y"] = tool->propertyInt("ui.y").value_or(0);
             node["inputsJson"] = QString::fromUtf8(QJsonDocument(QJsonArray::fromVariantList(inputs)).toJson(QJsonDocument::Compact));
@@ -679,9 +696,9 @@ namespace agv::studio {
         const AgvToolPluginInfo* info = document_.findPluginByClsid(tool->getClsGuid());
         map["valid"] = true;
         map["id"] = QString::fromStdString(tool->iid());
-        map["sub"] = QString::fromStdString(tool->nameCopy());
+        map["sub"] = ToolTypeDisplayName(*tool, info);
         map["type"] = info != nullptr ? QString::fromStdString(info->type_key) : QString();
-        map["name"] = ToolDisplayName(*tool, info);
+        map["name"] = ToolInstanceName(*tool);
         return map;
     }
 
@@ -1517,6 +1534,13 @@ namespace agv::studio {
         }
         dirty_ = true;
         emit dirtyChanged();
+    }
+
+    void StudioController::onToolRenamed()
+    {
+        markDirty();
+        emit nodesChanged();
+        emit selectedChanged();
     }
 
     void StudioController::resetRunStats()

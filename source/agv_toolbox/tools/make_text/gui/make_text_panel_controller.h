@@ -29,6 +29,7 @@ namespace agv::toolbox::make_text {
     {
         Q_OBJECT
         Q_PROPERTY(QString formatText READ formatText WRITE setFormatText NOTIFY formatTextChanged)
+        Q_PROPERTY(QString toolName READ toolName WRITE setToolName NOTIFY toolNameChanged)
         Q_PROPERTY(QStringList dataBindings READ dataBindings NOTIFY dataBindingsChanged)
         Q_PROPERTY(QStringList dataFormats READ dataFormats NOTIFY dataFormatsChanged)
         Q_PROPERTY(QVariantList dataValues READ dataValues NOTIFY dataValuesChanged)
@@ -40,6 +41,8 @@ namespace agv::toolbox::make_text {
         Q_PROPERTY(QString resultText READ resultText NOTIFY resultChanged)
     public:
         QString formatText() const;
+        QString toolName() const;
+        void setToolName(const QString& value);
         /// @brief QML 面板直接调用本方法更新 FormatText，必须保持 Q_INVOKABLE 以便写回 Tool 属性。
         Q_INVOKABLE void setFormatText(const QString& value);
         QStringList dataBindings() const;
@@ -55,6 +58,7 @@ namespace agv::toolbox::make_text {
 
     signals:
         void formatTextChanged();
+        void toolNameChanged();
         void dataBindingsChanged();
         void dataFormatsChanged();
         void dataValuesChanged();

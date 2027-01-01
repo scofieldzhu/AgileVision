@@ -9,6 +9,7 @@
         "zh_CN": "图像采集"
     },
     "typeKey": "image_source",
+    "icon": "cam",
     "prefix": "IMAGE_SOURCE",
     "description": {
         "en": "Read images from a local folder as a sequence.",

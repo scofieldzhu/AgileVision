@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "break_loop",
+    "icon": "stop",
     "prefix": "BREAK_LOOP",
     "description": {
         "en": "Request break of the nearest loop.",

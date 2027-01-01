@@ -29,9 +29,11 @@
 #ifndef __studio_document_h__
 #define __studio_document_h__
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 #include <QByteArray>
 #include <QVariantList>
@@ -149,6 +151,12 @@ namespace agv::studio {
         void setLanguage(const QString& locale);
         /// @brief 该插件是否提供 QML 面板（自带标题栏）。
         bool pluginHasQmlPanel(const QString& clsid) const;
+        /// @brief 注册工具实例名变更回调（插件面板经 ToolViewModel 改名成功后触发）。
+        using ToolNameChangedHandler = std::function<void()>;
+        void setToolNameChangedHandler(ToolNameChangedHandler handler)
+        {
+            tool_name_changed_handler_ = std::move(handler);
+        }
 
     private:
         agv::core::Process* processAt(int index) const;
@@ -170,6 +178,7 @@ namespace agv::studio {
         int iid_seed_ = 0;
         QVariantList ui_controls_;
         QString ui_screen_bg_{QStringLiteral("#F3F5F6")};
+        ToolNameChangedHandler tool_name_changed_handler_;
     };
 
 }

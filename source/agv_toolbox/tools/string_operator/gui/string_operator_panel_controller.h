@@ -25,6 +25,7 @@ namespace agv::toolbox::string_operator {
     {
         Q_OBJECT
         Q_PROPERTY(QString operation READ operation WRITE setOperation NOTIFY operationChanged)
+        Q_PROPERTY(QString toolName READ toolName WRITE setToolName NOTIFY toolNameChanged)
         Q_PROPERTY(QString manualInput READ manualInput WRITE setManualInput NOTIFY manualInputChanged)
         Q_PROPERTY(bool useUpstream READ useUpstream WRITE setUseUpstream NOTIFY useUpstreamChanged)
         Q_PROPERTY(int startIndex READ startIndex WRITE setStartIndex NOTIFY startIndexChanged)
@@ -46,6 +47,8 @@ namespace agv::toolbox::string_operator {
     public:
         QString operation() const;
         void setOperation(const QString& value);
+        QString toolName() const;
+        void setToolName(const QString& value);
         QString manualInput() const;
         void setManualInput(const QString& value);
         bool useUpstream() const;
@@ -78,6 +81,7 @@ namespace agv::toolbox::string_operator {
 
     signals:
         void operationChanged();
+        void toolNameChanged();
         void manualInputChanged();
         void useUpstreamChanged();
         void startIndexChanged();

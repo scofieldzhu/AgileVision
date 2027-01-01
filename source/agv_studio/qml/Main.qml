@@ -166,8 +166,8 @@ Item {
                 onAddRequested: function(type, name, prefix, x, y) {
                     flow.addTool(type, name, prefix, x, y)
                 }
-                onToolDragStarted: function(type, name, prefix, sceneX, sceneY) {
-                    window.dragTool = { type: type, name: name, prefix: prefix }
+                onToolDragStarted: function(type, name, prefix, icon, sceneX, sceneY) {
+                    window.dragTool = { type: type, name: name, prefix: prefix, icon: icon }
                     window.dragPos = Qt.point(sceneX, sceneY)
                     window.toolDragging = true
                 }
@@ -314,7 +314,8 @@ Item {
                 AgvIcon {
                     width: 16
                     height: 16
-                    name: window.dragTool.type !== undefined ? window.dragTool.type : ""
+                    name: window.dragTool.icon !== undefined && window.dragTool.icon.length > 0
+                        ? window.dragTool.icon : "layers"
                     color: Theme.brand
                 }
                 Text {

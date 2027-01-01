@@ -9,6 +9,7 @@
         "zh_CN": "逻辑控制"
     },
     "typeKey": "condition_check",
+    "icon": "check",
     "prefix": "CONDITION_CHECK",
     "description": {
         "en": "Select Then/Else child process by condition.",

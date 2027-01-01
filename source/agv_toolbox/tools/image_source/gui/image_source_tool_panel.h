@@ -51,6 +51,7 @@ namespace agv::toolbox::image_source {
         void browseFolder();
 
         ImageSourcePanelController* controller_ = nullptr;
+        QLineEdit* tool_name_edit_ = nullptr;
         QLineEdit* folder_edit_ = nullptr;
         QLineEdit* format_edit_ = nullptr;
     };

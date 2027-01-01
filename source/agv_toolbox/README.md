@@ -51,6 +51,7 @@ source/agv_toolbox/
   统一输出到 `bin/<Config>`。
 - 每个子工程的 `CMakeLists.txt` 只写一行（调用通用模板），新增工具时照抄目录即可。
 - **MVVM 分层**：GUI 插件（`ToolGuiPlugin` / `ToolQmlPanel`）是 View 层工厂，只接收宿主注入的 `agv::toolbox::ToolViewModel*`，不接触 `agv::core`；面板控制器（`*_panel_controller.*`，QML 注入名 `toolController`）同样只依赖 `ToolViewModel`，把通用 VM 投影为工具专有属性与命令。`tools/*/gui/`、`interfaces/`、QML 禁止包含 `agile_vision/core` 且 GUI 插件不链接 `agile_vision.core`；宿主（Studio）用 `viewmodel/core_tool_view_model.h` 的 `CoreToolViewModel` 在边界处包装 `core::Tool`。完整约定见 [`docs/02-architecture/ui-mvvm-convention.md`](../../docs/02-architecture/ui-mvvm-convention.md)。
+- **工具名称编辑**：每个工具属性面板顶部都提供工具名称编辑行（QWidget 通用面板由 `ToolPropertyPanel::bind`（`BindToolPropertyPanel`）统一渲染，QML 面板使用 AgvUiKit 共享 `AgvToolNameRow`），经 `ToolViewModel::setToolName()` 写回 `Tool::name`（UTF-8，支持中文）；空名、同流程重名或工具执行中拒绝并恢复原名。`CoreToolViewModel` 改名成功后通知宿主（`StudioDocument::setToolNameChangedHandler`），Studio 据此刷新画布节点标题与属性面板标题，且不重建当前面板。
 
 ## 共享 QML 控件样式（AgvUiKit 模块）
 
@@ -124,6 +125,7 @@ AgvPanel {
 | `displayName` | 工具箱显示名；本地化对象（locale→文本）或兼容的纯字符串 |
 | `category` | 工具箱分组；本地化对象或纯字符串 |
 | `typeKey` | 画布类型标识 |
+| `icon` | 工具功能图标名（AgvUiKit `AgvIcon` 图标表名称，如 `cam` / `logic` / `branch`）；缺省按 `typeKey` 回退 |
 | `prefix` | 节点命名前缀 |
 | `description` | 说明；本地化对象或纯字符串 |
 | `logicFile` | 逻辑插件目标名（加载 `<logicFile>_d.agvt` / `<logicFile>.agvt`） |

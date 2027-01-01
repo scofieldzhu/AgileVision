@@ -11,6 +11,7 @@
 #ifndef __studio_shell_h__
 #define __studio_shell_h__
 
+#include <QString>
 #include <QWidget>
 
 class QQuickItem;
@@ -46,6 +47,7 @@ namespace agv::studio {
         QWidget* current_panel_ = nullptr;
         QQuickItem* current_quick_panel_ = nullptr;
         QQuickItem* panel_host_ = nullptr;
+        QString panel_tool_id_;
     };
 
 }

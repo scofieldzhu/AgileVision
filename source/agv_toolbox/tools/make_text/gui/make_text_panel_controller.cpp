@@ -111,6 +111,20 @@ namespace agv::toolbox::make_text {
         }
     }
 
+    QString MakeTextPanelController::toolName() const
+    {
+        return view_model_ != nullptr ? view_model_->toolName() : QString();
+    }
+
+    void MakeTextPanelController::setToolName(const QString& value)
+    {
+        if(view_model_ != nullptr){
+            view_model_->setToolName(value);
+        }
+        // 无论接受与否都通知界面回读真值，避免输入框与工具实例名脱节。
+        emit toolNameChanged();
+    }
+
     QString MakeTextPanelController::formatText() const
     {
         if(view_model_ == nullptr){

@@ -26,17 +26,21 @@ namespace agv::toolbox::image_source {
         Q_OBJECT
         Q_PROPERTY(QString folder READ folder WRITE setFolder NOTIFY folderChanged)
         Q_PROPERTY(QString format READ format WRITE setFormat NOTIFY formatChanged)
+        Q_PROPERTY(QString toolName READ toolName WRITE setToolName NOTIFY toolNameChanged)
     public:
         QString folder() const;
         void setFolder(const QString& value);
         QString format() const;
         void setFormat(const QString& value);
+        QString toolName() const;
+        void setToolName(const QString& value);
 
         explicit ImageSourcePanelController(agv::toolbox::ToolViewModel* view_model, QObject* parent = nullptr);
 
     signals:
         void folderChanged();
         void formatChanged();
+        void toolNameChanged();
 
     private:
         agv::toolbox::ToolViewModel* view_model_ = nullptr;

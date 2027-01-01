@@ -39,6 +39,14 @@ Canvas {
             { d: "M4 6h6v6h10M4 18h6v-6", mode: "stroke" },
             { d: "M20 10a2 2 0 1 1 0 4a2 2 0 1 1 0-4z", mode: "stroke" }
         ]},
+        "branch": { view: 24, paths: [
+            { d: "M6 4v16", mode: "stroke" },
+            { d: "M6 9c4 0 5-4 9-4h3", mode: "stroke" },
+            { d: "M6 15c4 0 5 4 9 4h3", mode: "stroke" }
+        ]},
+        "text": { view: 24, paths: [
+            { d: "M5 6h14M5 12h14M5 18h9", mode: "stroke" }
+        ]},
         "output": { view: 24, paths: [
             { d: "M4 4h11v16H4z", mode: "stroke" },
             { d: "M15 12h6M18 9l3 3-3 3", mode: "stroke" }

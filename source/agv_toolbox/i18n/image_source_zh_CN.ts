@@ -4,6 +4,10 @@
 <context>
     <name>ImageSourceToolPanel</name>
     <message>
+        <source>Tool name</source>
+        <translation>工具名称</translation>
+    </message>
+    <message>
         <source>Image Source</source>
         <translation>图像源</translation>
     </message>
